@@ -1881,11 +1881,34 @@ fn m2NlmGuide(p: vec2i) -> vec3f {
   return guide;
 }
 
+// Each 8x8 group shares the same reflected patch guide. The widest search
+// reaches 2*4 + 1 cells (candidate offset plus patch shoulder), so the
+// group loads at most a 26x26 block. Moment, weight and accumulation
+// arithmetic stay unchanged.
+override M2_NLM_SHARED: bool = false;
+var<workgroup> m2PatchGuide: array<vec3f,676>;
+fn m2NlmTap(at: vec2i, base: vec2i, stride: i32) -> vec3f {
+  if (!M2_NLM_SHARED) { return m2NlmGuide(m2Reflect(at)); }
+  let local = at-base;
+  return m2PatchGuide[local.y*stride+local.x];
+}
+
 @compute @workgroup_size(8, 8)
-fn splitMottleCNNlmMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
+fn splitMottleCNNlmMain(@builtin(global_invocation_id) id: vec3u,
+                         @builtin(local_invocation_id) local: vec3u,
+                         @builtin(local_invocation_index) index: u32) {
   let p = vec2i(id.xy);
   let r = i32(ap.frame.z);
+  let reach = 2*r+1;
+  let base = p-vec2i(local.xy)-reach;
+  let stride = 8+2*reach;
+  if (M2_NLM_SHARED) {
+    for (var i = i32(index); i < stride*stride; i += 64) {
+      m2PatchGuide[i] = m2NlmGuide(m2Reflect(base+vec2i(i%stride,i/stride)));
+    }
+    workgroupBarrier();
+  }
+  if (!inScratch(id)) { return; }
   let eighth = ap.frame.w>.5;
   var reference: array<vec3f,9>;
   var inverse: array<vec3f,9>;
@@ -1910,7 +1933,7 @@ fn splitMottleCNNlmMain(@builtin(global_invocation_id) id: vec3u) {
       var distance = 0.;
       for (var k = 0; k < 9; k++) {
         let at = clampLocal(p+vec2i(k%3-1,k/3-1));
-        let d = m2NlmGuide(m2Reflect(at+shift))-reference[k];
+        let d = m2NlmTap(at+shift,base,stride)-reference[k];
         distance += dot(d*d,inverse[k]);
       }
       let t = max(1.-distance/18.,0.);

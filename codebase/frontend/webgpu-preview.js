@@ -28,7 +28,9 @@
     const large = splotches && controls.splotchSize === "large";
     const colour = splotches ? (large ? (protect ? 152 : 100) : (protect ? 68 : 52)) : fringes ? 48 : 0;
     const mottle = splotches ? ({8: 1, 9: 2, 10: 3}[controls.cleanGrainUpgrade] || 0) : 0;
-    const broad = [0, 40, 200, 120][mottle];
+    // CN's farthest coarse taps can reflect at a tile edge. Keep enough
+    // overlap for the registered 100%/200% colour and tile-join checks.
+    const broad = [0, 40, 200, 80][mottle];
     return { splotches, fringes, protect, large, colour, broad, mottle, margin: SPLIT_GRAIN_WAVELET_MARGIN + colour + broad };
   }
 
@@ -9390,7 +9392,9 @@
           ["CNDelta","wave"]);
         Object.assign(adaptive.split, Object.fromEntries(await Promise.all(stages.map(async ([stage,kind]) => [`mottle${stage}`, await device.createComputePipelineAsync({
           layout:device.createPipelineLayout({bindGroupLayouts:[layouts[kind]]}),
-          compute:{module,entryPoint:`splitMottle${stage}Main`},
+          compute:{module,entryPoint:`splitMottle${stage}Main`, ...(stage === "CNNlm" && {
+            constants:{M2_NLM_SHARED:Number(supportsGrainWorkgroupFusion(device))},
+          })},
         })]))));
       })().catch(error => {
         delete pending[family];

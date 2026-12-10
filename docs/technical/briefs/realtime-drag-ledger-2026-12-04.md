@@ -1436,3 +1436,22 @@ AW/CN's existing Fit reconstruction stages. The new stages took another
 1024×768 cores. A shared quarter/eighth colour guide is the next speed
 route to try if Steve chooses either look.
 [Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-stronger-mottle-macbook-neo)
+
+
+## December 10 — CN Grade speed recheck
+
+CN still blends the prepared endpoints. On DSC00264 the held Splotches
+median was 29.5 fps on `92538414` and 28.5 fps on the speed candidate
+(33.9 / 35.1 ms per accepted frame, inside the timing screen). All holds
+reused the calibrated fit and settled on GPU. The shader changes only
+prepare the endpoint. They add no filter or transfer to the live blend.
+
+The short halo and shared match reads reduce redundant preparation.
+Fusing the separable B3 axes cost 316 ms more GPU work on this Fit trace.
+Larger 1216×960 Fit cores saved 445 ms of GPU reconstruction but did not
+shorten the observed wait, and required 85 MiB more scratch, so neither was
+kept. Fit already reuses the grain calibration at 100%, but not the
+native endpoint tiles. A scene-wide colour guide would have to assemble
+the already reconstructed stock endpoint across the streamed Fit
+rectangles. No persistent guide or new cross-zoom cache was built.
+[Paired timings and profile](../performance-table.md#cn-grade-speed-recheck)

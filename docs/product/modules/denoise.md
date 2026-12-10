@@ -1027,6 +1027,19 @@ results to within the next lower percentage point (74/56%, 67/49%, 76/51%).
 The chair/seat/body hue and patch variation tests, the other CN targets, the
 AW targets and the hard subtractive rule are unchanged. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
 
+**December 10 — Test-only CN Grade speed pass.** The per-tile native halo
+is 80 px instead of 120 px. The farthest coarse taps can reflect sooner
+near a tile join. The two chroma match grids also share their reflected
+guide reads within each compute group, with the same patch weights and
+accumulation. There is no persistent guide atlas, new per-drag work, default
+or delivery change. The same-Neo median paired CN overhead dropped
+2,244→1,330 ms for cold Fit and 372→268 ms for 100%. The unchanged stock
+control was slower in the second session, so the absolute cold-Fit
+median did not improve. The approved colour comparison passed every
+registered view, and CPU/GPU parity, exact switch-off and the
+subtractive-only checks passed.
+[Timings](../../technical/performance-table.md#cn-grade-speed-recheck)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

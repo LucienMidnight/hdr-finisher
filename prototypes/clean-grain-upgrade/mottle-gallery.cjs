@@ -8,11 +8,19 @@ const stronger = process.argv.includes("--mottle2");
 const {spots,variants} = require("./mottle-review.cjs").recipe(stronger);
 const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade",stronger ? "mottle2" : "mottle");
 const rows = JSON.parse(fs.readFileSync(path.join(output,"captures.json")));
-const beforeReceipt = path.join(output,"cg12-before","captures.json");
-const previousCN = stronger && fs.existsSync(beforeReceipt)
-  ? new Map(JSON.parse(fs.readFileSync(beforeReceipt)).filter(row=>row.variant==="cn").map(row=>[row.file,row]))
-  : null;
+const previousCN = !stronger ? [] : [
+  ["cg13-before","Approved CN (92538414)"],
+  ["cg12-before","CN before cg-12"],
+].flatMap(([folder,label])=>{
+  const receipt=path.join(output,folder,"captures.json");
+  if (!fs.existsSync(receipt)) return [];
+  const rows=JSON.parse(fs.readFileSync(receipt)).filter(row=>row.variant==="cn");
+  return [{folder,label,byFile:new Map(rows.map(row=>[row.file,row]))}];
+});
+const speedReview = previousCN.some(({folder})=>folder==="cg13-before");
 const followupLinks = stronger ? [
+  ["cn-cg13-crops.json","CN speedup vs approved CN"],
+  ["cn-cg13-timings.json","CN speedup timings"],
   ["cn-cg12-crops.json","CN changes from fc9041a1"],
   ["cn-cg12-timings.json","CN subtractive cleanup timings"],
   ["cn-shadow-colour.json","CN shadow-colour measurements"],
@@ -41,13 +49,13 @@ function comparison(id,zoom) {
     assert.ok(row,`Missing ${id} ${zoom} ${variant}`);
     return {...row,label};
   });
-  if (previousCN) {
-    const candidate = captures.at(-1);
-    const baseline = previousCN.get(candidate.file);
-    assert.ok(baseline,`Missing previous CN ${id} ${zoom}`);
-    const file = `cg12-before/${baseline.file}`;
+  const candidate = captures.at(-1);
+  for (const {folder,label,byFile} of previousCN) {
+    const baseline = byFile.get(candidate.file);
+    assert.ok(baseline,`Missing ${label} ${id} ${zoom}`);
+    const file = `${folder}/${baseline.file}`;
     assert.deepEqual(pngSize(fs.readFileSync(path.join(output,file))),candidate.pixels);
-    captures.push({...baseline,file,label:"CN before cg-12"});
+    captures.push({...baseline,file,label});
   }
   const [first,...others]=captures;
   for (const row of others) {
@@ -88,8 +96,9 @@ a{color:var(--accent-strong)}
 <main>
 <h1>Clean Grain · Colour mottle</h1>
 <p>Look for green and purple clouds on the chair, table and camera body. Check the near-black around the T*, the blue S ring and the top-right earbud rim above the ROG logo.</p>
-<p>Click the picture to cycle ${[...variants.map(([,label])=>label),...(previousCN ? ["CN before cg-12"] : [])].join(" → ")}. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
-${previousCN ? "<p>The newer CN candidate clears the two marked artefacts. The hard chroma limit still conflicts with the approved chair warmth and flat-patch checks, so this candidate has not been adopted.</p>" : ""}
+<p>Click the picture to cycle ${[...variants.map(([,label])=>label),...previousCN.map(({label})=>label)].join(" → ")}. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
+${speedReview ? "<p>Steve approved the subtractive CN look. The faster candidate keeps that look and uses a chair check against Current. The approved frame is available in the flip.</p>"
+  : previousCN.length ? "<p>The newer CN candidate clears the two marked artefacts. The hard chroma limit still conflicts with the older chair warmth and flat-patch checks.</p>" : ""}
 <p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. ${stronger ? "AW and CN are test-only. Each changes" : "Broad Mottle is test-only and changes"} the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
 ${spots.map(([name,iso,id,subject])=>`<details${id==="chair" ? " open" : ""}><summary>${subject} · ${name} · ISO ${iso}</summary>
 ${[100,200].map(zoom=>comparison(id,zoom)).join("")}</details>`).join("")}
