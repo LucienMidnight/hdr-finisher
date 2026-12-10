@@ -130,4 +130,4 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}
   }
 }
 
-module.exports = {run,spots,variants,timingVariants,pngSize};
+module.exports = {run,spots,variants,timingVariants,pngSize,capture};

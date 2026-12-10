@@ -47,6 +47,9 @@ The `edge-review.cjs` and `edge_metrics.py` helpers in the same directory
 check complete Retina captures and measure the edge-only trial without
 making screenshots of the colour-strength ablations. `edge-gallery.cjs`
 checks the saved pixels and makes the 1:1 comparison page.
+`mottle_screen.py` compares the two colour-mottle endpoints offline.
+`mottle-review.cjs` and `mottle_parity.py` check the test-only Broad Mottle
+Grade endpoint, and `mottle-gallery.cjs` builds the full-device flip review.
 
 ## The three parts
 

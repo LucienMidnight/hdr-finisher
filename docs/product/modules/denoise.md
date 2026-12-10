@@ -906,6 +906,24 @@ is removed, and D and tangent remain offline research. B and F remain
 test-only for the separate colour-mottle round. The former fringe test flags
 are removed. Earlier timing for G is in the [paired Neo timings](../../technical/performance-table.md#december-10-2026--clean-grain-edges-only-macbook-neo).
 
+**December 10 — Broad Mottle (test mode, experiment branch only).**
+A 17-cell quarter-size colour average cleans more of the chair, booth seat,
+camera body and T* surround than the guided multiscale replacement. The
+guided replacement wins on the table's broad variation, but it weakens
+the red T* and changes the cheek and ISO 100 control more. It did not
+advance. Broad Mottle preserves the tested ISO 100 and X-Trans
+samples. It does not add red at the ROG logo's fixed outer shoulder.
+
+Broad Mottle works on the existing full-strength Color Splotches picture,
+at constant luminance. A local hue check protects dim lettering and the
+correction tapers near bright detail. The zero-strength picture is untouched.
+The same two prepared endpoints support live blending. On the Neo the
+first 100% picture took 127 ms longer, while the Splotches slider still
+drew about 30 fps. The paired cold Fit and Amount release medians stayed
+within the timing-noise screen. This is a review candidate, not a new
+default or a change to Export or Proof. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle/index.html)
+· [Paired Neo timings](../../technical/performance-table.md#december-10-2026--clean-grain-broad-mottle-macbook-neo)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

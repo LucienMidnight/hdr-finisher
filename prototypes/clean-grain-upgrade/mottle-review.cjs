@@ -1,0 +1,102 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {execFileSync} = require("node:child_process");
+const {capture} = require("./edge-review.cjs");
+const {getRows,installStockShader} = require("./phase2-parity.cjs");
+
+// Native Grade crops chosen before the comparison, at natural exposure.
+const spots = [
+  ["DSC05293.ARW",8000,"chair","Foreground chair",[640,4384,240,208]],
+  ["DSC05293.ARW",8000,"table","Wood table",[3120,4624,272,224]],
+  ["DSC05293.ARW",8000,"seat","Booth seat",[6048,3616,256,224]],
+  ["DSC00786.ARW",12800,"body","Dark camera body",[3296,320,256,224]],
+  ["DSC00786.ARW",12800,"s7","Blue S and metal 7",[4864,2264,416,248]],
+  ["DSC00786.ARW",12800,"redT","Red T* and surround",[5320,200,512,512]],
+  ["DSC00512.ARW",6400,"logo","Red ROG logo",[2336,1872,248,192]],
+];
+const controls = [
+  ["DSC05622.ARW",10000,"skin","Cheek",[3920,1576,320,240]],
+  ["DSC04375.ARW",100,"clean","ISO 100",[3200,2200,320,240]],
+  ["DSCF6495.RAF",3200,"xtrans","X-Trans dark area",[1600,1200,512,384]],
+];
+const timingVariants = [["current","Current Clean Grain",0,false],["s","S · Broad Mottle",8,false]];
+const variants = [timingVariants[0],["high_iso","High ISO"],timingVariants[1]];
+
+async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}) {
+  const parityOnly = process.argv.includes("--parity");
+  const receipt = file => path.join(output,file);
+  const read = file => only && fs.existsSync(receipt(file))
+    ? JSON.parse(fs.readFileSync(receipt(file))).filter(row=>row.name!==only) : [];
+  const rows = read("captures.json"), parity = read("parity.json");
+  const save = (file, data) => fs.writeFileSync(receipt(file),JSON.stringify(data,null,2)+"\n");
+  const photos = [...new Set([...spots,...controls].map(([name])=>name))];
+  assert.ok(!only || photos.includes(only), `Unknown mottle photo ${only}`);
+  for (const name of photos) {
+    if (only && name!==only) continue;
+    await openPhoto(page,name);
+    const photoSpots = spots.filter(row=>row[0]===name);
+    const header = page.locator('[data-group="denoise"] .group-toggle');
+    if (await header.getAttribute("aria-expanded")==="false") await header.click();
+    for (const [variant,,upgrade] of !parityOnly && photoSpots.length ? variants : [timingVariants[1]]) {
+      const highIso = variant==="high_iso";
+      await page.evaluate(async ({upgrade,highIso}) => {
+        setZoomMode("fit");
+        if (state.denoise.enabled) await setDenoiseEnabled(false);
+        window.hdrFinisherCleanGrainUpgrade = upgrade || 0;
+        if (!highIso) {
+          await commitDenoiseControl("amount",.60);
+          await commitDenoiseControl("color_noise",.75);
+        }
+      },{upgrade,highIso});
+      await page.locator("#denoise-method").selectOption(highIso ? "high_iso" : "clean_grain");
+      await page.waitForFunction(highIso=>state.denoise.controls.method === (highIso ? "high_iso" : "clean_grain"),highIso);
+      await page.evaluate(() => setDenoiseEnabled(true));
+      const options = highIso ? {method:"high_iso"} : expectedClean(false,upgrade);
+      if (!highIso) await page.evaluate(async upgrade => {
+        if ((state.gpuPreview.denoiseSourceSelector?.controls?.cleanGrainUpgrade || 0)!==upgrade) {
+          invalidatePreview(state.currentView,{markDirty:false});
+          await recalculateDenoise(state.currentView,{force:true});
+        }
+      },upgrade);
+      await ready(page,{zoom:"fit",...options});
+      for (const spot of parityOnly ? [] : photoSpots) {
+        const [,,id,,[x,y,w,h]]=spot;
+        for (const zoom of [100,200]) {
+          await frame(page,[id,zoom,x+w/2,y+h/2]);
+          await ready(page,{zoom,...options});
+          rows.push({...await capture(page,output,spot,variant,zoom),crop:spot[4]});
+        }
+        save("captures.json",rows);
+      }
+      if (variant!=="s") continue;
+      assert.ok(await installStockShader(page),"Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=dd186525");
+      for (const [, , id, , sourceRect] of [...photoSpots,...controls.filter(row=>row[0]===name)]) {
+        const {images,...meta} = await getRows(page,{id,sourceRect},[["current",0,false],["s",8,false]]);
+        assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
+        const trialExact = images.current===images.s;
+        if (id==="clean" || id==="xtrans") assert.ok(trialExact,`${id} control changed`);
+        const directory = fs.mkdtempSync(receipt("readback-"));
+        try {
+          const file=path.join(directory,"meta.json");
+          for (const [key,bytes] of Object.entries(images)) {
+            fs.writeFileSync(path.join(directory,key+".rgba16f"),Buffer.from(bytes,"base64"));
+          }
+          fs.writeFileSync(file,JSON.stringify({...meta,id,name}));
+          const score=JSON.parse(execFileSync(python,[path.join(__dirname,"mottle_parity.py"),file],{encoding:"utf8"}));
+          score.stockExact = true;
+          score.trialExact = trialExact;
+          for (const {mean,p99} of Object.values(score.parity)) assert.ok(mean<1 && p99<3,JSON.stringify(score));
+          parity.push(score);
+          save("parity.json",parity);
+          console.log(name,id,JSON.stringify(score));
+        } finally { fs.rmSync(directory,{recursive:true,force:true}); }
+      }
+    }
+  }
+  console.log(`${rows.length} matched Grade captures, ${parity.length} same-input CPU/GPU samples`);
+}
+
+module.exports={run,spots,variants,timingVariants};

@@ -1581,6 +1581,80 @@ fn splitPackMain(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
+  // Test-mode only. Apply the quarter-grid colour average to the full
+  // Splotches endpoint, leaving fringe repair and the zero end unchanged.
+  const CLEAN_GRAIN_MOTTLE_SHADER_SOURCE = SPLIT_CLEAN_GRAIN_SHADER_SOURCE + `
+@compute @workgroup_size(8, 8)
+fn splitMottleEndpointMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let wave = textureLoad(srcTex,p+vec2i(ap.dest.zw),0);
+  let fringe = textureLoad(auxTex,p,0).xy;
+  let spots = textureLoad(aux2Tex,p,0).xy;
+  let rgb = cleanGrainBound(wave.rgb,fringe+spots);
+  textureStore(dstTex,p,vec4f(toOpponent(rgb).yz,dot(rgb,ACES_LUMA)+wave.w,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleBrightMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  var peak = -3.402823e38;
+  for (var y = -2; y <= 2; y++) {
+    for (var x = -2; x <= 2; x++) { peak = max(peak,splitHere(srcTex,p+vec2i(x,y)).z); }
+  }
+  textureStore(dstTex,p,vec4f(peak,0.,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleDeltaMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
+  let pilot = splitSample(auxTex,p,splitCoarseSize(),4.);
+  let targetColour = splitSample(aux2Tex,p,splitCoarseSize(),4.).xy;
+  let peak = splitSample(aux3Tex,p,splitCoarseSize(),4.).x;
+  let sigma = max(splitSample(sumTex,p+vec2i(ap.model.xy),vec2i(ap.model.zw),4.).z,1e-10);
+  let darkness = (1.-smoothstep(5.,16.,pilot.z/sigma)) * (1.-smoothstep(8.,16.,peak/sigma));
+  let localColour = textureLoad(srcTex,p,0).xy;
+  let trustStroke = smoothstep(1.,3.,length(localColour-targetColour)/sigma);
+  let direction = localColour/max(length(localColour),1e-9);
+  let agreed = max(dot(direction,pilot.xy),0.);
+  let fraction = dot(pilot.xy-targetColour,direction)/max(length(pilot.xy),sigma);
+  let trustHue = smoothstep(.8,1.65,agreed/sigma) * smoothstep(.025,.18,fraction);
+  let rgbColour = textureLoad(waveQuarter,p,0).xy;
+  let delta = targetColour-rgbColour;
+  let correction = .96*darkness*(1.-trustStroke)*(delta-trustHue*direction*dot(delta,direction));
+  textureStore(dstTex,vec2i(id.xy),vec4f(correction,0.,0.));
+}
+
+fn splitMottleRecord(id: vec3u) -> vec4u {
+  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let wave = textureLoad(srcTex,at-scratchOrigin(),0);
+  let fringe = textureLoad(auxTex,p,0).xy;
+  let base = cleanGrainBound(wave.rgb,fringe);
+  let stock = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,p,0).xy);
+  let end = cleanGrainBound(stock,textureLoad(aux3Tex,vec2i(id.xy),0).xy);
+  return cleanGrainRecord(base,wave.w,toOpponent(end-base).yz);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleOutputMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
+  let mix = cleanGrainMix(splitMottleRecord(id),ap.strength.x);
+  if (ap.frame.w > .5) { textureStore(outTex,at,mix); }
+  else { textureStore(outTex,at,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.)); }
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottlePackMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
+  textureStore(cleanPacked,at,splitMottleRecord(id));
+}
+`;
+
   const MICRO_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
 @compute @workgroup_size(8, 8)
 fn microAccumulateMain(@builtin(global_invocation_id) id: vec3u) {
@@ -5072,7 +5146,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     editingPeakCandidateSignal,
     SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE,
     ADAPTIVE_DENOISE_SHADER_SOURCE,
-    GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
+    GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_MOTTLE_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
     CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_RESIZE_SHADER_SOURCE,
     MICRO_GRAIN_SHADER_SOURCE,
     SHADER_SOURCE,

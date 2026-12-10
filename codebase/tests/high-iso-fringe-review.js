@@ -14,9 +14,11 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
 const baseline = process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
+const mottleReview = process.argv.includes("--clean-grain-mottle");
 const edgeReview = process.argv.includes("--clean-grain-edges");
 const strongerCheck = process.argv.includes("--stronger-fringe-check");
 const output = path.resolve(__dirname, strongerCheck ? "../output/clean-grain-stronger-fringe"
+  : mottleReview ? "../output/review/clean-grain-upgrade/mottle"
   : edgeReview ? "../output/review/clean-grain-upgrade/stronger-edges"
   : upgradeReview ? "../output/review/clean-grain-upgrade/colour-trials"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
@@ -475,12 +477,13 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
     previous = wanted;
   };
-  const timingVariants = edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
+  const timingVariants = mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").timingVariants
+    : edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
     : upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
     : [["current","",0,false],["guarded","",0,true]];
   for (const pair of (smoke ? [0] : [0,1,2,3])) {
     // Each measured recipe occupies every order position once on the Neo.
-    const offset = (upgradeReview || edgeReview) && pair ? (pair - 1) % timingVariants.length : 0;
+    const offset = (upgradeReview || edgeReview || mottleReview) && pair ? (pair - 1) % timingVariants.length : 0;
     for (const [variant,,upgrade,guarded] of [...timingVariants.slice(offset),...timingVariants.slice(0,offset)]) {
       await run(pair,variant,guarded,upgrade);
     }
@@ -932,7 +935,7 @@ async function verifyStrongerFringe(page) {
 }
 
 async function runBaseline(page) {
-  assert.ok(edgeReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  assert.ok(edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
   page.on("console", msg => {
     if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
@@ -942,7 +945,7 @@ async function runBaseline(page) {
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
   if (strongerCheck) return verifyStrongerFringe(page);
-  if (upgradeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
+  if (upgradeReview || mottleReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
     "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");
   if (upgradeReview && process.argv.includes("--parity")) {
     const {run} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
@@ -954,6 +957,9 @@ async function runBaseline(page) {
   }
   if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
+  if (mottleReview) return require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").run({
+    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,
+  });
   if (edgeReview) return require("../../prototypes/clean-grain-upgrade/edge-review.cjs").run({
     page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,
   });
@@ -965,7 +971,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const rows = [], timings = [];
-  if (baseline || upgradeReview || edgeReview || strongerCheck) {
+  if (baseline || upgradeReview || edgeReview || mottleReview || strongerCheck) {
     try { return await runBaseline(page); } finally { await browser.close(); }
   }
   assert.ok(!only || shots.some(([name]) => name === only), `Unknown photo ${only}`);
