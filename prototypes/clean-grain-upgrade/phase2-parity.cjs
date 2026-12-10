@@ -21,13 +21,14 @@ function oldShader() {
   return module.exports.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE;
 }
 
-const phase2Variants = [["current",0,false],["ab",3,false],["f",4,false],["abf",7,false],["abfg",7,true]];
+const phase2Variants = [["current",0,false],["b",2,false],["f",4,false],["bf",6,false],["bfg",6,true]];
 
 async function getRows(page, crop, variants = phase2Variants) {
   return page.evaluate(async ({id,sourceRect,variants}) => {
     const renderer = state.gpuPreview;
     const doc = state.denoise.controls;
     const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
+    if (variants.some(([, , guarded]) => guarded)) await renderer.ensureGuardedFringePipelines();
     const { device, adaptiveDenoisePipelines:pipelines } = renderer;
     const old = window.cgPhase2OldSplit;
     const split = pipelines.split;
@@ -112,6 +113,21 @@ async function getRows(page, crop, variants = phase2Variants) {
   },{...crop,variants});
 }
 
+async function installStockShader(page, source = oldShader()) {
+  if (!source) return false;
+  await page.evaluate(async code => {
+    const {device,adaptiveDenoisePipelines:{split,splitLayouts}} = state.gpuPreview;
+    const old = {...split};
+    const module = device.createShaderModule({code});
+    const layout = device.createPipelineLayout({bindGroupLayouts:[splitLayouts.shared]});
+    for (const [key,entryPoint] of [["band","splitBandMain"],["bandXY","splitBandXYMain"],["spotGuides","splitSpotGuidesMain"]]) {
+      if (split[key]) old[key] = await device.createComputePipelineAsync({layout,compute:{module,entryPoint}});
+    }
+    window.cgPhase2OldSplit = old;
+  }, source);
+  return true;
+}
+
 async function run({page,output,only,python,openPhoto,enable}) {
   const rows = JSON.parse(fs.readFileSync(path.join(output,"../baseline/captures.json")))
     .filter(row => row.variant === "current" && row.id !== "fit");
@@ -126,16 +142,7 @@ async function run({page,output,only,python,openPhoto,enable}) {
       if (only && name !== only) continue;
       await openPhoto(page,name);
       await enable(page);
-      if (frozen) await page.evaluate(async code => {
-        const {device,adaptiveDenoisePipelines:{split,splitLayouts}} = state.gpuPreview;
-        const old = {...split};
-        const module = device.createShaderModule({code});
-        const layout = device.createPipelineLayout({bindGroupLayouts:[splitLayouts.shared]});
-        for (const [key,entryPoint] of [["band","splitBandMain"],["bandXY","splitBandXYMain"],["spotGuides","splitSpotGuidesMain"]]) {
-          if (split[key]) old[key] = await device.createComputePipelineAsync({layout,compute:{module,entryPoint}});
-        }
-        window.cgPhase2OldSplit = old;
-      },frozen);
+      if (frozen) await installStockShader(page, frozen);
       for (const crop of rows.filter(row => row.name === name)) {
         const {images,...meta} = await getRows(page,crop);
         for (const [variant,bytes] of Object.entries(images)) {
@@ -156,8 +163,8 @@ async function run({page,output,only,python,openPhoto,enable}) {
     .filter(([,v]) => !(v.mean < 1 && v.p99 < 3)).map(([variant]) => `${row.name}/${row.id}/${variant}`));
   assert.deepEqual(failures, [],"Phase 1 crop parity");
   if (frozen) assert.ok(results.every(row => row.previousEqual), "Stock differs from the pre-trial shader");
-  for (const variant of ["ab","f","abf"]) assert.ok(results.some(row => row.variants[variant].different > 0),
+  for (const variant of ["b","f","bf"]) assert.ok(results.some(row => row.variants[variant].different > 0),
     `The ${variant} switch did not change any sampled GPU pixels`);
 }
 
-module.exports = {run,getRows};
+module.exports = {run,getRows,installStockShader};

@@ -1261,7 +1261,6 @@ async function createWindow(role = "main") {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       additionalArguments: [`--hdr-finisher-theme=${applicationPreferences.theme}`, `--hdr-finisher-accent=${JSON.stringify(applicationPreferences.accent)}`,
-        ...(testMode && process.env.HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING === "1" ? ["--hdr-finisher-clean-grain-fringe-tuning"] : []),
         ...(testMode && process.env.HDR_FINISHER_CLEAN_GRAIN_UPGRADE === "1" ? ["--hdr-finisher-clean-grain-upgrade"] : [])],
       nodeIntegration: false,
       contextIsolation: true,

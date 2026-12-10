@@ -242,6 +242,7 @@ class AdaptiveControls:
     grain_evenness: float = 1.0
     clean_splotches: bool = True
     clean_fringes: bool = True
+    stronger_fringe_repair: bool = False
     protect_color_edges: bool = False
     color_splotches: float = 1.0
     splotch_size: str = "small"

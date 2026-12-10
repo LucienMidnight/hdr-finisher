@@ -88,58 +88,7 @@ def coarse_b3_guided(values: np.ndarray, guide_c: np.ndarray, guide_noise: np.nd
         chroma = out / np.maximum(wsum, 1e-12)[..., None]
     return np.concatenate([luma_low[..., None], chroma], axis=-1)
 
-def guarded_fringe_cpu(rgb: np.ndarray, qvar: np.ndarray):
-    """Exact Step 35b guarded +/-7px fringe repair (fringe-clean-grain.wgsl / fringe.wgsl) (no tangent luma)."""
-    h, w = rgb.shape[:2]
-    y = rgb @ split.LUMA
-    uv = rgb @ split.CHROMA.T
-    feats = np.concatenate([y[..., None], uv], axis=-1)
-    f_blur = sep_gauss(feats, K125)
-    # Sobel matching splitFringeSobel: (b - a) * [1.5, 1, 1] * 0.125
-    dx = cv2.Sobel(f_blur, cv2.CV_32F, 1, 0, ksize=3, borderType=cv2.BORDER_REFLECT_101) * (0.125 * np.array([1.5, 1.0, 1.0], np.float32))
-    dy = cv2.Sobel(f_blur, cv2.CV_32F, 0, 1, ksize=3, borderType=cv2.BORDER_REFLECT_101) * (0.125 * np.array([1.5, 1.0, 1.0], np.float32))
-    tens = np.stack([np.sum(dx * dx, axis=-1), np.sum(dx * dy, axis=-1), np.sum(dy * dy, axis=-1)], axis=-1)
-    g = sep_gauss(tens, K14)
-    shoulders = sep_gauss(feats, K085)
-
-    sigma = np.maximum(split.sample(np.sqrt(qvar), (h, w), 4), 1e-7)
-    strength = np.hypot(g[..., 0] - g[..., 2], 2.0 * g[..., 1])
-    coherence = strength / np.maximum(g[..., 0] + g[..., 2], 1e-20)
-    slope = np.sqrt(np.maximum(0.5 * (g[..., 0] + g[..., 2] + strength), 0.0)) / sigma
-    theta = 0.5 * np.arctan2(2.0 * g[..., 1], g[..., 0] - g[..., 2])
-    nx, ny = np.cos(theta), np.sin(theta)
-    amount = smoothstep(0.16, 0.40, slope) * smoothstep(0.45, 0.75, coherence)
-
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    def remap_shoulder(sign: float):
-        mx = xx + sign * 7.0 * nx
-        my = yy + sign * 7.0 * ny
-        return cv2.remap(shoulders, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
-
-    left = remap_shoulder(-1.0)
-    right = remap_shoulder(1.0)
-    chord = right[..., 1:] - left[..., 1:]
-    t = np.clip(np.sum((uv - left[..., 1:]) * chord, axis=-1) / np.maximum(np.sum(chord * chord, axis=-1), 1e-20), 0.0, 1.0)
-    proj = left[..., 1:] + t[..., None] * chord
-
-    c_mag = np.hypot(uv[..., 0], uv[..., 1])
-    p_mag = np.hypot(proj[..., 0], proj[..., 1])
-    shrink = smoothstep(0.0, 1.0, (c_mag - p_mag) / np.maximum(0.05 * c_mag + 0.08 * sigma, 1e-6))
-    pilot_y = shoulders[..., 0]
-    light_floor = 2.0 * sigma + 1e-6
-    sat = c_mag / (np.maximum(pilot_y, 0.0) + light_floor)
-    sat_l = np.hypot(left[..., 1], left[..., 2]) / (np.maximum(left[..., 0], 0.0) + light_floor)
-    sat_r = np.hypot(right[..., 1], right[..., 2]) / (np.maximum(right[..., 0], 0.0) + light_floor)
-    lower_sh = np.minimum(sat_l, sat_r)
-    shoulder_ok = smoothstep(0.0, 1.0, (sat - lower_sh) / np.maximum(0.10 * sat, 1e-4))
-    high_y = np.maximum(left[..., 0], right[..., 0])
-    ridge_ok = 1.0 - smoothstep(0.0, 1.0, (pilot_y - high_y) / np.maximum(0.25 * high_y + 2.0 * sigma, 1e-5))
-    delta = proj - uv
-    d_mag = np.hypot(delta[..., 0], delta[..., 1])
-    excess = np.maximum(1.0 - 0.08 * sigma / np.maximum(d_mag, 1e-12), 0.0)
-    fringe_uv = (amount * shrink * shoulder_ok * ridge_ok * excess)[..., None] * delta
-
-    return fringe_uv
+guarded_fringe_cpu = split._guarded_fringe
 
 
 def coarse_gain(band, variance, controls, model, level, scale, chromaticity, variant):

@@ -17,7 +17,6 @@ const spots = [
 const variants = [
   ["off","Denoise Off",0,false],
   ["current","Current Clean Grain",0,false],
-  ["a","A · Half-grid color edge keep",1,false],
   ["g","G · Guarded fringe repair",0,true],
 ];
 const timingVariants = variants.slice(1);
@@ -64,9 +63,6 @@ async function readback(page, output, python, spot, frame) {
   const cx = x < 1 ? x*w : x, cy = y < 1 ? y*h : y;
   const crop = {id,sourceRect:[Math.round(cx-80),Math.round(cy-80),160,160]};
   const recipes = variants.slice(1).map(([key,,mask,guarded]) => [key,mask,guarded]);
-  // B and A+B are numeric logo ablations only. Never capture, display or save
-  // their render as a picture. The readback is discarded with the other scratch.
-  if (id === "logo") recipes.push(["b",2,false],["ab",3,false]);
   const {images,...meta} = await getRows(page,crop,recipes);
   const directory = fs.mkdtempSync(path.join(output,"readback-"));
   try {
@@ -96,7 +92,7 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}
       await page.evaluate(async ({guarded,upgrade,active}) => {
         setZoomMode("fit");
         if (state.denoise.enabled) await setDenoiseEnabled(false);
-        window.hdrFinisherCleanGrainGuardedFringes = guarded;
+        await commitDenoiseControl("stronger_fringe_repair", guarded);
         window.hdrFinisherCleanGrainUpgrade = upgrade;
         if (active) {
           await setDenoiseEnabled(true);

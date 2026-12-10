@@ -1,4 +1,4 @@
-// Shared by High ISO and the opt-in Clean Grain Grade experiment.
+// Shared by High ISO and Clean Grain’s optional stronger fringe repair.
 fn fringeEdgeStrength(g: vec3f) -> f32 {
   return length(vec2f(g.x-g.z,2.*g.y));
 }

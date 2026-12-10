@@ -522,7 +522,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   const element = () => ({ classList: { toggle() {} }, setAttribute() {}, closest: element, querySelector: () => null });
   Object.assign(h.context.els, Object.fromEntries([
     'Bypass', 'Method', 'GrainControls', 'MicroControls', 'Amount', 'Detail', 'AdvancedToggle',
-    'CleanControls', 'CleanFringes', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
+    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
     'Evenness', 'Splotches', 'Recalculate', 'Status', 'AmountValue', 'LuminanceValue', 'ColorValue',
     'DetailValue', 'FinestValue', 'FineValue', 'MediumValue', 'CoarseValue', 'EvennessValue', 'SplotchesValue',
   ].map(name => ['denoise' + name, element()])), { denoiseMicroSliders: [] });
@@ -539,6 +539,13 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   h.state.denoise.controls.clean_splotches = false;
   h.context.renderDenoiseControls();
   assert.equal(h.context.els.denoiseCleanFringes.checked, true);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.checked, false);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.disabled, false);
+  h.state.denoise.controls.stronger_fringe_repair = true;
+  h.state.denoise.controls.clean_fringes = false;
+  h.context.renderDenoiseControls();
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.checked, true);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.checked, false);
   assert.equal(h.context.els.denoiseSplotchSize.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.disabled, true);

@@ -1252,22 +1252,7 @@ fn splitStoreBand(p: vec2i, power: vec3f) {
   let variance = textureLoad(aux3Tex, p, 0).x;
   let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
   let noise = s * s * variance;
-  var gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
-  if (ap.strength.z > 0.) {
-    // L2 uses a separate 3×3 SNR measurement with the unscaled noise model.
-    var smallPower = vec3f(0);
-    let dims = splitCoarseSize();
-    for (var y = -1; y <= 1; y++) {
-      for (var x = -1; x <= 1; x++) {
-        let q = p + vec2i(x,y);
-        let v = splitRead(srcTex,q,dims).xyz - splitRead(auxTex,q,dims).xyz;
-        smallPower += v*v;
-      }
-    }
-    let ratios = (smallPower / 9.) / max(variance * (ap.model.xyz * ap.model.xyz), vec3f(1e-20));
-    let keep = .90 * cleanRamp(ratios.x + ratios.y + ratios.z,10.,24.);
-    gain = vec3f(gain.x,max(gain.yz,vec2f(keep)));
-  }
+  let gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
   if (ap.frame.w == 0.) {
     textureStore(dstTex, p, vec4f(gain, 0));
   } else {

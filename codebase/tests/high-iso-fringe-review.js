@@ -15,8 +15,10 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
 const baseline = process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
 const edgeReview = process.argv.includes("--clean-grain-edges");
-const output = path.resolve(__dirname, edgeReview ? "../output/review/clean-grain-upgrade/edges"
-  : upgradeReview ? "../output/review/clean-grain-upgrade/phase2"
+const strongerCheck = process.argv.includes("--stronger-fringe-check");
+const output = path.resolve(__dirname, strongerCheck ? "../output/clean-grain-stronger-fringe"
+  : edgeReview ? "../output/review/clean-grain-upgrade/stronger-edges"
+  : upgradeReview ? "../output/review/clean-grain-upgrade/colour-trials"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
   : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };
@@ -137,8 +139,8 @@ if (upgradeReview) {
 }
 const baselineVariants = [["off","Denoise Off"], ["current","Current Clean Grain"], ["guarded","Guarded Clean Grain"]];
 const upgradeVariants = [["off","Denoise Off",0,false], ["current","Current Clean Grain",0,false],
-  ["ab","A+B · Edge keep and stronger colour cleanup",3,false], ["abf","A+B+F · Also midtone and sky cleanup",7,false],
-  ["abfg","A+B+F+G · Also guarded fringes",7,true]];
+  ["b","B · Stronger colour cleanup",2,false], ["bf","B+F · Also midtone and sky cleanup",6,false],
+  ["bfg","B+F+G · Also guarded fringes",6,true]];
 const comparisonVariants = upgradeReview ? upgradeVariants : baselineVariants;
 const sonyTiming = "DSC00264.ARW";
 const expectedClean = (guarded, upgrade = 0) => ({ method: "clean_grain", guarded, upgrade });
@@ -152,7 +154,7 @@ async function openBaselinePhoto(page, name) {
   }
   const file = files.get(name);
   await page.evaluate(async file => {
-    window.hdrFinisherCleanGrainGuardedFringes = false;
+    state.appPreferences.gradeAutosave = false;
     window.hdrFinisherCleanGrainUpgrade = 0;
     const selection = await desktop.grantSourcePath(file);
     await openStagedDesktopSource({...selection,rawImportSettings:{lens:{mode:"auto"}}});
@@ -254,7 +256,7 @@ async function captureBaseline(page) {
       await page.evaluate(async ({ guarded, upgrade }) => {
         setZoomMode("fit");
         if (state.denoise.enabled) await setDenoiseEnabled(false);
-        window.hdrFinisherCleanGrainGuardedFringes = guarded;
+        await commitDenoiseControl("stronger_fringe_repair", guarded);
         window.hdrFinisherCleanGrainUpgrade = upgrade;
       },{ guarded, upgrade });
       await ready(page,{zoom:"fit"});
@@ -357,9 +359,8 @@ async function beginBaselineAction(page, type, settings) {
     const change = control => control.dispatchEvent(new Event("change",{bubbles:true}));
     const start = p.start = performance.now();
     if (type === "fit") {
-      window.hdrFinisherCleanGrainGuardedFringes = settings.guarded;
       window.hdrFinisherCleanGrainUpgrade = settings.upgrade || 0;
-      Object.assign(state.denoise.controls, settings.controls);
+      Object.assign(state.denoise.controls, settings.controls, {stronger_fringe_repair: settings.guarded});
       invalidatePreview(state.currentView,{markDirty:false});
       document.querySelector("#denoise-recalculate").click();
     } else if (type === "zoom") {
@@ -790,6 +791,146 @@ async function profileBaselineStages(page,controls) {
   console.log("Fit stage costs",JSON.stringify({durations,fitMs:fit.ms,stages:fit.stages.slice(-5)}));
 }
 
+// Exercise the saved control without either experiment flag. Reference
+// both RAWs with the same native pixels and calibration as Grade.
+async function verifyStrongerFringe(page) {
+  const {getRows,installStockShader} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
+  const harness = global.HDRFinisherElectronTestHarness;
+  const trace = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
+  assert.ok(trace, "Run with the unpackaged Electron test backend");
+  fs.mkdirSync(output,{recursive:true});
+  const work = fs.mkdtempSync(path.join(output,"scratch-"));
+  const box = page.locator("#denoise-stronger-fringe-repair");
+  const parent = page.locator("#denoise-clean-fringes");
+  const photos = ["P7310465.ORF","DSCF6495.RAF"];
+  const receipt = [];
+  const stockRevision = process.env.HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION;
+  const oldCpu = stockRevision ? path.join(work,"previous.py") : null;
+  try {
+    for (const name of photos) {
+      if (only && name !== only) continue;
+      await openBaselinePhoto(page,name);
+      const header = page.locator('[data-group="denoise"] .group-toggle');
+      if (await header.getAttribute("aria-expanded") === "false") await header.click();
+      assert.equal(await box.isChecked(),false,"The saved switch defaults off");
+      await page.locator("#denoise-bypass").click();
+      await ready(page,{zoom:"fit",...expectedClean(false)});
+      assert.equal(await box.isEnabled(),true);
+      if (await installStockShader(page)) {
+        fs.writeFileSync(oldCpu,execFileSync("git",["show",
+          `${stockRevision}:codebase/backend/hdr_finisher/denoise_clean_split.py`],{cwd:path.resolve(__dirname,"../..")}));
+      }
+
+      await box.check();
+      await ready(page,{zoom:"fit",...expectedClean(true)});
+      assert.equal(await page.evaluate(() => state.editDocument.denoise.controls.stronger_fringe_repair),true);
+      await parent.uncheck();
+      await ready(page,{zoom:"fit",...expectedClean(false),cleanFringes:false});
+      assert.equal(await box.isVisible(),false);
+      await parent.check();
+      await ready(page,{zoom:"fit",...expectedClean(true)});
+      assert.equal(await box.isChecked(),true,"Turning the parent off must retain the stronger setting");
+
+      const crops = baselinePhotos.find(([photo]) => photo === name)[2];
+      const [width,height] = await page.evaluate(() => {
+        const {width,height} = state.gpuPreview.denoiseSourceSelector.cache.grain;
+        return [width,height];
+      });
+      const cases = [];
+      for (const [id,,zoom,x,y] of crops) {
+        if (id === crops[0][0]) {
+          await frame(page,[id,zoom,x,y],true);
+          await ready(page,{zoom,...expectedClean(true)});
+        }
+        const crop = {id,sourceRect:[Math.round(x*width-80),Math.round(y*height-80),160,160]};
+        const {images,...meta} = await getRows(page,crop,[["current",0,false],["stronger",0,true]]);
+        for (const [key,bytes] of Object.entries(images)) {
+          fs.writeFileSync(path.join(work,key+".rgba16f"),Buffer.from(bytes,"base64"));
+        }
+        const metaFile = path.join(work,"meta.json");
+        fs.writeFileSync(metaFile,JSON.stringify({...meta,savedStronger:true,oldCpu}));
+        const result = JSON.parse(execFileSync(pythonExecutable(),[
+          path.resolve(__dirname,"../../prototypes/clean-grain-upgrade/phase2_parity.py"),metaFile],{encoding:"utf8"}));
+        for (const v of Object.values(result.variants)) assert.ok(v.mean < 1 && v.p99 < 3,`${name}/${id}: ${JSON.stringify(v)}`);
+        if (stockRevision) assert.ok(result.previousEqual && result.previousCpuEqual,"Stock pixels changed");
+        cases.push({id,...result});
+      }
+      assert.ok(cases.some(row => row.variants.stronger.different > 0),"Guarded Grade picture did not change");
+      // By saving a preset value through the normal group-preset reader we
+      // test the same schema that is used when reopening a grade.
+      assert.equal(await page.evaluate(() => currentGroupPresetValues(
+        {group:"denoise",paths:groupPresetPaths("denoise")})["denoise.controls"].stronger_fringe_repair),true);
+
+      await page.evaluate(async () => {
+        setZoomMode("fit");
+        Object.assign(state.adjustments.hdr,{exposure:3,highlight_section_enabled:true,
+          highlight_compression_mode:"clip",highlight_compression_target_nits:1000});
+        markGlobalEditDirty();
+        if (!await syncGlobalEditState() || !state.editDocument.global_adjustments.hdr.highlight_section_enabled)
+          throw Error("The 1000-nit HDR grade did not save");
+      });
+      const deliver = async (label, proof = false) => {
+        const file = path.join(work,`${path.parse(name).name}-${label}.jpg`);
+        if (!proof) await harness.selectExportPath(file);
+        const result = await page.evaluate(async proof => {
+          const session = state.session.session_id;
+          const settings = {format:"jpeg_ultrahdr",quality:90,dithering:"off",export_with_frame:false,edit_revision:state.editRevision};
+          let suffix;
+          if (proof) {
+            Object.assign(settings,{full_size:true,force:true});
+            suffix = "proof/artifact";
+          } else {
+            const grant = await desktop.chooseExportPath({suggestedName:"stronger-fringe.jpg",extension:".jpg",formatName:"JPEG Ultra HDR"});
+            Object.assign(settings,{output_path:grant.path,path_grant:grant.grant});
+            suffix = "export";
+          }
+          const response = await fetch(`/api/session/${session}/${suffix}`,{
+            method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(settings),
+          });
+          const result = await response.json();
+          if (!response.ok) throw Error(JSON.stringify(result));
+          return result;
+        },proof);
+        const row = JSON.parse(fs.readFileSync(trace,"utf8").trim().split("\n").at(-1));
+        assert.equal(row.kind,proof ? "proof" : "export");
+        assert.ok(row.accepted && row.renderer === "cpu" && !row.gpu_jobs.length
+          && (!row.fallback_reason || row.fallback_reason === "CPU forced by HDR_FINISHER_FORCE_CPU_DELIVERY."),
+          `Expected intentional CPU delivery, got ${JSON.stringify(row)}`);
+        assert.equal(row.ceiling_nits,1000);
+        assert.ok(row.attempts.length);
+        for (const attempt of row.attempts) assert.ok(Number.isFinite(attempt.hdr.peak_nits) && attempt.hdr.peak_nits <= 1000);
+        const decoded = row.attempts.at(-1).decoded_peak_nits;
+        assert.ok(Number.isFinite(decoded) && decoded <= 1010);
+        if (proof) {
+          assert.equal(result.full_size,true);
+          assert.equal(result.sha256,row.file_sha256);
+        } else {
+          assert.ok(result.accepted);
+          assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"),row.file_sha256);
+          fs.unlinkSync(file);
+        }
+        return row;
+      };
+      const enabled = await deliver("stronger");
+      const proof = await deliver("proof",true);
+      await box.uncheck();
+      await ready(page,{zoom:"fit",...expectedClean(false)});
+      const stock = await deliver("stock");
+      assert.notEqual(enabled.attempts[0].hdr.sha256,stock.attempts[0].hdr.sha256,"Export ignored the switch");
+      assert.deepEqual(enabled.attempts,proof.attempts,"Proof and export must agree at finished pixels and codec input");
+      assert.equal(enabled.file_sha256,proof.file_sha256,"Full-size Proof must match the delivered file");
+      const {hdr,decoded_peak_nits:decoded} = enabled.attempts.at(-1);
+      const result = {name,cases,proofExport:{mean:0,p99:0,encodedFilesEqual:true,preEncodePeak:hdr.peak_nits,decodedPeak:decoded}};
+      receipt.push(result);
+      fs.writeFileSync(path.join(output,"receipt.json"),JSON.stringify(receipt,null,2)+"\n");
+      console.log(JSON.stringify(result));
+    }
+    assert.ok(receipt.length,"No selected test photo");
+  } finally {
+    fs.rmSync(work,{recursive:true,force:true});
+  }
+}
+
 async function runBaseline(page) {
   assert.ok(edgeReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
@@ -800,9 +941,8 @@ async function runBaseline(page) {
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
-  assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
-    "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
-  if (upgradeReview || edgeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
+  if (strongerCheck) return verifyStrongerFringe(page);
+  if (upgradeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
     "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");
   if (upgradeReview && process.argv.includes("--parity")) {
     const {run} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
@@ -825,7 +965,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const rows = [], timings = [];
-  if (baseline || upgradeReview || edgeReview) {
+  if (baseline || upgradeReview || edgeReview || strongerCheck) {
     try { return await runBaseline(page); } finally { await browser.close(); }
   }
   assert.ok(!only || shots.some(([name]) => name === only), `Unknown photo ${only}`);
@@ -839,7 +979,6 @@ async function main() {
   try {
     await page.goto(process.env.HDR_FINISHER_URL);
     await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
-    if (trial) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning), true);
     let bayerRequests = 0;
     page.on("request", req => { if (new URL(req.url()).pathname.endsWith("/denoise-high-iso")) bayerRequests++; });
     for (const [name,shot] of shots) {
@@ -898,13 +1037,8 @@ async function main() {
         await page.waitForFunction(() => state.denoise.controls.method === "clean_grain" && !state.denoise.enabled);
         const clean = { method:"clean_grain" };
         const current = await capture("clean-current",clean,() => denoise.click());
-        const guarded = await capture("clean-guarded",{...clean,guarded:true},async () => {
-          await page.evaluate(() => {
-            window.hdrFinisherCleanGrainGuardedFringes = true;
-            invalidatePreview(state.currentView,{markDirty:false});
-          });
-          await page.locator("#denoise-recalculate").click();
-        });
+        const guarded = await capture("clean-guarded",{...clean,guarded:true},
+          () => page.locator("#denoise-stronger-fringe-repair").check());
         assert.ok(!fs.readFileSync(current).equals(fs.readFileSync(guarded)), "The opt-in trial must change the rendered crop");
       }
     }

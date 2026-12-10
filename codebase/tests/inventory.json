@@ -3238,7 +3238,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 17,
+      "test_count": 18,
       "seconds": {
         "windows": 8.5325,
         "mac": 11.6849

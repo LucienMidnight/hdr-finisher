@@ -176,7 +176,85 @@ def wavelet(rgb, model, controls, fit, *, separate_evenness=False):
     return (base, y, qvar, y_shift) if separate_evenness else (base, y, qvar)
 
 
+def gauss_kernel_1d(sigma: float, radius: int) -> np.ndarray:
+    xs = np.arange(-radius, radius + 1, dtype=np.float32)
+    k = np.exp(-0.5 * (xs / sigma) ** 2)
+    return (k / k.sum()).astype(np.float32)
+
+K125 = gauss_kernel_1d(1.25, 5)
+K14  = gauss_kernel_1d(1.40, 6)
+K085 = gauss_kernel_1d(0.85, 4)
+
+def sep_gauss(img: np.ndarray, k: np.ndarray) -> np.ndarray:
+    return cv2.sepFilter2D(img, -1, k, k, borderType=cv2.BORDER_REFLECT_101)
+
+def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+def _guarded_fringe(rgb: np.ndarray, qvar: np.ndarray):
+    """Step 35b shoulder repair used by fringe-clean-grain.wgsl, without tangent smoothing."""
+    h, w = rgb.shape[:2]
+    y = rgb @ LUMA
+    uv = rgb @ CHROMA.T
+    feats = np.concatenate([y[..., None], uv], axis=-1)
+    f_blur = sep_gauss(feats, K125)
+    # Sobel matching splitFringeSobel: (b - a) * [1.5, 1, 1] * 0.125
+    gradient_scale = np.float32(.125) * np.array([1.5, 1., 1.], np.float32)
+    dx = cv2.Sobel(f_blur, cv2.CV_32F, 1, 0, ksize=3, borderType=cv2.BORDER_REFLECT_101) * (gradient_scale)
+    dy = cv2.Sobel(f_blur, cv2.CV_32F, 0, 1, ksize=3, borderType=cv2.BORDER_REFLECT_101) * (gradient_scale)
+    tens = np.stack([np.sum(dx * dx, axis=-1), np.sum(dx * dy, axis=-1), np.sum(dy * dy, axis=-1)], axis=-1)
+    del f_blur, dx, dy
+    g = sep_gauss(tens, K14)
+    del tens
+    shoulders = sep_gauss(feats, K085)
+
+    sigma = np.maximum(sample(np.sqrt(qvar), (h, w), 4), 1e-7)
+    strength = np.hypot(g[..., 0] - g[..., 2], 2.0 * g[..., 1])
+    coherence = strength / np.maximum(g[..., 0] + g[..., 2], 1e-20)
+    slope = np.sqrt(np.maximum(0.5 * (g[..., 0] + g[..., 2] + strength), 0.0)) / sigma
+    theta = 0.5 * np.arctan2(2.0 * g[..., 1], g[..., 0] - g[..., 2])
+    nx, ny = np.cos(theta), np.sin(theta)
+    amount = smoothstep(0.16, 0.40, slope) * smoothstep(0.45, 0.75, coherence)
+
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+    def remap_shoulder(sign: float):
+        mx = xx + sign * 7.0 * nx
+        my = yy + sign * 7.0 * ny
+        return cv2.remap(shoulders, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+    left = remap_shoulder(-1.0)
+    right = remap_shoulder(1.0)
+    chord = right[..., 1:] - left[..., 1:]
+    t = np.clip(np.sum((uv - left[..., 1:]) * chord, axis=-1) / np.maximum(np.sum(chord * chord, axis=-1), 1e-20), 0.0, 1.0)
+    proj = left[..., 1:] + t[..., None] * chord
+
+    c_mag = np.hypot(uv[..., 0], uv[..., 1])
+    p_mag = np.hypot(proj[..., 0], proj[..., 1])
+    shrink = smoothstep(0.0, 1.0, (c_mag - p_mag) / np.maximum(0.05 * c_mag + 0.08 * sigma, 1e-6))
+    pilot_y = shoulders[..., 0]
+    light_floor = 2.0 * sigma + 1e-6
+    sat = c_mag / (np.maximum(pilot_y, 0.0) + light_floor)
+    sat_l = np.hypot(left[..., 1], left[..., 2]) / (np.maximum(left[..., 0], 0.0) + light_floor)
+    sat_r = np.hypot(right[..., 1], right[..., 2]) / (np.maximum(right[..., 0], 0.0) + light_floor)
+    lower_sh = np.minimum(sat_l, sat_r)
+    shoulder_ok = smoothstep(0.0, 1.0, (sat - lower_sh) / np.maximum(0.10 * sat, 1e-4))
+    high_y = np.maximum(left[..., 0], right[..., 0])
+    ridge_ok = 1.0 - smoothstep(0.0, 1.0, (pilot_y - high_y) / np.maximum(0.25 * high_y + 2.0 * sigma, 1e-5))
+    delta = proj - uv
+    d_mag = np.hypot(delta[..., 0], delta[..., 1])
+    excess = np.maximum(1.0 - 0.08 * sigma / np.maximum(d_mag, 1e-12), 0.0)
+    fringe_uv = (amount * shrink * shoulder_ok * ridge_ok * excess)[..., None] * delta
+
+    return fringe_uv
+
+
 def colour_deltas(adaptive, source_y, qvar, controls, *, splotches, fringes):
+    guarded = fringes and controls.stronger_fringe_repair
+    fringe = _guarded_fringe(adaptive, qvar) if guarded else None
+    if guarded and not splotches:
+        return fringe, None
     qy = pool(source_y, 4)
     peak = cv2.dilate(pool(source_y, 4, maximum=True), np.ones((11, 11), np.uint8))
     hi = ramp(peak, .065, .125)
@@ -198,8 +276,8 @@ def colour_deltas(adaptive, source_y, qvar, controls, *, splotches, fringes):
     noise = np.maximum(1.25 * box(native_noise, 4), 1e-7)
     hy, qy = pool(y, 2), pool(y, 4)
     dark = 1 - ramp(qy, .006, .014)
-    fringe = spots = None
-    if fringes:
+    spots = None
+    if fringes and not guarded:
         median = np.stack([cv2.medianBlur(np.ascontiguousarray(native_c[..., k]), 5) for k in (0, 1)], axis=-1)
         residual = native_c - median
         sharp = np.abs(local - box(local, 3))

@@ -9098,10 +9098,13 @@
           grainEvenness: controls.grainEvenness ?? controls.grain_evenness ?? 1,
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,
-          ...(controls.guardedFringes === true && window.hdrFinisherDesktop?.cleanGrainFringeTuning ? { guardedFringes: true } : {}),
+          ...((controls.method ?? "clean_grain") === "clean_grain"
+            && (controls.cleanFringes ?? controls.clean_fringes) !== false
+            && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true ? { guardedFringes: true } : {}),
           ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainUpgrade
             && Number.isInteger(controls.cleanGrainUpgrade) && controls.cleanGrainUpgrade > 0
-            && controls.cleanGrainUpgrade <= 7 ? { cleanGrainUpgrade: controls.cleanGrainUpgrade } : {}),
+            && !(controls.cleanGrainUpgrade & ~6) && controls.cleanGrainUpgrade <= 6
+            ? { cleanGrainUpgrade: controls.cleanGrainUpgrade } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
             ? 0 : (controls.colorSplotches ?? controls.color_splotches ?? 1),
@@ -9297,9 +9300,7 @@
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
       if (!adaptive.splitCompilation) {
         adaptive.splitCompilation = (async () => {
-          const trial = window.hdrFinisherDesktop?.cleanGrainFringeTuning;
-          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE +
-            (trial ? await window.HDRHighIsoGpu.cleanFringeShader() : "") });
+          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE });
           const diagnostics = await module.getCompilationInfo();
           const errors = diagnostics.messages.filter(message => message.type === "error");
           if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
@@ -9321,8 +9322,6 @@
           if (supportsGrainWorkgroupFusion(device)) {
             entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"]);
           }
-          if (trial) entries.push(["fringeFeatures", "splitFringeFeaturesMain"], ["fringeBlur", "splitFringeBlurMain"],
-            ["fringeTensors", "splitFringeTensorsMain"], ["guardedFringe", "splitGuardedFringeMain"]);
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
             name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
@@ -9335,6 +9334,32 @@
         });
       }
       await adaptive.splitCompilation;
+      if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
+    }
+
+    async ensureGuardedFringePipelines() {
+      await this.ensureSplitCleanGrainPipelines();
+      const adaptive = this.adaptiveDenoisePipelines;
+      const { device } = adaptive;
+      adaptive.guardedFringeCompilation ??= (async () => {
+        const guarded = await window.HDRHighIsoGpu.cleanFringeShader();
+        const module = device.createShaderModule({
+          code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE + guarded,
+        });
+        const diagnostics = await module.getCompilationInfo();
+        const errors = diagnostics.messages.filter(message => message.type === "error");
+        if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
+        const layout = device.createPipelineLayout({ bindGroupLayouts: [adaptive.splitLayouts.shared] });
+        const entries = [["fringeFeatures", "splitFringeFeaturesMain"], ["fringeBlur", "splitFringeBlurMain"],
+          ["fringeTensors", "splitFringeTensorsMain"], ["guardedFringe", "splitGuardedFringeMain"]];
+        Object.assign(adaptive.split, Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
+          name, await device.createComputePipelineAsync({ layout, compute: { module, entryPoint } }),
+        ]))));
+      })().catch(error => {
+        adaptive.guardedFringeCompilation = null;
+        throw error;
+      });
+      await adaptive.guardedFringeCompilation;
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
     }
 
@@ -11164,9 +11189,13 @@
         const request = { sessionId, lane, sourceIdentity: frame.sourceIdentity, native, longEdge,
           geometrySignature, editRevision, repairGeneration, refresh, model, controls, signal, current, action };
         const fitKey = request.fitKey = this.fineGrainFitKey(request);
-        const fit = () => this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit });
+        const fit = async () => {
+          if (controls.guardedFringes) await this.ensureGuardedFringePipelines();
+          return deliveryGrainSource ? this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit })
+            : this.gradeFineGrainFit(request);
+        };
         const calibration = deliveryGrainSource ? await fit()
-          : await this.runGrainAttempt(sourceKey, action, current, () => this.gradeFineGrainFit(request));
+          : await this.runGrainAttempt(sourceKey, action, current, fit);
         if (!current()) return false;
         if (calibration) {
           if (deliveryGrainSource && calibration.fit) this.rememberFineGrainFit(fitKey, calibration);
@@ -11188,7 +11217,8 @@
               finest_noise: controls.finestNoise, fine_noise: controls.fineNoise,
               medium_noise: controls.mediumNoise, coarse_noise: controls.coarseNoise,
               grain_evenness: controls.grainEvenness, clean_splotches: controls.cleanSplotches,
-              clean_fringes: controls.cleanFringes, protect_color_edges: controls.protectColorEdges === true,
+              clean_fringes: controls.cleanFringes, stronger_fringe_repair: controls.guardedFringes === true,
+              protect_color_edges: controls.protectColorEdges === true,
               splotch_size: controls.splotchSize,
             }),
           });
@@ -11703,16 +11733,14 @@
         }
         const bandScale = [1, 1, .963727, .956410, .988937][level] * strengths.sizeMultiplier(level);
         const fineMultiplier = level < 2 ? strengths.fineMultiplier : 1;
-        // Dev mask bits: 1 = A (edge keep), 2 = B (coarse colour), 4 = F (midtone spots).
+        // Dev mask bits: 2 = B (coarse colour), 4 = F (midtone spots).
         const upgrade = sizes.cleanGrainUpgrade ?? 0;
-        const edgeKeep = level === 2 && (upgrade & 1) && bandScale > 0 && strengths.chroma > 0;
         const coarseColour = level >= 2 && (upgrade & 2) ? 1.6 : 1;
         run(stages.bandXY ? "bandXY" : "band", domain, input, out, {
           bindings: { aux: low, aux2: stages.bandXY ? null : horizontal, aux3: variance, sum },
           step, from, offset: origin(domain), axis: gainOnly ? 0 : sum ? 2 : 1,
-          noise: edgeKeep ? model.band_sigmas.map(band => band[2]).concat(0) : undefined,
           strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier * coarseColour,
-            edgeKeep ? 1 : 0, level < 2 ? strengths.fineFloor : 0],
+            0, level < 2 ? strengths.fineFloor : 0],
           sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(0),
         });
       };
