@@ -12701,3 +12701,9 @@ G's largest absolute median change was about +245 ms cold Fit. The first
 100% frame was +68 ms. All nine holds reused grain preparation and showed
 56–59 accepted live GPU frames. All actions settled exactly on the GPU.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/edges/timings.json)
+
+## December 10, 2026 — Stronger fringe repair delivery smoke (MacBook Neo)
+
+| Action | Recorded backend export time | Conditions |
+| --- | ---: | --- |
+| Export native-size Ultra HDR with Stronger fringe repair | GPU 0.93–1.09 s, reference CPU 0.26–0.49 s | MacBook Neo A18 Pro / 8 GB, 1408×794, `dd186525` plus the cg-4b review fix, two passing 192×128 fixture exports per route, Large Clean Grain, 1000 nits. No GPU fallback. The final run submitted a separate Proof job. These tiny-fixture times are not a photo export speed baseline. |
