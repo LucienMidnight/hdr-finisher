@@ -1,3 +1,13 @@
+## December 10 — Stronger mottle removal in Clean Grain delivery
+
+CPU and GPU delivery both use the saved checkbox. The existing GPU
+Clean Grain delivery policy and memory admission are unchanged. The
+192×128 Ultra HDR smoke ran independent GPU Export and full-size Proof
+jobs with no fallback, and Proof and Export matched byte for byte on
+each route. Finished CPU/GPU SDR ΔE2000 mean/p99 was 0.0181/0.0626 and
+HDR ΔE ITP was 0.0347/0.0879. Both routes stayed at or below 1000 nits
+before encoding. This is a route smoke, not a large-RAW qualification.
+
 ## December 10 — GPU Stronger fringe repair
 
 The delivery renderer loads the guarded Clean Grain shader before use, as

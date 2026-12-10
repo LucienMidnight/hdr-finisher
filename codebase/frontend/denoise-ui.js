@@ -233,6 +233,9 @@ function renderDenoiseControls() {
   strongerFringe.closest(".denoise-stronger-fringe-row").classList.toggle("hidden", !showStrongerFringe);
   strongerFringe.checked = settings.controls.stronger_fringe_repair === true;
   strongerFringe.disabled = !editable || !showStrongerFringe;
+  const strongerMottle = els.denoiseStrongerMottleRemoval;
+  strongerMottle.checked = settings.controls.stronger_mottle_removal ?? defaults.controls.stronger_mottle_removal;
+  strongerMottle.disabled = !editable || splotches <= 0;
   const strongerHalo = els.denoiseHighIsoStrongerHaloCleanup;
   strongerHalo.checked = settings.controls.high_iso_stronger_halo_cleanup === true;
   strongerHalo.disabled = !editable;
@@ -1236,6 +1239,7 @@ function denoiseRendererControls(controls) {
     cleanFringes: controls.clean_fringes !== false,
     ...(controls.method === "clean_grain" ? {
       guardedFringes: controls.clean_fringes !== false && controls.stronger_fringe_repair === true,
+      strongerMottleRemoval: controls.stronger_mottle_removal === true,
     } : {}),
     protectColorEdges: controls.protect_color_edges === true,
     colorSplotches: controls.clean_splotches === false ? 0 : controls.color_splotches,

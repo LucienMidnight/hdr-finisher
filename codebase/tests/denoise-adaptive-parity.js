@@ -330,7 +330,8 @@ async function checkSplitGrainSeams(page) {
     channel: argument("--channel", "msedge"),
     args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,UseSkiaRenderer"],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage(process.env.HDR_FINISHER_ELECTRON_WINDOW_SIZE
+    ? {} : { viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-finisher-adaptive-parity-"));
@@ -359,6 +360,7 @@ async function checkSplitGrainSeams(page) {
     // With optional corrections disabled, Clean Grain still uses the same
     // native split wavelet as the full recipe.
     await page.evaluate(async () => {
+      await commitDenoiseControl("stronger_mottle_removal", false);
       await commitDenoiseControl("grain_evenness", 0);
       await commitDenoiseControl("clean_splotches", false);
       await commitDenoiseControl("clean_fringes", false);
@@ -493,7 +495,7 @@ model = da.AdaptiveNoiseModel(a=spec["a"], b=spec["b"], c=spec["c"], band_sigmas
 c = spec["controls"]
 controls = da.AdaptiveControls(amount=c["amount"], luminance=c["luminance"], color_noise=c["colorNoise"], detail_recovery=c["detailRecovery"], finest_noise=c["finestNoise"], fine_noise=c["fineNoise"], medium_noise=c["mediumNoise"], coarse_noise=c["coarseNoise"],
   method=c["method"], grain_evenness=c.get("grainEvenness",1), clean_fringes=c.get("cleanFringes",True),
-  clean_splotches=c.get("cleanSplotches",True),
+  clean_splotches=c.get("cleanSplotches",True), stronger_mottle_removal=c.get("strongerMottleRemoval",False),
   color_splotches=c.get("colorSplotches",1), splotch_size=c.get("splotchSize","small"))
 result = da.resolve_adaptive(image, model, controls)
 downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.float32).tofile(${JSON.stringify(outputPath)})

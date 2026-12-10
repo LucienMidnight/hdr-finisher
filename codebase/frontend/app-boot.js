@@ -960,6 +960,8 @@ function bindEvents() {
   els.denoiseCleanFringes?.addEventListener("change", () => commitDenoiseControl("clean_fringes", els.denoiseCleanFringes.checked));
   els.denoiseStrongerFringeRepair?.addEventListener("change", () => commitDenoiseControl(
     "stronger_fringe_repair", els.denoiseStrongerFringeRepair.checked));
+  els.denoiseStrongerMottleRemoval.addEventListener("change", () => commitDenoiseControl(
+    "stronger_mottle_removal", els.denoiseStrongerMottleRemoval.checked));
   els.denoiseHighIsoStrongerHaloCleanup?.addEventListener("change", () => commitDenoiseControl(
     "high_iso_stronger_halo_cleanup", els.denoiseHighIsoStrongerHaloCleanup.checked));
   els.denoiseProtectEdges?.addEventListener("change", () => commitDenoiseControl("protect_color_edges", els.denoiseProtectEdges.checked));

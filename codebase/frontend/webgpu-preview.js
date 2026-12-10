@@ -21,13 +21,18 @@
       + `:refinement:${Number(mask.leaf.mask_feather) || 0}:${Boolean(mask.inverted)}`;
   }
 
+  const CLEAN_GRAIN_CN_MARGIN = 80;
+  const CLEAN_GRAIN_CN_DISPATCHES = 22;
+
   function splitCleanGrainPlan(controls) {
     const splotches = controls.cleanSplotches !== false;
     const fringes = controls.cleanFringes !== false;
     const protect = controls.protectColorEdges === true;
     const large = splotches && controls.splotchSize === "large";
     const colour = splotches ? (large ? (protect ? 152 : 100) : (protect ? 68 : 52)) : fringes ? 48 : 0;
-    return { splotches, fringes, protect, large, colour, margin: SPLIT_GRAIN_WAVELET_MARGIN + colour };
+    const cn = splotches && controls.strongerMottleRemoval === true;
+    return { splotches, fringes, protect, large, colour, cn,
+      margin: SPLIT_GRAIN_WAVELET_MARGIN + colour + (cn ? CLEAN_GRAIN_CN_MARGIN : 0) };
   }
 
   function cleanGrainMargin(controls) {
@@ -40,8 +45,7 @@
     return grain?.split ? splitCleanGrainPlan(controls).margin : ADAPTIVE_DENOISE_MARGIN;
   }
 
-  function splitGrainPad(rect, bounds, margin) {
-    const grid = SPLIT_GRAIN_ALIGNMENT;
+  function splitGrainPad(rect, bounds, margin, grid = SPLIT_GRAIN_ALIGNMENT) {
     const extent = (start, size, low, whole) => {
       const first = Math.max(low, Math.floor((start - margin) / grid) * grid);
       const last = Math.min(low + whole, Math.ceil((start + size + margin) / grid) * grid);
@@ -117,10 +121,11 @@
 
   function preparedGrainControls(controls) {
     const { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
-      mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes } = controls;
+      mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes, strongerMottleRemoval } = controls;
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, ...(method === "clean_grain"
-        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes: guardedFringes === true }
+        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes: guardedFringes === true,
+          ...(strongerMottleRemoval === undefined ? {} : { strongerMottleRemoval }) }
         : { grainEvenness }) };
   }
 
@@ -9101,6 +9106,7 @@
           ...((controls.method ?? "clean_grain") === "clean_grain" ? {
             guardedFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false
               && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true,
+            strongerMottleRemoval: (controls.strongerMottleRemoval ?? controls.stronger_mottle_removal) === true,
           } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
@@ -9357,6 +9363,33 @@
         throw error;
       });
       await adaptive.guardedFringeCompilation;
+      if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
+    }
+
+    async ensureCleanGrainCnPipelines() {
+      await this.ensureSplitCleanGrainPipelines();
+      const adaptive = this.adaptiveDenoisePipelines;
+      const { device, splitLayouts } = adaptive;
+      adaptive.cnCompilation ??= (async () => {
+        const module = device.createShaderModule({ code: window.HDRWebGPUShaders.CLEAN_GRAIN_CN_SHADER_SOURCE });
+        const { messages } = await module.getCompilationInfo();
+        const errors = messages.filter(message => message.type === "error");
+        if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
+        const stages = ["Endpoint", "Output", "Gaussian", "CNSigma", "CNNlm", "CNEdge", "CNGuide", "CNMark",
+          "CNBackground"].map(stage => [stage, "shared"]).concat([["CNDelta", "wave"], ["Pack", "pack"]]);
+        Object.assign(adaptive.split, Object.fromEntries(await Promise.all(stages.map(async ([stage, kind]) => [
+          `mottle${stage}`, await device.createComputePipelineAsync({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [splitLayouts[kind]] }),
+            compute: { module, entryPoint: `splitMottle${stage}Main`, ...(stage === "CNNlm" && {
+              constants: { M2_NLM_SHARED: Number(supportsGrainWorkgroupFusion(device)) },
+            }) },
+          }),
+        ]))));
+      })().catch(error => {
+        adaptive.cnCompilation = null;
+        throw error;
+      });
+      await adaptive.cnCompilation;
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
     }
 
@@ -11188,6 +11221,7 @@
         const fitKey = request.fitKey = this.fineGrainFitKey(request);
         const fit = async () => {
           if (controls.guardedFringes) await this.ensureGuardedFringePipelines();
+          if (splitCleanGrainPlan(controls).cn) await this.ensureCleanGrainCnPipelines();
           return deliveryGrainSource ? this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit })
             : this.gradeFineGrainFit(request);
         };
@@ -11215,6 +11249,7 @@
               medium_noise: controls.mediumNoise, coarse_noise: controls.coarseNoise,
               grain_evenness: controls.grainEvenness, clean_splotches: controls.cleanSplotches,
               clean_fringes: controls.cleanFringes, stronger_fringe_repair: controls.guardedFringes === true,
+              stronger_mottle_removal: controls.strongerMottleRemoval === true,
               protect_color_edges: controls.protectColorEdges === true,
               splotch_size: controls.splotchSize,
             }),
@@ -11483,7 +11518,8 @@
       const endpoints = Boolean(candidate?.grainEndpoints);
       const evenness = grain?.fit ? (endpoints ? -1 : sizes.grainEvenness) : 0;
       // Large Splotches, fringes and Evenness all on.
-      const dispatchesPerTile = split ? 94 + (sizes.guardedFringes ? 6 : 0) : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
+      const dispatchesPerTile = split ? 94 + (sizes.guardedFringes ? 6 : 0)
+        + (splitCleanGrainPlan(sizes).cn ? CLEAN_GRAIN_CN_DISPATCHES : 0) : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
         + (evenness ? 6 : 0) + (micro ? 30 : 0) + (lens ? 1 : 0);
       const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, tiles.length * dispatchesPerTile * ADAPTIVE_DENOISE_SLOT);
       const maxBufferBytes = this.device.limits?.maxBufferSize ?? Infinity;
@@ -11689,7 +11725,8 @@
       // The two fitted bands contribute their fully matched Y shift in .w.
       const evenness = fit && (candidate.grainEndpoints || candidate.cleanGrainDelta || sizes.grainEvenness) ? -1 : 0;
       const plan = splitCleanGrainPlan(sizes);
-      const area = splitGrainPad(tile, region, plan.colour);
+      const spotTile = plan.cn ? splitGrainPad(tile, region, CLEAN_GRAIN_CN_MARGIN, 8) : tile;
+      const area = splitGrainPad(spotTile, region, plan.colour);
       const areaHalf = scaled(area, 2), areaQuarter = scaled(area, 4);
       const inset = [area.x - region.x, area.y - region.y];
       const coarseInset = inset.map(v => v / 4);
@@ -11702,12 +11739,12 @@
           height: Math.min(bounds.height, rect.y + rect.height + dy) - y };
       };
       const run = (stage, domain, input, dst, { bindings = {}, step = 0, axis = 0, size = domain, from = domain,
-        offset = [0, 0], noise = [0, 0, 0, 0], strength = [0, 0, 0, 0], sigma = [0, 0, 0, 0] } = {}) => {
+        offset = [0, 0], noise = [0, 0, 0, 0], strength = [0, 0, 0, 0], sigma = [0, 0, 0, 0], core = tile } = {}) => {
         dispatch(stages[stage], {
           input, dst, ...bindings,
         }, [
           ...origin(domain), ...extent(domain), ...extent(from), step, axis,
-          tile.x, tile.y, tile.width, tile.height,
+          core.x, core.y, core.width, core.height,
           destination.x, destination.y, ...offset, ...noise, ...strength, ...sigma,
         ], size);
       };
@@ -11855,7 +11892,7 @@
             bindings: { aux: pair, aux2: relative, aux3: gate, sum: noise } });
         };
         const lift = (domain, fix, guide, out, step, prev) => run("spotLift", area, n[4], out, {
-          size: tile, from: domain, step, axis: prev ? 1 : 0, bindings: { aux: fix, aux2: guide, aux3: prev },
+          size: spotTile, core: spotTile, from: domain, step, axis: prev ? 1 : 0, bindings: { aux: fix, aux2: guide, aux3: prev },
         });
         if (plan.splotches) {
           run("sample", areaHalf, q[9], h[4], { from: areaQuarter, step: 2 });
@@ -11881,15 +11918,54 @@
             run("fringeTensors", area, n[3], n[2]);
             blurFringe(n[2], n[3], n[4], 1);
             blurFringe(n[1], n[2], n[3], 2);
-            run("guardedFringe", area, n[0], n[2], { size: tile, from: areaQuarter,
+            run("guardedFringe", area, n[0], n[2], { size: spotTile, core: spotTile, from: areaQuarter,
               bindings: { aux: n[4], aux2: n[3], sum: q[9] } });
           } else {
             box(area, n[3], n[2], n[1], 3);
-            run("fringe", area, n[4], n[2], { size: tile, from: areaQuarter,
+            run("fringe", area, n[4], n[2], { size: spotTile, core: spotTile, from: areaQuarter,
               bindings: { aux: q[9], aux2: n[3], aux3: n[1], sum: q[3] } });
           }
           fringe = n[2];
         }
+      }
+      if (plan.cn) {
+        const spotQuarter = scaled(spotTile, 4);
+        const spotEighth = scaled(spotTile, 8);
+        const offset = [spotTile.x - area.x, spotTile.y - area.y];
+        const trim = [tile.x - spotTile.x, tile.y - spotTile.y];
+        const noise = [spotTile.x - region.x, spotTile.y - region.y, ...extent(quarter)];
+        run("mottleEndpoint", spotTile, n[0], n[1], { offset, bindings: { aux: fringe, aux2: spots } });
+        pool(spotTile,spotQuarter,n[1],q[0],4);
+        box(spotQuarter,q[0],q[5],q[1],1);
+        run("mottleCNSigma",spotQuarter,q[0],q[3],{noise,bindings:{sum:q[2]}});
+        run("mottleCNNlm",spotQuarter,q[3],q[4],{step:3,strength:[.62,0,0,0],bindings:{aux:q[1]}});
+        pool(spotQuarter,spotEighth,q[4],q[5],2);
+        box(spotEighth,q[5],q[8],q[6],1);
+        run("mottleCNNlm",spotEighth,q[5],q[7],{step:4,axis:1,strength:[.40,0,0,0],bindings:{aux:q[6]}});
+        pool(spotQuarter,spotEighth,q[1],q[6],2);
+        box(spotEighth,q[6],q[5],q[8],8);
+        box(spotQuarter,q[0],q[5],q[6],3);
+        run("mottleCNGuide",spotQuarter,q[6],q[9],{from:spotEighth,bindings:{aux:q[7]}});
+        run("mottleCNEdge",spotQuarter,q[1],q[6],{bindings:{aux:q[0]}});
+        // The NLM eighth and quarter work planes are dead after CNGuide.
+        run("mottleCNMark",spotEighth,q[1],q[4],{from:spotQuarter,bindings:{aux:q[3]}});
+        // Taper the outer taps as well as the mark confidence. The 80-pixel
+        // overlap was qualified by the native and presented seam checks.
+        const strength = [5.5, 3, 0, 0];
+        run("mottleGaussian", spotEighth, q[4], q[5], { step: 13, strength });
+        run("mottleGaussian", spotEighth, q[5], q[7], { step: 13, axis: 1, strength });
+        run("mottleCNBackground",spotEighth,q[8],q[4],{bindings:{aux:q[7]}});
+        run("mottleCNEdge",spotQuarter,q[6],q[10],{step:1,from:spotEighth,bindings:{aux:q[7]}});
+        box(spotTile,n[1],n[3],n[4],1);
+        run("mottleCNDelta",spotTile,n[1],n[3],{size:tile,from:spotQuarter,offset:trim,
+          bindings:{aux:n[4],aux2:q[3],aux3:q[1],sum:q[10],waveQuarter:q[9],waveQuarterGuide:q[4]}});
+        const bindings = { aux: fringe, aux2: spots, aux3: n[3] };
+        if (candidate.cleanGrainDelta) run("mottlePack", area, n[0], null, { size: tile, offset: trim,
+          bindings: { ...bindings, packed: candidate.texture } });
+        else run("mottleOutput", area, n[0], null, { size: tile, offset: trim,
+          axis: candidate.grainEndpoints ? 1 : 0, strength: [sizes.colorSplotches, sizes.grainEvenness, 0, 0],
+          bindings: { ...bindings, out: candidate.texture } });
+        return;
       }
       const bindings = { aux: fringe, aux2: spots };
       const colour = plan.colour ? 1 : 0;

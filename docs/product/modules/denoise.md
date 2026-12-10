@@ -1,3 +1,21 @@
+## December 10 — Stronger mottle removal in Clean Grain
+
+Steve approved the subtractive CN look and asked to build it in. The saved
+checkbox below Color Splotches is on by default for new edits and for older
+edits or presets that omit it. An explicit off stays off. It may change the
+look when reopening a previous denoised Clean Grain project, including test
+projects that used Clean Grain. Uncheck it to restore the previous recipe.
+No one-time migration is needed, and Denoise itself still starts off.
+
+CN uses quarter- and eighth-size chroma patch matching on shadows after
+the existing colour correction. It clamps the change against the existing
+chroma before preparing the full Splotches endpoint, including through the
+live slider blend. It does not touch luminance or add a filter to a drag.
+The bounded GPU preparation uses an 80 px halo and shares patch reads in
+each workgroup. CPU and GPU follow the same saved setting across Grade,
+Library paste, Proof and Export. The delivery renderer-selection policy is
+unchanged.
+
 ## December 6 — Shared Clean Grain noise estimate trial, not adopted
 
 Steve approved changing GPU Clean Grain if it matched the approved CPU
@@ -625,6 +643,7 @@ renderer. The saved recipe and delivery paths are unchanged.
 | Stronger light-halo cleanup | Off | High ISO only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
+| Stronger mottle removal | On | Clean Grain only. Reduces broad shadow colour blotches without adding saturation. Adds first-preview preparation, not live slider filtering. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
 | Fine Grain: Luminance, Color, Detail | 50% each | Sets brightness cleaning, colour cleaning and texture protection in the round 3 recipe. These replace the common controls for this method. |
 | Advanced | Collapsed initially | Reveals the four noise sizes. |

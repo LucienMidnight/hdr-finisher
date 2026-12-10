@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_serializer, model_validator
 
+from .denoise_defaults import CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
 from .config import APP_VERSION
 from .color_context import minimum_hdr_peak_nits, validate_reference_white
 from .retouch_recipe import InpaintRecipe
@@ -984,6 +985,7 @@ class DenoiseLiveControls(BaseModel):
     clean_splotches: bool = True
     clean_fringes: bool = True
     stronger_fringe_repair: bool = False
+    stronger_mottle_removal: bool = CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
     protect_color_edges: bool = False
     color_splotches: float = Field(default=1.0, ge=0.0, le=1.0)
     splotch_size: Literal["small", "large"] = "small"

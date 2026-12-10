@@ -31,6 +31,7 @@ from pydantic import BaseModel, ValidationError
 from . import denoise_adaptive, denoise_quality
 from .capabilities import probe_capabilities
 from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, DOCS_DIR, EXPORTS_DIR, FRONTEND_DIR, SAMPLES_DIR
+from .denoise_defaults import CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
 from .desktop_security import DesktopPathGrants, secret_matches
 from .exporters import (
     ExportOverwriteRequired, build_export_backends, denoise_settings_for_export, experimental_denoise_delivery_error,
@@ -3290,6 +3291,8 @@ def _asset_version() -> str:
 def root() -> HTMLResponse:
     html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
     html = html.replace("__HDR_FINISHER_ASSET_VERSION__", _asset_version())
+    html = html.replace("__HDR_FINISHER_STRONGER_MOTTLE_DEFAULT__",
+                        json.dumps(CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT))
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
 
 

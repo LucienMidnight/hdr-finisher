@@ -25,6 +25,7 @@ function harness() {
       resolveDenoiseProxy: async controls => { calls.resolves.push(controls); return true; } },
   };
   const context = vm.createContext({ state, HDRGrainRoute, els: {}, console, performance, structuredClone, AbortController,
+    document: { documentElement: { dataset: { defaultStrongerMottleRemoval: "true" } } },
     window: { HDRLatestWorkQueue, setTimeout, clearTimeout },
     refinementProxyLongEdge: () => 1024, geometrySignature: () => '',
     renderGpuDraft: async lane => { calls.renders.push(lane); return true; },
@@ -533,7 +534,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   };
   Object.assign(h.context.els, Object.fromEntries([
     'Bypass', 'Method', 'GrainControls', 'MicroControls', 'Amount', 'Detail', 'AdvancedToggle',
-    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
+    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'StrongerMottleRemoval', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
     'Evenness', 'Splotches', 'Recalculate', 'Status', 'AmountValue', 'LuminanceValue', 'ColorValue',
     'DetailValue', 'FinestValue', 'FineValue', 'MediumValue', 'CoarseValue', 'EvennessValue', 'SplotchesValue',
   ].map(name => ['denoise' + name, element()])), { denoiseMicroSliders: [] });
@@ -567,6 +568,8 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   assert.equal(h.context.els.denoiseProtectEdges.checked, false);
   assert.equal(h.context.els.denoiseSplotchSize.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.disabled, true);
+  assert.equal(h.context.els.denoiseStrongerMottleRemoval.checked, true);
+  assert.equal(h.context.els.denoiseStrongerMottleRemoval.disabled, true);
   // An older grade saved with splotch cleanup off shows the slider at 0%.
   assert.equal(h.context.els.denoiseSplotches.value, '0');
   assert.equal(h.context.els.denoiseSplotches.disabled, false);
@@ -588,6 +591,21 @@ test('Native CPU Clean Grain tiles only match the same fringe recipe', () => {
     const grain = { ...frame, token: 'prepared', controls: controls(stronger) };
     assert.equal(gpu.nativePreparedGrain(frame, grain, controls(stronger)), true);
     assert.equal(gpu.nativePreparedGrain(frame, grain, controls(!stronger)), false);
+  }
+});
+
+test('Native CPU Clean Grain tiles can never serve the opposite mottle recipe', () => {
+  const h = harness(), gpu = renderer();
+  vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
+  const saved = vm.runInContext('defaultDenoiseDocument().controls', h.context);
+  assert.equal(saved.stronger_mottle_removal, true);
+  const controls = enabled => h.context.denoiseRendererControls({ ...saved, stronger_mottle_removal: enabled });
+  const frame = { width: 1280, height: 720 };
+  for (const enabled of [false, true]) {
+    const grain = { ...frame, token: 'prepared', controls: controls(enabled) };
+    assert.equal(grain.controls.strongerMottleRemoval, enabled);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(enabled)), true);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(!enabled)), false);
   }
 });
 

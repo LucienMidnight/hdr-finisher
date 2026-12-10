@@ -632,11 +632,13 @@ def create_router(store):
             options.pop("grain_evenness")
         if not (controls.method == "clean_grain" and controls.clean_fringes and controls.stronger_fringe_repair):
             options.pop("stronger_fringe_repair")
+        if not (controls.method == "clean_grain" and controls.clean_splotches and controls.stronger_mottle_removal):
+            options.pop("stronger_mottle_removal")
         model_signature = json.dumps(cached_model["model"], sort_keys=True) if cached_model else None
         base_signature = (key, epoch, geometry.model_dump_json(), refresh, model_signature)
         signature = (*base_signature, tuple(options.items()))
         fit_signature = (*base_signature, tuple((k, v) for k, v in options.items()
-                                               if k not in {"method", "grain_evenness", "clean_splotches", "clean_fringes", "stronger_fringe_repair", "protect_color_edges", "splotch_size"}))
+                                               if k not in {"method", "grain_evenness", "clean_splotches", "clean_fringes", "stronger_fringe_repair", "stronger_mottle_removal", "protect_color_edges", "splotch_size"}))
         with cache.grain_preparation_lock:
             if not is_current():
                 raise InterruptedError("A newer edit replaced the Denoise preparation.")

@@ -19,7 +19,8 @@ def test_split_clean_grain_at_zero_evenness_matches_variant_a():
     rgb[100:109, 316:327] -= .06
     model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
     settings = adaptive.AdaptiveControls(method="clean_grain", splotch_size="large",
-                                         protect_color_edges=True, color_splotches=.72, grain_evenness=0)
+                                         protect_color_edges=True, color_splotches=.72, grain_evenness=0,
+                                         stronger_mottle_removal=False)
     h, w = rgb.shape[:2]
     fit = grain.fit_grain(h, w, lambda y, x, b, r: rgb[y:b, x:r], model, settings)
     expected, invariants = prototype.resolve(rgb, model, settings, fit)
@@ -42,7 +43,8 @@ def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, ev
     rgb[250:310, 123:260, 2] -= .01
     model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
     settings = adaptive.AdaptiveControls(method="clean_grain", splotch_size=size,
-        protect_color_edges=protect, clean_fringes=fringes, grain_evenness=evenness, color_splotches=.83)
+        protect_color_edges=protect, clean_fringes=fringes, grain_evenness=evenness, color_splotches=.83,
+        stronger_mottle_removal=False)
     read = lambda y, x, b, r: rgb[y:b, x:r]
     fit = grain.fit_grain(h, w, read, model, settings) if evenness else None
     wave, y, qvar, shift = split.wavelet(rgb, model, settings, fit, separate_evenness=True)
@@ -105,19 +107,48 @@ def test_grain_settings_round_trip_with_clean_grain_default():
     assert existing_grade.controls.method == "clean_grain"
     assert existing_grade.controls.amount == .35
     assert not existing_grade.controls.stronger_fringe_repair
+    assert existing_grade.controls.stronger_mottle_removal
     grade = DenoiseDocumentSettings.model_validate({"enabled": True, "controls": {
         "method": "clean_grain", "grain_evenness": .57, "color_splotches": .33,
         "splotch_size": "large", "clean_splotches": False, "clean_fringes": True, "stronger_fringe_repair": True,
+        "stronger_mottle_removal": False,
     }})
     restored = DenoiseDocumentSettings.model_validate_json(grade.model_dump_json())
     assert restored == grade
     assert restored.controls.clean_splotches is False
     assert restored.controls.clean_fringes is True
     assert restored.controls.stronger_fringe_repair is True
+    assert restored.controls.stronger_mottle_removal is False
 
     old = DenoiseDocumentSettings.model_validate({"controls": {"clean_color": False}})
     assert old.controls.clean_splotches and old.controls.clean_fringes
     assert "clean_color" not in old.controls.model_dump()
+
+
+def test_stronger_mottle_subtracts_through_the_splotches_blend():
+    from hdr_finisher import denoise_clean_split as split
+
+    rows, columns = np.mgrid[:133, :167].astype(np.float32)
+    rgb = np.full((133, 167, 3), .007, np.float32)
+    rgb += np.sin(columns / 11)[..., None] * .003 * split.CHROMA[0]
+    rgb += np.cos((rows + columns) / 17)[..., None] * .003 * split.CHROMA[1]
+    rgb += np.random.default_rng(24).normal(0, .001, rgb.shape).astype(np.float32)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", grain_evenness=0)
+    base = adaptive.resolve_adaptive(rgb, model, replace(controls, color_splotches=0))
+    for amount in (0., .5, 1.):
+        on = replace(controls, color_splotches=amount)
+        before = adaptive.resolve_adaptive(rgb, model, replace(on, stronger_mottle_removal=False))
+        after = adaptive.resolve_adaptive(rgb, model, on)
+        if amount == 0:
+            np.testing.assert_array_equal(before, after)
+        else:
+            assert np.any(before != after)
+            np.testing.assert_allclose(after @ grain.LUMA, base @ grain.LUMA, rtol=1e-6, atol=1e-9)
+            assert np.all(np.linalg.norm(after @ grain.CHROMA.T, axis=-1)
+                          <= np.linalg.norm(before @ grain.CHROMA.T, axis=-1) + 1e-8)
+            bands = list(grain.resolve_grain_bands(rgb, model, on, check=lambda: None))
+            np.testing.assert_array_equal(after, np.concatenate(bands))
 
 
 def test_stronger_fringe_repairs_chroma_only_and_requires_parent():

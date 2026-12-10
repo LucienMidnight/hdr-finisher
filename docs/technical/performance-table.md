@@ -12683,3 +12683,55 @@ The first 100% frame was +68 ms. All actions settled exactly on the GPU.
 | Action | Recorded backend export time | Conditions |
 | --- | ---: | --- |
 | Export native-size Ultra HDR with Stronger fringe repair | GPU 0.93–1.09 s, reference CPU 0.26–0.49 s | MacBook Neo A18 Pro / 8 GB, 1408×794, `dd186525` plus the cg-4b review fix, two passing 192×128 fixture exports per route, Large Clean Grain, 1000 nits. No GPU fallback. The final run submitted a separate Proof job. These tiny-fixture times are not a photo export speed baseline. |
+
+
+## December 10, 2026 — Approved CN preparation on the experiment branch
+
+### CN Grade speed recheck
+
+December 10, 42 MP Sony `DSC00264.ARW`, 1408×794 Grade window, lens Auto,
+4 GB app setting. Two sessions of three alternating stock/CN pairs after
+one warm-up per recipe. Cold Fit forces a fresh grain calibration and
+reduction on the already developed RAW. Fit→100% reuses the calibration.
+Amount release is 60→45%. Every action stayed on GPU.
+
+| Session / recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Before, stock | 5.416 (5.065–5.637) s | 576 (531–597) ms | 2.135 (2.067–2.308) s | 28.5 fps | 47 ms | MacBook Neo, A18 Pro / 8 GB |
+| Before, CN `92538414` | 7.699 (7.309–8.767) s | 965 (948–982) ms | 2.434 (2.379–2.630) s | 29.5 fps | 63 ms | MacBook Neo, A18 Pro / 8 GB |
+| After, stock | 6.439 (6.388–6.581) s | 661 (646–679) ms | 2.479 (2.417–2.739) s | 29.5 fps | 72 ms | MacBook Neo, A18 Pro / 8 GB |
+| After, CN with 80 px halo and shared patch reads (cg-13) | 7.799 (7.769–9.342) s | 929 (911–953) ms | 2.905 (2.497–3.180) s | 28.5 fps | 68 ms | MacBook Neo, A18 Pro / 8 GB |
+
+Median paired overhead (CN minus its stock take) fell 2,244→1,330 ms on
+Fit and 372→268 ms on the first 100% frame. The unchanged control's cold
+Fit was 19% slower in the second session, so the absolute CN Fit median
+does not demonstrate a speedup. The paired Amount release excess was
+244→426 ms on the slower control, within the 15% interpretation relative
+to the whole wait. The live blend is unchanged.
+
+| GPU trace stage, before optimization | Extra CN Fit | Extra CN first 100% | Machine |
+|---|---:|---:|---|
+| Grain calibration | 6 ms | Reused | MacBook Neo, A18 Pro / 8 GB |
+| Wavelet bands | 592 ms | 109 ms | MacBook Neo, A18 Pro / 8 GB |
+| Guided lifts | 147 ms | 27 ms | MacBook Neo, A18 Pro / 8 GB |
+| Splotches and stock colour guides | 465 ms | 79 ms | MacBook Neo, A18 Pro / 8 GB |
+| Fringe | 113 ms | 19 ms | MacBook Neo, A18 Pro / 8 GB |
+| CN guide, delta and pack vs stock pack | 356 ms | 47 ms | MacBook Neo, A18 Pro / 8 GB |
+| Quarter/eighth patch matching | 240 ms | 32 ms | MacBook Neo, A18 Pro / 8 GB |
+| Untraced wall-time difference | 253 ms | 60 ms | MacBook Neo, A18 Pro / 8 GB |
+
+The separate trace has 72 Fit and 18 zoom tiles per recipe with the same
+cores. Native GPU preparation dominates. Fit calibration fetch/upload
+took 1.34/1.52 s in aggregate (overlapping the GPU), and GPU validation
+and the fit-statistics readback together waited 65/53 ms stock/CN. CN
+adds no pixel readback or CPU colour filter. The residual includes
+overlapped inputs, resampling and presentation and is not assigned to CPU
+work alone.
+[Timings](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-timings.json)
+· [GPU profiles](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-profile.json)
+
+## December 10, 2026 — Stronger mottle removal delivery smoke (MacBook Neo)
+
+| Action | Backend export time | Conditions |
+| --- | ---: | --- |
+| Native Ultra HDR Export with Stronger mottle removal | GPU 831 ms, forced CPU 238 ms | cg-14 shipping implementation, MacBook Neo A18 Pro / 8 GB, 1408×794, 192×128 TIFF, Small Splotches at 100%, grain evenness 100%, 1000 nits, separate full-size Proof per route. GPU Export and Proof had zero fallbacks. Tiny fixture, not a real-photo delivery speed baseline. |

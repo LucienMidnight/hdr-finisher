@@ -197,6 +197,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       cleanFringes: controls.cleanFringes !== false,
       ...(controls.method === "clean_grain" ? {
         guardedFringes: controls.cleanFringes !== false && controls.guardedFringes === true,
+        strongerMottleRemoval: controls.strongerMottleRemoval === true,
       } : {}),
       protectColorEdges: controls.protectColorEdges === true, splotchSize: controls.splotchSize ?? "small" };
     for (const key of ["grainEvenness", "colorSplotches"]) {

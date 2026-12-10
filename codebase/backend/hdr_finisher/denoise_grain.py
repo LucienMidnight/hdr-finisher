@@ -389,7 +389,7 @@ def _pack(rgb, delta=None):
     return fields
 
 
-def _pack_clean(rgb, spots=None, shift=None):
+def _pack_clean(rgb, spots=None, shift=None, *, cn=False):
     # Match cleanGrainRecord in WGSL and retain the existing 16-byte budget.
     fields = np.zeros((*rgb.shape[:2], 4), dtype="<u4")
     half = fields.view("<f2")
@@ -398,6 +398,7 @@ def _pack_clean(rgb, spots=None, shift=None):
         half[..., 3] = shift
     if spots is not None:
         half[..., 4:6] = spots
+    fields[..., 3] = cn
     if not np.isfinite(half[..., :6]).all():
         raise FloatingPointError("Clean Grain produced an invalid packed sample.")
     return fields
@@ -426,7 +427,7 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
         resized.append(np.clip(value, *limits))
     rgb = np.stack(resized[:3], axis=-1)
     if clean:
-        return _pack_clean(rgb, np.stack(resized[4:], axis=-1), resized[3])
+        return _pack_clean(rgb, np.stack(resized[4:], axis=-1), resized[3], cn=np.any(fields[..., 3]))
     return _pack(rgb, np.stack(resized[3:], axis=-1))
 
 
@@ -469,28 +470,34 @@ class GrainPreparation:
         self._clean = controls.method == "clean_grain"
         splotches, fringes = _colour_controls(controls)
         broad = splotches and controls.splotch_size == "large"
-        margin = split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+        cn = splotches and controls.stronger_mottle_removal
+        margin = _split_colour_margin(controls, splotches, fringes, broad)
         size = adaptive.TILE_SIZE
 
         def resolve(origin):
             start = perf_counter()
             rgb, source_y, qvar, inner, shift = _split_tile(
                 read, height, width, origin, size, margin, model, controls, fit)
-            shift = None if shift is None else shift[inner]
             resolved = perf_counter()
             delta = None
             if splotches or fringes:
                 fringe, spots = split.colour_deltas(rgb, source_y, qvar, controls,
                                                     splotches=splotches, fringes=fringes)
-                base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
-                if spots is not None:
-                    clean = split.apply(rgb[inner], None if fringe is None else fringe[inner], spots[inner], 1)
+                if cn:
+                    base, clean = _cn_endpoints(rgb, fringe, spots, shift, qvar, inner)
+                else:
+                    base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
+                    clean = (None if spots is None else
+                             split.apply(rgb[inner], None if fringe is None else fringe[inner], spots[inner], 1))
+                if clean is not None:
                     delta = (clean - base) @ CHROMA.T
                 rgb = base
-                inner = np.s_[:, :]
+            else:
+                rgb = rgb[inner]
+            shift = None if shift is None else shift[inner]
             coloured = perf_counter()
-            rows = _pack_clean(rgb[inner], delta, shift) if self._clean else _pack(rgb[inner], delta)
-            if not np.isfinite(rgb[inner]).all():
+            rows = _pack_clean(rgb, delta, shift, cn=cn) if self._clean else _pack(rgb, delta)
+            if not np.isfinite(rgb).all():
                 raise FloatingPointError("Grain Denoise produced invalid samples.")
             packed = perf_counter()
             waiting, writing = self._write(origin, rows)
@@ -723,13 +730,35 @@ class GrainPreparation:
         return result.tobytes()
 
 
-def _split_margin(controls):
-    from . import denoise_clean_split as split
+def _split_colour_margin(controls, splotches, fringes, broad):
+    from . import denoise_clean_cn as cn, denoise_clean_split as split
 
+    return (split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+            + (cn.MARGIN if splotches and controls.stronger_mottle_removal else 0))
+
+
+def _cn_endpoints(rgb, fringe, spots, shift, qvar, core):
+    from . import denoise_clean_cn as cn, denoise_clean_split as split
+
+    # The enclosing wavelet and stock-colour area has its own support.
+    # Feed only the haloed Splotches endpoint to CN, on the frame's eighth grid.
+    origin = [max(0, axis.start - cn.MARGIN) for axis in core]
+    area = tuple(slice(low, min(length, axis.stop + cn.MARGIN))
+                 for low, axis, length in zip(origin, core, rgb.shape))
+    quarter = tuple(slice(axis.start // 4, ceil(axis.stop / 4)) for axis in area)
+    inner = tuple(slice(axis.start - low, axis.stop - low) for axis, low in zip(core, origin))
+    fringe = None if fringe is None else fringe[area]
+    base = split.apply(rgb[area], fringe, None, 0)
+    stock = split.apply(rgb[area], fringe, spots[area], 1)
+    clean = cn.chroma_nlm(stock, 0 if shift is None else shift[area], qvar[quarter], base=base)
+    return base[inner], clean[inner]
+
+
+def _split_margin(controls):
     splotches, fringes = _colour_controls(controls)
     splotches = splotches and controls.color_splotches > 0
     broad = splotches and controls.splotch_size == "large"
-    return splotches, fringes, split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+    return splotches, fringes, _split_colour_margin(controls, splotches, fringes, broad)
 
 
 def serial_grain_scratch_bytes(height, width, channels, controls):
@@ -760,8 +789,12 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
         if splotches or fringes:
             fringe, spots = split.colour_deltas(base, source_y, qvar, controls,
                                                 splotches=splotches, fringes=fringes)
-            rgb = split.apply(rgb, None if fringe is None else fringe[core],
-                              None if spots is None else spots[core], controls.color_splotches)
+            if splotches and controls.stronger_mottle_removal:
+                start, end = _cn_endpoints(base, fringe, spots, shift, qvar, core)
+                rgb = start + np.float32(controls.color_splotches) * (end - start)
+            else:
+                rgb = split.apply(rgb, None if fringe is None else fringe[core],
+                                  None if spots is None else spots[core], controls.color_splotches)
         if shift is not None:
             rgb = rgb + np.float32(controls.grain_evenness) * shift[core][..., None]
         return rgb

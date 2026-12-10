@@ -12,10 +12,14 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
-const baseline = process.argv.includes("--clean-grain-baseline");
+const recordCnStock = process.argv.includes("--record-cn-stock");
+const cnCheck = process.argv.includes("--clean-grain-cn") || recordCnStock;
+const cnQuality = process.argv.includes("--cn-quality");
+const cnTiming = process.argv.includes("--cn-timing");
+const baseline = cnCheck || cnQuality || cnTiming || process.argv.includes("--clean-grain-baseline");
 const recordStrongerStock = process.argv.includes("--record-stronger-fringe-stock");
 const strongerCheck = process.argv.includes("--stronger-fringe-check") || recordStrongerStock;
-const output = path.resolve(__dirname, strongerCheck ? "../output/clean-grain-stronger-fringe"
+const output = path.resolve(__dirname, cnCheck || cnQuality || cnTiming ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
   : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };
@@ -27,8 +31,8 @@ const shots = [
   ["P7310465.ORF", ["lighthouse",260,1652,1174,890,700]],
 ];
 
-function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false } = {}) {
-  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded}) => {
+function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false, cn = null } = {}) {
+  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded,cn}) => {
     const runtime = state.denoiseRuntime[state.currentView];
     if (method && (runtime.error || runtime.microBackup)) throw Error(runtime.error || "GPU fell back to CPU");
     const f = state.acceptedPresentation;
@@ -43,8 +47,9 @@ function ready(page, { method = null, zoom = null, after = -1, cleanFringes = tr
     const selector = state.gpuPreview.denoiseSourceSelector;
     if (selector.controls.cleanFringes !== cleanFringes) return false;
     return method === "high_iso" ? selector.controls.highIsoColor === 1
-      : Boolean(selector.controls.guardedFringes) === guarded;
-  }, {method,zoom,after,cleanFringes,guarded}, wait).catch(async error => {
+      : Boolean(selector.controls.guardedFringes) === guarded
+        && (cn === null || selector.controls.strongerMottleRemoval === cn);
+  }, {method,zoom,after,cleanFringes,guarded,cn}, wait).catch(async error => {
     const details = await page.evaluate(() => ({ zoom:state.zoomPercent, held:Boolean(pendingCustomZoom()),
       status:state.denoiseRuntime[state.currentView]?.status, accepted:state.acceptedPresentation,
       controls:state.gpuPreview?.denoiseSourceSelector?.controls }));
@@ -405,35 +410,42 @@ async function timeBaseline(page) {
   const smoke = stress || process.argv.includes("--timing-smoke");
   const hz = stress ? 60 : 30;
   const outfile = path.join(output,stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
-  const run = async (pair,guarded) => {
+  const run = async (pair,on) => {
+    const guarded = !cnTiming && on;
+    const options = {...expectedClean(guarded),cn:cnTiming ? on : null};
+    const controls = cnTiming ? {...recipe,stronger_mottle_removal:on} : recipe;
     await page.evaluate(() => setZoomMode("fit"));
     await ready(page,{zoom:"fit",...expectedClean(await page.evaluate(() => state.denoise.controls.stronger_fringe_repair === true))});
     const previousKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
-    const fitAction = await beginBaselineAction(page,"fit",{guarded,controls:recipe});
-    const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(guarded)},fitAction);
+    const fitAction = await beginBaselineAction(page,"fit",{guarded,controls});
+    const fit = await finishBaselineAction(page,{zoom:"fit",...options},fitAction);
     assert.notEqual(fit.fitKey,previousKey,"Cold Fit must use a fresh grain-calibration key");
     assert.ok(fit.stages.some(r => r.stage === "fine-grain-fit"),"Cold Fit must measure grain");
     assert.ok(fit.stages.some(r => r.stage === "fine-grain-reduced"),"Cold Fit must rebuild the reduced picture");
 
     const zoomAction = await beginBaselineAction(page,"zoom");
-    const zoom = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},zoomAction);
+    const zoom = await finishBaselineAction(page,{zoom:100,...options},zoomAction);
     assert.equal(zoom.fitKey,fit.fitKey,"The first native frame must reuse the just-measured grain fit");
 
     const amountValue = +(recipe.amount + (recipe.amount >= .5 ? -.15 : .15)).toFixed(2);
     const amountAction = await beginBaselineAction(page,"amount",{value:amountValue});
-    const amount = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},amountAction);
+    const amount = await finishBaselineAction(page,{zoom:100,...options},amountAction);
     assert.equal(amount.controls.amount,amountValue);
     assert.notEqual(amount.fitKey,zoom.fitKey,"Amount must rebuild the native fit");
 
     const drag = await beginBaselineAction(page,"splotches",{hz});
-    const splotches = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},drag);
+    const splotches = await finishBaselineAction(page,{zoom:100,...options},drag);
     assert.ok(Math.abs(splotches.controls.colorSplotches-drag.value) < 1e-8);
     assert.equal(splotches.fitKey,amount.fitKey,"Color Splotches must reuse preparation");
     const firstInput = await page.evaluate(() => window.cgBaseline.start);
     const live = splotches.sampled.filter(e => e.at >= firstInput && e.paintAt < drag.after);
     const liveFrames = new Set(live.map(e => `${e.generation}:${e.sourceSerial}`)).size;
     const fps = liveFrames*1000/(drag.after-firstInput);
-    const row = {pair,variant:guarded ? "guarded" : "current",fit,zoom,amount,
+    if (cnTiming) {
+      assert.ok(liveFrames > 0, "No live Splotches frames");
+      assert.equal(splotches.splitTiles,0,"Live Splotches must use the prepared endpoints");
+    }
+    const row = {pair,variant:on ? (cnTiming ? "cn" : "guarded") : "current",fit,zoom,amount,
       splotches:{...splotches,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
     rows.push(row);
     fs.writeFileSync(outfile,JSON.stringify(rows,null,2)+"\n");
@@ -441,8 +453,9 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
   };
   for (const pair of (smoke ? [0] : [0,1,2,3])) {
-    await run(pair,false);
-    await run(pair,true);
+    const first = cnTiming && pair === 2;
+    await run(pair,first);
+    await run(pair,!first);
   }
 }
 
@@ -769,7 +782,10 @@ async function verifyStrongerFringe(page) {
       const header = page.locator('[data-group="denoise"] .group-toggle');
       if (await header.getAttribute("aria-expanded") === "false") await header.click();
       if (recordStrongerStock) assert.equal(await box.count(),0,"Record stock on the pre-switch app");
-      else assert.equal(await box.isChecked(),false,"The saved switch defaults off");
+      else {
+        assert.equal(await box.isChecked(),false,"The saved switch defaults off");
+        await page.evaluate(() => commitDenoiseControl("stronger_mottle_removal",false));
+      }
       await page.locator("#denoise-bypass").click();
       await ready(page,{zoom:"fit",...expectedClean(false)});
       const crops = baselinePhotos.find(([photo]) => photo === name)[2];
@@ -899,8 +915,68 @@ async function verifyStrongerFringe(page) {
   }
 }
 
+async function verifyCnToggle(page) {
+  const name = "DSC00786.ARW";
+  await openBaselinePhoto(page,name);
+  const header = page.locator('[data-group="denoise"] .group-toggle');
+  if (await header.getAttribute("aria-expanded") === "false") await header.click();
+  const box = page.locator("#denoise-stronger-mottle-removal");
+  const stockFile = path.join(output,"stock-receipt.json");
+  await page.evaluate(async () => {
+    await commitDenoiseControl("amount",.60);
+    await commitDenoiseControl("color_noise",.75);
+  });
+  await page.locator("#denoise-bypass").click();
+  const capture = async variant => {
+    const crop = await baselineScreenshot(page,name,null,variant);
+    return {file:crop.file, clip:crop.clip,
+      hash:createHash("sha256").update(fs.readFileSync(path.join(output,crop.file))).digest("hex")};
+  };
+  if (recordCnStock) {
+    assert.equal(await box.count(),0,"Capture stock on the pre-CN app");
+    await ready(page,{zoom:"fit",...expectedClean(false)});
+    const stock = await capture("stock");
+    const revision = execFileSync("git",["rev-parse","HEAD"],{cwd:path.resolve(__dirname,"../.."),encoding:"utf8"}).trim();
+    fs.writeFileSync(stockFile,JSON.stringify({revision,...stock},null,2)+"\n");
+    console.log(JSON.stringify({revision,...stock}));
+    return;
+  }
+  assert.equal(await box.isChecked(),true,"CN defaults on");
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:true});
+  await box.uncheck();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:false});
+  const savedChoice = async expected => {
+    const values = await page.evaluate(() => [
+      state.editDocument.denoise.controls.stronger_mottle_removal,
+      currentGroupPresetValues({group:"denoise",paths:groupPresetPaths("denoise")})["denoise.controls"]
+        .stronger_mottle_removal,
+    ]);
+    assert.deepEqual(values,[expected,expected],"Edit and preset must retain the exact toggle value");
+  };
+  const before = await capture("before");
+  await savedChoice(false);
+  await box.check();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:true});
+  const on = await capture("on");
+  await savedChoice(true);
+  await box.uncheck();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:false});
+  const off = await capture("off-again");
+  await savedChoice(false);
+  assert.deepEqual([on.clip,off.clip],[before.clip,before.clip]);
+  assert.notEqual(before.hash,on.hash);
+  assert.equal(before.hash,off.hash);
+  if (fs.existsSync(stockFile)) {
+    const stock = JSON.parse(fs.readFileSync(stockFile));
+    assert.deepEqual([before.clip,before.hash],[stock.clip,stock.hash],`The off crop differs from ${stock.revision}`);
+  }
+  const receipt = {before,on,off};
+  fs.writeFileSync(path.join(output,"toggle-receipt.json"),JSON.stringify(receipt,null,2)+"\n");
+  console.log(JSON.stringify(receipt));
+}
+
 async function runBaseline(page) {
-  assert.ok(!only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  assert.ok(cnQuality || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
   page.on("console", msg => {
     if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
@@ -909,6 +985,11 @@ async function runBaseline(page) {
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+  if (cnCheck) return verifyCnToggle(page);
+  if (cnQuality) return require("./helpers/clean-grain-cn-review.cjs").run({
+    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,
+  });
+  if (cnTiming) return timeBaseline(page);
   if (strongerCheck) return verifyStrongerFringe(page);
   if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);

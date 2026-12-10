@@ -10,7 +10,7 @@ Dynamic entries show the JavaScript expression/template, with supporting definit
 
 ## Coverage and limits
 
-This inventory contains **838 source entries**, not 838 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
+This inventory contains **839 source entries**, not 839 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
 
 Runtime names, paths, errors, backend capability messages, custom album/label meanings and selected values have no finite list of text: their expression is recorded. Arbitrary computed property names, new helper APIs, external content and native operating-system menus are not discoverable by this static scanner. Supporting expressions are conservative and may include strings that are not shown as tooltips. When adding a new tooltip mechanism, extend the extractor and its fixture test.
 
@@ -261,6 +261,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Color Noise | How much colour noise of every size is removed, before splotch cleanup. Amount scales this and Luminance together. Raise it first when colour blotches remain. | fixed | codebase/frontend/index.html::for=denoise-color · [source](../../codebase/frontend/index.html#L747) |
 | Grain Evenness | Spreads the remaining brightness grain more evenly. At 0%, the grain pattern is unchanged by this control. | fixed | codebase/frontend/index.html::for=denoise-evenness · [source](../../codebase/frontend/index.html#L750) |
 | Color Splotches | Pulls coloured blotches toward their surroundings while preserving scene brightness. 0% switches off this correction. | fixed | codebase/frontend/index.html::for=denoise-splotches · [source](../../codebase/frontend/index.html#L753) |
+| Stronger mottle removal | Remove large, soft colour blotches in shadows without adding colour. The first preview takes about 1.3 seconds longer on a MacBook Neo. | fixed | codebase/frontend/index.html:754 · [source](../../codebase/frontend/index.html#L754) |
 | Splotch Size | Small samples colour about 12 pixels away. Large also samples about 28 pixels away to reach beyond wider blotches. | fixed | codebase/frontend/index.html::for=denoise-splotch-size · [source](../../codebase/frontend/index.html#L755) |
 | Small | Small | name only (selected option, when clipped) | codebase/frontend/index.html:756 · [source](../../codebase/frontend/index.html#L756) |
 | Large | Large | name only (selected option, when clipped) | codebase/frontend/index.html:756::2 · [source](../../codebase/frontend/index.html#L756) |
@@ -566,7 +567,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:206 · [source](../../codebase/frontend/denoise-ui.js#L206) |
 | highIsoOption.title | reason | dynamic expression | codebase/frontend/denoise-ui.js:213 · [source](../../codebase/frontend/denoise-ui.js#L213) |
-| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:750 · [source](../../codebase/frontend/denoise-ui.js#L750) |
+| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:753 · [source](../../codebase/frontend/denoise-ui.js#L753) |
 
 ### geometry tools
 
@@ -1211,8 +1212,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1428 · [source](../../codebase/frontend/app-state.js#L1428) |
-| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1429 · [source](../../codebase/frontend/app-state.js#L1429) |
+| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1430 · [source](../../codebase/frontend/app-state.js#L1430) |
+| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1431 · [source](../../codebase/frontend/app-state.js#L1431) |
 
 ### control panel
 

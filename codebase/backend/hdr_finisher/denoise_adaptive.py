@@ -29,6 +29,7 @@ preview implements the same arithmetic and the same edge rule.
 
 from __future__ import annotations
 
+from .denoise_defaults import CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
 from .export_timing import timed as _timed_stage
 import os
 from .cpu_budget import CpuExecutor, native_threads
@@ -243,6 +244,7 @@ class AdaptiveControls:
     clean_splotches: bool = True
     clean_fringes: bool = True
     stronger_fringe_repair: bool = False
+    stronger_mottle_removal: bool = CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
     protect_color_edges: bool = False
     color_splotches: float = 1.0
     splotch_size: str = "small"

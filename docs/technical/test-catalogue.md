@@ -559,7 +559,7 @@ Independent saved-grade exports under 3 GiB and 2 GiB memory admission agree wit
 
 #### `tests/gpu-delivery-smoke.js`
 
-Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Use --stronger-fringe-only for independent GPU Export and full-size Proof jobs with Stronger fringe repair enabled, compared against forced CPU with no GPU fallback. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. Select one case with --stronger-fringe-only or --cn-only. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 3.599; Mac 0.373.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3169,13 +3169,31 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 ### detail / diagnostic
 
+#### `tests/helpers/clean_grain_cn_metrics.py`
+
+Scores saved Clean Grain CN Grade captures and native CPU/GPU reads, including the full and half Splotches endpoints. Run only from the parent driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Setup venv with OpenCV and colour-science; receipt from the --cn-quality driver.
+- Platforms: mac. Uses the Mac reference crops selected by the parent driver.
+
+#### `tests/helpers/clean-grain-cn-review.cjs`
+
+Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Approved 2ff5d868 mottle2 captures and curated RAWs, under the parent driver's GPU lock.
+- Platforms: mac. Registration uses the parent driver's Mac window.
+
 #### `tests/high-iso-fringe-review.js`
 
 Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`
@@ -4279,13 +4297,31 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate.
 
+#### `tests/helpers/clean_grain_cn_metrics.py`
+
+Scores saved Clean Grain CN Grade captures and native CPU/GPU reads, including the full and half Splotches endpoints. Run only from the parent driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Setup venv with OpenCV and colour-science; receipt from the --cn-quality driver.
+- Platforms: mac. Uses the Mac reference crops selected by the parent driver.
+
+#### `tests/helpers/clean-grain-cn-review.cjs`
+
+Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Approved 2ff5d868 mottle2 captures and curated RAWs, under the parent driver's GPU lock.
+- Platforms: mac. Registration uses the parent driver's Mac window.
+
 #### `tests/high-iso-fringe-review.js`
 
 Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`

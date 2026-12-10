@@ -3798,9 +3798,37 @@
         "Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES.",
         "Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.",
         "Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap.",
-        "For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch."
+        "For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.",
+        "Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324.",
+        "Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing."
       ],
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
+    },
+    {
+      "path": "tests/helpers/clean-grain-cn-review.cjs",
+      "areas": ["detail", "preview"],
+      "tier": "diagnostic",
+      "protects": "Registered Grade captures, native readbacks and CPU/GPU comparisons of the saved Stronger mottle removal recipe.",
+      "launch": {"method": "helper", "via": ["tests/high-iso-fringe-review.js"]},
+      "brief": "Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Approved 2ff5d868 mottle2 captures and curated RAWs, under the parent driver's GPU lock."],
+      "platforms": {"os": ["mac"], "notes": ["Registration uses the parent driver's Mac window."]}
+    },
+    {
+      "path": "tests/helpers/clean_grain_cn_metrics.py",
+      "areas": ["detail", "preview"],
+      "tier": "diagnostic",
+      "protects": "Approved preview parity, subtractive-only cleanup, lettering, rim, chair and seam measurements.",
+      "launch": {"method": "helper", "via": ["tests/high-iso-fringe-review.js"]},
+      "brief": "Scores saved Clean Grain CN Grade captures and native CPU/GPU reads, including the full and half Splotches endpoints. Run only from the parent driver.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Setup venv with OpenCV and colour-science; receipt from the --cn-quality driver."],
+      "platforms": {"os": ["mac"], "notes": ["Uses the Mac reference crops selected by the parent driver."]}
     },
     {
       "path": "tests/high-iso-halo-review.js",
@@ -14551,7 +14579,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Use --stronger-fringe-only for independent GPU Export and full-size Proof jobs with Stronger fringe repair enabled, compared against forced CPU with no GPU fallback. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. Select one case with --stronger-fringe-only or --cn-only. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
