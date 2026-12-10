@@ -120,7 +120,7 @@
       mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes } = controls;
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, ...(method === "clean_grain"
-        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, ...(guardedFringes ? { guardedFringes: true } : {}) }
+        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes: guardedFringes === true }
         : { grainEvenness }) };
   }
 
@@ -9098,9 +9098,10 @@
           grainEvenness: controls.grainEvenness ?? controls.grain_evenness ?? 1,
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,
-          ...((controls.method ?? "clean_grain") === "clean_grain"
-            && (controls.cleanFringes ?? controls.clean_fringes) !== false
-            && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true ? { guardedFringes: true } : {}),
+          ...((controls.method ?? "clean_grain") === "clean_grain" ? {
+            guardedFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false
+              && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true,
+          } : {}),
           ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainUpgrade
             && Number.isInteger(controls.cleanGrainUpgrade) && controls.cleanGrainUpgrade > 0
             && !(controls.cleanGrainUpgrade & ~6) && controls.cleanGrainUpgrade <= 6

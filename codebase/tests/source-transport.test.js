@@ -405,7 +405,7 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
   const controls = {
     amount: 0.75, luminance: 0.5, colorNoise: 0.75, detailRecovery: 0.5,
     finestNoise: 0.5, fineNoise: 0.5, mediumNoise: 0.5, coarseNoise: 0.5,
-    method: "clean_grain", grainEvenness: 1, splotchSize: "small",
+    method: "clean_grain", grainEvenness: 1, splotchSize: "small", guardedFringes: false,
   };
   const grain = { token: "prepared", controls: { ...controls, microLuminance: 0.5, microColor: 0.5, microDetail: 0.5 } };
   const selector = { cache: { grain } };
@@ -425,7 +425,14 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
   await draw({ ...controls, colorSplotches: 0.3 });
   await draw({ ...controls, colorSplotches: 0.3, grainEvenness: 0 });
   await draw({ ...controls, splotchSize: "large", colorSplotches: 0.3 });
-  assert.deepEqual(routes, [["prepared", 0.3, 1], ["prepared", 0.3, 0], ["wavelet"]]);
+  await draw({ ...controls, colorSplotches: 0.3, guardedFringes: true });
+  grain.controls.guardedFringes = true;
+  await draw({ ...controls, colorSplotches: 0.3, guardedFringes: true });
+  await draw({ ...controls, colorSplotches: 0.3 });
+  assert.deepEqual(routes, [
+    ["prepared", 0.3, 1], ["prepared", 0.3, 0], ["wavelet"],
+    ["wavelet"], ["prepared", 0.3, 1], ["wavelet"],
+  ]);
 });
 
 test("adaptive Denoise shares device compilation and an old device cannot publish", async () => {

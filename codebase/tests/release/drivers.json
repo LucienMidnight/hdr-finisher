@@ -3797,7 +3797,7 @@
       "requirements": [
         "Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES.",
         "Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.",
-        "Use --stronger-fringe-check on the unpackaged app with the curated P7310465.ORF and DSCF6495.RAF, JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It exercises the saved checkbox, checks CPU/GPU native samples and exact full-size Proof/export agreement, and checks the 1000-nit HDR ceiling before and after encoding. Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=5cf617e0 for exact stock comparisons on both devices.",
+        "Use --stronger-fringe-check on the unpackaged app with the curated P7310465.ORF and DSCF6495.RAF, JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It checks the presented Fit crop across off/on/off, CPU/GPU native samples, exact CPU full-size Proof/export agreement, and the 1000-nit HDR ceiling before and after encoding. Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=5cf617e0 for exact stock comparisons on both devices. GPU delivery is covered by gpu-delivery-smoke.js.",
         "Colour trial: --clean-grain-upgrade requires HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1 for B and F. Captures twelve matched RAWs at Fit and native zoom. Add --timing for three interleaved triplets, or --parity for identical-input CPU prototype comparisons using Phase 0 receipts and the Phase 1 ISO 100 control. Parity helpers under prototypes/clean-grain-upgrade are called only by this driver.",
         "Edges-only review: --clean-grain-edges writes full 2× Retina Grade frames at 100% and 200% for six RAWs and checks matched-source CPU/GPU samples. Add --timing for interleaved stock/guarded pairs on DSC00264."
       ],
@@ -14548,11 +14548,11 @@
         "export-proof"
       ],
       "tier": "core",
-      "protects": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak.",
+      "protects": "Small GPU and forced-CPU Denoise deliveries, including a separate GPU Export and Proof with Stronger fringe repair, exact HDR ceiling, perceptual renderer agreement and watermarked full-size Proof byte identity.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "In an isolated Electron app, checks the GPU and forced-CPU routes, delivery resize/sharpening, and watermarked full-size Proof byte identity. The Stronger fringe repair case exercises native-size JPEG Ultra HDR GPU Export and full-size Proof independently, rejects fallbacks, compares finished pixels to CPU delivery, and checks the exact pre-encode HDR ceiling and decoded allowance. Use --stronger-fringe-only to run just that case.",
       "expectedMinutes": {
         "win": null,
         "mac": null

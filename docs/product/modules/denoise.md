@@ -901,6 +901,12 @@ For both RAWs, CPU JPEG Ultra HDR Export and full-size Proof produced
 identical files. No encoder input exceeded 1000 nits, and the accepted
 decodes peaked at 966.13 and 999.94 nits respectively.
 
+The follow-up fixes make Grade, GPU delivery and Photo Library use the
+same guarded shader. A switch in either direction invalidates mismatched
+Fit frames and prevents reuse of CPU tiles from the other recipe. The
+stock median remains unchanged. The Grade check now observes the displayed
+Fit crop across off, on and off again, separately from renderer parity.
+
 Steve dropped A, D and edge-tangent smoothing. A's Grade shader branch
 is removed, and D and tangent remain offline research. B and F remain
 test-only for the separate colour-mottle round. The former fringe test flags

@@ -195,8 +195,9 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     }
     const options = { ...sizes, method: controls.method, cleanSplotches: controls.cleanSplotches !== false,
       cleanFringes: controls.cleanFringes !== false,
-      ...(controls.method === "clean_grain" && controls.cleanFringes !== false
-        && controls.guardedFringes === true ? { guardedFringes: true } : {}),
+      ...(controls.method === "clean_grain" ? {
+        guardedFringes: controls.cleanFringes !== false && controls.guardedFringes === true,
+      } : {}),
       ...(controls.method === "clean_grain" && controls.cleanGrainUpgrade ? { cleanGrainUpgrade: controls.cleanGrainUpgrade } : {}),
       protectColorEdges: controls.protectColorEdges === true, splotchSize: controls.splotchSize ?? "small" };
     for (const key of ["grainEvenness", "colorSplotches"]) {

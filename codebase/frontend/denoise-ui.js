@@ -1234,8 +1234,9 @@ function denoiseRendererControls(controls) {
     grainEvenness: controls.grain_evenness,
     cleanSplotches: controls.clean_splotches !== false,
     cleanFringes: controls.clean_fringes !== false,
-    ...(controls.method === "clean_grain" && controls.clean_fringes !== false
-      && controls.stronger_fringe_repair === true ? { guardedFringes: true } : {}),
+    ...(controls.method === "clean_grain" ? {
+      guardedFringes: controls.clean_fringes !== false && controls.stronger_fringe_repair === true,
+    } : {}),
     ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainUpgrade
       && window.hdrFinisherCleanGrainUpgrade ? { cleanGrainUpgrade: window.hdrFinisherCleanGrainUpgrade } : {}),
     protectColorEdges: controls.protect_color_edges === true,

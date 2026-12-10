@@ -821,9 +821,34 @@ async function verifyStrongerFringe(page) {
           `${stockRevision}:codebase/backend/hdr_finisher/denoise_clean_split.py`],{cwd:path.resolve(__dirname,"../..")}));
       }
 
+      const crops = baselinePhotos.find(([photo]) => photo === name)[2];
+      const [cropId,,,cropX,cropY] = crops[0];
+      const capturePresented = async () => {
+        const info = await page.evaluate(([x,y]) => {
+          const image = activePreviewElement().getBoundingClientRect();
+          return {
+            generation:state.acceptedPresentation.generation,
+            clip:{x:Math.round(image.left+x*image.width)-48,y:Math.round(image.top+y*image.height)-48,width:96,height:96},
+          };
+        },[cropX,cropY]);
+        const pixels = await page.screenshot({clip:info.clip,
+          style:".grade-preview-navigator,.zoom-nav,.navigation-thumbnail,.overview-panel,#navigation-thumbnail,#zoom-overview,#navigation-thumb {visibility:hidden !important}"});
+        return {...info,sha256:createHash("sha256").update(pixels).digest("hex")};
+      };
+      const before = await capturePresented();
       await box.check();
-      await ready(page,{zoom:"fit",...expectedClean(true)});
+      await ready(page,{zoom:"fit",after:before.generation,...expectedClean(true)});
+      const on = await capturePresented();
       assert.equal(await page.evaluate(() => state.editDocument.denoise.controls.stronger_fringe_repair),true);
+      await box.uncheck();
+      await ready(page,{zoom:"fit",after:on.generation,...expectedClean(false)});
+      const off = await capturePresented();
+      assert.deepEqual(on.clip,before.clip);
+      assert.deepEqual(off.clip,before.clip);
+      assert.notEqual(on.sha256,before.sha256,`${name}/${cropId}: the presented Grade fringe did not change`);
+      assert.equal(off.sha256,before.sha256,`${name}/${cropId}: the presented Grade crop did not restore stock pixels`);
+      await box.check();
+      await ready(page,{zoom:"fit",after:off.generation,...expectedClean(true)});
       await parent.uncheck();
       await ready(page,{zoom:"fit",...expectedClean(false),cleanFringes:false});
       assert.equal(await box.isVisible(),false);
@@ -831,7 +856,6 @@ async function verifyStrongerFringe(page) {
       await ready(page,{zoom:"fit",...expectedClean(true)});
       assert.equal(await box.isChecked(),true,"Turning the parent off must retain the stronger setting");
 
-      const crops = baselinePhotos.find(([photo]) => photo === name)[2];
       const [width,height] = await page.evaluate(() => {
         const {width,height} = state.gpuPreview.denoiseSourceSelector.cache.grain;
         return [width,height];
@@ -855,7 +879,6 @@ async function verifyStrongerFringe(page) {
         if (stockRevision) assert.ok(result.previousEqual && result.previousCpuEqual,"Stock pixels changed");
         cases.push({id,...result});
       }
-      assert.ok(cases.some(row => row.variants.stronger.different > 0),"Guarded Grade picture did not change");
       // By saving a preset value through the normal group-preset reader we
       // test the same schema that is used when reopening a grade.
       assert.equal(await page.evaluate(() => currentGroupPresetValues(
@@ -920,7 +943,8 @@ async function verifyStrongerFringe(page) {
       assert.deepEqual(enabled.attempts,proof.attempts,"Proof and export must agree at finished pixels and codec input");
       assert.equal(enabled.file_sha256,proof.file_sha256,"Full-size Proof must match the delivered file");
       const {hdr,decoded_peak_nits:decoded} = enabled.attempts.at(-1);
-      const result = {name,cases,proofExport:{mean:0,p99:0,encodedFilesEqual:true,preEncodePeak:hdr.peak_nits,decodedPeak:decoded}};
+      const result = {name,presentedFit:{cropId,before,on,off},cases,
+        proofExport:{mean:0,p99:0,encodedFilesEqual:true,preEncodePeak:hdr.peak_nits,decodedPeak:decoded}};
       receipt.push(result);
       fs.writeFileSync(path.join(output,"receipt.json"),JSON.stringify(receipt,null,2)+"\n");
       console.log(JSON.stringify(result));
