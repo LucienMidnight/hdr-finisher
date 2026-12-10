@@ -869,6 +869,21 @@ the visibly changed X-Trans window moulding. No recipe adopted.
 [Grade review](../../../codebase/output/review/clean-grain-upgrade/phase2/index.html)
 · [Paired Neo timings](../../technical/performance-table.md#december-9-2026--clean-grain-abf-grade-trial-macbook-neo)
 
+**December 10 — Clean Grain edges only (experiment branch only).** Steve
+rejected A+B+F. B alone reproduced the stronger red spill outside the ROG
+logo because its stronger coarse colour shrinkage smooths across that
+boundary. A alone stayed at stock there. Stock widens the blue S edge from
+5.89 px Off to 8.07 px. A brings it to 6.78 px, with a small local visual
+gain and no convincing general improvement. G visibly removes the lower
+purple fringe on the ISO 640 lighthouse and trims the straw's green fringe,
+but also whitens some yellow-green neon detail at ISO 800. Keep G separate
+and opt-in for review. Offline coarse chromaticity guidance (D) narrows the
+blue edge less than A and the Phase 1 screen found 23% more broad colour
+mottle on the camera body. The offline edge-tangent pass had no convincing
+gain. Neither advanced to Grade. Nothing was adopted.
+[Full-pixel Grade review](../../../codebase/output/review/clean-grain-upgrade/edges/index.html)
+· [Paired Neo timings](../../technical/performance-table.md#december-10-2026--clean-grain-edges-only-macbook-neo)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

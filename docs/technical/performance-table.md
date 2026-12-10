@@ -12681,3 +12681,23 @@ live GPU pictures. The accepted-frame-at-refresh counter stayed above the
 are inside the ledger noise allowance. The screenshots remain the decision
 point, especially the change at the bright X-Trans window with G enabled.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/phase2/timings.json)
+
+## December 10, 2026 — Clean Grain edges only (MacBook Neo)
+
+Medians (ranges), Sony `DSC00264.ARW`, 42 MP, lens Auto, Grade 1408×794,
+4 GB app setting, app revision `57736507` with the unchanged test gates.
+Three rotating triplets after an uncounted warm-up. Cold Fit forces fresh
+grain calibration and reduction on the already developed RAW. Then first
+100%, Amount 60→45%, and a two-second Color Splotches hold at 30 inputs/s.
+
+| Recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Splotches exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Current | 5.37 (5.30–6.19) s | 564 (547–597) ms | 2.27 (2.18–2.28) s | 28.5 (28.0–29.5) fps | 51 (50–64) ms | MacBook Neo, A18 Pro / 8 GB |
+| A, edge keep | 5.26 (5.21–5.33) s | 549 (549–566) ms | 2.15 (2.13–2.17) s | 29.0 (28.5–29.0) fps | 50 (50–62) ms | MacBook Neo, A18 Pro / 8 GB |
+| G, guarded fringe | 5.61 (5.54–5.71) s | 632 (599–632) ms | 2.37 (2.22–2.57) s | 28.5 (28.5–29.0) fps | 66 (54–66) ms | MacBook Neo, A18 Pro / 8 GB |
+
+The medians are inside the existing 15% / 30 ms interpretation screen.
+G's largest absolute median change was about +245 ms cold Fit. The first
+100% frame was +68 ms. All nine holds reused grain preparation and showed
+56–59 accepted live GPU frames. All actions settled exactly on the GPU.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/edges/timings.json)

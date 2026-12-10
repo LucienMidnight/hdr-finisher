@@ -1395,3 +1395,14 @@ the grain fit and finished exactly on the GPU. There was no meaningful
 drag slowdown in this replay. No separate GPU stage timings were taken.
 Next, judge the crops before spending more on preparation or slider work.
 [Paired timings](../performance-table.md#december-9-2026--clean-grain-abf-grade-trial-macbook-neo)
+
+## December 10 — Clean Grain edges-only trial
+
+The matched DSC00264 MacBook Neo replay drew 28.5 fps current, 29.0 fps
+with A and 28.5 fps with guarded fringe G (about 35, 34 and 35 ms per
+accepted refresh). All nine Splotches holds reused the fit and settled on
+the GPU. No extra slider work or separate per-stage timing was added.
+G visibly reduces some bright fringes, with a neon colour trade-off.
+Next, review those two spots before changing the default. The existing native
+Amount drag wait remains separate.
+[Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-edges-only-macbook-neo)
