@@ -14,7 +14,9 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
 const baseline = process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
-const output = path.resolve(__dirname, upgradeReview ? "../output/review/clean-grain-upgrade/phase2"
+const edgeReview = process.argv.includes("--clean-grain-edges");
+const output = path.resolve(__dirname, edgeReview ? "../output/review/clean-grain-upgrade/edges"
+  : upgradeReview ? "../output/review/clean-grain-upgrade/phase2"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
   : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };
@@ -472,11 +474,12 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
     previous = wanted;
   };
-  const timingVariants = upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
+  const timingVariants = edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
+    : upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
     : [["current","",0,false],["guarded","",0,true]];
   for (const pair of (smoke ? [0] : [0,1,2,3])) {
     // Each measured recipe occupies every order position once on the Neo.
-    const offset = upgradeReview && pair ? pair - 1 : 0;
+    const offset = (upgradeReview || edgeReview) && pair ? (pair - 1) % timingVariants.length : 0;
     for (const [variant,,upgrade,guarded] of [...timingVariants.slice(offset),...timingVariants.slice(0,offset)]) {
       await run(pair,variant,guarded,upgrade);
     }
@@ -788,7 +791,7 @@ async function profileBaselineStages(page,controls) {
 }
 
 async function runBaseline(page) {
-  assert.ok(!only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  assert.ok(edgeReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
   page.on("console", msg => {
     if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
@@ -799,7 +802,7 @@ async function runBaseline(page) {
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
   assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
     "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
-  if (upgradeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
+  if (upgradeReview || edgeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
     "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");
   if (upgradeReview && process.argv.includes("--parity")) {
     const {run} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
@@ -811,6 +814,9 @@ async function runBaseline(page) {
   }
   if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
+  if (edgeReview) return require("../../prototypes/clean-grain-upgrade/edge-review.cjs").run({
+    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,
+  });
   return captureBaseline(page);
 }
 
@@ -819,7 +825,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const rows = [], timings = [];
-  if (baseline || upgradeReview) {
+  if (baseline || upgradeReview || edgeReview) {
     try { return await runBaseline(page); } finally { await browser.close(); }
   }
   assert.ok(!only || shots.some(([name]) => name === only), `Unknown photo ${only}`);

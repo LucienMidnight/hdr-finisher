@@ -21,8 +21,10 @@ function oldShader() {
   return module.exports.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE;
 }
 
-async function getRows(page, crop) {
-  return page.evaluate(async ({id,sourceRect}) => {
+const phase2Variants = [["current",0,false],["ab",3,false],["f",4,false],["abf",7,false],["abfg",7,true]];
+
+async function getRows(page, crop, variants = phase2Variants) {
+  return page.evaluate(async ({id,sourceRect,variants}) => {
     const renderer = state.gpuPreview;
     const doc = state.denoise.controls;
     const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
@@ -85,8 +87,7 @@ async function getRows(page, crop) {
       const images = {source:await read(source.texture,rw,rh,0,0)};
       const weights = [controls.amount,controls.luminance,controls.colorNoise,controls.detailRecovery];
       const selector = {cache:{model,grain,adaptiveScratch:scratch}};
-      for (const [variant,upgrade,guarded] of [["current",0,false],["ab",3,false],["f",4,false],
-        ["abf",7,false],["abfg",7,true],...(old ? [["previous",0,false]] : [])]) {
+      for (const [variant,upgrade,guarded] of [...variants,...(old ? [["previous",0,false]] : [])]) {
         pipelines.split = variant === "previous" ? old : split;
         const sizes = adaptiveResolveOptions({...controls,cleanGrainUpgrade:upgrade,guardedFringes:guarded});
         device.pushErrorScope("validation");
@@ -108,7 +109,7 @@ async function getRows(page, crop) {
       dest?.texture.destroy();
       Object.values(scratch?.textures || {}).forEach(texture => texture.destroy());
     }
-  },crop);
+  },{...crop,variants});
 }
 
 async function run({page,output,only,python,openPhoto,enable}) {
@@ -159,4 +160,4 @@ async function run({page,output,only,python,openPhoto,enable}) {
     `The ${variant} switch did not change any sampled GPU pixels`);
 }
 
-module.exports = {run};
+module.exports = {run,getRows};

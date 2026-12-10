@@ -43,6 +43,10 @@ sampler schema; the Windows PowerShell sampler remains unchanged. See [developme
 trial and measures refresh frames. The trial parity helpers
 `prototypes/clean-grain-upgrade/phase2-parity.cjs` and `phase2_parity.py`
 compare native GPU and unchanged CPU prototype pixels on Phase 1 crop samples.
+The `edge-review.cjs` and `edge_metrics.py` helpers in the same directory
+check complete Retina captures and measure the edge-only trial without
+making screenshots of the colour-strength ablations. `edge-gallery.cjs`
+checks the saved pixels and makes the 1:1 comparison page.
 
 ## The three parts
 
