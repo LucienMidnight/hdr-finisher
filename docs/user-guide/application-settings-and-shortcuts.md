@@ -99,7 +99,12 @@ Home/End, direct numeric entry, and double-click reset keep their existing behav
 - **Escape** steps back: it discards a stroke, then an unused source, then the selection, and then turns the tool off.
 - Click the lit tool button to turn the tool off; click a tool to turn it on.
 
-## Status bar key hints
+## Status bar
+
+The left side shows the most important current activity. Errors take
+priority and stay until you dismiss or resolve them. Hover over **+N** to
+see what else is active. Short tasks show text only. When there's nothing to
+report, the line says **Ready**.
 
 The right end of the status bar lists useful keys. On Library, Export and Proof it shows keys for that page (Export selection keys work in the photo grid; Proof uses your current shortcuts). On Grade, over a panel it shows the slider keys. Over the photo, while a Retouch tool or a Local mask tool is in use, it shows that tool's keys for what you are doing now.
 

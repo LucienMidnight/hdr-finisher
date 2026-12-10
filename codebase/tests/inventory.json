@@ -928,10 +928,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 21,
+      "test_count": 24,
       "seconds": {
-        "windows": 1.032,
-        "mac": 6.9829
+        "windows": null,
+        "mac": 1.8061
       },
       "markers": [],
       "requirements": [],
@@ -4207,10 +4207,10 @@
       "suite": "python",
       "area": "frontend",
       "purpose": "Checks frontend render pipeline contract behavior and regression contracts.",
-      "test_count": 15,
+      "test_count": 14,
       "seconds": {
-        "windows": 0.9121,
-        "mac": 0.2718
+        "windows": null,
+        "mac": null
       },
       "markers": [],
       "requirements": [],

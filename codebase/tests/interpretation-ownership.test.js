@@ -16,7 +16,8 @@ function harness() {
   const context = vm.createContext({ state, console,
     interpretationPayload: () => ({}),
     status: { post: value => notices.push(value) },
-    setPreviewMessage() {}, setPreviewError: message => notices.push(message),
+    setIndeterminatePreviewMessage: message => notices.push({ severity: "progress", message }),
+    setPreviewError: message => notices.push({ severity: "error", message }),
     fetch: () => { const request = deferred(); requests.push(request); return request.promise; },
     safeJson: response => response.json(),
     loadDenoiseDocument() {}, recordAcknowledgedLocals() {}, invalidatePreview() {},
@@ -57,7 +58,7 @@ test('late interpretation failure cannot cover a replaced photo with an error', 
   h.state.session = { session_id: 'second' };
   h.requests[0].reject(new Error('old request failed'));
   await pending;
-  assert.equal(h.notices.length, 1);
+  assert.deepEqual(h.notices.map(value => value.severity), ["progress"]);
 });
 
 test('the latest interpretation request wins when replies arrive out of order', async () => {

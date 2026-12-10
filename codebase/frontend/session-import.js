@@ -1,5 +1,7 @@
 function claimSessionReplacement() {
+  photoOpenStatus?.clear();
   state.projectOpenGeneration += 1;
+  if (state.projectOpenController && els.projectOpen) els.projectOpen.disabled = false;
   state.projectOpenController?.abort();
   state.projectOpenController = null;
   return ++state.importGeneration;
@@ -38,18 +40,11 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
   renderExperimentalDngNote(file);
   const formData = new FormData();
   formData.append("file", file);
-  status.post({ id: "import", severity: "progress", message: "Loading image and building session…", progress: "indeterminate" });
+  const openingStatus = beginPhotoOpenStatus(file.name || "photo", generation);
+  openingStatus.phase("decode", "Reading and decoding source data");
+  let attached = false;
   state.importInProgress = true;
   updateExportAvailability();
-  setPreviewMessage("Reading source file...", 8);
-  const startedAt = performance.now();
-  const ticker = window.setInterval(() => {
-    const elapsed = (performance.now() - startedAt) / 1000;
-    const detail = elapsed >= 10
-      ? "The decoder is still working; the interface remains responsive"
-      : "Reading and decoding source data";
-    setIndeterminatePreviewMessage(`${detail} · ${elapsed.toFixed(1)}s elapsed`);
-  }, 250);
   try {
     const { response, payload } = await projectIo.uploadSource(fetch, formData);
     if (generation !== state.importGeneration) return false;
@@ -61,9 +56,9 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
     retireActiveSession();
     collapseGradeModules();
     state.session = payload.session;
+    openingStatus.drawing(payload.session.session_id);
     state.renderCoordinator?.noteSource(payload.session.session_id);
     if (els.rawSettingsPanel) delete els.rawSettingsPanel.dataset.initialized;
-    setPreviewMessage("Source decoded. Preparing preview...", 28);
     state.adjustments = payload.session.adjustments;
     state.editDocument = payload.session.edit_document;
     loadDenoiseDocument(state.editDocument);
@@ -85,7 +80,7 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
     const gpuReady = await renderGpuDraft("hdr", { hideStatus: false, longEdge: settledProxyLongEdge() });
     if (generation !== state.importGeneration || state.session?.session_id !== payload.session.session_id) return false;
     await Promise.all([
-      gpuReady ? Promise.resolve(true) : refreshPreview({ progressSteps: [36, 76, 92] }),
+      gpuReady ? Promise.resolve(true) : refreshPreview(),
       refreshOverlay(),
       refreshScopes(scopeLongEdge("settled"), { tier: "settled" }),
     ]);
@@ -93,7 +88,7 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
     hidePreviewMessage();
     prepareInactivePreview();
     if (previewNeedsRefinement()) debouncePreview("hdr");
-    status.post({ id: "import", severity: "success", message: "Source imported." });
+    attached = true;
     return true;
   } catch (error) {
     if (generation !== state.importGeneration) return false;
@@ -111,14 +106,15 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
       && currentPayload?.session
       && currentPayload.session.session_id !== state.session?.session_id
     ) {
-      await activateDesktopSession(currentPayload.session, "");
+      await activateDesktopSession(currentPayload.session, "", generation);
       hidePreviewMessage();
+      attached = true;
       return true;
     }
     showUploadError("The upload could not reach the local HDR Finisher server.");
     return false;
   } finally {
-    window.clearInterval(ticker);
+    if (!attached) openingStatus.clear();
     releaseUpload();
     if (generation === state.importGeneration) {
       state.importInProgress = false;
@@ -128,12 +124,12 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
 }
 
 function showUploadError(message) {
-  status.post({ id: "import", severity: "error", message });
+  if (photoOpenStatus?.current()) photoOpenStatus.fail(previewStatusText(message));
+  else status.post({ id: "import", severity: "error", message: previewStatusText(message) });
+  hidePreviewMessage();
   if (state.session) {
-    hidePreviewMessage();
     renderSession();
   } else {
-    setPreviewError(message);
     clearPreviewImage();
     clearPreviewOverlay();
   }
@@ -266,8 +262,7 @@ async function applyInterpretationOverride() {
   const isCurrent = () => state.session === session && state.importGeneration === importGeneration
     && state.interpretationGeneration === generation;
   const override = interpretationPayload();
-  status.post({ id: "interpretation", severity: "progress", message: "Re-interpreting source file…", progress: "indeterminate" });
-  setPreviewMessage("Re-interpreting source file...", 8);
+  setIndeterminatePreviewMessage("Re-interpreting source file…");
   try {
     const response = await fetch(`/api/session/${state.session.session_id}/interpretation`, {
       method: "POST",
@@ -277,13 +272,12 @@ async function applyInterpretationOverride() {
     const payload = await safeJson(response);
     if (!isCurrent()) return;
     if (!response.ok || !payload?.session) {
-      status.post({ id: "interpretation", severity: "error", message: payload?.detail || "Interpretation override failed." });
       setPreviewError(payload?.detail || "Interpretation override failed.");
       return;
     }
     session = state.session = payload.session;
     state.renderCoordinator?.noteSource(payload.session.session_id);
-    setPreviewMessage("Interpretation applied. Preparing preview...", 28);
+    setIndeterminatePreviewMessage("Interpretation applied. Drawing the photo…");
     state.adjustments = payload.session.adjustments;
     state.editDocument = payload.session.edit_document;
     loadDenoiseDocument(state.editDocument);
@@ -298,7 +292,7 @@ async function applyInterpretationOverride() {
     const gpuReady = await renderGpuDraft(state.currentView, { hideStatus: false, longEdge: settledProxyLongEdge() });
     if (!isCurrent()) return;
     await Promise.all([
-      gpuReady ? Promise.resolve(true) : refreshPreview({ progressSteps: [36, 76, 92] }),
+      gpuReady ? Promise.resolve(true) : refreshPreview(),
       refreshOverlay(),
       refreshScopes(scopeLongEdge("settled"), { tier: "settled" }),
     ]);
@@ -311,7 +305,6 @@ async function applyInterpretationOverride() {
     if (!isCurrent()) return;
     console.error(error);
     const message = "Interpretation override could not reach the local HDR Finisher server.";
-    status.post({ id: "interpretation", severity: "error", message });
     setPreviewError(message);
   }
 }
@@ -324,11 +317,6 @@ async function resetInterpretationToAuto() {
   els.interpretationLinearReference.value = "scene_0_18";
   renderSourceSettingsControls();
   await applyInterpretationOverride();
-}
-
-function setImportCancelVisible(visible) {
-  state.previewCancelVisible = Boolean(visible);
-  syncViewerStatusEntry();
 }
 
 function defaultInterpretationValue(session) {
@@ -891,17 +879,17 @@ function retireActiveSession(replacementSessionId = null, { preservePicture = fa
 }
 
 async function cancelActiveImport() {
-  if (!state.importInProgress && !state.gradeOpen) return;
+  if (!state.importInProgress && !state.gradeOpen && !photoOpenStatus?.canCancel()) return;
   const libraryOpen = Boolean(state.gradeOpen?.fromLibrary);
   const loadingGrade = Boolean(state.gradeOpen);
   const jobId = state.activeImportJobId;
   const redeveloping = state.rawRedevelopGeneration === state.importGeneration;
+  photoOpenStatus?.clear();
   state.importGeneration += 1;
   const cancelledGeneration = state.importGeneration;
   if (redeveloping) state.rawRedevelopGeneration = cancelledGeneration;
   state.activeImportJobId = null;
   state.importInProgress = false;
-  setImportCancelVisible(false);
   if (loadingGrade) {
     retireActiveSession();
     state.session = null;
@@ -912,7 +900,7 @@ async function cancelActiveImport() {
     clearComparisonPreview();
     drawHistogram(null);
   }
-  setIndeterminatePreviewMessage("Cancelling import...");
+  status.post({ id: "import", severity: "progress", message: "Cancelling import…" });
   updateExportAvailability();
   if (jobId) {
     await projectIo.cancelImportJob(fetch, jobId).catch(() => null);
@@ -926,10 +914,10 @@ async function cancelActiveImport() {
 
 function finishCancelledImport() {
   state.importInProgress = false;
-  setImportCancelVisible(false);
   hidePreviewMessage();
   if (!state.session) clearPreviewImage();
-  status.post({
+  if (photoOpenStatus?.current()) photoOpenStatus.cancelled();
+  else status.post({
     id: "import",
     severity: "success",
     message: state.session ? "Import cancelled. Current image kept." : "Import cancelled.",

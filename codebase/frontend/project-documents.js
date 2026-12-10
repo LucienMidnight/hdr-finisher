@@ -11,14 +11,90 @@ function projectOpenNeedsSourceRelink(payload) {
   return projectIo.needsSourceRelink(payload);
 }
 
-function beginProjectOpenStatus(label) {
-  status.post({
-    id: "project-open",
-    severity: "progress",
-    message: `Opening project · ${label}`,
-    progress: "indeterminate",
-  });
-  return 0;
+let photoOpenStatus = null;
+
+function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellable = false } = {}) {
+  photoOpenStatus?.clear();
+  // Access to localStorage itself can fail in some browser profiles.
+  let storage;
+  try { storage = window.localStorage; } catch { /* Use the built-in estimates. */ }
+  const startedAt = performance.now();
+  const estimate = window.HDROpenProgress.create(kind ||
+    (/\.(arw|cr2|cr3|dng|nef|nrw|raf|rw2|orf|ori|pef|srw)$/i.test(name) ? "raw" : "image"),
+    { storage, startedAt });
+  const opening = `Opening ${name}`;
+  const success = id === "project-open" ? "Project opened." : "Source imported.";
+  const ids = { nodeId: "preview-status", copyId: "preview-status-copy" };
+  const cancel = [{ id: "cancel-import", label: "Cancel import", run: cancelActiveImport }];
+  let label = id === "project-open" ? "Reading project" : "Preparing source";
+  let targetSession = null, timer = 0;
+  const current = () => photoOpenStatus === activity && generation === state.importGeneration;
+  const publish = () => {
+    if (!current()) { activity.clear(); return; }
+    const elapsed = Math.floor((performance.now() - startedAt) / 1000);
+    status.post({
+      ...ids, id, severity: "progress",
+      message: `${opening} · ${label} · ${elapsed} s${elapsed >= 10 ? " · still working normally" : ""}`,
+      progressId: "preview-progress", progressLabel: opening, progress: estimate.value(),
+      actions: cancellable ? cancel : [],
+    });
+  };
+  const close = () => {
+    window.clearInterval(timer);
+    if (photoOpenStatus !== activity) return false;
+    photoOpenStatus = null;
+    return true;
+  };
+  const complete = (learn) => {
+    if (!current() || !close()) return;
+    estimate.finish({ learn });
+    status.post({ id, severity: "success", message: success });
+  };
+  const activity = {
+    current,
+    isDrawing: () => current() && targetSession && targetSession === state.session?.session_id,
+    canCancel: () => current() && cancellable,
+    phase(next, text) {
+      if (!current()) return;
+      estimate.advance(next);
+      if (text) label = text;
+      publish();
+    },
+    job(job) {
+      if (job.state === "ready") estimate.backendHistory(job.phase_history);
+      const next = job.state === "ready" ? "draw" : window.HDROpenProgress.phaseGroup(job.phase || "queued");
+      const text = job.state === "ready" ? "Drawing the photo" : job.phase_label || "Preparing source";
+      activity.phase(next, text);
+    },
+    drawing(sessionId) {
+      targetSession = sessionId;
+      activity.phase("draw", "Drawing the photo");
+    },
+    presented(sessionId) {
+      if (sessionId && targetSession === sessionId) complete(true);
+    },
+    retained: () => complete(false),
+    clear() { if (close()) status.clear(id); },
+    fail(message) {
+      if (current() && close()) status.post({ id, severity: "error", message });
+    },
+    cancelled() {
+      if (current() && close()) status.post({ id, severity: "success",
+        message: state.session ? "Import cancelled. Current image kept." : "Import cancelled." });
+    },
+  };
+  photoOpenStatus = activity;
+  state.previewStatusEntry = null;
+  status.clear("viewer");
+  publish();
+  timer = window.setInterval(publish, 200);
+  return activity;
+}
+
+function beginProjectOpenStatus(label, generation) {
+  const activity = beginPhotoOpenStatus(label, generation, { id: "project-open", kind: "project" });
+  activity.phase("decode", "Reading project");
+  return activity;
 }
 
 function syncProjectBadge() {
@@ -128,7 +204,13 @@ function gradeOpenStage(stage, fields = {}) {
 // readiness alone leaves Library work paused through upload and first draw.
 const gradeOpening = window.HDRGradeOpening.create({fetch, socket:url=>new WebSocket(url),
   url:location.origin.replace(/^http/,"ws")+"/api/import-opening", current:id=>id===state.session?.session_id});
-window.HDRGradeOpenPresented = sessionId => { void gradeOpening.acknowledge(sessionId); };
+window.HDRGradeOpenPresented = sessionId => {
+  void gradeOpening.acknowledge(sessionId);
+  const activity = photoOpenStatus;
+  if (activity) window.requestAnimationFrame(() => {
+    if (sessionId === state.session?.session_id) activity.presented(sessionId);
+  });
+};
 window.HDRGradeOpenFailed = sessionId => gradeOpening.retire(sessionId);
 window.addEventListener("pagehide",()=>gradeOpening.close());
 window.addEventListener("hdrfinisher:preview-presented", event => {
@@ -168,6 +250,7 @@ function restoreGradeAfterRawRedevelopment(generation) {
 async function openStagedDesktopSource(selection) {
   const generation = claimSessionReplacement();
   const name = selection.path?.split(/[/\\]/).pop() || "photo";
+  const openingStatus = beginPhotoOpenStatus(name, generation, { cancellable: true });
   const keepHighIso = Boolean(selection.replaceSessionId && state.gpuPreview?.highIsoSource
     && highIsoSensorKey(selection.rawImportSettings) === highIsoSensorKey(state.editDocument?.source?.raw_import_settings));
   if (!selection.replaceSessionId) {
@@ -195,7 +278,6 @@ async function openStagedDesktopSource(selection) {
     activateWorkflowTab("grade");
     for (const panel of document.querySelectorAll(".source-rail, .grade-rail")) { panel.inert = true; panel.setAttribute("aria-busy", "true"); }
     renderSessionChrome();
-    status.post({ id: "import", severity: "progress", message: `Loading ${name}…`, progress: "indeterminate" });
     gradeOpenStage("grade_open_visible");
   } else {
     window.clearTimeout(state.zoomRefinementTimer);
@@ -207,7 +289,6 @@ async function openStagedDesktopSource(selection) {
   const request = (url, options) => fetch(url, { ...options, headers: diagnostics?.headers(action, options?.headers) ?? options?.headers });
   if (state.gradeOpen?.generation === generation) state.gradeOpen.action = action;
   let openingJobId = null, completed = false;
-  let openingLabel = "Starting import", elapsedEntry = null, elapsedTimer = 0;
   const finishForeground = selection.replaceSessionId ? window.HDRGradeForeground?.begin() : null;
   try {
     if (state.activeImportJobId) {
@@ -216,7 +297,6 @@ async function openStagedDesktopSource(selection) {
     if (generation !== state.importGeneration) return;
     await state.byteUploadQueue.catch(() => null);
     if (generation !== state.importGeneration) return;
-    status.post({ id: "import", severity: "progress", message: `Loading ${name}…`, progress: "indeterminate" });
     state.importInProgress = true;
     updateExportAvailability();
     if (selection.checkRawReuse && state.rawRedevelopGeneration == null && !state.globalEditSyncPending
@@ -230,27 +310,9 @@ async function openStagedDesktopSource(selection) {
         });
         if (generation !== state.importGeneration) return;
         completed = true;
-        status.post({ id: "import", severity: "success", message: "Source imported." });
         return;
       }
     }
-    // A timer, not the progress poll, drives the count: after the backend is
-    // ready the photo still uploads and draws, and a slow poll must not stall it.
-    const startedAt = performance.now();
-    const showElapsed = () => {
-      if (generation !== state.importGeneration || state.previewStatusEntry !== elapsedEntry) {
-        window.clearInterval(elapsedTimer);
-        return;
-      }
-      const elapsed = (performance.now() - startedAt) / 1000;
-      const reassurance = elapsed >= 10 ? " · still working normally" : "";
-      setIndeterminatePreviewMessage(`${openingLabel}${reassurance} · ${elapsed.toFixed(1)}s elapsed`);
-      elapsedEntry = state.previewStatusEntry;
-    };
-    setIndeterminatePreviewMessage("Starting import · 0.0s elapsed");
-    elapsedEntry = state.previewStatusEntry;
-    elapsedTimer = window.setInterval(showElapsed, 250);
-    setImportCancelVisible(true);
     const recoveryChoice = selection.replaceSessionId ? null : await window.HDRGradeSaving.prepare(selection);
     if (generation !== state.importGeneration || recoveryChoice === "removed-copy") return;
     if (selection.replaceSessionId) {
@@ -280,20 +342,17 @@ async function openStagedDesktopSource(selection) {
     }
     if (!response.ok || !job?.job_id) {
       state.importInProgress = false;
-      setImportCancelVisible(false);
       throw new Error(job?.detail || "The source file could not be opened.");
     }
     openingJobId = state.activeImportJobId = job.job_id;
     let firstPoll = true;
     while (generation === state.importGeneration && state.activeImportJobId === job.job_id) {
-      openingLabel = job.state === "ready" ? "Drawing the photo" : job.phase_label || "Preparing source";
-      showElapsed();
+      if (job.state !== "error" && job.state !== "cancelled") openingStatus.job(job);
       if (job.state === "ready" && job.session_id) {
         const { response: sessionResponse, payload } = await projectIo.fetchSession(request, job.session_id);
         if (generation !== state.importGeneration || state.activeImportJobId !== job.job_id) return;
         state.activeImportJobId = null;
         state.importInProgress = false;
-        setImportCancelVisible(false);
         if (!sessionResponse.ok || !payload?.session) {
           throw new Error(payload?.detail || "The completed source session could not be opened.");
         }
@@ -315,14 +374,11 @@ async function openStagedDesktopSource(selection) {
         completed = true;
         finishGradeOpen();
         if (!selection.replaceSessionId) await recordSuccessfulMediaImport(selection.path);
-        if (generation !== state.importGeneration) return;
-        status.post({ id: "import", severity: "success", message: "Source imported." });
         return;
       }
       if (job.state === "error" || job.state === "cancelled") {
         state.activeImportJobId = null;
         state.importInProgress = false;
-        setImportCancelVisible(false);
         if (job.state === "error") throw new Error(job.error || "The source file could not be opened.");
         else finishCancelledImport();
         return;
@@ -334,7 +390,6 @@ async function openStagedDesktopSource(selection) {
       if (!poll.ok) {
         state.activeImportJobId = null;
         state.importInProgress = false;
-        setImportCancelVisible(false);
         throw new Error(job?.detail || "Import progress could not be read.");
       }
     }
@@ -355,14 +410,13 @@ async function openStagedDesktopSource(selection) {
     if (selection.fromLibrary) activateWorkflowTab("import");
     showUploadError(error.message || `Could not open ${name}.`);
   } finally {
-    window.clearInterval(elapsedTimer);
+    if (!completed) openingStatus.clear();
     finishForeground?.();
     action?.finish(completed ? "success" : "cancelled", completed ? {} : { route: "refused", reason: "source_open_cancelled" });
     if (!completed && openingJobId) void projectIo.cancelImportJob(fetch, openingJobId).catch(()=>{});
     if (generation === state.importGeneration) {
       state.importInProgress = false;
       state.activeImportJobId = null;
-      setImportCancelVisible(false);
       restoreGradeAfterRawRedevelopment(generation);
       finishGradeOpen();
       updateExportAvailability();
@@ -398,6 +452,7 @@ function retainedRedevelopmentZoom(session) {
 // stayOnTab: a background reload of the open photo (paste, outside change) keeps the current page.
 async function activateDesktopSession(session, projectPath, openGeneration = null,
   { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawDevelopmentDraft = false, keepHighIso = false } = {}) {
+  const openingStatus = openGeneration !== null && photoOpenStatus?.current() ? photoOpenStatus : null;
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
   const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";
@@ -418,6 +473,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   // Re-developing the open photo keeps its panels open (Steve, November 25).
   if (!stayOnTab && !redevelopment) collapseGradeModules();
   state.session = session;
+  if (!retainPreview) openingStatus?.drawing(session.session_id);
   if (!retainPreview) state.renderCoordinator?.noteSource(session.session_id);
   state.importInProgress = false;
   if (els.rawSettingsPanel && !(redevelopment && preserveRawDevelopmentDraft)) delete els.rawSettingsPanel.dataset.appliedRecipe;
@@ -453,6 +509,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     viewport.scrollTop = clamp(zoom?.top ?? 0, 0, Math.max(0, viewport.scrollHeight - viewport.clientHeight));
   }
   if (retainPreview) {
+    openingStatus?.retained();
     refreshOverlayAndScopesImmediately();
     hidePreviewMessage();
     prepareInactivePreview();
@@ -476,7 +533,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   const useCpuPreview = !gpuReady && !transientGpuRefusal() && !sourceCapacityRefused;
   const denoiseFallback = useCpuPreview && state.denoise?.enabled;
   if (useCpuPreview) {
-    const options = { progressSteps: [36, 76, 92], denoiseFallback };
+    const options = { denoiseFallback };
     if (zoom) await renderPreviewForLane(lane, true, settledProxyLongEdge(), options);
     else await refreshPreview(options);
   }
@@ -566,7 +623,7 @@ async function openProjectFromPath(desktopSelection = null) {
     );
     if (!selection) return;
     if (documentTransitionToken() !== confirmedDocument && !await confirmUnsavedTransition("open another project")) return;
-    const replacementGeneration = ++state.importGeneration;
+    const replacementGeneration = claimSessionReplacement();
     const activeJobId = state.activeImportJobId;
     state.activeImportJobId = null;
     if (activeJobId) await projectIo.cancelImportJob(fetch, activeJobId).catch(() => null);
@@ -578,10 +635,11 @@ async function openProjectFromPath(desktopSelection = null) {
     state.projectOpenController = controller;
     let projectActivated = false;
     els.projectOpen.disabled = true;
-    const statusTimer = beginProjectOpenStatus(selection.path?.split(/[\\/]/).pop() || "loading source");
-    await new Promise((resolve) => window.requestAnimationFrame(resolve));
-    const resumeGradeSaving = await window.HDRGradeSaving?.pauseForProjectOpen();
+    const openingStatus = beginProjectOpenStatus(selection.path?.split(/[\\/]/).pop() || "project", replacementGeneration);
+    let resumeGradeSaving;
     try {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      resumeGradeSaving = await window.HDRGradeSaving?.pauseForProjectOpen();
       if (openGeneration !== state.projectOpenGeneration) return;
       let result = await projectIo.openDesktopProject(fetch, {
         projectGrant: selection.grant,
@@ -593,7 +651,6 @@ async function openProjectFromPath(desktopSelection = null) {
       if (!response.ok && projectOpenNeedsSourceRelink(payload)) {
         const source = await desktop.relinkSource();
         if (!source || openGeneration !== state.projectOpenGeneration) {
-          status.clear("project-open");
           return;
         }
         result = await projectIo.openDesktopProject(fetch, {
@@ -606,29 +663,26 @@ async function openProjectFromPath(desktopSelection = null) {
       }
       if (openGeneration !== state.projectOpenGeneration) return;
       if (!response.ok || !payload?.session) {
-        status.post({
-          id: "project-open",
-          severity: "error",
-          message: responseErrorMessage(payload, "The project could not be opened."),
-        });
+        openingStatus.fail(responseErrorMessage(payload, "The project could not be opened."));
         return;
       }
-      await activateDesktopSession(payload.session, selection.path);
+      await activateDesktopSession(payload.session, selection.path, replacementGeneration);
       projectActivated = true;
-      status.post({ id: "project-open", severity: "success", message: "Project opened." });
       return;
     } catch (error) {
       if (error?.name !== "AbortError") {
-        status.post({ id: "project-open", severity: "error", message: error?.message || "The project could not be opened." });
+        openingStatus.fail(error?.message || "The project could not be opened.");
       }
       return;
     } finally {
       resumeGradeSaving?.();
       if (openGeneration === state.projectOpenGeneration) {
-        window.clearInterval(statusTimer);
+        state.projectOpenController = null;
         els.projectOpen.disabled = false;
-        if (!projectActivated) hidePreviewMessage();
-        if (!projectActivated && status.get("project-open")?.severity === "progress") status.clear("project-open");
+        if (!projectActivated) {
+          hidePreviewMessage();
+          openingStatus.clear();
+        }
       }
     }
   }
@@ -637,46 +691,46 @@ async function openProjectFromPath(desktopSelection = null) {
     { title: "Open project", confirmLabel: "Open" },
   );
   if (!path) return;
-  const replacementGeneration = ++state.importGeneration;
+  const replacementGeneration = claimSessionReplacement();
   await state.byteUploadQueue.catch(() => null);
   if (replacementGeneration !== state.importGeneration) return;
-  const statusTimer = beginProjectOpenStatus(path.split(/[\\/]/).pop() || "loading source");
-  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  const openingStatus = beginProjectOpenStatus(path.split(/[\\/]/).pop() || "project", replacementGeneration);
   let sourcePath = null;
-  const resumeGradeSaving = await window.HDRGradeSaving?.pauseForProjectOpen();
+  let projectActivated = false;
+  let resumeGradeSaving;
   try {
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    resumeGradeSaving = await window.HDRGradeSaving?.pauseForProjectOpen();
+    if (replacementGeneration !== state.importGeneration) return;
     let result = await projectIo.openPathProject(fetch, { path });
+    if (replacementGeneration !== state.importGeneration) return;
     let { response, payload } = result;
     if (!response.ok && projectOpenNeedsSourceRelink(payload)) {
       sourcePath = await window.HDRDialogs.prompt(
         "The saved source is unavailable or changed. Select the matching original source path.",
         "", { title: "Relink source" },
       );
-      if (!sourcePath) {
-        status.clear("project-open");
-        return;
-      }
+      if (!sourcePath || replacementGeneration !== state.importGeneration) return;
       result = await projectIo.openPathProject(fetch, { path, sourcePath });
+      if (replacementGeneration !== state.importGeneration) return;
       ({ response, payload } = result);
     }
     if (!response.ok || !payload?.session) {
-      status.post({
-        id: "project-open",
-        severity: "error",
-        message: responseErrorMessage(payload, "The project could not be opened."),
-      });
+      openingStatus.fail(responseErrorMessage(payload, "The project could not be opened."));
       return;
     }
-    await activateDesktopSession(payload.session, path);
+    await activateDesktopSession(payload.session, path, replacementGeneration);
+    if (replacementGeneration !== state.importGeneration) return;
+    projectActivated = true;
     rememberBrowserProject(path);
-    status.post({ id: "project-open", severity: "success", message: "Project opened." });
   } catch (error) {
-    status.post({ id: "project-open", severity: "error", message: error?.message || "The project could not be opened." });
+    openingStatus.fail(error?.message || "The project could not be opened.");
   } finally {
     resumeGradeSaving?.();
-    window.clearInterval(statusTimer);
-    hidePreviewMessage();
-    if (status.get("project-open")?.severity === "progress") status.clear("project-open");
+    if (!projectActivated && replacementGeneration === state.importGeneration) {
+      hidePreviewMessage();
+      openingStatus.clear();
+    }
   }
 }
 

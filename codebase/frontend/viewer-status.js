@@ -164,13 +164,18 @@ function renderViewerStatus() {
     ? `Applying perspective — ${previewResolutionLabel(viewer.tier)}`
     : state.perspectiveMode ? "Perspective draft — Apply or Cancel" : viewerStatusLabel(viewer);
   if (els.previewQualityStatus) els.previewQualityStatus.textContent = label;
+  const openingFailure = state.openingPreviewFailure;
+  const alreadyReported = viewer.status === "unavailable" && openingFailure?.sessionId === state.session?.session_id
+    && openingFailure?.reason === state.previewUnavailableReason;
+  if (!alreadyReported) state.openingPreviewFailure = null;
   // Let the status bar's default Ready show after the viewer settles, so
   // messages about other work keep the whole slot when needed.
-  state.viewerTierStatusEntry = viewer.status === "ready" && !state.perspectiveMode
+  state.viewerTierStatusEntry = alreadyReported || viewer.status === "ready" && !state.perspectiveMode
     && !(state.perspectiveApplyOperation && state.perspectivePhase === "applying") ? null : {
     nodeId: "viewer-tier-status",
     severity: viewer.status === "unavailable" ? "error" : viewer.status === "reduced" ? "info" : "progress",
     message: label,
+    progress: ["preparing", "updating"].includes(viewer.status) ? "indeterminate" : null,
   };
   syncViewerStatusEntry();
   return viewer;
@@ -283,7 +288,7 @@ function acceptPresentation(lane, schedulerTier, width, height, transport, fallb
   if (transport !== "WebGPU" && lane === state.currentView && longEdge > 0) {
     const sessionId=state.session?.session_id;
     window.requestAnimationFrame?.(()=>{
-      if (state.session?.session_id === sessionId && state.previewGeneration[lane] === generation) {
+      if (state.session?.session_id === sessionId && lane === state.currentView && state.previewGeneration[lane] === generation) {
         window.HDRGradeOpenPresented?.(sessionId);
         if (exact) wakePendingHighlightAnchor(lane, { parkedOnly: true });
       }
@@ -361,6 +366,10 @@ function markPreviewUnavailable(reason) {
   // Unavailable keeps the last valid presentation on screen. It reports that
   // the selected tier could not be produced; it never blanks the viewer.
   state.previewUnavailableReason = String(reason || "").trim() || "Preview failed to render";
+  if (photoOpenStatus?.isDrawing()) {
+    state.openingPreviewFailure = { sessionId: state.session.session_id, reason: state.previewUnavailableReason };
+    photoOpenStatus.fail(state.previewUnavailableReason);
+  }
   // A geometry commit normally hands its temporary CSS transform to the first
   // accepted authoritative frame. If this tier is truthfully unavailable,
   // that frame will never arrive. End the handoff here so the retained last
@@ -425,6 +434,7 @@ function clearGpuSurfaceHdr() {
 }
 
 function syncViewerStatusEntry() {
+  if (photoOpenStatus?.current()) return;
   const next = state.previewStatusEntry || state.viewerTierStatusEntry;
   if (!next) {
     status.clear("viewer");
@@ -433,31 +443,14 @@ function syncViewerStatusEntry() {
   const normalized = {
     id: "viewer",
     ...next,
-    actions: state.previewStatusEntry && state.previewCancelVisible
-      ? [{ id: "cancel-import", label: "Cancel import", run: cancelActiveImport }]
-      : [],
-    cancelVisible: Boolean(state.previewStatusEntry && state.previewCancelVisible),
   };
   const current = status.get("viewer");
   if (current
     && current.message === normalized.message
     && current.severity === normalized.severity
     && current.progress === normalized.progress
-    && current.nodeId === normalized.nodeId
-    && current.cancelVisible === normalized.cancelVisible) return;
+    && current.nodeId === normalized.nodeId) return;
   status.post(normalized);
-}
-
-function setPreviewMessage(message, progress = 0) {
-  state.previewStatusEntry = {
-    nodeId: "preview-status",
-    copyId: "preview-status-copy",
-    progressId: "preview-progress",
-    severity: "progress",
-    message,
-    progress: clamp(Number(progress) || 0, 0, 100),
-  };
-  syncViewerStatusEntry();
 }
 
 function setIndeterminatePreviewMessage(message) {
@@ -478,6 +471,11 @@ function setPreviewError(message) {
   if (state.perspectiveApplyOperation?.signature === geometrySignature()) {
     setPerspectiveStatus(`Perspective saved, but the preview failed: ${message}. Change preview tier or try again.`, "previewFailed");
   }
+  if (photoOpenStatus?.isDrawing()) {
+    state.previewStatusEntry = null;
+    photoOpenStatus.fail(message);
+    return;
+  }
   state.previewStatusEntry = {
     nodeId: "preview-status",
     copyId: "preview-status-copy",
@@ -489,7 +487,6 @@ function setPreviewError(message) {
 
 function hidePreviewMessage() {
   state.previewStatusEntry = null;
-  state.previewCancelVisible = false;
   syncViewerStatusEntry();
 }
 

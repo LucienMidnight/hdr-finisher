@@ -94,7 +94,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2285 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0286 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 21 | 1.032 | 6.9829 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 24 | unknown | 1.8061 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0117 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
@@ -308,7 +308,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_frontend_inventory_contract.py | Checks frontend inventory contract behavior and regression contracts. | 1 | 0.191 | 0.0079 |  |
 | tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0246 |  |
 | tests/test_frontend_presentation_contract.py | Checks frontend presentation contract behavior and regression contracts. | 6 | 1.0737 | 0.3493 |  |
-| tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 15 | 0.9121 | 0.2718 |  |
+| tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 14 | unknown | unknown |  |
 | tests/test_frontend_source_workflow_contract.py | Checks frontend source workflow contract behavior and regression contracts. | 16 | 0.4283 | 0.0921 |  |
 | tests/test_frontend_status_contract.py | Checks frontend status contract behavior and regression contracts. | 2 | 0.003 | 0.002 |  |
 | tests/test_gainmap_import.py | Checks gainmap import behavior and regression contracts. | 13 | 7.7812 | 0.8491 | needs_native_helper; Conditional skip: capabilities[capability_name].status != CapabilityStatus.AVAILABLE; Conditional skip: resolve('hdrf-avif-decode') is None; pytest.mark.skipif(     probe_capabilities()["avif_decoder"].status != CapabilityStatus.AVAILABLE,     reason="avifdec is unavailable", ); pytest.mark.skipif(     probe_capabilities()["avif_gain_map_decoder"].status != CapabilityStatus.AVAILABLE,     reason="AVIF gain-map decoder tools are unavailable", ); pytest.skip("Native AVIF handoff is not built on this platform"); pytest.skip(capabilities[capability_name].detail) |

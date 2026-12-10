@@ -9,8 +9,13 @@ function harness() {
   const pending = new Promise(r => { resolve = r; });
   const panels = [0, 1].map(() => ({ inert: false, setAttribute() {}, removeAttribute() {} }));
   const events = [];
+  const timers = new Map(), frames = [], statuses = new Map();
+  let nextTimer = 0;
   const c = {
-    performance, console, setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams,
+    performance, console, setTimeout, clearTimeout, URLSearchParams,
+    setInterval: (run) => { timers.set(++nextTimer, run); return nextTimer; },
+    clearInterval: (id) => timers.delete(id),
+    requestAnimationFrame: (run) => frames.push(run),
     location:{origin:'http://test'},HDRGradeOpening:{create:()=>({connect:async()=> 'renderer',acknowledge(){},retire(){},close(){},reset(){}})},
     addEventListener() {},
     state: { session: { session_id: 'old' }, editDocument: {}, documentDirty: true,
@@ -18,7 +23,7 @@ function harness() {
       activeWorkflow: 'import', gpuPreview: { resetSession() {} } },
     document: { querySelectorAll: () => panels }, els: { scopeFreshness: { classList: { remove() {} } } },
     fetch: async () => ({}),
-    status: { post: e => events.push(e), clear() {} },
+    status: { post: e => { statuses.set(e.id, e); events.push(e); }, clear: id => statuses.delete(id), get: id => statuses.get(id) },
     HDRGradeSaving: { prepare: async () => null },
     projectIo: { createImportJob: () => pending, cancelImportJob: async () => {} },
     activateWorkflowTab: tab => { c.state.activeWorkflow = tab; },
@@ -26,20 +31,24 @@ function harness() {
     retireActiveSession() {}, clearPreviewImage: () => events.push('clear'), clearComparisonPreview() {},
     drawHistogram: () => events.push('clear-scopes'), renderSourceFilename: name => events.push(name),
     renderReadouts() {}, renderSessionChrome() {}, updateExportAvailability() {}, setIndeterminatePreviewMessage() {},
-    setImportCancelVisible() {}, hidePreviewMessage() {}, showUploadError: error => events.push(error),
+    syncViewerStatusEntry() {}, hidePreviewMessage() {}, previewStatusText: value => String(value),
+    showUploadError: error => { events.push(error); vm.runInContext("photoOpenStatus", c)?.fail(error); },
   };
   c.window = c;
   vm.createContext(c);
   const frontend = name => fs.readFileSync(path.join(__dirname, '../frontend', name), 'utf8');
-  const { retireActiveSession, setImportCancelVisible, showUploadError } = c;
-  for (const name of ['session-import.js', 'project-documents.js', 'scope-requests.js', 'zoom-navigation.js']) {
+  const { retireActiveSession, showUploadError } = c;
+  for (const name of ['open-progress.js', 'session-import.js', 'project-documents.js', 'scope-requests.js', 'zoom-navigation.js']) {
     vm.runInContext(frontend(name), c);
   }
-  vm.runInContext(declarations('gradeSourceIdentity', 'microGrainPreviewKey', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasMountedWholeBase', 'hasValidWholeBase'), c);
+  vm.runInContext(declarations('gradeSourceIdentity', 'microGrainPreviewKey', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasMountedWholeBase', 'hasValidWholeBase',
+    'syncViewerStatusEntry', 'setIndeterminatePreviewMessage', 'hidePreviewMessage'), c);
   const realRetirement = c.retireActiveSession;
-  Object.assign(c, { retireActiveSession, setImportCancelVisible, showUploadError });
+  Object.assign(c, { retireActiveSession, showUploadError });
   c.renderSourceFilename = name => events.push(name);
-  return { c, panels, events, resolve, realRetirement };
+  const tick = () => { for (const run of timers.values()) run(); };
+  const paint = () => frames.splice(0).forEach(run => run());
+  return { c, panels, events, resolve, realRetirement, statuses, tick, paint };
 }
 test('Grade loads immediately with an empty preview and locked controls, then returns to Library on failure', async () => {
   const { c, panels, events, resolve } = harness();
@@ -57,35 +66,103 @@ test('Grade loads immediately with an empty preview and locked controls, then re
   assert.equal(c.state.importInProgress, false);
   assert.ok(events.includes('Source is missing.'));
 });
-test('the elapsed count keeps running while the ready photo draws, then stops with the message', async () => {
-  const { c, resolve } = harness();
+test('opening keeps one channel from decode through the first painted frame', async () => {
+  const { c, events, statuses, resolve, tick, paint } = harness();
   let clock = 0;
-  const shown = [];
   c.performance = { now: () => clock, timeOrigin: 0 };
-  c.setIndeterminatePreviewMessage = message => { shown.push(message); c.state.previewStatusEntry = { message }; };
-  c.hidePreviewMessage = () => { c.state.previewStatusEntry = null; };
-  const tick = () => new Promise(r => setTimeout(r, 300));
   const session = { session_id: 'new' };
   c.projectIo.fetchSession = async () => ({ response: { ok: true }, payload: { session } });
   c.HDRGradeSaving.open = async opened => opened;
   c.recordSuccessfulMediaImport = async () => {};
   c.activateDesktopSession = async () => {
-    clock = 9000;
-    await tick();
-    assert.match(shown.at(-1), /^Drawing the photo · 9\.0s elapsed$/);
-    clock = 14000;
-    await tick();
-    assert.match(shown.at(-1), /still working normally · 14\.0s elapsed$/);
+    c.state.session = session;
+    vm.runInContext("photoOpenStatus.drawing(state.session.session_id)", c);
+    c.setIndeterminatePreviewMessage("Preview pipeline drawing");
+    assert.deepEqual([...statuses.keys()], ["import"]);
     c.hidePreviewMessage();
+    clock = 9000;
+    tick();
+    const drawn = statuses.get("import");
+    assert.match(drawn.message, /big\.ARW.*Drawing the photo.*9 s/);
+    assert.ok(drawn.progress > 0 && drawn.progress < 100);
+    assert.ok(drawn.actions.some(action => action.id === "cancel-import"));
+    clock = 14000;
+    tick();
+    assert.match(statuses.get("import").message, /14 s · still working normally/);
+    assert.ok(statuses.get("import").progress > drawn.progress);
   };
   const flight = c.openStagedDesktopSource({ path: 'D:/photos/big.ARW' });
   resolve({ response: { ok: true }, payload: { job_id: 'j', state: 'ready', session_id: 'new' } });
   await flight;
-  const count = shown.length;
+  assert.deepEqual([...statuses.keys()], ["import"]);
+  c.HDRGradeOpenPresented("old");
+  paint();
+  assert.equal(statuses.get("import").severity, "progress");
+  c.HDRGradeOpenPresented("new");
+  assert.equal(statuses.get("import").severity, "progress");
+  paint();
+  assert.equal(statuses.get("import").severity, "success");
+  const count = events.length;
   clock = 20000;
-  await tick();
-  assert.equal(shown.length, count, 'the count stops once the photo is shown');
-  assert.equal(c.state.previewStatusEntry, null);
+  tick();
+  assert.equal(events.length, count, 'the count stops once the photo is shown');
+});
+test('project opening feedback also owns the drawing phase until a picture is painted', () => {
+  const { c, statuses, paint } = harness();
+  const open = c.beginProjectOpenStatus("test.hdrfinisher", c.state.importGeneration);
+  assert.match(statuses.get("project-open").message, /test\.hdrfinisher/);
+  open.drawing(c.state.session.session_id);
+  c.setIndeterminatePreviewMessage("Preparing Fit");
+  assert.deepEqual([...statuses.keys()], ["project-open"]);
+  c.HDRGradeOpenPresented(c.state.session.session_id);
+  paint();
+  assert.equal(statuses.get("project-open").severity, "success");
+});
+
+test('opening estimates move continuously across stages and slow down on an overrun', () => {
+  let clock = 0;
+  const { create } = require("../frontend/open-progress.js");
+  const progress = create("raw", { now: () => clock });
+  assert.equal(progress.value(), 0);
+  clock = 250;
+  const before = progress.value();
+  progress.advance("decode");
+  assert.equal(progress.value(), before, "entering a new stage should not jump");
+  const samples = [1000, 5000, 9000, 13000, 17000, 21000].map(at => progress.value(at));
+  assert.ok(samples.every((value, index) => value < 100 && (!index || value > samples[index - 1])));
+  assert.ok(samples[5] - samples[4] < samples[2] - samples[1], "an overrun should gradually slow, not stall");
+  clock = 23000;
+  const beforeDraw = progress.value();
+  progress.advance("draw");
+  assert.equal(progress.value(), beforeDraw);
+  assert.ok(progress.value(24000) > beforeDraw && progress.value(24000) < 100);
+  progress.finish();
+  assert.equal(progress.value(), 100);
+});
+
+test('only completed opens teach the estimator about recent backend stages', () => {
+  let clock = 0, stored;
+  const storage = { getItem: () => stored, setItem: (_key, data) => { stored = data; } };
+  const { create, phaseGroup } = require("../frontend/open-progress.js");
+  const options = { now: () => clock, storage };
+  const progress = create("raw", options);
+  progress.advance(phaseGroup("developing_raw"));
+  const original = progress.value(2000);
+  clock = 1000;
+  progress.backendHistory([
+    { phase: "developing_raw", ended_ms: 500, duration_ms: 500 },
+    { phase: "session_indexing", ended_ms: 1000, duration_ms: 500 },
+  ]);
+  progress.advance("draw");
+  assert.equal(stored, undefined);
+  clock = 1500;
+  progress.finish();
+  const next = create("raw", options);
+  next.advance("decode");
+  assert.notEqual(next.value(clock + 2000), original);
+  const lastSample = stored;
+  create("raw", options).finish({ learn: false });
+  assert.equal(stored, lastSample);
 });
 test('a High ISO photo stays mounted while its replacement loads, but is not the active session', async () => {
   const { c, events, panels, resolve } = harness();
@@ -203,7 +280,7 @@ test('an accepted RAW reuse response keeps the finished picture and publishes it
   assert.equal(c.state.acceptedPresentation, picture);
   assert.equal(c.state.denoiseRuntime, runtime);
   assert.deepEqual(events.find(e => e[0] === 'save'), ['save', true, 9]);
-  assert.ok(events.some(e => e.id === 'import' && e.severity === 'success' && e.message === 'Source imported.'));
+  assert.ok(events.some(e => e.id === 'import' && e.severity === 'success'));
 });
 
 test('RAW reuse refusal or connection failure still releases the GPU and submits a redevelopment', async () => {

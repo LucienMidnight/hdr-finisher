@@ -8,6 +8,12 @@ lists other activity on hover or focus. The idle line says Ready.
 Progress starts as text. The bar appears after one second of ongoing work,
 unless the job is already known to be long.
 
+Opening a photo or project keeps its filename, current stage and elapsed time
+on one line through the first painted Grade picture. A staged RAW import keeps
+its Cancel import action while opening. The progress estimate uses recent
+successful opens on this machine and never goes backwards or reports completion
+before the picture is on screen. It reassures the user after ten seconds.
+
 ## November 29: desktop reliability follow-ups
 
 Cancelling Quit disarms it, including a declined or failed save. Detached

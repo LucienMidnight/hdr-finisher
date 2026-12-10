@@ -421,7 +421,6 @@ async function presentMatchedSdrPreview(options) {
       return true;
     }
     await renderPreviewForLane("sdr", true, options.longEdge, {
-      progressSteps: [20, 60, 90],
       denoiseFallback: state.denoise?.enabled,
     });
   }
