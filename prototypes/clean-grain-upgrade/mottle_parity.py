@@ -173,6 +173,76 @@ def check_grade_chair(files):
     return rows
 
 
+def read_capture(file):
+    return cv2.imread(file, cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32)
+
+
+def red_background(rgb, *, picture_only=False):
+    red = cv2.blur(rgb[..., 0] - rgb[..., 1], (25, 25))
+    mask = np.zeros(red.shape, dtype=bool)
+    if picture_only:
+        # Inset the actual 1408x794 Grade picture by the blur radius.
+        mask[250:984, 100:2100] = True
+    else:
+        # Steve's original screen, including some non-picture area.
+        mask[250:1150, 40:2200] = True
+    mask[400:900, 840:1440] = False
+    v = red[mask]
+    return dict(mean=float(v.mean()), p99=float(np.percentile(v, 99)), std=float(v.std()))
+
+
+def check_grade_red_background(files):
+    rows = {key: {name: red_background(rgb, picture_only=(name == "picture"))
+                  for name in ("brief", "picture")}
+            for key, file in files.items() for rgb in (read_capture(file),)}
+    assert rows["cn"]["brief"]["p99"] <= 5.6, rows
+    assert rows["cn"]["picture"]["p99"] <= rows["aw"]["picture"]["p99"], rows
+    return rows
+
+
+def rim_cool_gain(current, cn, width):
+    # Desaturating a warm rim can turn it cyan without increasing overall
+    # chroma. Check green and blue relative to red, independently.
+    gain = (cn[..., 1:] - cn[..., :1]) - (current[..., 1:] - current[..., :1])
+    v = flat_patches(gain, width)
+    return dict(zip(("green", "blue"),
+                    (dict(mean=float(b.mean()), p99=float(np.percentile(b, 99)))
+                     for b in np.moveaxis(v, -1, 0))))
+
+
+def check_rim_cool(images, limits, width):
+    result = rim_cool_gain(images["current"], images["cn"], width)
+    assert all(row["mean"] <= limits[0] and row["p99"] <= limits[1] for row in result.values()), result
+    return result
+
+
+def check_subtractive(before, after, *, half=False, shift=0):
+    chroma = lambda im: np.linalg.norm(im @ split.CHROMA.T, axis=-1)
+    gain = chroma(after) - chroma(before)
+    if half:
+        # GPU comparison is after packing the base and endpoint, rounding
+        # the composite, and (after the Y shift) storing RGBA16F.
+        # Include half a quantization step per conversion on both routes.
+        # Use unit roundoff, not a fixed allowance that hides dark pixels.
+        norm = lambda v: np.linalg.norm(v, axis=-1)
+        # The first two rounds happen before a potentially negative Grain
+        # Evenness shift. A dark final pixel can have a larger pre-shift
+        # value, so a bound based only on the final RGB would be too small.
+        pre = norm(before - shift) + norm(after - shift)
+        post = norm(before) + norm(after)
+        # Evenness itself is packed independently. Include the value used
+        # to predict the pre-shift RGB in the rounding envelope.
+        packed_shift = 2 * np.sqrt(3) * np.abs(np.broadcast_to(shift, before.shape)[..., 0])
+        tolerance = (2 * pre + post + packed_shift) * 2**-11 + 8 * np.sqrt(3) * 2**-25
+    else:
+        tolerance = 8 * np.finfo(np.float32).eps * (
+            np.linalg.norm(before, axis=-1) + np.linalg.norm(after, axis=-1)) + 1e-12
+    report = dict(pixels=int(gain.size), excessPixels=int(np.count_nonzero(gain > tolerance)),
+                  largestGain=float(gain.max()), largestExcess=float(np.max(gain - tolerance)))
+    assert not report["excessPixels"], report
+    return report
+
+
 def plate_steps(chroma, x, y):
     """Scan all 8-pixel strip pairs in the two registered flat-plate lanes."""
     # The strips avoid ink and the edge of the camera plate. Coordinates
@@ -220,7 +290,7 @@ def check_seams(single, tiled, stock, x, y, join_x, join_y):
     return rows
 
 
-def tiled_cn(stock, shift, qvar, core, span):
+def tiled_cn(stock, start, shift, qvar, core, span):
     """Stitch the same globally phased endpoint with a 120-pixel halo."""
     rows, cols = core
     out = np.empty((rows.stop-rows.start, cols.stop-cols.start, 3), dtype=np.float32)
@@ -231,7 +301,7 @@ def tiled_cn(stock, shift, qvar, core, span):
             y0, x0 = max(0, y-reach), max(0, x-reach)
             context = np.s_[y0:min(y1+reach, stock.shape[0]), x0:min(x1+reach, stock.shape[1])]
             qcontext = tuple(slice(s.start // 4, (s.stop + 3) // 4) for s in context)
-            end = chroma_nlm(stock[context], shift[context], qvar[qcontext])
+            end = chroma_nlm(stock[context], shift[context], qvar[qcontext], base=start[context])
             out[y-rows.start:y1-rows.start, x-cols.start:x1-cols.start] = end[y-y0:y1-y0, x-x0:x1-x0]
     return out
 
@@ -264,17 +334,38 @@ def main(file):
     pairs, cpu = {}, {}
     gpu = {key: load(key, sh, sw) for key in ("current", *variants)}
     for key in gpu:
-        end = stock if key == "current" else recipes[key](stock, shift, qvar)
+        if key == "cn":
+            cn_endpoint = end = chroma_nlm(stock, shift, qvar, base=start)
+        else:
+            end = stock if key == "current" else recipes[key](stock, shift, qvar)
         cpu[key] = ((start + mix * (end - start)) + even)[core]
         pairs[key] = difference(gpu[key],cpu[key])
     diffs = {key: difference(gpu["current"],gpu[key]) for key in variants}
     findings = dict(name=meta["name"], id=meta["id"], sample=meta["sample"], parity=pairs,
                     trialDifference=diffs if variants != ["s"] else diffs["s"])
+    if "cn" in variants:
+        findings["subtractive"] = {route: check_subtractive(
+            images["current"], images["cn"], half=(route == "gpu"), shift=even[core])
+                                   for route, images in (("cpu", cpu), ("gpu", gpu))}
+        if meta.get("checkBlend"):
+            before = (.5 * (start + stock) + even)[core]
+            after = (.5 * (start + cn_endpoint) + even)[core]
+            findings["subtractiveHalf"] = dict(cpu=check_subtractive(before, after),
+                gpu=check_subtractive(load("currentHalf", sh, sw), load("cnHalf", sh, sw), half=True,
+                                      shift=even[core]))
     if meta.get("checkShadow"):
-        findings["shadowColour"] = {route: check_shadow(meta["id"], images)
-                                    for route, images in (("cpu", cpu), ("gpu", gpu))}
+        # Keep the parity and pixel-wise invariant receipts even when the
+        # older warmth gate fails. The caller still fails the full check.
+        shadow = findings["shadowColour"] = {}
+        checks = [(route, check_shadow, (meta["id"], images))
+                  for route, images in (("cpu", cpu), ("gpu", gpu))]
         if capture := meta.get("shadowCapture"):
-            findings["shadowColour"]["grade"] = check_grade_chair(capture)
+            checks.append(("grade", check_grade_chair, (capture,)))
+        for route, check, args in checks:
+            try:
+                shadow[route] = check(*args)
+            except AssertionError as error:
+                findings.setdefault("qualityFailures", []).append(f"{route} shadow colour: {error}")
     if meta["id"] == "logo":
         x, y, dx, dy, component = edge_lines("logo")["red_logo"]
         line = x + 2379 - sx, y + 1898 - sy, dx, dy, component
@@ -288,11 +379,19 @@ def main(file):
                  for route, images in (("cpu", cpu), ("gpu", gpu))}
         assert all(g["max"] < .001 and g["p99"] < .0005 for g in gains.values()), gains
         findings["dark_rim_red_gain"] = gains
+    if meta["id"] == "earbud-upper-rim":
+        rim = np.s_[1892-sy:1917-sy, 2503-sx:2528-sx]
+        findings["coolRimGain"] = {route: check_rim_cool(
+            {key: acescg_to_linear_srgb(images[key][rim]) for key in ("current", "cn")}, (1e-5, 4e-5), 5)
+            for route, images in (("cpu", cpu), ("gpu", gpu))}
+        if capture := meta.get("upperRimCapture"):
+            findings["coolRimGain"]["grade"] = check_rim_cool(
+                {key: read_capture(capture[key])[430:480, 1186:1236] for key in ("current", "cn")}, (.25, .5), 9)
     if meta["id"] in ("red-lettering", "blue-lettering"):
         findings["lettering"] = {route: check_lettering(meta["id"], images, sx, sy)
                                   for route, images in (("cpu", cpu), ("gpu", gpu))}
     if (span := meta.get("tileSpan")) is not None:
-        tiled = tiled_cn(stock, shift, qvar, core, span)
+        tiled = tiled_cn(stock, start, shift, qvar, core, span)
         cpu_tiled = start[core] + mix * (tiled - start[core]) + even[core]
         join_x, join_y = (axis + span for axis in meta["tile"])
         findings["seams"] = {
@@ -304,6 +403,8 @@ def main(file):
             grade = plate_steps(rgb[..., [0, 2]] - rgb[..., 1:2], *capture["origin"])
             assert max(grade.values()) < 1, grade
             findings["seams"]["grade"] = grade
+    if capture := meta.get("redBackgroundCapture"):
+        findings["redBackground"] = check_grade_red_background(capture)
     print(json.dumps(findings, allow_nan=False))
 
 

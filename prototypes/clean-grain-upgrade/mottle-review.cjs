@@ -55,6 +55,7 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
     ? fs.existsSync(receipt("captures.json")) ? JSON.parse(fs.readFileSync(receipt("captures.json"))) : []
     : read("captures.json");
   const parity = read("parity.json");
+  const failures = [];
   const save = (file, data) => fs.writeFileSync(receipt(file),JSON.stringify(data,null,2)+"\n");
   const photos = [...new Set([...spots,...controls].map(([name])=>name))];
   assert.ok(!only || photos.includes(only), `Unknown mottle photo ${only}`);
@@ -108,7 +109,9 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       });
       // The halo line is on the lit lettering. Sample the dark inner rim
       // separately, including both speckles Steve marked at 200%.
-      if (strongerMottle && name==="DSC00512.ARW") samples.push(["earbud-rim",[2560,1920,96,128]]);
+      if (strongerMottle && name==="DSC00512.ARW") {
+        samples.push(["earbud-rim",[2560,1920,96,128]],["earbud-upper-rim",[2496,1888,48,48],true]);
+      }
       if (strongerMottle && name==="DSC00786.ARW") {
         samples.push(["red-lettering",[5376,240,420,280],true],["blue-lettering",[4944,2264,408,288],true]);
         samples.push(["red-seams",[5376,144,512,464],true,256]);
@@ -116,6 +119,8 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       for (const [id,sourceRect,fullCrop,tileSpan] of samples) {
         const variants = timingVariants.map(([key,,mask,guard])=>[key,mask,guard]);
         if (tileSpan) variants.push(["cnTiled",10,false,tileSpan]);
+        const checkBlend = strongerMottle && (id === "red-seams" || id === "earbud-upper-rim");
+        if (checkBlend) variants.push(["currentHalf",0,false,null,.5],["cnHalf",10,false,null,.5]);
         const {images,...meta} = await getRows(page,{id,sourceRect,fullCrop,margin:strongerMottle ? 336 : 228},variants);
         assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
         const exact = Object.fromEntries(trials.map(([key])=>[key,images.current===images[key]]));
@@ -141,13 +146,27 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
             shadowCapture = Object.fromEntries(Object.entries(shots).map(([key,shot])=>[key,receipt(shot.file)]));
           }
         }
+        function captures(id, zoom) {
+          if (parityOnly) return;
+          const match = Object.fromEntries(["current","aw","high_iso","cn"].map(key=>
+            [key,rows.find(row=>row.id===id && row.zoom===zoom && row.variant===key)]));
+          if (!Object.values(match).every(Boolean)) return;
+          for (const shot of Object.values(match)) {
+            assert.deepEqual(shot.image,match.cn.image);
+            assert.deepEqual(shot.contentScale,[zoom/100,zoom/100]);
+          }
+          return Object.fromEntries(Object.entries(match).map(([key,shot])=>[key,receipt(shot.file)]));
+        }
+        const redBackgroundCapture = tileSpan && captures("redT",100);
+        const upperRimCapture = id==="earbud-upper-rim" && captures("logo",200);
         const directory = fs.mkdtempSync(receipt("readback-"));
         try {
           const file=path.join(directory,"meta.json");
           for (const [key,bytes] of Object.entries(images)) {
             fs.writeFileSync(path.join(directory,key+".rgba16f"),Buffer.from(bytes,"base64"));
           }
-          fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,shadowCapture,
+          fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,shadowCapture,checkBlend,
+            redBackgroundCapture,upperRimCapture,
             checkShadow:strongerMottle && Boolean(shadowCrops[id]),variants:trials.map(([key])=>key)}));
           const score=JSON.parse(execFileSync(python,[path.join(__dirname,"mottle_parity.py"),file],{encoding:"utf8"}));
           score.stockExact = true;
@@ -156,11 +175,16 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
           parity.push(score);
           save("parity.json",parity);
           console.log(name,id,JSON.stringify(score));
+          assert.ok(!score.qualityFailures?.length, score.qualityFailures?.join("\n"));
+        } catch (error) {
+          failures.push(new Error(`${name} ${id}`,{cause:error}));
+          console.error(name,id,error.stderr || error.message);
         } finally { fs.rmSync(directory,{recursive:true,force:true}); }
       }
     }
   }
   console.log(`${rows.length} matched Grade captures, ${parity.length} same-input CPU/GPU samples`);
+  if (failures.length) throw new AggregateError(failures,`${failures.length} mottle sample checks failed`);
 }
 
 module.exports={run,recipe};

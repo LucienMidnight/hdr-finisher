@@ -12846,3 +12846,20 @@ it takes to present. The zoom ranges overlap and native tile counts vary
 arithmetic from native preparation or GPU scheduling. Steve should try
 the zoom by hand before a further timing run.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-shadow-timings.json)
+
+### CN subtractive-only cleanup
+
+December 10, DSC00264.ARW at 1408×794 and the 4 GB app setting. Both
+locked sessions measured three fresh Fit reconstructions and the first
+painted native frame after a warm-up. All frames used the GPU.
+
+| CN recipe | Cold Fit median (range) | Fit→100% median (range) | Machine |
+|---|---:|---:|---|
+| Before (`fc9041a1`) | 8.30 (7.95–9.63) s | 984 (950–1,158) ms | MacBook Neo, A18 Pro / 8 GB |
+| Subtractive-only CN with the red-floor and earbud corrections (cg-12) | 8.03 (7.99–8.14) s | 998 (979–998) ms | MacBook Neo, A18 Pro / 8 GB |
+
+Both changes are inside the existing 15% / 30 ms screen. Native zoom
+encoded 18–31 tiles after the change and 18–32 before it. No pass or
+texture was added. Candidate remains test-only due to the conflicting
+legacy chair warmth check.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg12-timings.json)

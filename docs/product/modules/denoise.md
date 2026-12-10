@@ -998,6 +998,26 @@ least warm patch rose from 0.01 to 9.57. Matched native CPU and GPU tests
 check hue and large patches on the chair, seat and camera body.
 [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
 
+**December 10 — CN subtractive-only cleanup (experiment, not adopted).**
+Both patch grids could agree on red bias at the read-noise floor outside
+the T* lettering mask, while the earlier wide cast test usually left it
+alone. CN now attenuates the positive red component at that floor. Near the
+earbud's lit logo, the lettering surround also removed real warmth from
+the upper rim. A local warm-rim guard keeps that resolved colour. Steve
+requires CN not to add chroma at any pixel. The prepared CPU and WebGPU
+corrections cap its magnitude against stock Clean Grain, including during
+the existing live blend. No new pass or texture, and no default or delivery
+change. At 100% the T* background red tail fell from 7.75 to 3.44
+codes (AW 5.07, High ISO 2.19). The marked earbud rim matches stock and the
+dim ring keeps 89.1% of its colour. The T* stroke and seam checks pass.
+
+The old chair gate remains unchanged and blocks adoption. On the same
+stock input, fixed luminance and the new chroma cap imply an upper bound
+of 1.590 codes for the weakest native warmth patch. The old minimum is
+1.622. Changing hue cannot bridge that gap. The Grade chair is also cooler
+than the prior CN trial. Preserve both the new rule and the old tests while
+Steve reviews the trade-off. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

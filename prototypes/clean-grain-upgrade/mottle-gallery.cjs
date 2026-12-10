@@ -8,7 +8,13 @@ const stronger = process.argv.includes("--mottle2");
 const {spots,variants} = require("./mottle-review.cjs").recipe(stronger);
 const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade",stronger ? "mottle2" : "mottle");
 const rows = JSON.parse(fs.readFileSync(path.join(output,"captures.json")));
-const cg10Links = stronger ? [
+const beforeReceipt = path.join(output,"cg12-before","captures.json");
+const previousCN = stronger && fs.existsSync(beforeReceipt)
+  ? new Map(JSON.parse(fs.readFileSync(beforeReceipt)).filter(row=>row.variant==="cn").map(row=>[row.file,row]))
+  : null;
+const followupLinks = stronger ? [
+  ["cn-cg12-crops.json","CN changes from fc9041a1"],
+  ["cn-cg12-timings.json","CN subtractive cleanup timings"],
   ["cn-shadow-colour.json","CN shadow-colour measurements"],
   ["cn-shadow-timings.json","CN shadow fix timings"],
   ["cn-seams.json","CN seam and colour measurements"],
@@ -35,6 +41,14 @@ function comparison(id,zoom) {
     assert.ok(row,`Missing ${id} ${zoom} ${variant}`);
     return {...row,label};
   });
+  if (previousCN) {
+    const candidate = captures.at(-1);
+    const baseline = previousCN.get(candidate.file);
+    assert.ok(baseline,`Missing previous CN ${id} ${zoom}`);
+    const file = `cg12-before/${baseline.file}`;
+    assert.deepEqual(pngSize(fs.readFileSync(path.join(output,file))),candidate.pixels);
+    captures.push({...baseline,file,label:"CN before cg-12"});
+  }
   const [first,...others]=captures;
   for (const row of others) {
     assert.deepEqual(row.image,first.image);
@@ -73,12 +87,13 @@ a{color:var(--accent-strong)}
 </style>
 <main>
 <h1>Clean Grain · Colour mottle</h1>
-<p>Look for green and purple clouds on the chair, table and camera body. Check that the T*, blue S and ROG logo keep their colour without spreading it into the dark surround.</p>
-<p>Click the picture to cycle ${variants.map(([,label])=>label).join(" → ")}. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
+<p>Look for green and purple clouds on the chair, table and camera body. Check the near-black around the T*, the blue S ring and the top-right earbud rim above the ROG logo.</p>
+<p>Click the picture to cycle ${[...variants.map(([,label])=>label),...(previousCN ? ["CN before cg-12"] : [])].join(" → ")}. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
+${previousCN ? "<p>The newer CN candidate clears the two marked artefacts. The hard chroma limit still conflicts with the approved chair warmth and flat-patch checks, so this candidate has not been adopted.</p>" : ""}
 <p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. ${stronger ? "AW and CN are test-only. Each changes" : "Broad Mottle is test-only and changes"} the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
 ${spots.map(([name,iso,id,subject])=>`<details${id==="chair" ? " open" : ""}><summary>${subject} · ${name} · ISO ${iso}</summary>
 ${[100,200].map(zoom=>comparison(id,zoom)).join("")}</details>`).join("")}
-<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a>${stronger && fs.existsSync(path.join(output,"cn-guard-timings.json")) ? ' · <a href="cn-guard-timings.json">CN earbud fix timings</a>' : ""}${cg10Links}</p>
+<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a>${stronger && fs.existsSync(path.join(output,"cn-guard-timings.json")) ? ' · <a href="cn-guard-timings.json">CN earbud fix timings</a>' : ""}${followupLinks}</p>
 </main>
 <script>
 const cards=[...document.querySelectorAll("[data-flip]")];

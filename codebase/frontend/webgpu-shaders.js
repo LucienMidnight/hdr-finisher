@@ -1639,6 +1639,20 @@ fn splitMottleDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,vec2i(id.xy),vec4f(correction,0.,0.));
 }
 
+fn m2CNSubtractive(before: vec2f, base: vec2f, wanted: vec2f) -> vec2f {
+  // Cap the prepared endpoint at the stock chroma magnitude. Also keep
+  // the change inward from the zero-Splotches base: at any blend t,
+  // the squared-length difference is t*(1-t)*2*dot(base, delta)
+  // plus t*t times the squared-length difference at the full endpoint.
+  let limited = wanted*min(1.,length(before)/max(length(wanted),1e-20));
+  var delta = limited-before;
+  let outward = dot(base,delta);
+  if (outward>0.) {
+    delta -= base*(outward/max(dot(base,base),1e-30));
+  }
+  return delta*clamp(-2.*dot(before,delta)/max(dot(delta,delta),1e-30),0.,1.);
+}
+
 fn splitMottleRecord(id: vec3u) -> vec4u {
   let p = vec2i(id.xy) + vec2i(ap.dest.zw);
   let at = vec2i(ap.tile.xy) + vec2i(id.xy);
@@ -1656,9 +1670,14 @@ fn splitMottleRecord(id: vec3u) -> vec4u {
   }
   let fix = textureLoad(aux3Tex,vec2i(id.xy),0);
   if (mode == 1 && any(fix.xy!=vec2f(0.))) {
-    var end = stock + m2ChromaRgb(fix.xy);
-    if (all(stock>=vec3f(0.))) { end = cleanGrainBound(stock,fix.xy); }
-    return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,1u);
+    let before = toOpponent(stock).yz;
+    let delta = m2CNSubtractive(before,toOpponent(base).yz,before+fix.xy);
+    if (any(delta!=vec2f(0.))) {
+      var end = stock + m2ChromaRgb(delta);
+      if (all(stock>=vec3f(0.))) { end = cleanGrainBound(stock,delta); }
+      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,1u);
+    }
+    return cleanGrainRecord(base,wave.w,toOpponent(stock-base).yz);
   }
   let end = cleanGrainBound(stock,fix.xy);
   return cleanGrainRecord(base,wave.w,toOpponent(end-base).yz);
@@ -2067,8 +2086,28 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
     // where the diffuse material also clears the shadow noise floor.
     let warmMaterial = smoothstep(.18,.42,background.x/sig)
       *smoothstep(-.06,.025,-background.y/sig)*smoothstep(1.45,1.65,light);
-    end = mix(end,repair,surround*(1.-warmMaterial));
+    // A wide sample beside a bright red mark can be dominated by its
+    // light. Preserve the resolved warm rim rather than pulling it
+    // either toward that light or toward the neutral surround.
+    let warmRim = smoothstep(4.,8.,background.x/sig)
+      *smoothstep(1.2,1.75,fine.x/sig)*smoothstep(2.7,4.,light)
+      *smoothstep(0.,.2,1.-max(fine.y,0.)/max(fine.x,1e-12));
+    end = mix(end,repair,surround*(1.-max(warmMaterial,warmRim)));
+    end = mix(end,stock.xy,surround*warmRim);
   }
+  // At the read-noise floor both patch scales can agree on a red blob.
+  // Remove the supported red component, not the luminance or other hues.
+  // The separate lettering estimate still owns the surrounding gaps.
+  let red = vec2f(.5,.8660254);
+  let floorAmount = 1.-smoothstep(.75,1.2,light);
+  let wide = background.xy/sig;
+  // The dim red ring has stable red-over-blue support across the wide
+  // guide. Its colour is not a predominantly green-opponent read cast.
+  let dimRed = smoothstep(.13,.22,wide.x)*smoothstep(.015,.07,wide.y)
+    *smoothstep(0.,.1,wide.x-.65*wide.y)*(1.-smoothstep(.015,.10,surround));
+  let readFloor = .74*floorAmount*(1.-dimRed)*smoothstep(-.055,.1,dot(fine.xy,red)/sig);
+  end -= red*(readFloor*max(dot(end,red),0.));
+  end = mix(end,stock.xy,.45*floorAmount*dimRed);
   textureStore(dstTex,at,vec4f(end-stock.xy,1.,0.));
 }
 

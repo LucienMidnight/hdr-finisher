@@ -233,12 +233,16 @@ def score(name, variants):
             m.update(de_mean=float(de.mean()),de_p95=float(np.percentile(de,95)),de_p99=float(np.percentile(de,99)),exact=bool(np.array_equal(a,variants['stock'])))
     return rows
 
-def score_stronger(name, source, stock, shift, variance, keep, high):
+def score_stronger(name, source, stock, start, shift, variance, keep, high):
     from mottle2_reference import chroma_nlm, wide_colour
 
     rows = {"off": source[keep], "stock": (stock + shift[..., None])[keep]}
     for key, recipe in (("aw", wide_colour), ("cn", chroma_nlm)):
-        end = recipe(stock, shift, variance)
+        end = recipe(stock, shift, variance, base=start) if key == "cn" else recipe(stock, shift, variance)
+        if key == "cn":
+            from mottle_parity import check_subtractive
+            check_subtractive(stock, end)
+            check_subtractive(.5 * (start + stock), .5 * (start + end))
         protected = stock >= 0 if key == "aw" else np.all(stock >= 0, axis=-1, keepdims=True)
         assert np.isfinite(end).all() and not (protected & (end < -1e-7)).any()
         assert np.max(np.abs((end - stock) @ split.LUMA)) < 1e-7
@@ -326,7 +330,8 @@ def main():
                 stock=split.apply(base,fr,sp,CTL.color_splotches)
                 if stronger:
                     high = high_iso(src,meta,matrix,conf,hisomodel,(x,y,w,h)) if src is not None and name != "ring" else None
-                    result = allrows[name] = score_stronger(name,a,stock,shift,qvar,keep,high)
+                    start = split.apply(base,fr,None,0)
+                    result = allrows[name] = score_stronger(name,a,stock,start,shift,qvar,keep,high)
                     print(name,json.dumps(result),flush=True)
                     (output/"cpu-screen.json").write_text(json.dumps(allrows,indent=2)+"\n")
                     continue
