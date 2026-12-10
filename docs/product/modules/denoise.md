@@ -957,6 +957,20 @@ shadow blend stays in place to avoid reopening the isolated blue/cyan marks.
 Dark dots were already present in Current and AW. This change preserves the
 mottle, red T*, dim ring and halo checks without changing the default.
 
+**December 10 — CN lettering surround (test mode only).** Steve found a
+wide red cloud around the T* and colour speckles on the grey plate next
+to the blue S. The T* still contaminated CN's wide tint even with the
+earbud guard. The blue S mostly inherited Current's speckle because the
+edge envelope switched ordinary CN off there. CN now uses a separate
+estimate of nearby low-chroma colour around coherent saturated marks.
+The ink locates the correction but does not contribute to that estimate.
+Resolved colour protects the stroke, without reserving the entire edge
+neighbourhood. The blue S transition narrows from 7.58 to 7.10 px.
+The ISO 100 and X-Trans Grade samples stay exact. Beyond that Grade
+sample, the larger offline X-Trans crop has a small CN-only difference
+(ΔE2000 mean 0.0033, p99 0.0973). Current Clean Grain and the delivery
+paths are unchanged.
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

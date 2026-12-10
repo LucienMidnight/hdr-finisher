@@ -8,6 +8,11 @@ const stronger = process.argv.includes("--mottle2");
 const {spots,variants} = require("./mottle-review.cjs").recipe(stronger);
 const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade",stronger ? "mottle2" : "mottle");
 const rows = JSON.parse(fs.readFileSync(path.join(output,"captures.json")));
+const cg10Links = stronger ? [
+  ["cn-lettering.json","T* and blue S measurements"],
+  ["cn-letter-timings.json","CN lettering timings"],
+].filter(([file])=>fs.existsSync(path.join(output,file)))
+  .map(([file,label])=>` · <a href="${file}">${label}</a>`).join("") : "";
 
 assert.equal(rows.length,spots.length*2*variants.length);
 assert.equal(new Set(rows.map(row=>row.file)).size,rows.length);
@@ -69,7 +74,7 @@ a{color:var(--accent-strong)}
 <p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. ${stronger ? "AW and CN are test-only. Each changes" : "Broad Mottle is test-only and changes"} the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
 ${spots.map(([name,iso,id,subject])=>`<details${id==="chair" ? " open" : ""}><summary>${subject} · ${name} · ISO ${iso}</summary>
 ${[100,200].map(zoom=>comparison(id,zoom)).join("")}</details>`).join("")}
-<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a>${stronger && fs.existsSync(path.join(output,"cn-guard-timings.json")) ? ' · <a href="cn-guard-timings.json">CN earbud fix timings</a>' : ""}</p>
+<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a>${stronger && fs.existsSync(path.join(output,"cn-guard-timings.json")) ? ' · <a href="cn-guard-timings.json">CN earbud fix timings</a>' : ""}${cg10Links}</p>
 </main>
 <script>
 const cards=[...document.querySelectorAll("[data-flip]")];

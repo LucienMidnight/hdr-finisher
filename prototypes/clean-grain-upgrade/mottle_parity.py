@@ -50,6 +50,75 @@ def rim_red_gain(current, candidate):
             "p99": float(np.percentile(gain, 99))}
 
 
+# DSC00786 native coordinates registered to the High ISO Grade captures.
+# The full right box intersects the star tip. Its inset measures plate only.
+RED_T_REGIONS = {
+    "above": (5376, 244, 5576, 284),
+    "between": (5496, 434, 5556, 514),
+    "right": (5736, 394, 5796, 514),
+    "right_dark": (5761, 394, 5796, 514),
+    "far": (5926, 124, 6126, 274),
+    "stroke": (5426, 304, 5536, 334),
+}
+# Outline traced on the independent High ISO S. The plate polygon excludes
+# the metal 7, bevel and black trim from the 4–30 native pixel ring.
+BLUE_INK = [
+    (5011,2348), (5013,2383), (5035,2399), (5058,2406), (5101,2407), (5138,2395),
+    (5174,2378), (5206,2381), (5211,2387), (5207,2401), (5168,2430), (5178,2441),
+    (5194,2447), (5218,2439), (5256,2406), (5263,2388), (5258,2369), (5248,2357),
+    (5231,2348), (5207,2342), (5164,2344), (5104,2368), (5075,2370), (5066,2364),
+    (5068,2352), (5094,2336), (5098,2330), (5097,2319), (5084,2311), (5054,2312), (5030,2328),
+]
+BLUE_PLATE = [
+    (5037,2273), (5267,2271), (5346,2321), (5339,2347), (5215,2510),
+    (5140,2470), (5037,2400), (5010,2372), (4994,2362), (4976,2358), (4986,2343),
+]
+
+
+def red_lettering(rgb, x, y):
+    rg = rgb[..., 0] - rgb[..., 1]
+    h, w = rg.shape
+    return {key: float(rg[t-y:b-y, l-x:r-x].mean())
+            for key, (l,t,r,b) in RED_T_REGIONS.items()
+            if x <= l < r <= x+w and y <= t < b <= y+h}
+
+
+def blue_lettering(rgb, x, y):
+    def polygon(points):
+        mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
+        cv2.fillPoly(mask, [np.asarray(points, dtype=np.int32) - (x, y)], 1)
+        return mask
+
+    ink = polygon(BLUE_INK)
+    distance = cv2.distanceTransform(1-ink, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    ring = (polygon(BLUE_PLATE) > 0) & (distance >= 4) & (distance <= 30)
+    interior = cv2.distanceTransform(ink, cv2.DIST_L2, cv2.DIST_MASK_PRECISE) > 5
+    rg, bg = (rgb[..., 0]-rgb[..., 1])[ring], (rgb[..., 2]-rgb[..., 1])[ring]
+    return dict(red_tint=float(rg.mean()), blue_tint=float(bg.mean()),
+                chroma_p95=float(np.percentile(np.hypot(rg,bg), 95)),
+                colour_spread=float(np.sqrt(rg.var()+bg.var())),
+                blue_ink=float((rgb[..., 2]-rgb[..., 1])[interior].mean()))
+
+
+def check_lettering(id, images, x, y):
+    red = id == "red-lettering"
+    score = red_lettering if red else blue_lettering
+    rows = {key: score(acescg_to_linear_srgb(images[key]), x, y) for key in ("current", "cn")}
+    current, cn = rows["current"], rows["cn"]
+    if red:
+        # The near-black samples must lose at least half their red bias,
+        # while the sign still holds 95% of its stock red.
+        assert all(abs(cn[key]) <= .5 * current[key] for key in ("above", "between", "right_dark")), rows
+        assert cn["stroke"] >= .95 * current["stroke"], rows
+    else:
+        # Both the variation and the upper end of the ring's colour must
+        # fall. A uniformly tinted ring should not pass a variance check.
+        assert cn["colour_spread"] <= .65 * current["colour_spread"], rows
+        assert cn["chroma_p95"] <= .75 * current["chroma_p95"], rows
+        assert cn["blue_ink"] >= .98 * current["blue_ink"], rows
+    return rows
+
+
 def main(file):
     meta = json.loads(file.read_text())
     rx, ry, rw, rh = meta["region"]
@@ -97,6 +166,9 @@ def main(file):
                  for route, images in (("cpu", cpu), ("gpu", gpu))}
         assert all(g["max"] < .001 and g["p99"] < .0005 for g in gains.values()), gains
         findings["dark_rim_red_gain"] = gains
+    if meta["id"] in ("red-lettering", "blue-lettering"):
+        findings["lettering"] = {route: check_lettering(meta["id"], images, sx, sy)
+                                  for route, images in (("cpu", cpu), ("gpu", gpu))}
     print(json.dumps(findings, allow_nan=False))
 
 

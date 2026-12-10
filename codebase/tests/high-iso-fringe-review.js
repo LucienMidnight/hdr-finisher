@@ -440,18 +440,13 @@ async function timeBaseline(page) {
   const stress = process.argv.includes("--drag-stress");
   const smoke = stress || process.argv.includes("--timing-smoke");
   const hz = stress ? 60 : 30;
-  const outfile = path.join(output,cnOnly ? (smoke ? "cn-timing-smoke.json" : "cn-guard-timings.json")
+  const outfile = path.join(output,cnOnly ? (smoke ? "cn-timing-smoke.json" : "cn-timings.json")
     : stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
-  if (cnOnly) await require("../../prototypes/clean-grain-upgrade/mottle-review.cjs")
-    .cnTimingPipelines(page, process.env.HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION);
   let previous = expectedClean(false);
   const run = async (pair,variant,guarded,upgrade) => {
     await page.evaluate(() => setZoomMode("fit"));
     await ready(page,{zoom:"fit",...previous});
     const wanted = expectedClean(guarded, upgrade);
-    if (cnOnly) await page.evaluate(variant => {
-      state.gpuPreview.adaptiveDenoisePipelines.split.mottleCNDelta = window.cgMottleCNVariants[variant];
-    },variant);
     const previousKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
     const fitAction = await beginBaselineAction(page,"fit",{guarded,upgrade,controls:recipe});
     const fit = await finishBaselineAction(page,{zoom:"fit",...wanted},fitAction);
@@ -492,7 +487,7 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
     previous = wanted;
   };
-  const timingVariants = cnOnly ? [["before","",10,false],["after","",10,false]]
+  const timingVariants = cnOnly ? [["cn","",10,false]]
     : mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").recipe(strongerMottle).timingVariants
     : edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
     : upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]

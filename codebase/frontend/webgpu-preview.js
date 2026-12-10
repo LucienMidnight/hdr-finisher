@@ -33,7 +33,7 @@
   }
 
   function cleanGrainMottleDispatches(controls) {
-    return [0, 12, 28, 18][splitCleanGrainPlan(controls).mottle];
+    return [0, 12, 28, 22][splitCleanGrainPlan(controls).mottle];
   }
 
   function cleanGrainMargin(controls) {
@@ -9386,7 +9386,7 @@
         if (mottle === 1) stages.push(["Bright","shared"],["Delta","wave"]);
         if (mottle === 2) stages.push(...shared(["2Gaussian","AWWeights","AWPeak","AWNormalize","AWProject","AWSmooth"]),
           ["AWDesired","wave"]);
-        if (mottle === 3) stages.push(...shared(["CNSigma","CNNlm","CNEdge","CNGuide"]),["CNDelta","wave"]);
+        if (mottle === 3) stages.push(...shared(["CNSigma","CNNlm","CNEdge","CNGuide","CNMark","CNBackground"]),["CNDelta","wave"]);
         Object.assign(adaptive.split, Object.fromEntries(await Promise.all(stages.map(async ([stage,kind]) => [`mottle${stage}`, await device.createComputePipelineAsync({
           layout:device.createPipelineLayout({bindGroupLayouts:[layouts[kind]]}),
           compute:{module,entryPoint:`splitMottle${stage}Main`},
@@ -11993,10 +11993,14 @@
           box(spotQuarter,q[0],q[5],q[6],3);
           run("mottleCNGuide",spotQuarter,q[6],q[9],{from:spotEighth,bindings:{aux:q[7]}});
           run("mottleCNEdge",spotQuarter,q[1],q[6],{bindings:{aux:q[0]}});
-          run("mottleCNEdge",spotQuarter,q[6],q[10],{step:1});
+          // The NLM eighth and quarter work planes are dead after CNGuide.
+          run("mottleCNMark",spotEighth,q[1],q[4],{from:spotQuarter,bindings:{aux:q[3]}});
+          box(spotEighth,q[4],q[5],q[7],8);
+          run("mottleCNBackground",spotEighth,q[8],q[4],{bindings:{aux:q[7]}});
+          run("mottleCNEdge",spotQuarter,q[6],q[10],{step:1,from:spotEighth,bindings:{aux:q[7]}});
           box(spotTile,n[1],n[3],n[4],1);
           run("mottleCNDelta",spotTile,n[1],n[3],{size:tile,from:spotQuarter,offset:trim,
-            bindings:{aux:n[4],aux2:q[3],aux3:q[1],sum:q[10],waveQuarter:q[9],waveQuarterGuide:q[8]}});
+            bindings:{aux:n[4],aux2:q[3],aux3:q[1],sum:q[10],waveQuarter:q[9],waveQuarterGuide:q[4]}});
           mode = 1;
         } else {
           pool(spotTile, spotQuarter, n[1], q[0], 4);

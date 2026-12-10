@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const {capture} = require("./edge-review.cjs");
-const {getRows,installStockShader,shaderAtRevision} = require("./phase2-parity.cjs");
+const {getRows,installStockShader} = require("./phase2-parity.cjs");
 
 // Native Grade crops chosen before the comparison, at natural exposure.
 const spots = [
@@ -31,22 +31,6 @@ function recipe(strongerMottle) {
     spots: [...spots,["DSC00786.ARW",12800,"body-wide","Dark camera body · wider shadow",[3008,192,640,384]]],
     variants: [pair[0],["high_iso","High ISO"],...pair.slice(1)], timingVariants:pair,
   };
-}
-
-async function cnTimingPipelines(page, revision) {
-  const source = shaderAtRevision(revision, "CLEAN_GRAIN_MOTTLE_SHADER_SOURCE");
-  assert.ok(source, "Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=327bd8e8 for CN timing");
-  await page.evaluate(async code => {
-    const {device,adaptiveDenoisePipelines:{split,splitLayouts}} = state.gpuPreview;
-    const layout = device.createPipelineLayout({bindGroupLayouts:[splitLayouts.wave]});
-    const module = device.createShaderModule({code});
-    window.cgMottleCNVariants = {
-      before: await device.createComputePipelineAsync({
-        layout, compute:{module,entryPoint:"splitMottleCNDeltaMain"},
-      }),
-      after: split.mottleCNDelta,
-    };
-  },source);
 }
 
 async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,strongerMottle}) {
@@ -115,9 +99,12 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       // The halo line is on the lit lettering. Sample the dark inner rim
       // separately, including both speckles Steve marked at 200%.
       if (strongerMottle && name==="DSC00512.ARW") samples.push(["earbud-rim",[2560,1920,96,128]]);
-      for (const [id,sourceRect] of samples) {
+      if (strongerMottle && name==="DSC00786.ARW") {
+        samples.push(["red-lettering",[5376,240,420,280],true],["blue-lettering",[4944,2264,408,288],true]);
+      }
+      for (const [id,sourceRect,fullCrop] of samples) {
         const variants = timingVariants.map(([key,,mask,guard])=>[key,mask,guard]);
-        const {images,...meta} = await getRows(page,{id,sourceRect,margin:strongerMottle ? 336 : 228},variants);
+        const {images,...meta} = await getRows(page,{id,sourceRect,fullCrop,margin:strongerMottle ? 336 : 228},variants);
         assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
         const exact = Object.fromEntries(trials.map(([key])=>[key,images.current===images[key]]));
         if (id==="clean" || id==="xtrans") assert.ok(Object.values(exact).every(Boolean),`${id} control changed`);
@@ -142,4 +129,4 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
   console.log(`${rows.length} matched Grade captures, ${parity.length} same-input CPU/GPU samples`);
 }
 
-module.exports={run,recipe,cnTimingPipelines};
+module.exports={run,recipe};

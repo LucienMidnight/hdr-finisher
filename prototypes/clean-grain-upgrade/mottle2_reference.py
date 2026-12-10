@@ -139,6 +139,34 @@ def dilate(channel, radius):
     return cv2.dilate(channel, np.ones((2 * radius + 1,) * 2, np.uint8))
 
 
+def mark_surround(stock_uv, end, fine, sig, qg, qstd):
+    """Restore nearby plate colour without including the ink in the estimate."""
+    coarse_light = qg[..., 2]
+    chroma = magnitude(qg[..., :2])
+    sigma = np.maximum(qstd, 1e-10)
+    snr = chroma / sigma
+    saturation = chroma / np.maximum(coarse_light, .7 * sigma)
+    seed = smooth(.95, 1.6, snr) * smooth(.40, .70, saturation) * smooth(.85, 1.5, coarse_light / sigma)
+    weight = (1 - smooth(.11, .31, chroma / np.maximum(coarse_light, 1.5 * sigma))) * (1 - smooth(.35, .78, snr))
+    field = split.box(split.pool(np.dstack((weight[..., None] * qg[..., :2], weight, seed)), 2), 8)
+    reach = split.sample(split.sample(field[..., 3], qg.shape[:2], 2), sig.shape, 4)
+    light = fine[..., 2] / sig
+    surround = smooth(.001, .022, reach) * (1 - smooth(10, 16, light))
+    if not surround.any():
+        return end
+    bg = split.sample(field[..., :2] / np.maximum(field[..., 2:3], .02), sig.shape, 8)
+    chroma = magnitude(fine[..., :2])
+    snr = chroma / sig
+    saturation = chroma / np.maximum(fine[..., 2], .7 * sig)
+    keep_bright = smooth(.32, .64, saturation) * smooth(1.25, 3.5, snr)
+    keep_dim = smooth(.46, 1.12, snr) * smooth(.34, .60, saturation) * smooth(.77, 1.5, light)
+    dark = 1 - smooth(1.3, 3., light)
+    neutral = (1 - .9 * dark[..., None]) * bg
+    ink = end + dark[..., None] * (stock_uv - end)
+    repair = neutral + np.maximum(keep_bright, keep_dim)[..., None] * (ink - neutral)
+    return end + surround[..., None] * (repair - end)
+
+
 def chroma_nlm(stock, shift, qvar):
     """CNLM-r4s2 with separate dim-colour and lettering coherence checks."""
     y = stock @ LUMA + shift
@@ -155,11 +183,14 @@ def chroma_nlm(stock, shift, qvar):
         hi.append(dilate(qg[..., k], 1))
         lo.append(-dilate(-qg[..., k], 1))
     edge = dilate(np.hypot(hi[0] - lo[0], hi[1] - lo[1]), 3)
-    env = (1 - smooth(8.5, 15, lift(qg[..., 2]) / sig))
+    fine = lift(qg)
+    env = (1 - smooth(8.5, 15, fine[..., 2] / sig))
     env *= 1 - smooth(9, 16, lift(dilate(q[..., 2], 2)) / sig)
     env *= 1 - smooth(2.5, 5, lift(edge) / sig)
     if not env.any():
-        return stock.copy()
+        end = mark_surround(uv, uv, fine, sig, qg, qstd)
+        return split._bounded(stock, (end - uv) @ RGB_FROM_CHROMA,
+                              np.all(stock >= 0, axis=-1, keepdims=True))
 
     q_nlm = tukey_nlm(q[..., :2], qg, qstd, 3, .62)
     e = split.pool(np.dstack((q_nlm, q[..., 2])), 2)
@@ -180,7 +211,6 @@ def chroma_nlm(stock, shift, qvar):
         weight += tap
     target /= np.maximum(weight[..., None], 1e-12)
     bg = lift(split.box(split.pool(qg[..., :2], 2), 8), 8)
-    fine = lift(qg[..., :2])
     dim = lift(split.box(q[..., :2], 3))
     direction = dim / np.maximum(magnitude(dim)[..., None], 1e-9)
     def dot(a, b):
@@ -193,8 +223,8 @@ def chroma_nlm(stock, shift, qvar):
 
     direction = local / np.maximum(magnitude(local)[..., None], 1e-9)
     support = np.maximum(dot(dim - bg, direction), 0) / sig
-    ink = smooth(1.1, 2, np.maximum(dot(direction, fine), 0) / sig)
-    ink *= smooth(.12, .30, dot(fine - bg, direction) / np.maximum(magnitude(fine), sig))
+    ink = smooth(1.1, 2, np.maximum(dot(direction, fine[..., :2]), 0) / sig)
+    ink *= smooth(.12, .30, dot(fine[..., :2] - bg, direction) / np.maximum(magnitude(fine[..., :2]), sig))
     ink *= smooth(.125, .25, support)
     delta -= (ink * dot(delta, direction))[..., None] * direction
     stroke = smooth(2.4, 4.5, magnitude(local - bg) / sig)
@@ -211,7 +241,8 @@ def chroma_nlm(stock, shift, qvar):
     isolated_blue *= 1 - smooth(.5, 1.5, magnitude(bg - target) / sig)
     end = uv + (.98 * (1 - stroke))[..., None] * delta
     end += (bg - end) * isolated_blue[..., None]
-    rgb_delta = (env[..., None] * (end - uv)) @ RGB_FROM_CHROMA
+    end = mark_surround(uv, uv + env[..., None] * (end - uv), fine, sig, qg, qstd)
+    rgb_delta = (end - uv) @ RGB_FROM_CHROMA
     # Do not let already-signed read-noise pixels pin one positive channel
     # at zero and keep an electric-blue residual. Fully positive pixels
     # retain the original nonnegative constraint.

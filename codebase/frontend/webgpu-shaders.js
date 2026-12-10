@@ -1901,6 +1901,40 @@ fn splitMottleCNNlmMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,p,vec4f(total/norm,own.z,select(own.w*own.w,own.w,eighth)));
 }
 
+// Build a separate surround estimate. Saturated, coherent cells mark the
+// reach of the cleanup but get no vote in the background colour.
+@compute @workgroup_size(8, 8)
+fn splitMottleCNMarkMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = 2*vec2i(id.xy);
+  let dims = splitCoarseSize();
+  var field = vec4f(0.);
+  for (var y = 0; y <= 1; y++) {
+    for (var x = 0; x <= 1; x++) {
+      let at = p+vec2i(x,y);
+      let guide = splitRead(srcTex,at,dims).xyz;
+      let sigma = max(splitRead(auxTex,at,dims).w,1e-10);
+      let chroma = length(guide.xy);
+      let snr = chroma/sigma;
+      let light = guide.z/sigma;
+      let saturation = chroma/max(guide.z,.7*sigma);
+      let seed = smoothstep(.95,1.6,snr)*smoothstep(.40,.70,saturation)*smoothstep(.85,1.5,light);
+      let weight = (1.-smoothstep(.11,.31,chroma/max(guide.z,1.5*sigma)))
+        *(1.-smoothstep(.35,.78,snr));
+      field += vec4f(weight*guide.xy,weight,seed);
+    }
+  }
+  textureStore(dstTex,vec2i(id.xy),.25*field);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleCNBackgroundMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let surround = textureLoad(auxTex,p,0);
+  textureStore(dstTex,p,vec4f(textureLoad(srcTex,p,0).xy,surround.xy/max(surround.z,.02)));
+}
+
 @compute @workgroup_size(8, 8)
 fn splitMottleCNEdgeMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
@@ -1929,7 +1963,8 @@ fn splitMottleCNEdgeMain(@builtin(global_invocation_id) id: vec3u) {
     for (var y = -3; y <= 3; y++) {
       for (var x = -3; x <= 3; x++) { edge = max(edge,splitHere(srcTex,p+vec2i(x,y)).x); }
     }
-    textureStore(dstTex,p,vec4f(edge,textureLoad(srcTex,p,0).yz,0.));
+    let mark = splitSample(auxTex,p,splitCoarseSize(),2.).w;
+    textureStore(dstTex,p,vec4f(edge,textureLoad(srcTex,p,0).yz,mark));
   }
 }
 
@@ -1941,18 +1976,8 @@ fn splitMottleCNGuideMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,p,vec4f(dim,splitSample(auxTex,p,splitCoarseSize(),2.).xy));
 }
 
-@compute @workgroup_size(8, 8)
-fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy>=vec2u(ap.tile.zw))) { return; }
-  let p = splitShifted(id);
-  let dims = splitCoarseSize();
-  let sig = max(splitSample(aux2Tex,p,dims,4.).w,1e-10);
-  let fine = splitSample(aux3Tex,p,dims,4.);
-  let edge = splitSample(sumTex,p,dims,4.).xyz;
-  let amount = (1.-smoothstep(8.5,15.,fine.z/sig))
-    *(1.-smoothstep(9.,16.,edge.y/sig))*(1.-smoothstep(2.5,5.,edge.x/sig));
-  if (amount<=0.) { textureStore(dstTex,vec2i(id.xy),vec4f(0.)); return; }
-  let stock = textureLoad(srcTex,p,0);
+fn m2CNShadow(p: vec2i, dims: vec2i, stock: vec3f, sig: f32,
+              fine: vec3f, edge: vec3f, bg: vec2f) -> vec2f {
   let local = textureLoad(auxTex,p,0).xy;
   let sy = max(.9*sig+.10*max(stock.z,0.),1e-7);
   let sc = max(.35*sig+.08*length(local),1e-7);
@@ -1972,7 +1997,6 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   targetUv /= max(norm,1e-12);
-  let bg = splitSample(waveQuarterGuide,p,(dims+1)/2,8.).xy;
   let dim = splitSample(waveQuarter,p,dims,4.).xy;
   let dimHue = dim/max(length(dim),1e-9);
   let dimTrust = smoothstep(.36,.62,length(dim)/sig)
@@ -1992,8 +2016,44 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   let isolatedBlue = smoothstep(.10,.30,(bg.x-dim.x)/sig)
     *(1.-smoothstep(.15,.42,-bg.x/sig))*(1.-smoothstep(.8,2.8,edge.z/sig))
     *(1.-smoothstep(.5,1.5,length(bg-targetUv)/sig));
-  let end = mix(stock.xy+.98*(1.-stroke)*delta,bg,isolatedBlue);
-  textureStore(dstTex,vec2i(id.xy),vec4f(amount*(end-stock.xy),1.,0.));
+  return mix(stock.xy+.98*(1.-stroke)*delta,bg,isolatedBlue);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy>=vec2u(ap.tile.zw))) { return; }
+  let p = splitShifted(id);
+  let dims = splitCoarseSize();
+  let sig = max(splitSample(aux2Tex,p,dims,4.).w,1e-10);
+  let fine = splitSample(aux3Tex,p,dims,4.).xyz;
+  let edge = splitSample(sumTex,p,dims,4.);
+  let light = fine.z/sig;
+  let amount = (1.-smoothstep(8.5,15.,light))
+    *(1.-smoothstep(9.,16.,edge.y/sig))*(1.-smoothstep(2.5,5.,edge.x/sig));
+  let surround = smoothstep(.001,.022,edge.w)*(1.-smoothstep(10.,16.,light));
+  let at = vec2i(id.xy);
+  if (amount<=0. && surround<=0.) { textureStore(dstTex,at,vec4f(0.)); return; }
+  let stock = textureLoad(srcTex,p,0).xyz;
+  let background = splitSample(waveQuarterGuide,p,(dims+1)/2,8.);
+  var end = stock.xy;
+  if (amount>0.) {
+    end = mix(stock.xy,m2CNShadow(p,dims,stock,sig,fine,edge.xyz,background.xy),amount);
+  }
+  if (surround>0.) {
+    // Only the resolved stroke gets to keep the ink. The edge-dilation
+    // mask is useful for the whole-shadow pass, not for its neutral ring.
+    let chroma = length(fine.xy);
+    let snr = chroma/sig;
+    let saturation = chroma/max(fine.z,.7*sig);
+    let keepBright = smoothstep(.32,.64,saturation)*smoothstep(1.25,3.5,snr);
+    let keepDim = smoothstep(.46,1.12,snr)*smoothstep(.34,.60,saturation)*smoothstep(.77,1.5,light);
+    let dark = 1.-smoothstep(1.3,3.,light);
+    let neutral = (1.-.9*dark)*background.zw;
+    let ink = mix(end,stock.xy,dark);
+    let repair = mix(neutral,ink,max(keepBright,keepDim));
+    end = mix(end,repair,surround);
+  }
+  textureStore(dstTex,at,vec4f(end-stock.xy,1.,0.));
 }
 
 `;

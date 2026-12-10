@@ -12786,3 +12786,23 @@ Both medians are inside the existing 15% / 30 ms timing-noise screen.
 All accepted pictures stayed on the GPU. The guard adds no dispatch
 and does not run during live blending.
 [Paired timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-guard-timings.json)
+
+### CN lettering surround recheck
+
+Locked Grade runs on the same `DSC00264.ARW`, 1408×794 window and
+4 GB app setting. Measured the full recipe at `f69c8091` and after
+the cg-10 surround change, not just a swap of the last shader. Each
+session excluded warm-ups, with six baseline runs and three changed
+runs. Cold Fit rebuilt the calibration and reduction before measuring
+the first painted 100% frame.
+
+| CN recipe | Cold Fit median (range) | Fit→100% median (range) | Machine |
+|---|---:|---:|---|
+| Before | 6.99 (6.71–7.31) s | 907 (881–922) ms | MacBook Neo, A18 Pro / 8 GB |
+| Lettering surround | 7.59 (7.43–8.17) s | 915 (904–916) ms | MacBook Neo, A18 Pro / 8 GB |
+
+Cold Fit rose 0.60 s (8.6%), inside the existing 15% / 30 ms
+median screen. First 100% rose 8 ms. All frames stayed on GPU. The
+surround calculation reuses existing work planes and runs during
+endpoint preparation, not while blending the slider.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-letter-timings.json)

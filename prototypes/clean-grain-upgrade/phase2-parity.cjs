@@ -28,7 +28,7 @@ function oldShader() {
 const phase2Variants = [["current",0,false],["b",2,false],["f",4,false],["bf",6,false],["bfg",6,true]];
 
 async function getRows(page, crop, variants = phase2Variants) {
-  return page.evaluate(async ({id,sourceRect,variants,margin = 228}) => {
+  return page.evaluate(async ({id,sourceRect,variants,margin = 228,fullCrop = false}) => {
     const renderer = state.gpuPreview;
     const doc = state.denoise.controls;
     const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
@@ -41,8 +41,10 @@ async function getRows(page, crop, variants = phase2Variants) {
     // Phase 1's cheek skin screen excludes the dark backdrop and hair.
     const [left,top,w,h] = id === "cheek"
       ? [sourceRect[0]+950,sourceRect[1]+445,310,175] : sourceRect;
-    const x = Math.floor((left + w/2)/span)*span;
-    const y = Math.floor((top + h/2)/span)*span;
+    // The lettering fixtures span the ordinary tile boundaries. Read each
+    // as one bounded tile, retaining the 16-pixel reconstruction phase.
+    const x = fullCrop ? (left & ~15) : Math.floor((left + w/2)/span)*span;
+    const y = fullCrop ? (top & ~15) : Math.floor((top + h/2)/span)*span;
     const target = { x,y,width:Math.min(span,width-x),height:Math.min(span,height-y) };
     // Sample up to 160² pixels inside the actual Phase 1 rectangle and
     // its centre's production tile. This leaves the original tile halo.
@@ -51,8 +53,9 @@ async function getRows(page, crop, variants = phase2Variants) {
       const size = Math.min(160,hi-lo);
       return [Math.min(hi-size,Math.max(lo,Math.round(at+(count-size)/2))), size];
     };
-    const [sx,sw] = sample(left,w,x,target.width);
-    const [sy,sh] = sample(top,h,y,target.height);
+    const [sx,sw] = fullCrop ? [left,w] : sample(left,w,x,target.width);
+    const [sy,sh] = fullCrop ? [top,h] : sample(top,h,y,target.height);
+    if (sx+sw>x+target.width || sy+sh>y+target.height) throw Error(`Crop outside the ${id} tile`);
     if (sw < 32 || sh < 32) throw Error(`Too small a sample for ${id}`);
     const pad = (at,count,limit) => {
       const a = Math.max(0,Math.floor((at-margin)/4)*4);
