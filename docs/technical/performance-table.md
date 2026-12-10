@@ -1,3 +1,72 @@
+## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
+
+MacBook Neo (Mac17,5, A18 Pro, 8 GiB), `5d704454`, locked 1408 × 794
+Electron. One `open-export-baseline.js` replay, DSC08360 24 MP, the default
+new-RAW look and full-size Ultra HDR JPEG Q85 with full Q88 gain map.
+
+| Action | December 5 same-Mac range | This replay |
+| --- | ---: | ---: |
+| RAW open → exact Fit | 4.2–6.6 s | 3.97 s |
+| Export → success | 7.7–10.9 s | 7.45 s |
+
+No CPU fallback or ceiling retries. RAW development took 1.79 s, lens
+remap 0.52 s, and session indexing 0.46 s. The export recorded 0.85 s for
+encode and 0.49 s for metadata. The app reported 3.84 GB peak during export.
+[Single-photo receipt](../../codebase/output/speed-round-2026-12-10/open-export.json).
+
+## December 10–11, 2026 — Heavy Clean Grain matrix recheck (MacBook Neo)
+
+MacBook Neo (Mac17,5, A18 Pro, 8 GiB), `5d704454`, locked 1408 × 794
+Electron at 2×. Same DSC05622 heavy Grade recipe, seed and 90-cell order
+as December 5 `53828da5`. The first pass reached 89 exact results and had
+an external CPU workload during part of the run. The one clear recheck
+reached all 90, no CPU fallback, peak app 3.87 GB. Flag beyond 15%, with
+the existing 30 ms settle noise floor for substantial changes.
+
+| Action, release to exact visible result | December 5 | First pass | Recheck |
+| --- | ---: | ---: | ---: |
+| Fit Splotch Size Small → Large | 10.39 s | >12 s cutoff | 8.86 s |
+| 100% Splotch Size Small → Large | 1.02 s | 8.29 s | 6.90 s |
+| 124.1% Splotch Size Small → Large | 0.39 s | 7.82 s | 5.80 s |
+| 124.1% Splotch Size Large → Small | 0.08 s | 7.33 s | 3.92 s |
+| 100% Color Splotches | 114 ms | 161 ms | 312 ms |
+| 124.1% Exposure | 57 ms | 233 ms | 176 ms |
+
+Both passes traced the native Size regressions to repeated Clean Grain
+Fit preparation. Amount still gave no live picture at any zoom, taking
+3.73–4.54 s to an exact picture on the recheck. The cold Fit enable and
+Fit Bloom spikes did not reproduce. The [comparison JSON](../../codebase/output/speed-round-2026-12-10/matrix-comparison.json)
+keeps all three samples keyed by cell and separates exact picture, full
+settle and live cadence.
+
+## December 10–11, 2026 — High ISO Grade speed round (MacBook Neo)
+
+MacBook Neo (Mac17,5, A18 Pro, 8 GiB), product `5d704454`, locked
+1408 × 794 Electron at 2×, Lensfun Auto, scopes collapsed. One disposable
+profile, two ungraded 42 MP RAWs. The 38 cells reached an exact GPU picture.
+These are baseline measurements for this driver. The December 8–9 High ISO
+replays used different photos, lenses, slider steps, or zoom sequences.
+
+| Exact picture action | DSC05622 | _DSC7970 |
+| --- | ---: | ---: |
+| Open plain RAW → Fit | 6.75 s | 8.32 s |
+| First High ISO enable at Fit | 23.74 s | 25.01 s |
+| Fit Denoise sliders, release / live pictures per second | 12–47 ms / 12.5–14.8 | 17–64 ms / 4.7–11.8 |
+| Fit → 100% / native pan / 100% → Fit | 2.92 s / 1.16 s / 29 ms | 3.00 s / 1.23 s / 76 ms |
+| 100% Denoise sliders, release / live pictures per second | 599–1,101 ms / 0 | 579–684 ms / 0 |
+| Fit Stronger light-halo cleanup, on / off | 22.40 s / 0.43 s (disk hit) | 22.62 s / 23.69 s (disk miss) |
+
+Native Exposure reached 25.5–27 live pictures/s and both Grade sliders
+settled within 47 ms at either zoom. Clarity still ran at 8.7–10.7 pictures/s
+at Fit and 17.9–19.3 at 100%. The 100% Denoise drags retain the prior Fit
+Exposure and Clarity edits. Their foreground renders resolve all 20 visible
+tiles in each pass, while Exposure and Clarity hit all 20 cached mixes.
+The cold Fit and halo misses processed 216 native cores. On cold enable,
+Bayer search alone took 13.3–14.3 s and late Bayer development 5.1–5.3 s
+inside the whole wait. Plain open plus first enable sums to 30.49–33.33 s
+of waiting. This is not a saved High ISO grade reopen. Peak app 3.29 GB.
+[Raw replay](../../codebase/output/speed-round-2026-12-10/high-iso.json).
+
 ## December 8, 2026 — High ISO Step 28 native pan and cold 74% (MacBook Neo)
 
 MacBook Neo (A18 Pro), 1408 × 794, Lensfun Off, fresh profiles under the

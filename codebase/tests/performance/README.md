@@ -1,5 +1,24 @@
 # Preview performance harness
 
+## High ISO Grade matrix
+
+From `codebase`, on the 1408 × 794 MacBook Neo test window:
+
+```sh
+.venv/bin/python tools/gpu-run-lock.py --label high-iso-matrix -- \
+  node tests/run-in-electron.js tests/performance/grade-high-iso-matrix.js
+```
+
+The driver uses both curated Sony RAWs or one with `--photo DSC05622.ARW`.
+It starts from an ungraded RAW, measures the first High ISO Fit picture,
+then replays the four Denoise sliders, Exposure and Clarity at Fit and 100%.
+Native pan, return to Fit and both halo checkbox directions are separate
+actions. `--output` overrides `output/performance/high-iso-matrix.json`.
+Settle is release to the exact visible picture, while `readyMs` also waits
+for the viewer and edit queue to settle. Live cadence counts changed GPU
+pictures observed at refresh, not display scanout. This does not test
+pixel parity or High ISO delivery.
+
 ## Saved Peak Fit drag replay
 
 Save the local DSC05622 edit document, without a surrounding `desired` wrapper,

@@ -1455,3 +1455,42 @@ native endpoint tiles. A scene-wide colour guide would have to assemble
 the already reconstructed stock endpoint across the streamed Fit
 rectangles. No persistent guide or new cross-zoom cache was built.
 [Paired timings and profile](../performance-table.md#cn-grade-speed-recheck)
+
+## December 10–11 — Overnight Grade speed round (MacBook Neo)
+
+Product `5d704454`, locked 1408 × 794 Electron, two 42 MP Sony photos,
+Lensfun Auto for High ISO. The new diagnostic counts changed pictures at
+refresh, including mounted drafts, and keeps the exact on-screen time
+separate from the wait for background work.
+
+High ISO at Fit settles quickly (12–64 ms for the four Denoise sliders),
+but publishes only 4.7–14.8 changed pictures/s across the two photos.
+At 100% the same changes give no live picture and need 579–1,101 ms after
+release. Each observed native interactive pass resolves 20/20 visible
+Denoise tiles and costs hundreds of milliseconds. Exposure and Clarity
+hit those cached tiles and settle in 7–47 ms. Exposure reaches 22–30
+pictures/s at Fit and 25–27 at 100%, while Clarity takes 9–11 and 18–19
+pictures/s. Existing Fit Exposure and Clarity edits were kept for the
+native Denoise passes.
+
+The largest visible delay is a first halo toggle or a return to a
+nonresident recipe, 22–24 s, mostly the native Bayer search and later
+development. Try the native High ISO sliders in Grade, then target how
+often the visible mixes must be rebuilt before proposing a different GPU
+route. Do not add those slider costs to the cold Bayer preparation.
+[Evidence and timings](../performance-table.md#december-1011-2026--high-iso-grade-speed-round-macbook-neo).
+
+The same-code heavy Clean Grain recheck reached 90/90 exact pictures.
+Median held-picture cadence Fit/74%/100%/124.1% was
+20.2/15.3/19.4/20.2 fps, using the matrix's historical median-interval
+calculation. The earlier 124.1% cadence drop did not repeat. Amount
+still produces no live picture at any zoom, and the 74–124% Color
+Splotches drags produce only 1–3 pictures in 1.5 s.
+
+The repeated Clean Grain regression was Splotch Size above Fit, especially
+Small → Large at 100% (1.02 → 6.90 s) and 124.1% (0.39 → 5.80 s), visibly
+exact. Each recheck spent several seconds preparing the Fit Denoise
+source even though Grade was zoomed in. The first Fit size timeout,
+slow cold enable and slow cold Bloom did not recur. For the confirmed
+Size wait, check why the Fit prepare is on the visible path before
+adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).

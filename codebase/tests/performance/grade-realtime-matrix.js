@@ -118,6 +118,17 @@ function comparableRecipe(recipe) {
   return withoutIds(recipe);
 }
 
+function baselineRecipe(recipe) {
+  // Receipts written before these controls were added lack their fields.
+  // High ISO controls are inactive in this Clean Grain recipe, and the new
+  // fringe option must remain off to match the older Clean Grain output.
+  return { ...recipe, clean: {
+    high_iso_color: 1, high_iso_grain: .15, high_iso_luminance: 1,
+    high_iso_shadow_color: 0, high_iso_stronger_halo_cleanup: false,
+    stronger_fringe_repair: false, ...recipe.clean,
+  } };
+}
+
 async function ready(page, timeout = 20_000) {
   await page.waitForFunction(() => __realtimeMatrix.ready(), null, { timeout }).catch(async error => {
     throw Error(`Start did not reach exact idle: ${JSON.stringify(await page.evaluate(() => __realtimeMatrix.evidence()))}`, { cause: error });
@@ -470,7 +481,7 @@ async function main() {
     // Match an explicitly compared receipt's Grain pattern as well as its controls.
     const recipe = await openAndAuthor(page, copy, values.pass1, false, before?.authored?.adjustments?.shared?.film_grain_seed);
     report.authored = recipe;
-    if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(before.authored), 'Incompatible applied grade recipe');
+    if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(baselineRecipe(before.authored)), 'Incompatible applied grade recipe');
     Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,
       gpuBudgetBytes: state.gpuPreview.memoryBudgetBytes(), adapter: state.gpuPreview.diagnosticsSnapshot().adapter,
       source: [state.session.source.width, state.session.source.height] })));

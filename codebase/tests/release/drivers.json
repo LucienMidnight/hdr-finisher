@@ -16026,6 +16026,28 @@
       }
     },
     {
+      "path": "tests/performance/grade-high-iso-matrix.js",
+      "areas": ["preview", "detail"],
+      "tier": "diagnostic",
+      "protects": "Records how long experimental High ISO takes to become visible and whether Denoise and Grade sliders keep publishing live pictures.",
+      "launch": {
+        "method": "electron",
+        "args": ["--output", "{output}/grade-high-iso-matrix.json"]
+      },
+      "brief": "Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first High ISO Fit, named Denoise sliders, HDR Exposure and Clarity at Fit and native zoom, one native pan, Fit return, and both directions of the halo checkbox. Retains exact visible times, input and refresh events, routes, and High ISO preparation spans. One sample per cell, diagnostic only. Use --photo to reproduce one input.",
+      "expectedMinutes": {"win": null, "mac": 4},
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Diagnostic capture uses the release attempt deadline, with a per-action wait at most 75 seconds.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, the backend virtual environment, WebGPU and the shared GPU lock.",
+        "Curated and manifest-verified DSC05622.ARW and _DSC7970.ARW, with no saved-grade sidecars on reusable test copies."
+      ],
+      "platforms": {
+        "os": ["mac"],
+        "notes": ["Calibrated on MacBook Neo with a 1408x794 point window and 2x DPR. No Windows or Linux estimate."]
+      }
+    },
+    {
       "path": "tests/performance/grade-realtime-matrix.js",
       "areas": [
         "preview",
