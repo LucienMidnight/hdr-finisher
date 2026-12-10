@@ -12723,3 +12723,9 @@ Splotches cadence and exact release remain within the screen. Each timed
 hold reused its grain preparation and painted 58–60 distinct live frames.
 All finished on the GPU.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle/timings.json)
+
+## December 10, 2026 — Stronger fringe repair delivery smoke (MacBook Neo)
+
+| Action | Recorded backend export time | Conditions |
+| --- | ---: | --- |
+| Export native-size Ultra HDR with Stronger fringe repair | GPU 0.93–1.09 s, reference CPU 0.26–0.49 s | MacBook Neo A18 Pro / 8 GB, 1408×794, `dd186525` plus the cg-4b review fix, two passing 192×128 fixture exports per route, Large Clean Grain, 1000 nits. No GPU fallback. The final run submitted a separate Proof job. These tiny-fixture times are not a photo export speed baseline. |

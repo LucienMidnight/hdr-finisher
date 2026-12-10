@@ -4,7 +4,14 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {spots,variants,pngSize} = require("./edge-review.cjs");
+const {spots,pngSize} = require("./edge-review.cjs");
+
+// The historical capture set includes A. The current driver writes a
+// separate three-variant set without A and must not redefine this gallery.
+const variants = [
+  ["off","Denoise Off"], ["current","Current Clean Grain"],
+  ["a","A · Half-grid color edge keep"], ["g","G · Guarded fringe repair"],
+];
 
 const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade/edges");
 const load = file => JSON.parse(fs.readFileSync(path.join(output,file),"utf8"));
