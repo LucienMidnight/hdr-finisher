@@ -14,8 +14,9 @@ when they do not know how much work is left.
 Opening a photo or project keeps its filename, current stage and elapsed time
 on one line through the first painted Grade picture. A staged RAW import keeps
 its Cancel import action while opening. The progress estimate uses recent
-successful opens on this machine and never goes backwards or reports completion
-before the picture is on screen. It reassures the user after ten seconds.
+successful opens on this machine, stored in the desktop profile across restarts.
+It never goes backwards or reports completion before the picture is on screen
+and reassures the user after ten seconds.
 
 ## November 29: desktop reliability follow-ups
 

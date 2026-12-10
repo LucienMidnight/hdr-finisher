@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("hdrFinisherDesktop", Object.freeze({
   saveGradingPreset: (preset) => ipcRenderer.invoke("desktop:save-grading-preset", preset),
   deleteGradingPreset: (presetId) => ipcRenderer.invoke("desktop:delete-grading-preset", presetId),
   setPreferences: (preferences) => ipcRenderer.invoke("desktop:set-preferences", preferences),
+  setOpenStageTimings: (timings) => ipcRenderer.invoke("desktop:set-open-stage-timings", timings),
   chooseLibraryCacheDirectory: () => ipcRenderer.invoke("desktop:choose-library-cache-directory"),
   libraryCacheOptions: () => ipcRenderer.invoke("desktop:library-cache-options"),
   revealLibraryCacheDirectory: (folder) => ipcRenderer.invoke("desktop:reveal-library-cache-directory", folder),

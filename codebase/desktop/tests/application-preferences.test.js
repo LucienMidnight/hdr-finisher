@@ -2,6 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicationPreferences } = require("../lib/application-preferences");
 
+test("opening estimates survive preference reload with only recent durations and no source details", () => {
+  const saved = sanitizeApplicationPreferences({ openStageTimings: {
+    raw: { decode: [200, 310, 420, 530, 640, 750], draw: [120, "220", -200, 150000], file: "/photo.ARW" },
+    image: { finish: [500.1] }, extra: { decode: [550] },
+  } });
+  const reloaded = sanitizeApplicationPreferences(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual(reloaded.openStageTimings, {
+    raw: { decode: [310, 420, 530, 640, 750], draw: [120] }, image: { finish: [500] },
+  });
+});
+
 test("desktop preferences preserve the Test Patterns opt-in as a boolean", () => {
   assert.equal(sanitizeApplicationPreferences({ libraryTestPatterns: true }).libraryTestPatterns, true);
   assert.equal(sanitizeApplicationPreferences({ libraryTestPatterns: false }).libraryTestPatterns, false);

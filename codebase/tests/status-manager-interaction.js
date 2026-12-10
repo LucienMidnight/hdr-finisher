@@ -83,6 +83,15 @@ async function checkRawOpen(page, screenshotFolder) {
     value < 100 && (!i || value >= values[i - 1])), "RAW progress did not advance monotonically below 100%.");
   assert(samples.at(-1).picture && samples.at(-1).bars === 0, "RAW opening finished before a picture or left its bar behind.");
   assert(earlyCrop && laterCrop && laterCrop.value > earlyCrop.value, "Could not capture two distinct in-progress status crops.");
+  await page.waitForFunction(async () => (await desktop.getPreferences()).openStageTimings?.raw?.decode?.length);
+  await page.evaluate(async () => {
+    const preferences = await desktop.getPreferences();
+    delete preferences.openStageTimings;
+    await desktop.setPreferences(preferences);
+  });
+  const preferencesFile = path.join(path.dirname(process.env.HDR_FINISHER_APP_DATA_DIR), "application-preferences.json");
+  const saved = JSON.parse(await fs.readFile(preferencesFile, "utf8"));
+  assert(saved.openStageTimings?.raw?.decode?.length > 0, "Saving ordinary settings lost the learned RAW timings.");
   await Promise.all([
     fs.writeFile(path.join(screenshotFolder, "raw-open-1.png"), earlyCrop.png),
     fs.writeFile(path.join(screenshotFolder, "raw-open-2.png"), laterCrop.png),

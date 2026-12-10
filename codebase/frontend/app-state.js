@@ -362,6 +362,7 @@ const state = {
   viewerTierStatusEntry: null,
   previewStatusEntry: null,
   photoOpenStatus: null,
+  openStageTimings: null,
   openingPreviewFailure: null,
   pathMaskProgressTimer: 0,
   pathMaskProgressTarget: null,

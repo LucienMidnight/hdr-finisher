@@ -30,7 +30,7 @@ const { windowChromeOptions } = require("./lib/window-chrome");
 const { installProcessDiagnostics } = require("./lib/process-diagnostics");
 const { createRecentProjects } = require("./lib/recent-projects");
 const { detectVideoMemory } = require("./lib/video-memory");
-const { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicationPreferences } = require("./lib/application-preferences");
+const { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicationPreferences, sanitizeOpenStageTimings } = require("./lib/application-preferences");
 
 const { leaveCurrentPhoto } = require(app.isPackaged ? "./shared/photo-transition" : "../frontend/photo-transition");
 const { createSplashWindow } = require("./lib/splash-window");
@@ -160,7 +160,7 @@ async function setBackendMemorySetting(engine, bytes) {
   if (!response.ok) throw new Error(await response.text());
 }
 
-async function saveApplicationPreferences(next) {
+async function saveApplicationPreferences(next, { notify = true } = {}) {
   const previous = applicationPreferences;
   const memoryChanged = next.appMemoryBytes !== previous.appMemoryBytes;
   const engine = backend;
@@ -184,6 +184,7 @@ async function saveApplicationPreferences(next) {
     throw error;
   }
   applicationPreferences = next;
+  if (!notify) return next;
   renderingMode = next.renderingMode;
   buildMenu();
   const library = windows.get("library")?.window;
@@ -877,11 +878,18 @@ function registerIpc() {
   handle("desktop:save-grading-preset", (preset) => saveGradingPreset(preset));
   handle("desktop:delete-grading-preset", (presetId) => deleteGradingPreset(presetId));
   handle("desktop:set-preferences", (value) => inPreferencesOrder(async () => {
-    try { return await saveApplicationPreferences(sanitizeApplicationPreferences(value)); }
+    try {
+      const next = sanitizeApplicationPreferences(value);
+      return await saveApplicationPreferences({ ...next, openStageTimings: applicationPreferences.openStageTimings });
+    }
     catch (error) {
       showPreferencesError(error);
       throw error;
     }
+  }));
+  handle("desktop:set-open-stage-timings", (value) => inPreferencesOrder(async () => {
+    const openStageTimings = sanitizeOpenStageTimings(value);
+    await saveApplicationPreferences({ ...applicationPreferences, openStageTimings }, { notify: false });
   }));
   handle("desktop:choose-library-cache-directory", async () => {
     const result = await dialog.showOpenDialog(mainWindow, {title:"Choose Library cache folder", properties:["openDirectory", "createDirectory"]});

@@ -13,6 +13,7 @@ const DEFAULT_APPLICATION_PREFERENCES = Object.freeze({
   navigationWindow: "auto",
   maximumGpuMemoryGiB: "auto",
   appMemoryBytes: null,
+  openStageTimings: {},
   folders: { projectSave: "", projectImport: "", fileSave: "", fileImport: "", presetSave: "" },
   shortcuts: {},
   shortcutPresets: {},
@@ -46,6 +47,20 @@ function clampAppMemoryBytes(bytes) {
   return Math.min(Math.max(minimum, bytes), maximum);
 }
 
+function sanitizeOpenStageTimings(value) {
+  const timings = {};
+  for (const kind of ["raw", "image", "project"]) {
+    const input = value?.[kind];
+    if (!input || typeof input !== "object") continue;
+    timings[kind] = Object.fromEntries(["start", "decode", "finish", "draw"].flatMap((stage) => {
+      const samples = input[stage];
+      return Array.isArray(samples) ? [[stage, samples.slice(-5)
+        .filter((ms) => Number.isFinite(ms) && ms >= 100 && ms <= 120000).map(Math.round)]] : [];
+    }));
+  }
+  return timings;
+}
+
 function sanitizeApplicationPreferences(value = {}) {
   const tiers = ["1024", "2048", "4096", "full"];
   const presets = value.shortcutPresets && typeof value.shortcutPresets === "object" && !Array.isArray(value.shortcutPresets)
@@ -72,6 +87,7 @@ function sanitizeApplicationPreferences(value = {}) {
     gradeAutosave: value.gradeAutosave !== false,
     navigationWindow: ["auto", "always", "off"].includes(value.navigationWindow) ? value.navigationWindow : "auto",
     appMemoryBytes: clampAppMemoryBytes(value.appMemoryBytes),
+    openStageTimings: sanitizeOpenStageTimings(value.openStageTimings),
     maximumGpuMemoryGiB: (() => {
       if (value.maximumGpuMemoryGiB === "auto") return "auto";
       const numeric = Number(value.maximumGpuMemoryGiB);
@@ -91,4 +107,4 @@ function sanitizeApplicationPreferences(value = {}) {
   };
 }
 
-module.exports = { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicationPreferences };
+module.exports = { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicationPreferences, sanitizeOpenStageTimings };

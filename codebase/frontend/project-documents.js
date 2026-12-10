@@ -11,15 +11,29 @@ function projectOpenNeedsSourceRelink(payload) {
   return projectIo.needsSourceRelink(payload);
 }
 
+function photoOpenProgressStorage() {
+  const desktop = window.hdrFinisherDesktop;
+  if (desktop?.setOpenStageTimings) {
+    // The desktop engine gets a different local port on each launch, so
+    // origin-local storage would lose these samples on restart.
+    return {
+      getItem: () => JSON.stringify(state.openStageTimings ?? state.appPreferences?.openStageTimings ?? {}),
+      setItem: (_, text) => {
+        state.openStageTimings = JSON.parse(text);
+        void desktop.setOpenStageTimings(state.openStageTimings).catch(error =>
+          console.warn("Could not save photo opening estimates.", error));
+      },
+    };
+  }
+  try { return window.localStorage; } catch { return undefined; }
+}
+
 function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellable = false } = {}) {
   state.photoOpenStatus?.clear();
-  // Access to localStorage itself can fail in some browser profiles.
-  let storage;
-  try { storage = window.localStorage; } catch { /* Use the built-in estimates. */ }
   const startedAt = performance.now();
   const estimate = window.HDROpenProgress.create(kind ||
     (/\.(arw|cr2|cr3|dng|nef|nrw|raf|rw2|orf|ori|pef|srw)$/i.test(name) ? "raw" : "image"),
-    { storage, startedAt });
+    { storage: photoOpenProgressStorage(), startedAt });
   const opening = `Opening ${name}`;
   const success = id === "project-open" ? "Project opened." : "Source imported.";
   const ids = { nodeId: "preview-status", copyId: "preview-status-copy" };
