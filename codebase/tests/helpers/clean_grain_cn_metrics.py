@@ -9,7 +9,7 @@ import numpy as np
 
 from hdr_finisher import denoise_adaptive as ad, denoise_clean_split as split
 from hdr_finisher.color import acescg_to_linear_srgb
-from hdr_finisher.denoise_clean_cn import MARGIN, chroma_nlm
+from hdr_finisher.denoise_clean_cn import MARGIN, blend, chroma_nlm
 
 
 def lab(rgb):
@@ -366,8 +366,11 @@ def native(file):
     even = np.float32(controls.grain_evenness) * shift[..., None]
     gpu = {key: load(key, sh, sw) for key in ("current", "cn")}
     cn_endpoint = chroma_nlm(stock, shift, qvar, base=start)
-    cpu = {key: (start + mix * (end - start) + even)[core]
-           for key, end in (("current", stock), ("cn", cn_endpoint))}
+    def reference(amount):
+        current = split.apply(wave, fringe, spots, amount)
+        return (current + even)[core], (blend(start, cn_endpoint, current, amount) + even)[core]
+
+    cpu = dict(zip(("current", "cn"), reference(mix)))
     findings = dict(name=meta["name"], id=meta["id"], sample=meta["sample"],
                     parity={key: difference(gpu[key],cpu[key]) for key in gpu},
                     difference=difference(gpu["current"],gpu["cn"]))
@@ -375,8 +378,7 @@ def native(file):
         images["current"], images["cn"], half=(route == "gpu"), shift=even[core])
                                for route, images in (("cpu", cpu), ("gpu", gpu))}
     if meta.get("checkBlend"):
-        before = (.5 * (start + stock) + even)[core]
-        after = (.5 * (start + cn_endpoint) + even)[core]
+        before, after = reference(.5)
         findings["subtractiveHalf"] = dict(cpu=check_subtractive(before, after),
             gpu=check_subtractive(load("currentHalf", sh, sw), load("cnHalf", sh, sw), half=True,
                                   shift=even[core]))
@@ -434,5 +436,8 @@ def native(file):
 if __name__ == "__main__":
     if sys.argv[1] == "png":
         print(json.dumps(png(sys.argv[2],sys.argv[3],json.loads(sys.argv[4]))))
+    elif sys.argv[1] == "fit-native":
+        first, second = [np.asarray(rgb, np.float32) for rgb in json.load(sys.stdin)]
+        print(json.dumps(difference(first, second)))
     else:
         native(Path(sys.argv[2]))

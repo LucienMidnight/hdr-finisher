@@ -10,8 +10,11 @@ CHROMA = split.CHROMA
 RGB_FROM_CHROMA = CHROMA - (CHROMA @ LUMA)[:, None]
 smooth = split.smoothstep
 
-# Keep the quarter and eighth grids aligned to the source across tile joins.
-MARGIN = 80
+# At 112 native pixels the first bilinear taps are quarter 27 and eighth
+# 13. The mark feather reaches back to eighth 1. The chained NLM has the
+# longest reach: (13 - 8 search - 1 patch) * 2 - 6 search - 1 patch - 1
+# guide box reaches quarter 0. Keep the stock colour pass's 16 px phase.
+MARGIN = 112
 
 
 def magnitude(array):
@@ -99,6 +102,17 @@ def subtractive_delta(before, base, wanted):
     outward = np.maximum(dot(base, delta), 0)
     delta -= (outward / np.maximum(dot(base, base), 1e-30))[..., None] * base
     return delta * np.clip(-2 * dot(before, delta) / np.maximum(dot(delta, delta), 1e-30), 0, 1)[..., None]
+
+
+def blend(base, endpoint, stock, amount):
+    """Cap the final signed blend against stock at the actual strength."""
+    mixed = base + np.float32(amount) * (endpoint - base)
+    excess = magnitude(mixed @ CHROMA.T)
+    limit = magnitude(stock @ CHROMA.T)
+    scale = np.minimum(1, limit / np.maximum(excess, 1e-20))
+    # Scale about scene Y: preserve luminance and allow signed shadows.
+    neutral = (mixed @ LUMA)[..., None]
+    return mixed + (1 - scale[..., None]) * (neutral - mixed)
 
 
 def finish_cn(stock, base, uv, end, fine, sig, wide, env, marked):

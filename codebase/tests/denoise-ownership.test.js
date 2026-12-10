@@ -609,6 +609,28 @@ test('Native CPU Clean Grain tiles can never serve the opposite mottle recipe', 
   }
 });
 
+test('Missing mottle settings resolve to on in Grade, options and the native recipe match', async () => {
+  const h = harness(), gpu = renderer();
+  vm.runInContext(declarations('adaptiveDenoiseSizes', 'adaptiveResolveOptions'), h.context);
+  const omitted = { method: 'clean_grain' };
+  const on = h.context.denoiseRendererControls(omitted);
+  assert.equal(on.strongerMottleRemoval, true);
+  gpu.available = true;
+  gpu.analyzeAdaptiveDenoise = async (...args) => args[7].strongerMottleRemoval;
+  assert.equal(await gpu.analyzeDenoiseProxy("photo", "hdr", {}, 700, 0, "source", omitted), true);
+  assert.equal(await gpu.analyzeDenoiseProxy("photo", "hdr", {}, 700, 0, "source",
+    { ...omitted, stronger_mottle_removal: false }), false);
+  for (const [value, expected] of [[undefined, true], [false, false], [true, true]]) {
+    const controls = { ...on, strongerMottleRemoval: value };
+    const options = h.context.window.adaptiveResolveOptions || vm.runInContext('adaptiveResolveOptions', h.context);
+    assert.equal(options(controls).strongerMottleRemoval, expected);
+    const frame = { width: 1280, height: 720 };
+    const grain = { ...frame, token: 'mottle', controls };
+    assert.equal(gpu.nativePreparedGrain(frame, grain, { ...on, strongerMottleRemoval: expected }), true);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, { ...on, strongerMottleRemoval: !expected }), false);
+  }
+});
+
 test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async () => {
   const h = harness();
   vm.runInContext(declarations('defaultDenoiseDocument', 'resetControlGroup'), h.context);

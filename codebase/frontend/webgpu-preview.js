@@ -21,8 +21,9 @@
       + `:refinement:${Number(mask.leaf.mask_feather) || 0}:${Boolean(mask.inverted)}`;
   }
 
-  const CLEAN_GRAIN_CN_MARGIN = 80;
-  const CLEAN_GRAIN_CN_DISPATCHES = 22;
+  // Covers the two coarse grids' search, guide and lift support, aligned
+  // to the stock 16-pixel phase. See the reach in denoise_clean_cn.py.
+  const CLEAN_GRAIN_CN_MARGIN = 112;
 
   function splitCleanGrainPlan(controls) {
     const splotches = controls.cleanSplotches !== false;
@@ -30,7 +31,7 @@
     const protect = controls.protectColorEdges === true;
     const large = splotches && controls.splotchSize === "large";
     const colour = splotches ? (large ? (protect ? 152 : 100) : (protect ? 68 : 52)) : fringes ? 48 : 0;
-    const cn = splotches && controls.strongerMottleRemoval === true;
+    const cn = splotches && controls.strongerMottleRemoval !== false;
     return { splotches, fringes, protect, large, colour, cn,
       margin: SPLIT_GRAIN_WAVELET_MARGIN + colour + (cn ? CLEAN_GRAIN_CN_MARGIN : 0) };
   }
@@ -125,8 +126,13 @@
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, ...(method === "clean_grain"
         ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes: guardedFringes === true,
-          ...(strongerMottleRemoval === undefined ? {} : { strongerMottleRemoval }) }
+          strongerMottleRemoval: strongerMottleRemoval !== false }
         : { grainEvenness }) };
+  }
+
+  function matchesPreparedGrainControls(prepared, controls) {
+    const live = preparedGrainControls(controls);
+    return Object.entries(preparedGrainControls(prepared)).every(([key, value]) => live[key] === value);
   }
 
   function denoiseDeadline(signal, milliseconds) {
@@ -3738,7 +3744,7 @@
 
     nativePreparedGrain(frame, grain, controls) {
       return grain?.token && !grain.gpu && !grain.stale && frame.width === grain.width && frame.height === grain.height
-        && Object.entries(preparedGrainControls(grain.controls)).every(([key, value]) => controls[key] === value);
+        && matchesPreparedGrainControls(grain.controls, controls);
     }
 
     nativeDenoiseCoreFrame(proxy) {
@@ -9106,7 +9112,7 @@
           ...((controls.method ?? "clean_grain") === "clean_grain" ? {
             guardedFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false
               && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true,
-            strongerMottleRemoval: (controls.strongerMottleRemoval ?? controls.stronger_mottle_removal) === true,
+            strongerMottleRemoval: (controls.strongerMottleRemoval ?? controls.stronger_mottle_removal) !== false,
           } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
@@ -9608,7 +9614,7 @@
               clean ? { binding: 8, visibility, texture: { sampleType: "uint" } } : sample(1),
               ...[4, 5, 6].map(binding => write(binding, "rgba32float")),
             ]),
-            make("Vertical", [...verticalSamples, ...(clean ? [sample(10), write(7, "rgba32uint")] : [write(7, "rgba16float")])]),
+            make("Vertical", [...verticalSamples, ...(clean ? [sample(10), sample(11), write(7, "rgba32uint")] : [write(7, "rgba16float")])]),
             ...(clean ? [make("Base", [...verticalSamples, write(9, "rgba32float")])] : []),
           ]);
         }).then(pipelines => {
@@ -10268,6 +10274,7 @@
         resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid, levelKey } = {}) {
       const start = performance.now();
       const clean = controls.method === "clean_grain";
+      const cn = clean && splitCleanGrainPlan(controls).cn;
       const micro = selector.cache.grain.micro;
       const [horizontal, vertical, baseVertical] = await this.ensureFineGrainResizePipelines(clean);
       if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
@@ -10346,7 +10353,7 @@
       }
       let extraBytes = 0;
       // This reduction's own working set comes first; then leave half of what remains.
-      const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
+      const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * (cn ? 80 : 64)
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes + fitScratchBytes;
       const spare = extraLevels.length ? HDRGrainRoute.zoomLevelBudget(this.denoiseTileBudget(),
         this.fineGrainReducedBytes() + proxy.width * proxy.height * 16, this.grainMemorySnapshot(), ownBytes) : 0;
@@ -10380,7 +10387,7 @@
       const allocations = {
         sourceStrip: micro ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         filteredStrip: maxWidth * maxRows * (clean ? 16 : 8),
-        resizeScratch: scratchColumns * (maxRows * 48 + (clean ? scratchRows * 16 : 0)),
+        resizeScratch: scratchColumns * (maxRows * 48 + (clean ? scratchRows * (cn ? 32 : 16) : 0)),
         reducedPicture: outputRect.width * outputRect.height * (clean ? (displayRegion ? 16 : 24) : 8) + extraBytes,
         uploadAndResponses: micro ? (microRequest.width + microGpu.BAYER_PADDING) * (microRequest.height + microGpu.BAYER_PADDING) * 6
           : 2 * stripUpload.slots * stripUpload.chunkBytes,
@@ -10449,10 +10456,12 @@
         own(native.texture);
         const [samples, low, high] = ["lanczos", "low", "high"].map(name => scratch(`fine-grain-resize-${name}`));
         const baseStrip = clean ? scratch("clean-grain-resize-base", scratchRows) : null;
+        const stockStrip = cn ? scratch("clean-grain-resize-stock", scratchRows) : baseStrip;
         const newParams = () => own(device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
         for (const output of outputs) {
           output.params = newParams();
           output.deltaParams = clean ? newParams() : null;
+          output.stockParams = cn ? newParams() : null;
         }
         const encode = (encoder, pipeline, bindings, cols, rows, uniforms) => {
           const pass = encoder.beginComputePass();
@@ -10586,11 +10595,16 @@
                     // Reduce RGB, spot chroma and the Evenness shift independently.
                     // Apply both live strengths only after this native reduction.
                     encode(encoder, baseVertical, [...verticalBindings, [9, baseStrip]], columnCount, rowCount, output.params);
+                    if (cn) {
+                      device.queue.writeBuffer(output.stockParams, 0, uniforms(2));
+                      encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.stockParams);
+                      encode(encoder, baseVertical, [...verticalBindings, [9, stockStrip]], columnCount, rowCount, output.stockParams);
+                    }
                     device.queue.writeBuffer(output.deltaParams, 0, uniforms(1));
                     encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.deltaParams);
                   }
-                  encode(encoder, vertical, [...verticalBindings, [7, output.result.texture], ...(clean ? [[10, baseStrip]] : [])],
-                    columnCount, rowCount, output.params);
+                  encode(encoder, vertical, [...verticalBindings, [7, output.result.texture], ...(clean ? [[10, baseStrip], [11, stockStrip]] : [])],
+                    columnCount, rowCount, cn ? output.deltaParams : output.params);
                 }
                 device.queue.submit([encoder.finish()]);
                 // Start fetching or preparing the next rectangle while
@@ -11049,7 +11063,8 @@
       // movement off zero must not need a new full-frame calibration.
       const needsFit = controls.luminance > 0
         && (controls.method === "clean_grain" || controls.grainEvenness !== 0)
-        && (!deliveryGrainSource || controls.grainEvenness !== 0);
+        && (!deliveryGrainSource || controls.grainEvenness !== 0
+          || (splitCleanGrainPlan(controls).cn && controls.colorSplotches > 0));
       const lookup = performance.now();
       const cached = this.fineGrainFits.get(request.fitKey);
       if (cached) this.rememberFineGrainFit(request.fitKey, cached);
@@ -11249,7 +11264,7 @@
               medium_noise: controls.mediumNoise, coarse_noise: controls.coarseNoise,
               grain_evenness: controls.grainEvenness, clean_splotches: controls.cleanSplotches,
               clean_fringes: controls.cleanFringes, stronger_fringe_repair: controls.guardedFringes === true,
-              stronger_mottle_removal: controls.strongerMottleRemoval === true,
+              stronger_mottle_removal: controls.strongerMottleRemoval !== false,
               protect_color_edges: controls.protectColorEdges === true,
               splotch_size: controls.splotchSize,
             }),
@@ -11517,11 +11532,19 @@
       }
       const endpoints = Boolean(candidate?.grainEndpoints);
       const evenness = grain?.fit ? (endpoints ? -1 : sizes.grainEvenness) : 0;
-      // Large Splotches, fringes and Evenness all on.
-      const dispatchesPerTile = split ? 94 + (sizes.guardedFringes ? 6 : 0)
-        + (splitCleanGrainPlan(sizes).cn ? CLEAN_GRAIN_CN_DISPATCHES : 0) : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
-        + (evenness ? 6 : 0) + (micro ? 30 : 0) + (lens ? 1 : 0);
-      const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, tiles.length * dispatchesPerTile * ADAPTIVE_DENOISE_SLOT);
+      // Plan the actual passes before allocating their uniform slots. This
+      // follows the selected wavelet, colour and fusion paths, not a maximum
+      // that can get out of sync with the encoder's branches.
+      const splitPasses = split ? tiles.map(({ tile, scratch: region }) => {
+        const passes = [];
+        this.encodeSplitCleanGrain((...args) => passes.push(args), pipelines.split, selector.cache.adaptiveScratch.planes,
+          region, tile, destinationOrigin, held, strengths, sizes, model, grain.fit, candidate, source);
+        return passes;
+      }) : null;
+      const dispatchCount = splitPasses ? splitPasses.reduce((count, passes) => count + passes.length, 0)
+        : tiles.length * (1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
+          + (evenness ? 6 : 0) + (micro ? 30 : 0) + (lens ? 1 : 0));
+      const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, dispatchCount * ADAPTIVE_DENOISE_SLOT);
       const maxBufferBytes = this.device.limits?.maxBufferSize ?? Infinity;
       if (paramBytes > maxBufferBytes) {
         throw grainWorkRefused("source_too_large", "Denoise tile parameters exceed the device's buffer limit.", {
@@ -11600,13 +11623,12 @@
         slot += 1;
       };
       let partialOffset = 0;
-      for (const { tile, scratch: region, output } of tiles) {
-        if (split) {
+      for (const [index, { tile, scratch: region, output }] of tiles.entries()) {
+        if (splitPasses) {
           // WebGPU checks compute resource usage per dispatch. Keep the
           // dependent stages in queue order inside one pass per tile.
           splitPass = encoder.beginComputePass();
-          this.encodeSplitCleanGrain(dispatchSplit, pipelines.split, selector.cache.adaptiveScratch.planes,
-            region, tile, destinationOrigin, held, strengths, sizes, model, grain.fit, candidate, source);
+          for (const pass of splitPasses[index]) dispatchSplit(...pass);
           splitPass.end();
           continue;
         }
@@ -11723,8 +11745,8 @@
       const half = scaled(region, 2), quarter = scaled(region, 4);
       // Always reconstruct the pre-Evenness wavelet for the colour pass.
       // The two fitted bands contribute their fully matched Y shift in .w.
-      const evenness = fit && (candidate.grainEndpoints || candidate.cleanGrainDelta || sizes.grainEvenness) ? -1 : 0;
       const plan = splitCleanGrainPlan(sizes);
+      const evenness = fit && (plan.cn || candidate.grainEndpoints || candidate.cleanGrainDelta || sizes.grainEvenness) ? -1 : 0;
       const spotTile = plan.cn ? splitGrainPad(tile, region, CLEAN_GRAIN_CN_MARGIN, 8) : tile;
       const area = splitGrainPad(spotTile, region, plan.colour);
       const areaHalf = scaled(area, 2), areaQuarter = scaled(area, 4);
@@ -11949,8 +11971,8 @@
         run("mottleCNEdge",spotQuarter,q[1],q[6],{bindings:{aux:q[0]}});
         // The NLM eighth and quarter work planes are dead after CNGuide.
         run("mottleCNMark",spotEighth,q[1],q[4],{from:spotQuarter,bindings:{aux:q[3]}});
-        // Taper the outer taps as well as the mark confidence. The 80-pixel
-        // overlap was qualified by the native and presented seam checks.
+        // Taper the outer taps as well as the mark confidence. The last
+        // nonzero eighth-grid tap still reaches 96 native pixels.
         const strength = [5.5, 3, 0, 0];
         run("mottleGaussian", spotEighth, q[4], q[5], { step: 13, strength });
         run("mottleGaussian", spotEighth, q[5], q[7], { step: 13, axis: 1, strength });
@@ -12111,8 +12133,7 @@
         const live = { amount: weights[0], luminance: weights[1], colorNoise: weights[2], detailRecovery: weights[3], ...sizes };
         // A drag can give immediate wavelet feedback before release commits
         // a new native preparation. Color Splotches only changes the blend.
-        const matches = !quickCpuGrain && grain?.token && Object.entries(preparedGrainControls(grain.controls))
-          .every(([key, value]) => live[key] === value);
+        const matches = !quickCpuGrain && grain?.token && matchesPreparedGrainControls(grain.controls, live);
         const current = () => isCurrent?.() !== false && selector === this.denoiseSourceSelector
           && (sharedEncoder || generation === this.denoiseSelectorGeneration);
         const prepared = matches ? await this.preparedGrainTile(grain, target, source, current, signal) : null;

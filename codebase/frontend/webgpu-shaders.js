@@ -535,18 +535,29 @@ fn cleanGrainRecord(base: vec3f, yShift: f32, spot: vec2f) -> vec4u {
   return vec4u(pack2x16float(base.rg),pack2x16float(vec2f(base.b,yShift)),pack2x16float(spot),0u);
 }
 
+fn cleanGrainStockWord(stock: vec2f) -> u32 {
+  let word = pack2x16float(stock);
+  // Word zero denotes the stock-only record. Negative zero preserves a
+  // CN record with zero stock correction without needing another field.
+  return select(word,0x80000000u,word == 0u);
+}
+
 fn cleanGrainMix(fields: vec4u, spots: f32) -> vec4f {
   let by = unpack2x16float(fields.y);
   let base = vec3f(unpack2x16float(fields.x),by.x);
   let uv = unpack2x16float(fields.z)*spots;
-  // CN endpoints already constrained chroma during preparation.
-  // Their signed shadows need a direct blend, not a second per-channel clamp.
-  var mixed: vec3f;
-  if (fields.w == 1u) {
+  let stockUV = select(uv,unpack2x16float(fields.w)*spots,fields.w != 0u);
+  let stock = cleanGrainBound(base,stockUV);
+  var mixed = stock;
+  if (fields.w != 0u && any(uv != stockUV)) {
     let delta = fromOpponent(vec3f(0.,uv));
     mixed = base + (delta-vec3f(dot(delta,ACES_LUMA)));
-  } else {
-    mixed = cleanGrainBound(base,uv);
+    // A stock channel can hit its floor before the slider reaches 100%.
+    // Cap against the actual stock blend, not a lerp of its endpoints.
+    // Scale about scene Y, without bounding individual signed channels.
+    let limit = length(toOpponent(stock).yz);
+    let scale = min(1.,limit/max(length(toOpponent(mixed).yz),1e-20));
+    mixed += (1.-scale)*(vec3f(dot(mixed,ACES_LUMA))-mixed);
   }
   // Match the compact rgba16float native cores even when the packed cores
   // fit. Only the last pointwise operation depends on Evenness.
@@ -1601,9 +1612,7 @@ fn splitMottleEndpointMain(@builtin(global_invocation_id) id: vec3u) {
   let spots = textureLoad(aux2Tex,p,0).xy;
   let rgb = cleanGrainBound(wave.rgb,fringe+spots);
   let y = dot(rgb,ACES_LUMA);
-  let mask = select(vec3u(0u),vec3u(1u,2u,4u),rgb>=vec3f(0.));
-  let flags = bitcast<f32>((bitcast<u32>(y) & ~7u) | mask.x | mask.y | mask.z);
-  textureStore(dstTex,p,vec4f(toOpponent(rgb).yz,y+wave.w,flags));
+  textureStore(dstTex,p,vec4f(toOpponent(rgb).yz,y+wave.w,0.));
 }
 
 fn m2CNSubtractive(before: vec2f, base: vec2f, wanted: vec2f) -> vec2f {
@@ -1627,6 +1636,7 @@ fn splitMottleRecord(id: vec3u) -> vec4u {
   let fringe = textureLoad(auxTex,p,0).xy;
   let base = cleanGrainBound(wave.rgb,fringe);
   let stock = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,p,0).xy);
+  let stockUV = toOpponent(stock-base).yz;
   let fix = textureLoad(aux3Tex,vec2i(id.xy),0);
   if (any(fix.xy!=vec2f(0.))) {
     let before = toOpponent(stock).yz;
@@ -1634,10 +1644,10 @@ fn splitMottleRecord(id: vec3u) -> vec4u {
     if (any(delta!=vec2f(0.))) {
       var end = stock + m2ChromaRgb(delta);
       if (all(stock>=vec3f(0.))) { end = cleanGrainBound(stock,delta); }
-      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,1u);
+      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,cleanGrainStockWord(stockUV));
     }
   }
-  return cleanGrainRecord(base,wave.w,toOpponent(stock-base).yz);
+  return cleanGrainRecord(base,wave.w,stockUV);
 }
 
 @compute @workgroup_size(8, 8)
@@ -1660,9 +1670,6 @@ fn splitMottlePackMain(@builtin(global_invocation_id) id: vec3u) {
 fn m2ChromaRgb(uv: vec2f) -> vec3f {
   let c = fromOpponent(vec3f(0., uv));
   return c - vec3f(dot(c, ACES_LUMA));
-}
-fn m2Sigma(p: vec2i) -> f32 {
-  return max(splitSample(sumTex,p+vec2i(ap.model.xy),vec2i(ap.model.zw),4.).z,1e-10);
 }
 
 @compute @workgroup_size(8, 8)
@@ -2042,6 +2049,7 @@ ${clean ? `
 @group(0) @binding(8) var nativeFields: texture_2d<u32>;
 @group(0) @binding(9) var baseStripOut: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(10) var baseStrip: texture_2d<f32>;
+@group(0) @binding(11) var stockStrip: texture_2d<f32>;
 ` : "@group(0) @binding(7) var resizedPixels: texture_storage_2d<rgba16float, write>;"}
 
 fn sinc(x: f32) -> f32 {
@@ -2076,8 +2084,11 @@ fn fineGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
   for (var col = min(taps.x, bounds.x); col < max(taps.y, bounds.y); col++) {
     ${clean ? `let fields = textureLoad(nativeFields, vec2i(col - i32(resize.source.x), row), 0);
     let by = unpack2x16float(fields.y);
-    let value = select(vec3f(unpack2x16float(fields.x),by.x),
-      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);`
+    var value = select(vec3f(unpack2x16float(fields.x),by.x),
+      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);
+    if (resize.block.y > 1.5) {
+      value = vec3f(unpack2x16float(select(fields.z, fields.w, fields.w != 0u)),0.);
+    }`
       : "let value = textureLoad(pixels, vec2i(col - i32(resize.source.x), row), 0).rgb;"}
     if (col >= taps.x && col < taps.y) {
       let weight = lanczos((f32(col) + 0.5 - center) / max(1.0, ratio));
@@ -2127,8 +2138,13 @@ fn fineGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
   // The taps are always in frame coordinates, even for a bounded output.
   let outputPoint = destination + vec2i(i32(resize.block.z), 0) - vec2i(resize.source.yz);
   ${clean ? `let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
+  var stock = 0u;
+  if (resize.block.y > 0.5) {
+    let word = pack2x16float(textureLoad(stockStrip,vec2i(id.xy),0).xy);
+    stock = select(word,0x80000000u,word == 0u);
+  }
   textureStore(resizedFields, outputPoint, vec4u(pack2x16float(base.rg),
-    pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));`
+    pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),stock));`
     : "textureStore(resizedPixels, outputPoint, vec4f(value, 1.0));"}
 }
 ${clean ? `

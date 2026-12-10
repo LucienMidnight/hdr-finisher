@@ -70,6 +70,7 @@ async function checkSplitGrainSeams(page) {
     const model = { a: .00029, b: .000016, c: .001, band_sigmas: Array.from({ length: 3 }, () => [1, .6, .36, .21, .12]) };
     const controls = { method: "clean_grain", grainEvenness: .65, cleanFringes: true,
       cleanSplotches: true, protectColorEdges: true, splotchSize: "large", colorSplotches: .83,
+      strongerMottleRemoval: false,
       finestNoise: .55, fineNoise: .67, mediumNoise: .35, coarseNoise: .5 };
     const weights = [.7, .8, .5, .62];
     const grain = { split: true, fit: [[.87, .13], [.93, .07]] };

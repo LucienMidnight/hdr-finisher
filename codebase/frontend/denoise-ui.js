@@ -1239,7 +1239,7 @@ function denoiseRendererControls(controls) {
     cleanFringes: controls.clean_fringes !== false,
     ...(controls.method === "clean_grain" ? {
       guardedFringes: controls.clean_fringes !== false && controls.stronger_fringe_repair === true,
-      strongerMottleRemoval: controls.stronger_mottle_removal === true,
+      strongerMottleRemoval: controls.stronger_mottle_removal !== false,
     } : {}),
     protectColorEdges: controls.protect_color_edges === true,
     colorSplotches: controls.clean_splotches === false ? 0 : controls.color_splotches,

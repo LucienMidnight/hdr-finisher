@@ -35,7 +35,7 @@ def wide_feather_change(root, baseline):
 
 if sys.argv[1] == "make":
     import tifffile
-    denoise = len(sys.argv) > 3 and sys.argv[3] == "denoise"
+    denoise = len(sys.argv) > 3 and sys.argv[3] in ("denoise", "denoise-cn")
     film = len(sys.argv) > 3 and sys.argv[3] == "film-spatial"
     height, width = (1025, 4097) if film else (128, 192) if denoise else (64, 96)
     rows, columns = np.mgrid[:height, :width].astype(np.float32)
@@ -44,6 +44,15 @@ if sys.argv[1] == "make":
     if denoise:
         image += np.random.default_rng(904).normal(0, .005, image.shape).astype(np.float32)
         image[:, :48] = 1.25
+    if len(sys.argv) > 3 and sys.argv[3] == "denoise-cn":
+        # A deep, noisy shadow with broad signed red/blue patches puts
+        # CN (not just the checkbox) into the actual encoder inputs.
+        shadow = np.s_[:, 80:]
+        x, y = columns[shadow], rows[shadow]
+        noise = np.random.default_rng(122).normal(0, .002, (*x.shape, 3)).astype(np.float32)
+        image[shadow] = np.stack((.004 + .0035*np.sin(x/12+y/20),
+                                 .003 - .002*np.sin(x/12+y/20),
+                                 .005 + .0035*np.cos(x/21-y/14)), axis=-1) + noise
     if film:
         # Bright transitions cross physical edges, 128-row Film strip joins,
         # and multiple GPU tiles. Odd extents exercise the last quarter cell.

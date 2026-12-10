@@ -438,10 +438,10 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 38,
+      "test_count": 39,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.7405
+        "mac": 1.3561
       },
       "markers": [],
       "requirements": [],
@@ -2601,7 +2601,7 @@
       "test_count": 69,
       "seconds": {
         "windows": 1.8664,
-        "mac": 1.9863
+        "mac": 0.7221
       },
       "markers": [],
       "requirements": [],
@@ -3238,10 +3238,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 19,
+      "test_count": 22,
       "seconds": {
         "windows": 8.5325,
-        "mac": 22.3376
+        "mac": 17.0771
       },
       "markers": [
         "needs_native_helper",
@@ -5106,10 +5106,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 17,
+      "test_count": 18,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.3126
+        "mac": 0.387
       },
       "markers": [
         "parametrize"

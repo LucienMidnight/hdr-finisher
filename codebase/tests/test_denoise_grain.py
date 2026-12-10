@@ -151,6 +151,80 @@ def test_stronger_mottle_subtracts_through_the_splotches_blend():
             np.testing.assert_array_equal(after, np.concatenate(bands))
 
 
+
+def test_cn_never_adds_chroma_at_partial_strength_in_signed_shadows_and_hdr():
+    from hdr_finisher.denoise_clean_split import CHROMA
+
+    y, x = np.mgrid[:128, :144].astype(np.float32)
+    rgb = np.full((*y.shape, 3), .0001, np.float32)
+    rgb += .009 * np.sin(x / 11)[..., None] * CHROMA[0]
+    rgb += .009 * np.cos((y + x) / 17)[..., None] * CHROMA[1]
+    rgb += np.random.default_rng(77).normal(0, .004, rgb.shape).astype(np.float32)
+    # Keep the signed-shadow repro intact and check above-reference HDR too.
+    rgb = np.concatenate((rgb, (rgb + .01) * 128), axis=1)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    settings = adaptive.AdaptiveControls(method="clean_grain", amount=.6, color_noise=.5,
+                                        luminance=.5, grain_evenness=0)
+    for amount in (0., .01, .25, .5, .75, .99, 1.):
+        on = replace(settings, color_splotches=amount)
+        stock = adaptive.resolve_adaptive(rgb, model, replace(on, stronger_mottle_removal=False))
+        cn = adaptive.resolve_adaptive(rgb, model, on)
+        if not amount:
+            np.testing.assert_array_equal(cn, stock)
+            continue
+        assert np.any(stock < 0) and np.any(stock > 1) and np.any(cn != stock)
+        tolerance = 8 * np.finfo(np.float32).eps * (
+            np.linalg.norm(stock, axis=-1) + np.linalg.norm(cn, axis=-1)) + 1e-12
+        gain = np.linalg.norm(cn @ CHROMA.T, axis=-1) - np.linalg.norm(stock @ CHROMA.T, axis=-1)
+        assert (gain <= tolerance).all(), (amount, np.max(gain - tolerance))
+        assert (np.abs((cn - stock) @ grain.LUMA) <= tolerance).all()
+
+
+def test_cn_flat_shadow_stays_seam_free_past_the_old_overlap(monkeypatch):
+    from hdr_finisher import denoise_clean_cn as cn
+    from helpers.clean_grain_cn_metrics import display_chroma
+
+    height, width = 64, 768
+    join = 512
+    rgb = np.empty((height, width, 3), dtype=np.float32)
+    rgb[:, :432] = .035 + np.array([.03, .014], np.float32) @ cn.RGB_FROM_CHROMA
+    rgb[:, 432:] = .007 + np.array([.0015, -.002], np.float32) @ cn.RGB_FROM_CHROMA
+    model = adaptive.AdaptiveNoiseModel(0, .0001, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", grain_evenness=0)
+
+    for axis in (1, 0):
+        source = rgb if axis else np.ascontiguousarray(rgb.transpose(1, 0, 2))
+        with monkeypatch.context() as untiled:
+            untiled.setattr(adaptive, "TILE_SIZE", width)
+            single = grain._grain_tile_renderer(source, model, controls)((0, 0))
+        with monkeypatch.context() as tiled:
+            tiled.setattr(adaptive, "TILE_SIZE", join)
+            render = grain._grain_tile_renderer(source, model, controls)
+            result = np.concatenate((render((0, 0)), render((0, join) if axis else (join, 0))), axis=axis)
+        change = np.moveaxis(display_chroma(result) - display_chroma(single), axis, 0)
+        step = np.linalg.norm(change[join:join+8].mean((0, 1)) - change[join-8:join].mean((0, 1)))
+        p99 = np.percentile(np.linalg.norm(change, axis=-1), 99)
+        assert max(step, p99) < 1, (axis, step, p99)
+
+
+def test_cn_colour_does_not_jump_on_first_evenness_step(monkeypatch):
+    y, x = np.mgrid[:160, :193].astype(np.float32)
+    rng = np.random.default_rng(21)
+    rgb = np.broadcast_to((.001 + .00013 * x)[..., None], (*y.shape, 3)).copy()
+    rgb += .004 * np.sin(x / 11)[..., None] * grain.CHROMA[0]
+    rgb += .004 * np.cos((y+x) / 17)[..., None] * grain.CHROMA[1]
+    rgb += rng.normal(0, .002, rgb.shape).astype(np.float32)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    settings = adaptive.AdaptiveControls(method="clean_grain", color_splotches=.6)
+    # Exercise a non-identity fitted correction without relying on whether
+    # the synthetic shadow contains sufficient samples for calibration.
+    monkeypatch.setattr(grain, "fit_grain", lambda *args, **kwargs: ((.4, .1), (.5, .15)))
+    results = [adaptive.resolve_adaptive(rgb, model, replace(settings, grain_evenness=evenness))
+               for evenness in (0., .01, .02)]
+    assert np.max(np.abs((results[2] - results[1]) @ grain.LUMA)) > 1e-7
+    for before, after in zip(results, results[1:]):
+        np.testing.assert_allclose((after - before) @ grain.CHROMA.T, 0, atol=1e-8)
+
 def test_stronger_fringe_repairs_chroma_only_and_requires_parent():
     from hdr_finisher import denoise_clean_split as split
 

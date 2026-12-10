@@ -95,7 +95,11 @@ def finished_clean_grain_suffix(document):
             or controls.get("method") not in (None, "standard", "clean_grain") or not controls.get("amount", 1)
             or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
         return ""
-    return ":clean-grain-split-v2"
+    from .denoise_adaptive import CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
+
+    cn = (controls.get("clean_splotches", True) and controls.get("color_splotches", 1)
+          and controls.get("stronger_mottle_removal", CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT))
+    return ":clean-grain-split-v2:cn-v2" if cn else ":clean-grain-split-v2"
 
 
 def finished_micro_grain_suffix(path, document):

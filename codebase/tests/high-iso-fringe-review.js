@@ -14,12 +14,13 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
 const recordCnStock = process.argv.includes("--record-cn-stock");
 const cnCheck = process.argv.includes("--clean-grain-cn") || recordCnStock;
-const cnQuality = process.argv.includes("--cn-quality");
+const cnQuality = process.argv.includes("--cn-quality") || process.argv.includes("--cn-synthetic-only");
 const cnTiming = process.argv.includes("--cn-timing");
 const baseline = cnCheck || cnQuality || cnTiming || process.argv.includes("--clean-grain-baseline");
 const recordStrongerStock = process.argv.includes("--record-stronger-fringe-stock");
 const strongerCheck = process.argv.includes("--stronger-fringe-check") || recordStrongerStock;
-const output = path.resolve(__dirname, cnCheck || cnQuality || cnTiming ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
+const output = path.resolve(__dirname, cnCheck || cnQuality || cnTiming
+  ? (process.env.HDR_FINISHER_CN_OUTPUT || "../output/clean-grain-cn") : strongerCheck ? "../output/clean-grain-stronger-fringe"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
   : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };

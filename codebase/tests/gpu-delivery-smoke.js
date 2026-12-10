@@ -151,10 +151,13 @@ async function authoredSdr(page, api) {
   const api=route=>new URL(route,base).href;
   try{
     await page.goto(process.env.HDR_FINISHER_URL||"http://127.0.0.1:8765");
-    const upload=await page.request.post(api("/api/session"),{multipart:{file:{name:"fixture.tiff",mimeType:"image/tiff",buffer:fs.readFileSync(path.join(root,"fixture.tiff"))}}});
-    if(!upload.ok())throw Error(await upload.text());
-    console.log("fixture uploaded");
-    const session=(await upload.json()).session;
+    const upload = async name => {
+      const response=await page.request.post(api("/api/session"),{multipart:{
+        file:{name,mimeType:"image/tiff",buffer:fs.readFileSync(path.join(root,name))}}});
+      if(!response.ok())throw Error(await response.text());
+      return (await response.json()).session;
+    };
+    let stockSession, cnSession;
     if (global.HDRFinisherElectronTestHarness) {
       // The hidden renderer starts after the main window. Wait for its
       // real queue poll instead of accidentally exercising a cold fallback.
@@ -168,8 +171,9 @@ async function authoredSdr(page, api) {
         .some(entry => new URL(entry.name).pathname === "/api/delivery/gpu/next"));
     }
     const guardedCase = ["clean_grain", "large", true, true, true, 0, true];
-    const cnCase = ["clean_grain", "small", true, true, false, 1, false, true];
-    const cases = cnOnly ? [cnCase] : strongerOnly ? [guardedCase] : [
+    const cnPair = [false, true].map(on => ["clean_grain", "small", true, true, false, 0, false, on]);
+    const cnBoundaries = new Map();
+    const cases = cnOnly ? cnPair : strongerOnly ? [guardedCase] : [
       ["standard", "small", true, true, false, 1], // Saved Simple with the default Clean Grain passes.
       ["clean_grain", "small", false, false],
       ["clean_grain", "small", true, false],
@@ -177,11 +181,18 @@ async function authoredSdr(page, api) {
       ["clean_grain", "small", true, true],
       ["clean_grain", "small", true, true, false],
       ["clean_grain", "large", true, true],
-      guardedCase, cnCase,
+      guardedCase, ...cnPair,
     ];
-    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false, cn = false] of cases) {
-      const independent = guarded || cn;
-      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}${cn ? "-cn" : ""}`);
+    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false, cnOption] of cases) {
+      const cn = cnOption === true;
+      const cnPaired = cnOption !== undefined;
+      const independent = guarded || cnPaired;
+      if (cnPaired && !cnSession) {
+        execFileSync(python,[helper,"make",path.join(root,"cn-shadow.tiff"),"denoise-cn"],{env});
+        cnSession = await upload("cn-shadow.tiff");
+      }
+      const session = cnPaired ? cnSession : (stockSession ??= await upload("fixture.tiff"));
+      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}${cnPaired ? `-cn-${cn}` : ""}`);
       fs.mkdirSync(output);
       console.log("Denoise delivery", method, size, { splotches, fringes, protectEdges });
       // Use the renderer's normal authenticated request path for the
@@ -202,6 +213,7 @@ async function authoredSdr(page, api) {
         editState.document.denoise.controls.clean_fringes = fringes;
         editState.document.denoise.controls.stronger_fringe_repair = guarded;
         editState.document.denoise.controls.stronger_mottle_removal = cn;
+        editState.document.denoise.controls.color_splotches = cnPaired ? .5 : 1;
         editState.document.denoise.controls.protect_color_edges = protectEdges;
       }
       // The clipped calibration fixture exceeds 1000 nits without an authored cap.
@@ -250,6 +262,19 @@ async function authoredSdr(page, api) {
         console.log("Proof shares",proof.renderer,"delivery");
         if (independent) {
           verifyIndependentDelivery(exportBoundary,boundary(),result.renderer,proof.sha256);
+          if (cnPaired) {
+            // Fingerprint the encoder inputs, not just files or the saved checkbox.
+            const {hdr_f16, sdr_jpeg} = exportBoundary.attempts.at(-1);
+            assert.ok(hdr_f16 && sdr_jpeg,JSON.stringify(exportBoundary.attempts.at(-1)));
+            const inputs = [hdr_f16, sdr_jpeg];
+            if (cn) {
+              const off = cnBoundaries.get(result.renderer);
+              assert.ok(off,"CN on must be paired with a stock delivery");
+              assert.notDeepEqual(inputs,off,`CN ignored in ${result.renderer} delivery`);
+              console.log("CN changed encoder inputs",JSON.stringify({renderer:result.renderer,
+                hdr:inputs[0]!==off[0],sdr:inputs[1]!==off[1]}));
+            } else cnBoundaries.set(result.renderer,inputs);
+          }
           continue;
         }
         const markedPath=path.join(output,forced?"cpu-marked.jpg":"gpu-marked.jpg");

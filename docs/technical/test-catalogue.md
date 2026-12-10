@@ -59,7 +59,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.4702 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 38 | 1.4031 | 1.7405 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 39 | 1.4031 | 1.3561 |  |
 | tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0613 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0099 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0044 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0015 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 1.9863 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.7221 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 0.6201 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.2292 |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.7532 | 0.1159 |  |
@@ -250,7 +250,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.1999 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0201 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.166 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 19 | 8.5325 | 22.3376 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 22 | 8.5325 | 17.0771 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0074 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0767 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2209 |  |
@@ -360,7 +360,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.6946 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0723 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.009 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 17 | 1.8558 | 0.3126 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 18 | 1.8558 | 0.387 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 4.3531 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0153 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4481 |  |
@@ -559,7 +559,7 @@ Independent saved-grade exports under 3 GiB and 2 GiB memory admission agree wit
 
 #### `tests/gpu-delivery-smoke.js`
 
-Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. Select one case with --stronger-fringe-only or --cn-only. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. The --cn-only pair uses the same shadow fixture at half Splotches strength on and off, and requires each renderer to change its actual encoder inputs. Use --stronger-fringe-only for the separate fringe case. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 3.599; Mac 0.373.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3180,7 +3180,7 @@ Scores saved Clean Grain CN Grade captures and native CPU/GPU reads, including t
 
 #### `tests/helpers/clean-grain-cn-review.cjs`
 
-Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.
+Collects registered Grade captures and same-input native readbacks. Also checks synthetic signed shadows at Fit and native size, a flat shadow at a tile join, and fused versus unfused GPU output. Run only from the parent driver with --cn-quality and the approved capture directory.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
@@ -3193,7 +3193,7 @@ Compares the logo, Blue S and lighthouse at natural exposure against the approve
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Also renders synthetic signed-shadow blends at native and Fit resolution, a synthetic tile join, and the unfused GPU route. Use --cn-synthetic-only for just the procedural fixtures, or --cn-timing for paired DSC00264.ARW timing.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`
@@ -4308,7 +4308,7 @@ Scores saved Clean Grain CN Grade captures and native CPU/GPU reads, including t
 
 #### `tests/helpers/clean-grain-cn-review.cjs`
 
-Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.
+Collects registered Grade captures and same-input native readbacks. Also checks synthetic signed shadows at Fit and native size, a flat shadow at a tile join, and fused versus unfused GPU output. Run only from the parent driver with --cn-quality and the approved capture directory.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
@@ -4321,7 +4321,7 @@ Compares the logo, Blue S and lighthouse at natural exposure against the approve
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch. Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324. Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Also renders synthetic signed-shadow blends at native and Fit resolution, a synthetic tile join, and the unfused GPU route. Use --cn-synthetic-only for just the procedural fixtures, or --cn-timing for paired DSC00264.ARW timing.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`

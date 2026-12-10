@@ -1412,3 +1412,13 @@ eight held drags, including warm-ups. A diagnostic trace found the extra
 CN tile work after release, when background work resumed. The timing
 assertion measures the held interval separately from that work. Neither
 recipe lost GPU presentation. [Shipping Grade timings](../performance-table.md#december-10-2026--shipping-stronger-mottle-removal-in-grade)
+
+## December 10 — CN review fixes
+
+The Splotches live blend now checks chroma against stock at the current
+strength. It still applies no spatial filter during a drag. On the
+MacBook Neo the 30 Hz held-drag median was 29.0 fps off and 30.0 fps on
+(34.5 and 33.4 ms per accepted frame). Every held interval encoded zero
+Clean Grain tiles. Exact release was 45/50 ms. The wider support fixes
+the shadow join during preparation, not during drag.
+[Paired timing receipt](../performance-table.md#december-10-2026--clean-grain-cn-review-fixes-macbook-neo)

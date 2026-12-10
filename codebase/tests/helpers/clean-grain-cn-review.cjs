@@ -154,17 +154,233 @@ async function capture(page, output, spot, variant, zoom) {
   return {name,iso,id,subject,variant,file,pixels,...info};
 }
 
+// Synthetic checks complement the real photos: their signed read-noise
+// colours and flat join cannot be left to chance in a particular RAW crop.
+async function syntheticCn(page) {
+  return page.evaluate(async () => {
+    const gpu = state.gpuPreview, {device} = gpu;
+    await gpu.ensureSplitCleanGrainPipelines();
+    await gpu.ensureCleanGrainCnPipelines();
+    const stages = gpu.adaptiveDenoisePipelines.split;
+    const {boxXY,bandXY} = stages;
+    const scratch = gpu.createSplitCleanGrainScratch(384);
+    const loadProxyRegion = gpu.loadProxyRegion, priorReduced = gpu.fineGrainReduced;
+    gpu.fineGrainReduced = new Map();
+    const uniforms = [], textures = [];
+    const own = texture => (textures.push(texture), texture);
+    const extent = (width,height) => ({x:0,y:0,width,height});
+    const model = {a:.0003,b:.00008,c:0,band_sigmas:Array.from({length:3},()=>[1,.6,.36,.21,.12])};
+    const film = {a:0,b:.0001,c:0,band_sigmas:model.band_sigmas};
+    const signed = extent(144,128), seam = extent(768,64);
+    const stock = {method:"clean_grain",luminance:.5,amount:.6,colorNoise:.5,detailRecovery:.5,
+      colorSplotches:.5,grainEvenness:0,strongerMottleRemoval:false};
+    const luma = [.2722287,.6740818,.0536895];
+    const opponent = rgb => [(rgb[0]-rgb[2])*Math.SQRT1_2,(rgb[0]+rgb[2]-2*rgb[1])/Math.sqrt(6)];
+    const norm = ([u,v]) => Math.hypot(u,v);
+    const rgb = (y,u,v) => {
+      const raw = [u*Math.SQRT1_2+v/Math.sqrt(6),-2*v/Math.sqrt(6),-u*Math.SQRT1_2+v/Math.sqrt(6)];
+      const fix = y-raw.reduce((sum,c,i)=>sum+c*luma[i],0);
+      return raw.map(c=>c+fix);
+    };
+    const source = (frame,region) => {
+      const {width,height,x,y} = region;
+      const texture = device.createTexture({size:[width,height],format:"rgba16float",
+        usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+      const data = new Float16Array(width*height*4);
+      for (let j=0;j<height;j++) for (let i=0;i<width;i++) {
+        const xx=x+i, yy=y+j;
+        const colour = frame === seam ? (xx<432 ? rgb(.035,.03,.014) : rgb(.007,.0015,-.002))
+          : rgb(.0001+.004*Math.sin(2*xx+7*yy),
+            .009*Math.sin(xx/11)+.003*Math.cos(19*xx+7*yy),
+            -.009*Math.cos((xx+yy)/17)+.003*Math.sin(11*xx+17*yy));
+        data.set([...colour,1],4*(j*width+i));
+      }
+      device.queue.writeTexture({texture},data,{bytesPerRow:width*8},[width,height]);
+      return {texture,width:frame.width,height:frame.height,region,workingSpace:"acescg",pixelFormat:"rgba16float"};
+    };
+    const read = async (texture,{width,height}) => {
+      const stride=Math.ceil(width*8/256)*256;
+      const buffer=device.createBuffer({size:stride*height,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+      try {
+        const encoder=device.createCommandEncoder();
+        encoder.copyTextureToBuffer({texture},{buffer,bytesPerRow:stride},[width,height]);
+        device.queue.submit([encoder.finish()]);
+        await buffer.mapAsync(GPUMapMode.READ);
+        const data=new Float16Array(buffer.getMappedRange());
+        return Array.from({length:width*height},(_,i)=>{
+          const at=Math.floor(i/width)*stride/2+4*(i%width);
+          return [data[at],data[at+1],data[at+2]];
+        });
+      } finally {buffer.destroy();}
+    };
+    const selector = (frame,controls) => ({
+      controls,
+      cache:{model:frame===seam ? film : model,adaptiveScratch:scratch,grain:{...frame,
+        split:true,gpu:true,nativeEdge:frame.width,fit:[[.4,.1],[.5,.15]],fitKey:"cn-review"}},
+    });
+    const render = async (frame,controls,span) => {
+      scratch.tile = {width:span,height:span};
+      const input=source(frame,frame); own(input.texture);
+      const dest=gpu.createDenoiseTexture(frame.width,frame.height,"cn-synthetic-output"); own(dest.texture);
+      const encoder=device.createCommandEncoder();
+      const {paramBuffer,dispatches}=gpu.encodeAdaptiveDenoise(encoder,selector(frame,controls),
+        [controls.amount,controls.luminance,controls.colorNoise,controls.detailRecovery],
+        adaptiveResolveOptions(controls),frame,dest,frame,input);
+      uniforms.push(paramBuffer);
+      device.queue.submit([encoder.finish()]);
+      return { pixels:await read(dest.texture,frame),dispatches };
+    };
+    const fit = async (controls) => {
+      const reduced=extent(72,64), key="synthetic-cn-"+controls.strongerMottleRemoval;
+      gpu.loadProxyRegion=async (...args)=>source(signed,args[7]);
+      const entry=await gpu.resizeNativeFineGrain({...reduced,longEdge:72,sessionId:key,lane:"hdr",
+        geometrySignature:"{}",sourceIdentity:"source",workingSpace:"acescg"},
+      0,selector(signed,controls),()=>true,key,undefined,null);
+      try {
+        const result=gpu.blendReducedCleanGrain(entry,controls);
+        try {return await read(result.texture,reduced);}
+        finally {result.texture.destroy();}
+      } finally {gpu.releaseFineGrainReduced(key);}
+    };
+    const signedResizeRecord = async controls => {
+      // This prepared sample has positive red at zero Splotches and signed
+      // red after the CN blend. Losing the CN field clamps that red away.
+      const base=[.001,.009,-.019], end=rgb(base.reduce((sum,c,i)=>sum+c*luma[i],0),-.011,-.004);
+      const uv=opponent(end.map((c,i)=>c-base[i]));
+      const module=device.createShaderModule({code:`
+        @group(0) @binding(0) var output: texture_storage_2d<rgba32uint,write>;
+        @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id: vec3u) {
+          if (any(id.xy >= textureDimensions(output))) { return; }
+          textureStore(output,vec2i(id.xy),vec4u(
+            pack2x16float(vec2f(${base[0]},${base[1]})),pack2x16float(vec2f(${base[2]},0.)),
+            pack2x16float(vec2f(${uv[0]},${uv[1]})),0x80000000u));
+        }`});
+      const pipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"main"}});
+      const encode = (encoder,candidate) => {
+        const pass=encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0,device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+          {binding:0,resource:candidate.texture.createView()},
+        ]}));
+        pass.dispatchWorkgroups(Math.ceil(candidate.width/8),Math.ceil(candidate.height/8));
+        pass.end();
+      };
+      const texture=own(device.createTexture({size:[signed.width,signed.height],format:"rgba32uint",
+        usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING}));
+      const encoder=device.createCommandEncoder();
+      encode(encoder,{...signed,texture});
+      device.queue.submit([encoder.finish()]);
+      const result=gpu.blendReducedCleanGrain({...signed,texture},controls);
+      let full;
+      try {full=(await read(result.texture,signed))[0];}
+      finally {result.texture.destroy();}
+      const original=gpu.encodeAdaptiveDenoise;
+      try {
+        gpu.encodeAdaptiveDenoise=(command,_selector,_weights,_sizes,_target,candidate)=>{
+          encode(command,candidate);
+          return null;
+        };
+        return {native:full,reduced:(await fit(controls))[0]};
+      } finally {gpu.encodeAdaptiveDenoise=original;}
+    };
+    const subtractive = (off,on) => off.reduce((result,stock,i)=>{
+      const actual=on[i];
+      // One normalized float16 rounding in these already blended outputs.
+      const tolerance=(Math.hypot(...stock)+Math.hypot(...actual))*2**-11+4*2**-25;
+      const gain=norm(opponent(actual))-norm(opponent(stock));
+      result.excess+=gain>tolerance;
+      result.changed+=actual.some((v,j)=>v!==stock[j]);
+      return result;
+    },{excess:0,changed:0});
+    const percentile = (a,p) => a.sort((b,c)=>b-c)[Math.floor((a.length-1)*p)];
+    device.pushErrorScope("validation");
+    try {
+      const cn={...stock,strongerMottleRemoval:true};
+      const variants=[];
+      for (const strength of [.01,.25,.5,.75,1]) {
+        const {pixels:before}=await render(signed,{...stock,colorSplotches:strength},512);
+        const {pixels:after}=await render(signed,{...cn,colorSplotches:strength},512);
+        variants.push({strength,...subtractive(before,after)});
+      }
+      const before=await fit(stock), after=await fit(cn);
+      const signedRecord=await signedResizeRecord(cn);
+      const {pixels:native}=await render(signed,cn,512);
+      const {pixels:nativeOff}=await render(signed,stock,512);
+      // Compare the CN change, so resampling of the high-frequency source
+      // does not masquerade as a colour shift between Fit and 100%.
+      const fromNative=after.map((_,i)=>{
+        const x=(i%72)*2,y=Math.floor(i/72)*2;
+        const n=[y*144+x,y*144+x+1,(y+1)*144+x,(y+1)*144+x+1].reduce((sum,k)=>{
+          const a=opponent(native[k]),b=opponent(nativeOff[k]);
+          return sum.map((v,j)=>v+(a[j]-b[j])*.25);
+        },[0,0]);
+        return rgb(0,...n).map((c,j)=>c+before[i][j]);
+      });
+      const seamControl={...cn,colorSplotches:1};
+      const {pixels:single}=await render(seam,seamControl,768);
+      const {pixels:tiled}=await render(seam,seamControl,512);
+      const display=colour=>{
+        const [r,g,b] = colour;
+        const o=[1.70505*r-.62179*g-.08326*b,-.13026*r+1.1408*g-.01055*b,-.024*r-.12897*g+1.15297*b];
+        const [R,G,B]=o.map(v=>255*(v<=.0031308 ? 12.92*Math.max(0,v) : 1.055*Math.min(1,v)**(1/2.4)-.055));
+        return [R-G,B-G];
+      };
+      const changes=tiled.map((c,i)=>display(c).map((v,j)=>v-display(single[i])[j]));
+      const strip=x=>changes.reduce((mean,value,i)=>i%768>=x && i%768<x+8
+        ? mean.map((v,j)=>v+value[j]/(8*64)) : mean,[0,0]);
+      const left=strip(504),right=strip(512);
+      const seamScore={step:norm(right.map((c,i)=>c-left[i])),p99:percentile(changes.map(norm),.99)};
+      const unfused=[];
+      for (const guardedFringes of [false,true]) {
+        const large={...cn,guardedFringes,splotchSize:"large",protectColorEdges:true,grainEvenness:1};
+        if (guardedFringes) await gpu.ensureGuardedFringePipelines();
+        const fused=await render(signed,large,512);
+        stages.boxXY=stages.bandXY=null;
+        try {
+          const separate=await render(signed,large,512);
+          const error=separate.pixels.map((c,i)=>norm(opponent(c).map((v,j)=>v-opponent(fused.pixels[i])[j])));
+          unfused.push({guardedFringes,dispatches:separate.dispatches,p99:percentile(error,.99)});
+        } finally {stages.boxXY=boxXY; stages.bandXY=bandXY;}
+      }
+      return {variants,fit:subtractive(before,after),fitNative:[after,fromNative],signedRecord,seam:seamScore,unfused};
+    } finally {
+      gpu.loadProxyRegion=loadProxyRegion;
+      gpu.releaseFineGrainReduced();
+      gpu.fineGrainReduced=priorReduced;
+      Object.values(scratch.textures).forEach(tex=>tex.destroy());
+      textures.forEach(tex=>tex.destroy());
+      uniforms.forEach(buffer=>buffer.destroy());
+      const error=await device.popErrorScope();
+      if (error) throw Error(error.message);
+    }
+  });
+}
+
 async function run({page,output,only,python,openPhoto,ready,frame}) {
+  const {fitNative,...synthetic} = await syntheticCn(page);
+  const check = (args, input) => JSON.parse(execFileSync(python,[path.join(__dirname,"clean_grain_cn_metrics.py"),...args],
+    {encoding:"utf8",input,env:{...process.env,PYTHONPATH:path.resolve(__dirname,"../../backend")}}));
+  synthetic.fitNative = check(["fit-native"],JSON.stringify(fitNative));
+  fs.writeFileSync(path.join(output,"synthetic.json"),JSON.stringify(synthetic,null,2)+"\n");
+  console.log("CN signed blend, Fit/native, flat tile joins and unfused passes",JSON.stringify(synthetic));
+  assert.ok(synthetic.variants.every(row=>!row.excess && row.changed>0),JSON.stringify(synthetic.variants));
+  assert.ok(!synthetic.fit.excess && synthetic.fit.changed>0,JSON.stringify(synthetic.fit));
+  assert.ok(synthetic.signedRecord.native[0]<-.001,JSON.stringify(synthetic.signedRecord));
+  assert.deepEqual(synthetic.signedRecord.reduced,synthetic.signedRecord.native,"Fit clamped the signed CN record");
+  assert.ok(synthetic.fitNative.mean<.3 && synthetic.fitNative.p99<1.5,JSON.stringify(synthetic.fitNative));
+  assert.ok(Math.max(synthetic.seam.step,synthetic.seam.p99)<1,JSON.stringify(synthetic.seam));
+  assert.ok(synthetic.unfused.every(row=>row.p99<.00002),JSON.stringify(synthetic.unfused));
+  if (process.argv.includes("--cn-synthetic-only")) return;
   const approved = process.env.HDR_FINISHER_CN_APPROVED;
   assert.ok(approved && fs.existsSync(path.join(approved,"captures.json")),
     "Set HDR_FINISHER_CN_APPROVED to the approved 2ff5d868 mottle2 directory");
   const approvedRows = JSON.parse(fs.readFileSync(path.join(approved,"captures.json"),"utf8"));
+  const baseline = process.env.HDR_FINISHER_CN_REVIEW_BASELINE;
+  const baselineRows = baseline && JSON.parse(fs.readFileSync(path.join(baseline,"captures.json"),"utf8"));
   const photos = [...new Set([...spots,...controls].map(([name])=>name))];
   assert.ok(!only || photos.includes(only), `Unknown CN photo ${only}`);
   const rows = [], scores = [];
   const report = (file, data) => fs.writeFileSync(path.join(output,file),JSON.stringify(data,null,2)+"\n");
-  const check = (...args) => JSON.parse(execFileSync(python,[path.join(__dirname,"clean_grain_cn_metrics.py"),...args],
-    {encoding:"utf8",env:{...process.env,PYTHONPATH:path.resolve(__dirname,"../../backend")}}));
   const registered = (id, zoom) => ({
     current: path.join(approved, approvedRows.find(r => r.id===id && r.zoom===zoom && r.variant==="current").file),
     cn: path.join(output, rows.find(r => r.id===id && r.zoom===zoom).file),
@@ -188,9 +404,11 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
         const captured = await capture(page,output,spot,"cn",zoom);
         const ref = approvedRows.find(r => r.id===id && r.zoom===zoom && r.variant==="cn");
         assert.deepEqual(captured.image,ref.image,`${name}/${id}: capture must stay registered`);
-        const parity = check("png",path.join(output,captured.file),path.join(approved,ref.file),JSON.stringify(captured.picture));
+        const parity = check(["png",path.join(output,captured.file),path.join(approved,ref.file),JSON.stringify(captured.picture)]);
         assert.ok(parity.mean < .3 && parity.p99 < 1.5, JSON.stringify({name,id,zoom,...parity}));
-        rows.push({...captured,parity});
+        const prior = baselineRows?.find(r=>r.id===id && r.zoom===zoom && r.variant==="cn");
+        const reviewDelta = prior && check(["png",path.join(output,captured.file),path.join(baseline,prior.file),JSON.stringify(captured.picture)]);
+        rows.push({...captured,parity,reviewDelta});
         report("captures.json",rows);
       }
     }
@@ -223,7 +441,7 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
         }
         fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,shadowCapture,checkBlend,
           redBackgroundCapture,upperRimCapture,checkShadow:Boolean(shadowCrops[id])}));
-        const score=check("native",file);
+        const score=check(["native",file]);
         for (const {mean,p99} of Object.values(score.parity)) assert.ok(mean<1 && p99<3,JSON.stringify(score));
         scores.push(score);
         report("parity.json",scores);

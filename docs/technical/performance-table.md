@@ -12755,3 +12755,28 @@ Median paired overhead was 1.473 s at Fit, 249 ms at first 100%, and
 were 1.330 s and 268 ms for the two zoom cases. No held Splotches drag
 encoded a new Clean Grain tile. Some background preparation resumed after
 release. [Timing receipt](../../codebase/output/clean-grain-cn/timings.json)
+
+## December 10, 2026 — Clean Grain CN review fixes (MacBook Neo)
+
+Same 42 MP DSC00264.ARW, Lens Auto, 4 GB app limit and 1408×794
+procedure as the shipping check above. Three paired takes after both
+warm-ups. CG-14b implementation, based on `1ab65bef`. All takes stayed on GPU.
+
+| Checkbox | Cold Fit | Fit→100% | Amount release | Splotches drag | Exact release | Machine |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Off | 4.929 s (4.866–5.013) | 532 ms (516–548) | 1.936 s (1.918–1.950) | 29.0 fps | 45 ms | MacBook Neo, A18 Pro / 8 GB |
+| On, 112 px overlap | 7.166 s (6.738–7.181) | 839 ms (838–853) | 2.147 s (2.118–2.399) | 30.0 fps | 50 ms | MacBook Neo, A18 Pro / 8 GB |
+
+Median paired CN overhead is 2.153 s at Fit, 306 ms at first 100% and
+229 ms at Amount release. The first, 128 px review candidate used
+2.318 s and 398 ms of paired Fit and 100% overhead. The 112 px overlap
+preserves the full tap reach and reduced that overhead by 165 and
+92 ms respectively across the two sessions. The off control was faster
+in the 112 px session, so the absolute session-to-session difference
+does not isolate the overlap. Absolute CN-on waits remain within or
+better than the original shipping timing screen. No held Splotches drag
+redid any Clean Grain tiles. [Final timing receipt](../../codebase/output/cg-14b-review/timings.json)
+
+| Action | Backend export time | Conditions |
+| --- | ---: | --- |
+| Native Ultra HDR export, CN off/on | GPU 676/334 ms, forced CPU 137/160 ms | MacBook Neo, A18 Pro / 8 GB, 1408×794, 192×128 signed-shadow TIFF at 50% Splotches and 0% Evenness. Off ran first and includes worker warm-up, so not a speed comparison. Each renderer changed both HDR and SDR encoder inputs when enabled. Both states passed finished-pixel parity and independent same-route Proof equality, with zero GPU fallbacks and a 1000-nit pre-encode cap. The sharp shadow fixture misses the report-only decoded HDR CPU/GPU comparison even when CN is off. |

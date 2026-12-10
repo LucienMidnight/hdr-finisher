@@ -389,7 +389,7 @@ def _pack(rgb, delta=None):
     return fields
 
 
-def _pack_clean(rgb, spots=None, shift=None, *, cn=False):
+def _pack_clean(rgb, spots=None, shift=None, *, stock=None):
     # Match cleanGrainRecord in WGSL and retain the existing 16-byte budget.
     fields = np.zeros((*rgb.shape[:2], 4), dtype="<u4")
     half = fields.view("<f2")
@@ -398,8 +398,13 @@ def _pack_clean(rgb, spots=None, shift=None, *, cn=False):
         half[..., 3] = shift
     if spots is not None:
         half[..., 4:6] = spots
-    fields[..., 3] = cn
-    if not np.isfinite(half[..., :6]).all():
+    if stock is not None:
+        half[..., 6:8] = stock
+        # A nonzero fourth word selects CN. Reserve negative zero for a
+        # genuine zero stock correction without growing the record.
+        word = fields[..., 3]
+        word[word == 0] = 0x80000000
+    if not np.isfinite(half).all():
         raise FloatingPointError("Clean Grain produced an invalid packed sample.")
     return fields
 
@@ -410,8 +415,9 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
 
     left, top = bounds
     block, x, y = ranges
+    cn = clean and np.any(fields[..., 3])
     if clean:
-        channels = np.moveaxis(fields.view("<f2")[..., :6], -1, 0)
+        channels = np.moveaxis(fields.view("<f2")[..., :8 if cn else 6], -1, 0)
     else:
         channels = [*np.moveaxis(fields[..., :3].view("<f4"), -1, 0),
                     *np.moveaxis(np.ascontiguousarray(fields[..., 3]).view("<f2").reshape(*fields.shape[:2], 2), -1, 0)]
@@ -427,7 +433,8 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
         resized.append(np.clip(value, *limits))
     rgb = np.stack(resized[:3], axis=-1)
     if clean:
-        return _pack_clean(rgb, np.stack(resized[4:], axis=-1), resized[3], cn=np.any(fields[..., 3]))
+        return _pack_clean(rgb, np.stack(resized[4:6], axis=-1), resized[3],
+                           stock=np.stack(resized[6:8], axis=-1) if cn else None)
     return _pack(rgb, np.stack(resized[3:], axis=-1))
 
 
@@ -479,12 +486,13 @@ class GrainPreparation:
             rgb, source_y, qvar, inner, shift = _split_tile(
                 read, height, width, origin, size, margin, model, controls, fit)
             resolved = perf_counter()
-            delta = None
+            delta = stock_delta = None
             if splotches or fringes:
                 fringe, spots = split.colour_deltas(rgb, source_y, qvar, controls,
                                                     splotches=splotches, fringes=fringes)
                 if cn:
-                    base, clean = _cn_endpoints(rgb, fringe, spots, shift, qvar, inner)
+                    base, clean, stock = _cn_endpoints(rgb, fringe, spots, shift, qvar, inner)
+                    stock_delta = (stock - base) @ CHROMA.T
                 else:
                     base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
                     clean = (None if spots is None else
@@ -496,7 +504,7 @@ class GrainPreparation:
                 rgb = rgb[inner]
             shift = None if shift is None else shift[inner]
             coloured = perf_counter()
-            rows = _pack_clean(rgb, delta, shift, cn=cn) if self._clean else _pack(rgb, delta)
+            rows = _pack_clean(rgb, delta, shift, stock=stock_delta) if self._clean else _pack(rgb, delta)
             if not np.isfinite(rgb).all():
                 raise FloatingPointError("Grain Denoise produced invalid samples.")
             packed = perf_counter()
@@ -751,7 +759,7 @@ def _cn_endpoints(rgb, fringe, spots, shift, qvar, core):
     base = split.apply(rgb[area], fringe, None, 0)
     stock = split.apply(rgb[area], fringe, spots[area], 1)
     clean = cn.chroma_nlm(stock, 0 if shift is None else shift[area], qvar[quarter], base=base)
-    return base[inner], clean[inner]
+    return base[inner], clean[inner], stock[inner]
 
 
 def _split_margin(controls):
@@ -773,13 +781,14 @@ def serial_grain_scratch_bytes(height, width, channels, controls):
 
 
 def _grain_tile_renderer(source, model, controls, *, serial=False):
-    from . import denoise_clean_split as split
+    from . import denoise_clean_cn as cn, denoise_clean_split as split
 
     splotches, fringes, downstream = _split_margin(controls)
+    use_cn = splotches and controls.stronger_mottle_removal
     height, width = source.shape[:2]
     read = lambda y, x, b, r: source[y:b, x:r]
     fit = (fit_grain(height, width, read, model, controls, serial=serial)
-           if controls.grain_evenness and controls.luminance else None)
+           if (controls.grain_evenness or use_cn) and controls.luminance else None)
     size = adaptive.TILE_SIZE
 
     def run(origin):
@@ -789,13 +798,13 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
         if splotches or fringes:
             fringe, spots = split.colour_deltas(base, source_y, qvar, controls,
                                                 splotches=splotches, fringes=fringes)
-            if splotches and controls.stronger_mottle_removal:
-                start, end = _cn_endpoints(base, fringe, spots, shift, qvar, core)
-                rgb = start + np.float32(controls.color_splotches) * (end - start)
-            else:
-                rgb = split.apply(rgb, None if fringe is None else fringe[core],
-                                  None if spots is None else spots[core], controls.color_splotches)
-        if shift is not None:
+            amount = controls.color_splotches
+            rgb = split.apply(rgb, None if fringe is None else fringe[core],
+                              None if spots is None else spots[core], amount)
+            if use_cn:
+                start, end, _ = _cn_endpoints(base, fringe, spots, shift, qvar, core)
+                rgb = cn.blend(start, end, rgb, amount)
+        if shift is not None and controls.grain_evenness:
             rgb = rgb + np.float32(controls.grain_evenness) * shift[core][..., None]
         return rgb
 

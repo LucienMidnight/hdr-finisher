@@ -3800,7 +3800,7 @@
         "Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap.",
         "For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.",
         "Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on 5c5c1324.",
-        "Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Use --cn-timing for paired DSC00264.ARW timing."
+        "Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Also renders synthetic signed-shadow blends at native and Fit resolution, a synthetic tile join, and the unfused GPU route. Use --cn-synthetic-only for just the procedural fixtures, or --cn-timing for paired DSC00264.ARW timing."
       ],
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
     },
@@ -3810,7 +3810,7 @@
       "tier": "diagnostic",
       "protects": "Registered Grade captures, native readbacks and CPU/GPU comparisons of the saved Stronger mottle removal recipe.",
       "launch": {"method": "helper", "via": ["tests/high-iso-fringe-review.js"]},
-      "brief": "Collects registered Grade captures and same-input native readbacks. Run only from the parent driver with --cn-quality and the approved capture directory.",
+      "brief": "Collects registered Grade captures and same-input native readbacks. Also checks synthetic signed shadows at Fit and native size, a flat shadow at a tile join, and fused versus unfused GPU output. Run only from the parent driver with --cn-quality and the approved capture directory.",
       "expectedMinutes": {"win": null, "mac": null},
       "deadlineMinutes": null,
       "deadlinePolicy": "Parent attempt deadline applies.",
@@ -14579,7 +14579,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. Select one case with --stronger-fringe-only or --cn-only. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. The Stronger fringe repair and Stronger mottle removal cases run independent GPU Export and full-size Proof jobs compared against forced CPU, with no GPU fallback. The --cn-only pair uses the same shadow fixture at half Splotches strength on and off, and requires each renderer to change its actual encoder inputs. Use --stronger-fringe-only for the separate fringe case. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

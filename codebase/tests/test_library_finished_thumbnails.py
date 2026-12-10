@@ -163,6 +163,30 @@ def test_split_clean_grain_invalidates_both_finished_renditions(tmp_path, monkey
         assert new[2] == old[2]
 
 
+
+def test_pre_cn_indexed_surface_is_invalidated_only_if_cn_is_on(tmp_path, monkeypatch):
+    from hdr_finisher import library_finished_thumbnails
+    from hdr_finisher.models import EditDocument
+
+    photo, marks, thumbnails, _ = setup_cache(tmp_path, "photo.ARW")
+    document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
+    document.denoise.enabled = True
+    grade = document.model_dump(mode="json")
+    controls = grade["denoise"]["controls"]
+    controls.pop("stronger_mottle_removal")
+    for explicit in (None, False, True):
+        if explicit is not None:
+            controls["stronger_mottle_removal"] = explicit
+        with marks._connect() as db:
+            db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?,?)",
+                       (str(photo), json.dumps(dict(indexed_grade=grade))))
+        identity = lambda: [thumbnails.current(photo, lane, "bgra8unorm")[0]["key"] for lane in ("hdr", "sdr")]
+        with monkeypatch.context() as old:
+            old.setattr(library_finished_thumbnails, "finished_clean_grain_suffix", lambda _: ":clean-grain-split-v2")
+            previous = identity()
+        assert [a != b for a, b in zip(previous, identity())] == [explicit is not False] * 2
+
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):
     source, marks, cache, meta = setup_cache(tmp_path)
     body=bytes(512)

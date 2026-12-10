@@ -8,13 +8,20 @@ projects that used Clean Grain. Uncheck it to restore the previous recipe.
 No one-time migration is needed, and Denoise itself still starts off.
 
 CN uses quarter- and eighth-size chroma patch matching on shadows after
-the existing colour correction. It clamps the change against the existing
-chroma before preparing the full Splotches endpoint, including through the
-live slider blend. It does not touch luminance or add a filter to a drag.
-The bounded GPU preparation uses an 80 px halo and shares patch reads in
-each workgroup. CPU and GPU follow the same saved setting across Grade,
-Library paste, Proof and Export. The delivery renderer-selection policy is
-unchanged.
+the existing colour correction. The live blend caps chroma against stock
+at the current Splotches setting, including in signed shadows. Its stock
+reference survives Fit and reduced zoom. The blend does not touch luminance
+or rerun neighborhood filtering during a drag. Grade and delivery use the
+same fitted luminance guide for CN even at 0% Grain Evenness. The Evenness
+slider still only scales the separate luminance adjustment.
+
+CN uses a 112 px overlap on CPU and GPU to cover the feathered lettering
+surround and its coarse guides. GPU preparation shares patch reads within
+each workgroup when available. CPU and GPU follow the same saved setting
+across Grade, Library paste, Proof and Export. Finished Library thumbnails
+and screen previews with CN enabled are regenerated. The underlying RAW
+scene and explicitly off pictures stay valid. The delivery renderer-selection
+policy is unchanged.
 
 ## December 6 — Shared Clean Grain noise estimate trial, not adopted
 

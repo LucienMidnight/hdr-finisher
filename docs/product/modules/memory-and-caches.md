@@ -178,7 +178,10 @@ The native tile allowance also checks remaining shared graphics headroom.
 Reduction scratch and extra outputs still need a reservation, and the
 whole-app admission check still uses the 4 GB ceiling on the MacBook Neo.
 Real pressure may reclaim middle zooms. No presentation surfaces or limits
-were added. [MacBook Neo measurements](../../technical/performance-table.md#december-1-2026--grade-zoom-and-clean-grain-macbook-neo)
+were added. The December 10 CN review keeps the same 16 bytes per prepared
+pixel. Its wider native overlap and temporary stock-colour resize strip
+are charged before allocation. Budget shares and ceilings are unchanged.
+[MacBook Neo measurements](../../technical/performance-table.md#december-1-2026--grade-zoom-and-clean-grain-macbook-neo)
 
 ### November 26: Library signed Bayer GPU admission
 

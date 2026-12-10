@@ -429,8 +429,14 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
   grain.controls.guardedFringes = true;
   await draw({ ...controls, colorSplotches: 0.3, guardedFringes: true });
   await draw({ ...controls, colorSplotches: 0.3 });
+  grain.controls.guardedFringes = false;
+  await draw({ ...controls, colorSplotches: 0.3, strongerMottleRemoval: false });
+  grain.controls.strongerMottleRemoval = false;
+  await draw({ ...controls, colorSplotches: 0.3, strongerMottleRemoval: false });
+  await draw({ ...controls, colorSplotches: 0.3 });
   assert.deepEqual(routes, [
     ["prepared", 0.3, 1], ["prepared", 0.3, 0], ["wavelet"],
+    ["wavelet"], ["prepared", 0.3, 1], ["wavelet"],
     ["wavelet"], ["prepared", 0.3, 1], ["wavelet"],
   ]);
 });
