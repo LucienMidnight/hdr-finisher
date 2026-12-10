@@ -304,6 +304,28 @@ fn scaledFilmPeakReductionMain(@builtin(global_invocation_id) id: vec3u) {
   let stored = textureLoad(peakSource, vec2i(id.xy), 0);
   recordPeak(peakSignalOf(stored.rgb * stored.a, (peakParams[${GPU_PARAMS.HDR_LANE}] < 0.5 || peakParams[${GPU_PARAMS.LINKED_SDR}] > 0.5)));
 }`;
+  const ADAPTIVE_COLOUR_CONSTANTS_WGSL = `const ACES_LUMA = vec3f(0.2722287, 0.6740818, 0.0536895);
+const INV_SQRT3 = 0.5773502691896258;
+const INV_SQRT2 = 0.7071067811865476;
+const INV_SQRT6 = 0.4082482904638631;
+`;
+
+  const ADAPTIVE_COLOUR_TRANSFORMS_WGSL = `fn toOpponent(rgb: vec3f) -> vec3f {
+  return vec3f(
+    (rgb.r + rgb.g + rgb.b) * INV_SQRT3,
+    (rgb.r - rgb.b) * INV_SQRT2,
+    (rgb.r - 2.0 * rgb.g + rgb.b) * INV_SQRT6,
+  );
+}
+fn fromOpponent(o: vec3f) -> vec3f {
+  return vec3f(
+    o.x * INV_SQRT3 + o.y * INV_SQRT2 + o.z * INV_SQRT6,
+    o.x * INV_SQRT3 - 2.0 * o.z * INV_SQRT6,
+    o.x * INV_SQRT3 - o.y * INV_SQRT2 + o.z * INV_SQRT6,
+  );
+}
+`;
+
   const ADAPTIVE_DENOISE_SHADER_SOURCE = `
 // scratch: (originX, originY, width, height) in frame pixels
 // frame:   (frameWidth, frameHeight, level, axis)   axis 0 = horizontal
@@ -325,27 +347,9 @@ struct AdaptiveParams {
 @group(0) @binding(5) var outTex: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(6) var<uniform> ap: AdaptiveParams;
 
-const ACES_LUMA = vec3f(0.2722287, 0.6740818, 0.0536895);
-const INV_SQRT3 = 0.5773502691896258;
-const INV_SQRT2 = 0.7071067811865476;
-const INV_SQRT6 = 0.4082482904638631;
-const B3 = array<f32, 5>(0.0625, 0.25, 0.375, 0.25, 0.0625);
+${ADAPTIVE_COLOUR_CONSTANTS_WGSL}const B3 = array<f32, 5>(0.0625, 0.25, 0.375, 0.25, 0.0625);
 
-fn toOpponent(rgb: vec3f) -> vec3f {
-  return vec3f(
-    (rgb.r + rgb.g + rgb.b) * INV_SQRT3,
-    (rgb.r - rgb.b) * INV_SQRT2,
-    (rgb.r - 2.0 * rgb.g + rgb.b) * INV_SQRT6,
-  );
-}
-fn fromOpponent(o: vec3f) -> vec3f {
-  return vec3f(
-    o.x * INV_SQRT3 + o.y * INV_SQRT2 + o.z * INV_SQRT6,
-    o.x * INV_SQRT3 - 2.0 * o.z * INV_SQRT6,
-    o.x * INV_SQRT3 - o.y * INV_SQRT2 + o.z * INV_SQRT6,
-  );
-}
-fn scratchSize() -> vec2i { return vec2i(i32(ap.scratch.z), i32(ap.scratch.w)); }
+${ADAPTIVE_COLOUR_TRANSFORMS_WGSL}fn scratchSize() -> vec2i { return vec2i(i32(ap.scratch.z), i32(ap.scratch.w)); }
 fn scratchOrigin() -> vec2i { return vec2i(i32(ap.scratch.x), i32(ap.scratch.y)); }
 fn inScratch(id: vec3u) -> bool { return i32(id.x) < scratchSize().x && i32(id.y) < scratchSize().y; }
 fn clampLocal(local: vec2i) -> vec2i { return clamp(local, vec2i(0), scratchSize() - vec2i(1)); }
@@ -519,10 +523,18 @@ fn ${name}(@builtin(global_invocation_id) id: vec3u,
   textureStore(dstTex, p, ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'});
 }`;
 
-  const CLEAN_GRAIN_RECORD_WGSL = `
-// A Clean Grain record is 16 bytes, like the legacy prepared record.
-// Base RGB (after fringes), the Evenness Y shift and the bounded spot
-// endpoint are independently rounded once before entering the live composite.
+  const CLEAN_GRAIN_BOUND_WGSL = `
+fn cleanGrainRgbDelta(chroma: vec2f) -> vec3f {
+  let delta = fromOpponent(vec3f(0.,chroma));
+  return delta - vec3f(dot(delta,ACES_LUMA));
+}
+
+fn cleanGrainBoundScale(base: vec3f, correction: vec3f) -> f32 {
+  let limits = select(vec3f(1e30),base/max(-correction,vec3f(1e-30)),
+      (base >= vec3f(0.)) & (correction < vec3f(0.)));
+  return .999999*min(limits.x,min(limits.y,limits.z));
+}
+
 fn cleanGrainBound(base: vec3f, chroma: vec2f) -> vec3f {
   let delta = fromOpponent(vec3f(0.,chroma));
   let correction = delta - vec3f(dot(delta,ACES_LUMA));
@@ -531,6 +543,12 @@ fn cleanGrainBound(base: vec3f, chroma: vec2f) -> vec3f {
   return base + correction * min(1.,.999999*min(limits.x,min(limits.y,limits.z)));
 }
 
+`;
+
+  const CLEAN_GRAIN_RECORD_WGSL = CLEAN_GRAIN_BOUND_WGSL + `
+// A Clean Grain record is 16 bytes, like the legacy prepared record.
+// Base RGB (after fringes), the Evenness Y shift and the bounded spot
+// endpoint are independently rounded once before entering the live composite.
 fn cleanGrainRecord(base: vec3f, yShift: f32, spot: vec2f) -> vec4u {
   return vec4u(pack2x16float(base.rg),pack2x16float(vec2f(base.b,yShift)),pack2x16float(spot),0u);
 }
@@ -542,27 +560,46 @@ fn cleanGrainStockWord(stock: vec2f) -> u32 {
   return select(word,0x80000000u,word == 0u);
 }
 
-fn cleanGrainMix(fields: vec4u, spots: f32) -> vec4f {
+fn cleanGrainMixWithStock(fields: vec4u, spots: f32, boundedStock: bool) -> vec4f {
   let by = unpack2x16float(fields.y);
   let base = vec3f(unpack2x16float(fields.x),by.x);
   let uv = unpack2x16float(fields.z)*spots;
-  let stockUV = select(uv,unpack2x16float(fields.w)*spots,fields.w != 0u);
-  let stock = cleanGrainBound(base,stockUV);
-  var mixed = stock;
-  if (fields.w != 0u && any(uv != stockUV)) {
-    let delta = fromOpponent(vec3f(0.,uv));
-    mixed = base + (delta-vec3f(dot(delta,ACES_LUMA)));
-    // A stock channel can hit its floor before the slider reaches 100%.
-    // Cap against the actual stock blend, not a lerp of its endpoints.
-    // Scale about scene Y, without bounding individual signed channels.
-    let limit = length(toOpponent(stock).yz);
-    let scale = min(1.,limit/max(length(toOpponent(mixed).yz),1e-20));
+  var mixed: vec3f;
+  if (fields.w == 0u) {
+    mixed = cleanGrainBound(base,uv);
+  } else if (boundedStock) {
+    // The exact native endpoint already knows the stock RGB at 100%.
+    // Use its independently rounded correction, as on the stock route.
+    let stockUV = unpack2x16float(fields.w);
+    let stock = cleanGrainBound(base,stockUV);
+    mixed = stock;
+    if (any(uv!=stockUV)) {
+      mixed = base + cleanGrainRgbDelta(uv);
+      let scale = min(1.,length(toOpponent(stock).yz)/max(length(toOpponent(mixed).yz),1e-20));
+      mixed += (1.-scale)*(vec3f(dot(mixed,ACES_LUMA))-mixed);
+    }
+  } else {
+    // A per-channel stock floor can engage before 100%. The raw vector
+    // lets both routes cap against the smaller of the real native blend
+    // and the bounded endpoint interpolation used by stock Grade.
+    let raw = unpack2x16float(fields.w);
+    let floor = cleanGrainBoundScale(base,cleanGrainRgbDelta(raw));
+    let baseUV = toOpponent(base).yz;
+    let nativeUV = baseUV + raw*min(spots,floor);
+    let preparedUV = baseUV + raw*(spots*min(1.,floor));
+    let limit = min(length(nativeUV),length(preparedUV));
+    mixed = base + cleanGrainRgbDelta(uv);
+    let scale = min(1.,limit/max(length(baseUV+uv),1e-20));
     mixed += (1.-scale)*(vec3f(dot(mixed,ACES_LUMA))-mixed);
   }
   // Match the compact rgba16float native cores even when the packed cores
   // fit. Only the last pointwise operation depends on Evenness.
   return vec4f(quantizeToF16(mixed.r),quantizeToF16(mixed.g),quantizeToF16(mixed.b),by.y);
 }
+fn cleanGrainMix(fields: vec4u, spots: f32) -> vec4f {
+  return cleanGrainMixWithStock(fields,spots,false);
+}
+
 
 `;
 
@@ -1629,14 +1666,23 @@ fn m2CNSubtractive(before: vec2f, base: vec2f, wanted: vec2f) -> vec2f {
   return delta*clamp(-2.*dot(before,delta)/max(dot(delta,delta),1e-30),0.,1.);
 }
 
-fn splitMottleRecord(id: vec3u) -> vec4u {
+fn splitMottleRecord(id: vec3u, boundedStock: bool) -> vec4u {
   let p = vec2i(id.xy) + vec2i(ap.dest.zw);
   let at = vec2i(ap.tile.xy) + vec2i(id.xy);
   let wave = textureLoad(srcTex,at-scratchOrigin(),0);
   let fringe = textureLoad(auxTex,p,0).xy;
   let base = cleanGrainBound(wave.rgb,fringe);
-  let stock = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,p,0).xy);
+  let spots = textureLoad(aux2Tex,p,0).xy;
+  let stock = cleanGrainBound(wave.rgb,fringe+spots);
   let stockUV = toOpponent(stock-base).yz;
+  if (any(fringe!=vec2f(0.))) {
+    let rawBase = wave.rgb+cleanGrainRgbDelta(fringe);
+    let rawEnd = wave.rgb+cleanGrainRgbDelta(fringe+spots);
+    if (any((wave.rgb>=vec3f(0.)) & ((rawBase<vec3f(0.)) | (rawEnd<vec3f(0.))))
+      || any((base>=vec3f(0.)) & (stock<vec3f(0.)))) {
+      return cleanGrainRecord(base,wave.w,stockUV);
+    }
+  }
   let fix = textureLoad(aux3Tex,vec2i(id.xy),0);
   if (any(fix.xy!=vec2f(0.))) {
     let before = toOpponent(stock).yz;
@@ -1644,17 +1690,24 @@ fn splitMottleRecord(id: vec3u) -> vec4u {
     if (any(delta!=vec2f(0.))) {
       var end = stock + m2ChromaRgb(delta);
       if (all(stock>=vec3f(0.))) { end = cleanGrainBound(stock,delta); }
-      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,cleanGrainStockWord(stockUV));
+      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,
+        cleanGrainStockWord(select(spots,stockUV,boundedStock)));
     }
   }
-  return cleanGrainRecord(base,wave.w,stockUV);
+  // An unchanged full-strength endpoint must keep the stock bytes. A raw
+  // vector is still needed at partial strength if its floor engages early.
+  if (boundedStock || cleanGrainBoundScale(base,cleanGrainRgbDelta(spots))>=1.) {
+    return cleanGrainRecord(base,wave.w,stockUV);
+  }
+  return vec4u(cleanGrainRecord(base,wave.w,stockUV).xyz,cleanGrainStockWord(spots));
 }
 
 @compute @workgroup_size(8, 8)
 fn splitMottleOutputMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
   let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
-  let mix = cleanGrainMix(splitMottleRecord(id),ap.strength.x);
+  let boundedStock = ap.strength.x == 1.;
+  let mix = cleanGrainMixWithStock(splitMottleRecord(id,boundedStock),ap.strength.x,boundedStock);
   if (ap.frame.w > .5) { textureStore(outTex,at,mix); }
   else { textureStore(outTex,at,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.)); }
 }
@@ -1663,7 +1716,7 @@ fn splitMottleOutputMain(@builtin(global_invocation_id) id: vec3u) {
 fn splitMottlePackMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
   let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
-  textureStore(cleanPacked,at,splitMottleRecord(id));
+  textureStore(cleanPacked,at,splitMottleRecord(id,false));
 }
 // CN prepares only the full Splotches endpoint. The eighth lattice stays
 // aligned to the source image, independently of the viewport.
@@ -2030,7 +2083,7 @@ fn microLensInputMain(@builtin(global_invocation_id) id: vec3u) {
 }`;
 
   function grainResizeShader(clean) {
-    return `
+    return (clean ? `\n${ADAPTIVE_COLOUR_CONSTANTS_WGSL}\n${ADAPTIVE_COLOUR_TRANSFORMS_WGSL}` + CLEAN_GRAIN_BOUND_WGSL : "") + `
 struct Resize {
   sizes: vec4f,
   strip: vec4f,
@@ -2087,7 +2140,16 @@ fn fineGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
     var value = select(vec3f(unpack2x16float(fields.x),by.x),
       vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);
     if (resize.block.y > 1.5) {
-      value = vec3f(unpack2x16float(select(fields.z, fields.w, fields.w != 0u)),0.);
+      var stock = unpack2x16float(fields.z);
+      if (fields.w != 0u) {
+        let base = vec3f(unpack2x16float(fields.x),by.x);
+        let raw = unpack2x16float(fields.w);
+        // The reduced cap must follow the same bounded endpoint strip as
+        // stock Fit. Resizing raw corrections before bounding changes it.
+        let bounded = raw * min(1.,cleanGrainBoundScale(base,cleanGrainRgbDelta(raw)));
+        stock = vec2f(quantizeToF16(bounded.x),quantizeToF16(bounded.y));
+      }
+      value = vec3f(stock,0.);
     }`
       : "let value = textureLoad(pixels, vec2i(col - i32(resize.source.x), row), 0).rgb;"}
     if (col >= taps.x && col < taps.y) {

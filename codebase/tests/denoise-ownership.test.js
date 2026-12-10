@@ -1079,3 +1079,116 @@ test("HDR -> SDR -> HDR round-trip during a pending shared Denoise save still re
   assert.equal(state.comparisonRenderedLane, "sdr");
   assert.equal(state.comparisonRenderedGeneration, state.previewGeneration.sdr);
 });
+
+test("cold 9000×512 resident Clean Grain delivery calibrates CN at zero Evenness", async () => {
+  const calls = {targets: [], reserved: [], submitted: 0, uploads: 0};
+  const gpu = renderer(null, {
+    GPUBufferUsage: {STORAGE: 1, COPY_SRC: 2, MAP_READ: 4, COPY_DST: 8},
+    GPUMapMode: {READ: 1},
+  });
+  gpu.device = {
+    limits: {maxTextureDimension2D: 16384, maxBufferSize: 524288, maxStorageBufferBindingSize: 524288},
+    createBuffer: ({size}) => ({size, destroy() {}, async mapAsync() {}, getMappedRange() {
+      const statistics = new Float32Array(size / 4);
+      for (let i = 0; i < statistics.length; i += 4) statistics.set([1, 2, 1, 1], i);
+      return statistics.buffer;
+    }}),
+    createCommandEncoder: () => ({copyBufferToBuffer() {}, finish() {}}),
+    queue: {submit: () => calls.submitted++},
+    pushErrorScope() {}, async popErrorScope() {},
+  };
+  gpu.fineGrainFits = new Map();
+  gpu.ensureSplitCleanGrainPipelines = gpu.ensureGrainFitPipeline = async () => ({});
+  gpu.createAdaptiveDenoiseScratch = () => ({textures: {}});
+  gpu.reserveFineGrain = async (_key, allocations) => { calls.reserved.push(allocations); };
+  gpu.loadProxyRegion = async () => { calls.uploads++; throw Error("Delivery already owns its native texture"); };
+  const source = {width: 9000, height: 512, pixelFormat: "rgba16float", workingSpace: "acescg", texture: {}};
+  const controls = {method: "clean_grain", amount: .6, luminance: .5, colorNoise: .5, detailRecovery: .5,
+    grainEvenness: 0, colorSplotches: .5, strongerMottleRemoval: true};
+  const request = {sessionId: "wide", lane: "hdr", native: source.width, model: {}, controls,
+    current: () => true};
+  gpu.encodeAdaptiveDenoise = (_encoder, _selector, _weights, _sizes, target, _out, _origin, resident) => {
+    assert.equal(resident, source);
+    calls.targets.push([target.x, target.y, target.width, target.height]);
+    return {paramBuffer: {destroy() {}}};
+  };
+  const calibration = await gpu.calibrateFineGrain(request, {deliveryGrainSource: source});
+  assert.equal(calibration.width, 9000);
+  assert.equal(calibration.height, 512);
+  assert.equal(calibration.fit.length, 2);
+  assert.ok(calibration.fit.every(([scale, offset]) => scale > .7 && scale < .71 && offset === 0));
+  // This deliberately small readback limit admits the real strip, not a 9000² estimate.
+  assert.deepEqual(calls.targets, [[0, 0, 9000, 512]]);
+  assert.equal(calls.reserved[0].sourceStrip, 0);
+  assert.equal(calls.reserved[0].uploadAndResponses, 0);
+  assert.equal(calls.submitted, 1);
+  assert.equal(calls.uploads, 0);
+  const withoutCn = await gpu.calibrateFineGrain({...request, controls: {...controls, strongerMottleRemoval: false}},
+    {deliveryGrainSource: source});
+  assert.equal(withoutCn.fit, null);
+  assert.equal(calls.submitted, 1);
+});
+
+test("unfused Clean Grain dispatches fit their slots and retain the zero-Evenness CN guide", () => {
+  const gpu = renderer(null, {GPUBufferUsage: {UNIFORM: 1, COPY_DST: 2}});
+  const texture = {createView: () => ({})};
+  const stages = new Proxy({}, {get: (_, name) => name === "boxXY" || name === "bandXY" ? undefined : name});
+  gpu.adaptiveDenoisePipelines = {
+    split: stages, splitLayouts: {}, dummySampled: texture, dummyStorage32: texture, dummyStorage16: texture,
+  };
+  for (const guardedFringes of [false, true]) {
+    const invoked = [];
+    let slot, stage, uniform;
+    gpu.device = {
+      limits: {maxBufferSize: 1 << 20},
+      createBindGroup: descriptor => descriptor,
+      createBuffer: ({size}) => ({size}),
+      queue: {writeBuffer: (buffer, start, values) => {
+        assert.equal(start, 0);
+        assert.equal(buffer.size, values.byteLength);
+        uniform = values;
+      }},
+    };
+    const encoder = {beginComputePass: () => ({
+      setPipeline: value => { stage = value; },
+      setBindGroup: (_index, group, [offset]) => {
+        const {buffer, size} = group.entries.find(({binding}) => binding === 6).resource;
+        assert.ok(offset + size <= buffer.size);
+        slot = offset / 4;
+      },
+      dispatchWorkgroups: (x, y) => {
+        assert.ok(x > 0 && y > 0);
+        invoked.push({stage, slot});
+      },
+      end() {},
+    })};
+    const fit = [[.7, .2], [.8, .3]];
+    const rect = {x: 0, y: 0, width: 144, height: 128};
+    const planes = Object.fromEntries(["n", "h", "q", "cn"].map(name => [name, Array(32).fill(texture)]));
+    const grain = {split: true, fit};
+    const model = {a: .001, b: .001, c: 0, band_sigmas: Array(3).fill([1, .6, .36, .21, .12])};
+    const {dispatches, tiles} = gpu.encodeAdaptiveDenoise(encoder,
+      {cache: {grain, model, adaptiveScratch: {margin: 384, planes}}}, [.6, .5, .5, .5],
+      {method: "clean_grain", grainEvenness: 0, colorSplotches: .5, cleanSplotches: true, cleanFringes: true,
+        strongerMottleRemoval: true, protectColorEdges: true, splotchSize: "large", guardedFringes},
+      rect, {texture}, rect, {...rect, texture});
+    assert.equal(tiles, 1);
+    assert.equal(dispatches, invoked.length);
+    const deltas = invoked.filter(row => row.stage === "delta").map(({slot}) => [
+      uniform[slot + 20], uniform[slot + 19], uniform[slot + 27],
+    ]);
+    assert.deepEqual(deltas, fit.map(([scale, offset]) => [-1, Math.fround(scale), Math.fround(offset)]));
+    assert.ok(invoked.some(({stage, slot}) => stage === "mottleOutput" && uniform[slot + 21] === 0));
+  }
+});
+
+test("the Clean Grain delivery smoke rejects a bypass of either encoder rendition", () => {
+  const {verifyCnDeliveryInputs} = require("./helpers/cn-delivery-inputs.cjs");
+  const off = {hdr_f16: "hdr off", sdr_jpeg: "sdr off"};
+  const on = {hdr_f16: "hdr on", sdr_jpeg: "sdr on"};
+  for (const renderer of ["gpu", "cpu"]) {
+    verifyCnDeliveryInputs(renderer, on, off);
+    assert.throws(() => verifyCnDeliveryInputs(renderer, {...on, hdr_f16: off.hdr_f16}, off), /HDR delivery/);
+    assert.throws(() => verifyCnDeliveryInputs(renderer, {...on, sdr_jpeg: off.sdr_jpeg}, off), /SDR delivery/);
+  }
+});

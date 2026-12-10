@@ -12780,3 +12780,24 @@ redid any Clean Grain tiles. [Final timing receipt](../../codebase/output/cg-14b
 | Action | Backend export time | Conditions |
 | --- | ---: | --- |
 | Native Ultra HDR export, CN off/on | GPU 676/334 ms, forced CPU 137/160 ms | MacBook Neo, A18 Pro / 8 GB, 1408×794, 192×128 signed-shadow TIFF at 50% Splotches and 0% Evenness. Off ran first and includes worker warm-up, so not a speed comparison. Each renderer changed both HDR and SDR encoder inputs when enabled. Both states passed finished-pixel parity and independent same-route Proof equality, with zero GPU fallbacks and a 1000-nit pre-encode cap. The sharp shadow fixture misses the report-only decoded HDR CPU/GPU comparison even when CN is off. |
+
+## December 10, 2026 — Clean Grain CN signed-blend recheck (MacBook Neo)
+
+CG-14d based on `2be02434`. Same 42 MP DSC00264.ARW, Lens Auto,
+4 GB app limit and 1408×794 window. Three paired takes, excluding both
+warm-ups. All takes used the GPU.
+
+| Checkbox | Cold Fit | Fit→100% | Amount release | Splotches drag | Exact release | Machine |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Off | 4.986 s (4.895–5.177) | 532 ms (498–535) | 1.943 s (1.836–2.056) | 29.9 fps | 53 ms | MacBook Neo, A18 Pro / 8 GB |
+| On | 7.323 s (7.153–8.766) | 915 ms (872–947) | 2.247 s (2.164–2.446) | 29.0 fps | 61 ms | MacBook Neo, A18 Pro / 8 GB |
+
+Compared with CG-14b, the CN-on medians rose 157 ms at Fit, 77 ms at
+first 100% and 101 ms at Amount release, within the existing noise
+screen. Median paired CN overhead was 2.428 s, 383 ms and 390 ms.
+No held Splotches drag redid any Clean Grain tiles.
+[Timing receipt](../../codebase/output/cg-14d-review/timings.json)
+
+| Action | Backend export time | Conditions |
+| --- | ---: | --- |
+| Native Ultra HDR export, CN off/on | GPU 731/333 ms, forced CPU 152/216 ms | MacBook Neo, A18 Pro / 8 GB, 1408×794, 192×128 signed-shadow TIFF, 50% Color Splotches, 0% Evenness. Off ran first and includes worker warm-up, so this is not a speed comparison. Both cases passed finished renderer parity and independent Proof equality without GPU fallback. The existing decoded HDR report-only diagnostic still misses on this fixture, including with CN off. |

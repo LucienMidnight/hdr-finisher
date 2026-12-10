@@ -10719,11 +10719,13 @@
       const margin = 17 + GRAIN_DENOISE_RADIUS;
       const rows = ADAPTIVE_DENOISE_TILE;
       const textureLimit = device.limits.maxTextureDimension2D;
-      // The resident-source delivery route has its own qualification. The
-      // larger-photo route here is for Grade's streamed source.
-      if (residentSource && native > 8192) {
-        throw grainWorkRefused("source_too_large", "Grain calibration exceeds the supported delivery source size.", {
-          source_edge_px: native, max_source_edge_px: 8192,
+      // Delivery already owns the source texture. Use its real shape and
+      // device limit, without reserving a square or an upload strip for it.
+      const sourceWidth = residentSource?.width ?? native;
+      const sourceHeight = residentSource?.height ?? native;
+      if (residentSource && Math.max(sourceWidth, sourceHeight) > textureLimit) {
+        throw grainWorkRefused("source_too_large", "Grain calibration exceeds the device texture limit.", {
+          source_edge_px: Math.max(sourceWidth, sourceHeight), max_source_edge_px: textureLimit,
         });
       }
       const fitBufferLimit = Math.min(device.limits.maxBufferSize, device.limits.maxStorageBufferBindingSize);
@@ -10732,17 +10734,17 @@
       // reduces just one 32×32 block in a core; overlapping halos never vote.
       const textureTiles = residentSource ? Infinity : Math.floor((textureLimit - 2 * margin) / rows);
       const maxTiles = Math.min(textureTiles, Math.floor(fitBufferLimit / bytesPerTile), residentSource ? Infinity : 8);
-      const chunkWidth = Math.min(native, maxTiles * rows);
+      const chunkWidth = Math.min(sourceWidth, maxTiles * rows);
       if (textureLimit < rows + 2 * margin || chunkWidth <= 0) {
         throw grainWorkRefused("source_too_large", "Grain calibration cannot fit one GPU tile.", {
           requested_bytes: bytesPerTile, max_buffer_bytes: fitBufferLimit, max_texture_dimension_px: textureLimit,
         });
       }
-      const stripUpload = fineGrainStripUpload(device, Math.min(native, chunkWidth + 2 * margin),
+      const stripUpload = residentSource ? null : fineGrainStripUpload(device, Math.min(native, chunkWidth + 2 * margin),
         Math.min(native, rows + 2 * margin));
       const partialBytes = GRAIN_DENOISE_BANDS.length * Math.ceil(chunkWidth / GRAIN_FIT_BLOCK)
-        * Math.ceil(Math.min(rows, native) / GRAIN_FIT_BLOCK) * 16;
-      const maxChunks = Math.ceil(native / rows) * Math.ceil(native / chunkWidth);
+        * Math.ceil(Math.min(rows, sourceHeight) / GRAIN_FIT_BLOCK) * 16;
+      const maxChunks = Math.ceil(sourceHeight / rows) * Math.ceil(sourceWidth / chunkWidth);
       if (partialBytes * maxChunks > device.limits.maxBufferSize) {
         throw grainWorkRefused("source_too_large", "Grain calibration readback exceeds the GPU buffer limit.", {
           requested_bytes: partialBytes * maxChunks, max_buffer_bytes: device.limits.maxBufferSize,
@@ -10921,7 +10923,7 @@
         partials?.destroy();
         Object.values(adaptiveScratch?.textures || {}).forEach(texture => texture.destroy());
         try {
-          const released = await Promise.allSettled([this.releaseFineGrainStrip(stripUpload),
+          const released = await Promise.allSettled([stripUpload && this.releaseFineGrainStrip(stripUpload),
             prefetchStrip && this.releaseFineGrainStrip(prefetchStrip)]);
           const failure = released.find(result => result.status === "rejected");
           if (failure) throw failure.reason;

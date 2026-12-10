@@ -8,19 +8,27 @@ projects that used Clean Grain. Uncheck it to restore the previous recipe.
 No one-time migration is needed, and Denoise itself still starts off.
 
 CN uses quarter- and eighth-size chroma patch matching on shadows after
-the existing colour correction. The live blend caps chroma against stock
-at the current Splotches setting, including in signed shadows. Its stock
-reference survives Fit and reduced zoom. The blend does not touch luminance
-or rerun neighborhood filtering during a drag. Grade and delivery use the
-same fitted luminance guide for CN even at 0% Grain Evenness. The Evenness
-slider still only scales the separate luminance adjustment.
+the existing colour correction. At partial Splotches, Grade and delivery
+use the smaller of the native and prepared stock chroma limits. The raw
+Splotches correction preserves the native channel floor in signed shadows.
+At full strength the stock limits coincide. The direct native GPU
+composite uses the original bounded endpoint to preserve its rounding.
+When a simultaneous fringe correction clips and the compact record cannot
+represent that stock curve, CN leaves that pixel at stock. Fit and reduced
+zoom carry the bounded native stock correction through reduction. The
+blend does not touch luminance or rerun neighborhood filtering during a
+drag. Grade and delivery use the same fitted luminance guide for CN even
+at 0% Grain Evenness. The Evenness slider still only scales the separate
+luminance adjustment. Delivery calibrates from the resident texture using
+its real width and height and the device's limits, including sources
+wider than 8192 pixels on adapters that support them.
 
 CN uses a 112 px overlap on CPU and GPU to cover the feathered lettering
 surround and its coarse guides. GPU preparation shares patch reads within
 each workgroup when available. CPU and GPU follow the same saved setting
 across Grade, Library paste, Proof and Export. Finished Library thumbnails
-and screen previews with CN enabled are regenerated. The underlying RAW
-scene and explicitly off pictures stay valid. The delivery renderer-selection
+and screen previews with CN enabled are regenerated after the stock-envelope
+change. The underlying RAW scene and explicitly off pictures stay valid. The delivery renderer-selection
 policy is unchanged.
 
 ## December 6 — Shared Clean Grain noise estimate trial, not adopted

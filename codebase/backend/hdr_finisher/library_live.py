@@ -99,7 +99,7 @@ def finished_clean_grain_suffix(document):
 
     cn = (controls.get("clean_splotches", True) and controls.get("color_splotches", 1)
           and controls.get("stronger_mottle_removal", CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT))
-    return ":clean-grain-split-v2:cn-v2" if cn else ":clean-grain-split-v2"
+    return ":clean-grain-split-v2:cn-v3" if cn else ":clean-grain-split-v2"
 
 
 def finished_micro_grain_suffix(path, document):

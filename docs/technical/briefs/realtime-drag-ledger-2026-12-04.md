@@ -1422,3 +1422,12 @@ MacBook Neo the 30 Hz held-drag median was 29.0 fps off and 30.0 fps on
 Clean Grain tiles. Exact release was 45/50 ms. The wider support fixes
 the shadow join during preparation, not during drag.
 [Paired timing receipt](../performance-table.md#december-10-2026--clean-grain-cn-review-fixes-macbook-neo)
+
+## December 10 — CN partial Splotches parity recheck
+
+Grade and delivery now use the same stock envelope for the pointwise
+colour clamp. Fit resolves the stock channel floor during reduction, not
+when the slider is held. The 30 Hz MacBook Neo replay showed 29.9 fps off
+and 29.0 fps on (33.4 / 34.5 ms per accepted update), with no tiles
+recomputed during the hold. Exact release was 53/61 ms.
+[Paired timing receipt](../performance-table.md#december-10-2026--clean-grain-cn-signed-blend-recheck-macbook-neo)

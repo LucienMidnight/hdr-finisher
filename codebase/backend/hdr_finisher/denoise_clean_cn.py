@@ -104,11 +104,13 @@ def subtractive_delta(before, base, wanted):
     return delta * np.clip(-2 * dot(before, delta) / np.maximum(dot(delta, delta), 1e-30), 0, 1)[..., None]
 
 
-def blend(base, endpoint, stock, amount):
+def blend(base, endpoint, stock, amount, *, prepared_stock=None):
     """Cap the final signed blend against stock at the actual strength."""
     mixed = base + np.float32(amount) * (endpoint - base)
     excess = magnitude(mixed @ CHROMA.T)
     limit = magnitude(stock @ CHROMA.T)
+    if prepared_stock is not None:
+        np.minimum(limit, magnitude(prepared_stock @ CHROMA.T), out=limit)
     scale = np.minimum(1, limit / np.maximum(excess, 1e-20))
     # Scale about scene Y: preserve luminance and allow signed shadows.
     neutral = (mixed @ LUMA)[..., None]

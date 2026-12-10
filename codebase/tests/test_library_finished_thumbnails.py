@@ -164,7 +164,7 @@ def test_split_clean_grain_invalidates_both_finished_renditions(tmp_path, monkey
 
 
 
-def test_pre_cn_indexed_surface_is_invalidated_only_if_cn_is_on(tmp_path, monkeypatch):
+def test_old_cn_indexed_surfaces_are_invalidated_only_if_cn_is_on(tmp_path, monkeypatch):
     from hdr_finisher import library_finished_thumbnails
     from hdr_finisher.models import EditDocument
 
@@ -182,10 +182,13 @@ def test_pre_cn_indexed_surface_is_invalidated_only_if_cn_is_on(tmp_path, monkey
             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?,?)",
                        (str(photo), json.dumps(dict(indexed_grade=grade))))
         identity = lambda: [thumbnails.current(photo, lane, "bgra8unorm")[0]["key"] for lane in ("hdr", "sdr")]
-        with monkeypatch.context() as old:
-            old.setattr(library_finished_thumbnails, "finished_clean_grain_suffix", lambda _: ":clean-grain-split-v2")
-            previous = identity()
-        assert [a != b for a, b in zip(previous, identity())] == [explicit is not False] * 2
+        current = identity()
+        for suffix in ("", ":cn-v2"):
+            with monkeypatch.context() as old:
+                old.setattr(library_finished_thumbnails, "finished_clean_grain_suffix",
+                            lambda _: ":clean-grain-split-v2" + (suffix if explicit is not False else ""))
+                previous = identity()
+            assert [a != b for a, b in zip(previous, current)] == [explicit is not False] * 2
 
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):
     source, marks, cache, meta = setup_cache(tmp_path)

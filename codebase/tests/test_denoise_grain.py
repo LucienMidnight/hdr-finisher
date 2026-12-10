@@ -551,3 +551,106 @@ def test_colour_shader_uses_the_cpu_offsets_and_ramp_bounds():
             for low, span in native_bounds} == {
                 (.065, .125), (.045, .15), (.004, .015), (.006, .014), (.06, .24), (3., 8.)
             }
+
+
+def test_cn_chained_patch_reach_preserves_the_last_pixels_before_a_tile_join():
+    # The bright-patch seam sees the mark feather. Signed coarse-guide
+    # noise also exercises the longer chained NLM.
+    h, w, join = 64, 768, 512
+    rgb = .003 + np.random.default_rng(42).normal(0, .01, (h, w, 3)).astype(np.float32)
+    spots = np.zeros((h, w, 2), np.float32)
+    variance = np.full((h // 4, w // 4), .00001, np.float32)
+    core = np.s_[0:h, join - 16:join]
+    _, tiled, _ = grain._cn_endpoints(rgb, None, spots, None, variance, core)
+    _, full, _ = grain._cn_endpoints(rgb, None, spots, None, variance, np.s_[0:h, 0:w])
+    np.testing.assert_array_equal(tiled, full[core])
+
+
+def _prepared_clean_mix(fields, strength, evenness):
+    """CPU replay of the half-float WGSL record consumer."""
+    from hdr_finisher import denoise_clean_split as split
+    from hdr_finisher.denoise_clean_cn import RGB_FROM_CHROMA, magnitude
+
+    half = fields.view("<f2").astype(np.float32)
+    start, shift, uv, raw = half[..., :3], half[..., 3], half[..., 4:6], half[..., 6:8]
+    t = np.float32(strength)
+    stock_only = split.apply(start, None, uv, t)
+    base_uv = start @ grain.CHROMA.T
+    correction = raw @ RGB_FROM_CHROMA
+    floors = np.full_like(correction, np.inf)
+    np.divide(start, -correction, out=floors, where=(start >= 0) & (correction < 0))
+    floor = floors.min(axis=-1)[..., None] * np.float32(.999999)
+    cap = np.minimum(magnitude(base_uv + np.minimum(t, floor) * raw),
+                     magnitude(base_uv + t * np.minimum(1, floor) * raw))
+    chroma = t * uv
+    mix = start + chroma @ RGB_FROM_CHROMA
+    scale = np.minimum(1, cap / np.maximum(magnitude(base_uv + chroma), 1e-20))
+    mix += (1 - scale[..., None]) * ((mix @ grain.LUMA)[..., None] - mix)
+    mix = np.where(fields[..., 3:4] != 0, mix, stock_only)
+    composite = mix.astype(np.float16).astype(np.float32) + np.float32(evenness) * shift[..., None]
+    return composite.astype(np.float16).astype(np.float32)
+
+
+def test_cn_prepared_grade_matches_native_delivery_at_partial_signed_strengths(tmp_path):
+    from hdr_finisher.denoise_clean_cn import magnitude
+    from hdr_finisher.library_cache import LibraryCache
+    from helpers.clean_grain_cn_metrics import difference
+
+    h, w = 128, 144
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    rgb = .009 * np.sin(x / 4)[..., None] * grain.CHROMA[0]
+    rgb += .009 * np.cos((y + x) / 4)[..., None] * grain.CHROMA[1]
+    rgb += np.random.default_rng(77).normal(0, .0005, rgb.shape).astype(np.float32)
+    rgb *= 4
+    model = adaptive.AdaptiveNoiseModel(.0012, .00128, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", amount=.6, luminance=.5,
+                                         color_noise=.5, grain_evenness=.01)
+    read = lambda y, x, b, r: rgb[y:b, x:r]
+    fit = grain.fit_grain(h, w, read, model, controls)
+    cache = LibraryCache(tmp_path)
+    prepared, stock = [grain.GrainPreparation(h, w, read, model,
+        replace(controls, stronger_mottle_removal=enabled), fit, lambda: True, cache) for enabled in (True, False)]
+    try:
+        def records(source):
+            return np.frombuffer(source.region(0, 0, h, w, h, w), dtype="<u4").reshape(h, w, 4)
+
+        cn_fields, stock_fields = records(prepared), records(stock)
+        for strength in (.25, .5, .75):
+            recipe = replace(controls, color_splotches=strength)
+            deliver = grain._grain_tile_renderer(rgb, model, recipe)((0, 0))
+            grade = _prepared_clean_mix(cn_fields, strength, recipe.grain_evenness)
+            grade_off = _prepared_clean_mix(stock_fields, strength, recipe.grain_evenness)
+            assert np.any(deliver < 0) and np.any(grade < 0) and np.any(grade != grade_off)
+            cpu_off = grain._grain_tile_renderer(
+                rgb, model, replace(recipe, stronger_mottle_removal=False))((0, 0))
+            native_gain = magnitude(deliver @ grain.CHROMA.T) - magnitude(cpu_off @ grain.CHROMA.T)
+            assert np.all(native_gain <= 1e-7)
+            metrics = difference(grade, deliver)
+            assert metrics["mean"] < 1 and metrics["p99"] < 3, (strength, metrics)
+            gain = magnitude(grade @ grain.CHROMA.T) - magnitude(grade_off @ grain.CHROMA.T)
+            rounding = (magnitude(grade) + magnitude(grade_off)) * 2**-10 + 4 * 2**-25
+            assert np.all(gain <= rounding), (strength, np.max(gain - rounding))
+    finally:
+        prepared.close()
+        stock.close()
+
+
+def test_cn_resize_preserves_raw_stock_and_the_zero_stock_sentinel():
+    rgb = np.broadcast_to((.02, .03, -.01), (8, 8, 3))
+    evenness = np.full((8, 8), .003)
+    delta = np.broadcast_to((-.01, .002), (8, 8, 2))
+    stock = np.broadcast_to((-.02, .004), (8, 8, 2))
+    box, size, bounds = (0, 0, 8, 8), (4, 4), (0, 0)
+    ranges = (2, np.arange(4), np.arange(4))
+    for reference in (stock, np.zeros_like(stock)):
+        packed = grain._pack_clean(rgb, delta, evenness, stock=reference)
+        if not reference.any():
+            assert np.all(packed[..., 3] == 0x80000000)
+        reduced = grain._resize_window(packed, box, size, bounds, ranges, clean=True)
+        np.testing.assert_array_equal(reduced, np.broadcast_to(packed[0, 0], reduced.shape))
+    # A stock-only native pixel contributes its spot correction at Fit,
+    # not zero from the unused fourth word.
+    packed = grain._pack_clean(rgb, stock, evenness, stock=np.zeros_like(stock))
+    packed[:, :4, 3] = 0
+    reduced = grain._resize_window(packed, box, size, bounds, ranges, clean=True)
+    assert reduced.view("<f2")[0, 0, 6] < -.015

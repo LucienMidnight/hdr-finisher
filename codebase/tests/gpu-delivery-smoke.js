@@ -2,6 +2,7 @@ const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{execFileSync}=require("node:child_process");
 const { createHash } = require("node:crypto");
+const { verifyCnDeliveryInputs } = require("./helpers/cn-delivery-inputs.cjs");
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"hdr-gpu-smoke-"));
 const python=require('../tools/lib/platform.cjs').pythonExecutable();
 const helper=path.join(__dirname,"helpers/gpu_delivery_fixture.py");
@@ -266,13 +267,10 @@ async function authoredSdr(page, api) {
             // Fingerprint the encoder inputs, not just files or the saved checkbox.
             const {hdr_f16, sdr_jpeg} = exportBoundary.attempts.at(-1);
             assert.ok(hdr_f16 && sdr_jpeg,JSON.stringify(exportBoundary.attempts.at(-1)));
-            const inputs = [hdr_f16, sdr_jpeg];
+            const inputs = {hdr_f16, sdr_jpeg};
             if (cn) {
-              const off = cnBoundaries.get(result.renderer);
-              assert.ok(off,"CN on must be paired with a stock delivery");
-              assert.notDeepEqual(inputs,off,`CN ignored in ${result.renderer} delivery`);
-              console.log("CN changed encoder inputs",JSON.stringify({renderer:result.renderer,
-                hdr:inputs[0]!==off[0],sdr:inputs[1]!==off[1]}));
+              verifyCnDeliveryInputs(result.renderer, inputs, cnBoundaries.get(result.renderer));
+              console.log("CN changed HDR and SDR encoder inputs",result.renderer);
             } else cnBoundaries.set(result.renderer,inputs);
           }
           continue;

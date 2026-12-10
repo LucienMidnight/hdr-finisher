@@ -389,7 +389,7 @@ def _pack(rgb, delta=None):
     return fields
 
 
-def _pack_clean(rgb, spots=None, shift=None, *, stock=None):
+def _pack_clean(rgb, spots=None, shift=None, *, stock=None, stock_only=None):
     # Match cleanGrainRecord in WGSL and retain the existing 16-byte budget.
     fields = np.zeros((*rgb.shape[:2], 4), dtype="<u4")
     half = fields.view("<f2")
@@ -404,6 +404,8 @@ def _pack_clean(rgb, spots=None, shift=None, *, stock=None):
         # genuine zero stock correction without growing the record.
         word = fields[..., 3]
         word[word == 0] = 0x80000000
+        if stock_only is not None:
+            word[stock_only] = 0
     if not np.isfinite(half).all():
         raise FloatingPointError("Clean Grain produced an invalid packed sample.")
     return fields
@@ -417,7 +419,16 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
     block, x, y = ranges
     cn = clean and np.any(fields[..., 3])
     if clean:
-        channels = np.moveaxis(fields.view("<f2")[..., :8 if cn else 6], -1, 0)
+        half = fields.view("<f2")
+        channels = list(np.moveaxis(half[..., :6], -1, 0))
+        if cn:
+            from . import denoise_clean_split as split
+
+            base = half[..., :3].astype(np.float32)
+            raw = half[..., 6:8].astype(np.float32)
+            bounded = ((split.apply(base, None, raw, 1) - base) @ CHROMA.T).astype("<f2")
+            stock = np.where(fields[..., 3:4] != 0, bounded, half[..., 4:6])
+            channels.extend(np.moveaxis(stock, -1, 0))
     else:
         channels = [*np.moveaxis(fields[..., :3].view("<f4"), -1, 0),
                     *np.moveaxis(np.ascontiguousarray(fields[..., 3]).view("<f2").reshape(*fields.shape[:2], 2), -1, 0)]
@@ -486,13 +497,24 @@ class GrainPreparation:
             rgb, source_y, qvar, inner, shift = _split_tile(
                 read, height, width, origin, size, margin, model, controls, fit)
             resolved = perf_counter()
-            delta = stock_delta = None
+            delta = stock_delta = stock_only = None
             if splotches or fringes:
                 fringe, spots = split.colour_deltas(rgb, source_y, qvar, controls,
                                                     splotches=splotches, fringes=fringes)
                 if cn:
                     base, clean, stock = _cn_endpoints(rgb, fringe, spots, shift, qvar, inner)
-                    stock_delta = (stock - base) @ CHROMA.T
+                    stock_only = _clipped_cn_fringe(rgb[inner], fringe, spots, inner, base, stock)
+                    # An unclipped fringe is an additive part of the base.
+                    # Keep the raw spots, not the difference of clipped endpoints.
+                    stock_delta = spots[inner]
+                    if stock_only is not None:
+                        clean = np.where(stock_only[..., None], stock, clean)
+                    unchanged = np.all(clean == stock, axis=-1)
+                    if unchanged.any():
+                        start = base[unchanged]
+                        raw_end = apply_colour(start, stock_delta[unchanged], 1)
+                        unchanged[unchanged] = np.all((start < 0) | (raw_end >= 0), axis=-1)
+                        stock_only = unchanged if stock_only is None else stock_only | unchanged
                 else:
                     base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
                     clean = (None if spots is None else
@@ -504,7 +526,8 @@ class GrainPreparation:
                 rgb = rgb[inner]
             shift = None if shift is None else shift[inner]
             coloured = perf_counter()
-            rows = _pack_clean(rgb, delta, shift, stock=stock_delta) if self._clean else _pack(rgb, delta)
+            rows = (_pack_clean(rgb, delta, shift, stock=stock_delta, stock_only=stock_only)
+                    if self._clean else _pack(rgb, delta))
             if not np.isfinite(rgb).all():
                 raise FloatingPointError("Grain Denoise produced invalid samples.")
             packed = perf_counter()
@@ -762,6 +785,31 @@ def _cn_endpoints(rgb, fringe, spots, shift, qvar, core):
     return base[inner], clean[inner], stock[inner]
 
 
+def _clipped_cn_fringe(wave, fringe, spots, core, base, stock):
+    if fringe is None:
+        return None
+    fringe = fringe[core]
+    has_fringe = np.any(fringe != 0, axis=-1)
+    if not has_fringe.any():
+        return None
+
+    # With no fringe, the raw spot vector and the zero-strength RGB fully
+    # describe the stock curve. An unclipped fringe can be folded into that
+    # RGB if neither endpoint crosses a protected floor. If combining both
+    # corrections would clip, the compact record cannot represent that
+    # curve. Keep stock on that pixel rather than guess a chroma limit.
+    def crosses_floor(source, target):
+        return np.any((source >= 0) & (target < 0), axis=-1)
+
+    wave, base, stock = wave[has_fringe], base[has_fringe], stock[has_fringe]
+    f = fringe[has_fringe]
+    raw_base = apply_colour(wave, f, 1)
+    raw_end = apply_colour(wave, f + spots[core][has_fringe], 1)
+    has_fringe[has_fringe] = (crosses_floor(wave, raw_base) | crosses_floor(wave, raw_end)
+                             | crosses_floor(base, stock))
+    return has_fringe
+
+
 def _split_margin(controls):
     splotches, fringes = _colour_controls(controls)
     splotches = splotches and controls.color_splotches > 0
@@ -802,8 +850,14 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
             rgb = split.apply(rgb, None if fringe is None else fringe[core],
                               None if spots is None else spots[core], amount)
             if use_cn:
-                start, end, _ = _cn_endpoints(base, fringe, spots, shift, qvar, core)
-                rgb = cn.blend(start, end, rgb, amount)
+                start, end, stock_end = _cn_endpoints(base, fringe, spots, shift, qvar, core)
+                # Match the prepared path's stock envelope: neither the
+                # simultaneous native bound nor the stock Grade interpolation
+                # may gain chroma. The explicit-off recipe remains untouched.
+                prepared_stock = split.apply(start, None, (stock_end - start) @ CHROMA.T, amount)
+                mixed = cn.blend(start, end, rgb, amount, prepared_stock=prepared_stock)
+                stock_only = _clipped_cn_fringe(base[core], fringe, spots, core, start, stock_end)
+                rgb = mixed if stock_only is None else np.where(stock_only[..., None], rgb, mixed)
         if shift is not None and controls.grain_evenness:
             rgb = rgb + np.float32(controls.grain_evenness) * shift[core][..., None]
         return rgb

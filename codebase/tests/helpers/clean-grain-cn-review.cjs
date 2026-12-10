@@ -28,91 +28,112 @@ const shadowCrops = {
   body: [3176,288,432,304],
 };
 async function getRows(page, crop, variants) {
-  return page.evaluate(async ({id,sourceRect,variants,margin = 228,fullCrop = false}) => {
-    const renderer = state.gpuPreview;
-    const doc = state.denoise.controls;
-    const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
-    const { device } = renderer;
-    const span = 512;
-    const { width, height } = grain;
-    const [left,top,w,h] = sourceRect;
-    // The lettering fixtures span the ordinary tile boundaries. Read each
-    // as one bounded tile, retaining the 16-pixel reconstruction phase.
-    const x = fullCrop ? (left & ~15) : Math.floor((left + w/2)/span)*span;
-    const y = fullCrop ? (top & ~15) : Math.floor((top + h/2)/span)*span;
-    const target = { x,y,width:Math.min(span,width-x),height:Math.min(span,height-y) };
-    // Sample up to 160² pixels inside the registered area and
-    // its centre's production tile. This leaves the original tile halo.
-    const sample = (at, count, core, coreCount) => {
-      const lo = Math.max(at,core), hi = Math.min(at+count,core+coreCount);
-      const size = Math.min(160,hi-lo);
-      return [Math.min(hi-size,Math.max(lo,Math.round(at+(count-size)/2))), size];
-    };
-    const [sx,sw] = fullCrop ? [left,w] : sample(left,w,x,target.width);
-    const [sy,sh] = fullCrop ? [top,h] : sample(top,h,y,target.height);
-    if (sx+sw>x+target.width || sy+sh>y+target.height) throw Error(`Crop outside the ${id} tile`);
-    if (sw < 32 || sh < 32) throw Error(`Too small a sample for ${id}`);
-    const pad = (at,count,limit) => {
-      const a = Math.max(0,Math.floor((at-margin)/4)*4);
-      const b = Math.min(limit,Math.ceil((at+count+margin)/4)*4);
-      return [a,b-a];
-    };
-    const [rx,rw] = pad(x,target.width,width);
-    const [ry,rh] = pad(y,target.height,height);
-    const source = await renderer.loadProxyRegion(state.session.session_id,state.currentView,grain.nativeEdge,
-      geometrySignature(),state.editRevision,
-      gradeSourceIdentity(state.currentView),null,{x:rx,y:ry,width:rw,height:rh},{transient:true});
-    if (source?.pixelFormat !== "rgba16float" || source.workingSpace !== "acescg"
-      || source.region.width !== rw || source.region.height !== rh || source.region.x !== rx || source.region.y !== ry) {
-      source?.texture.destroy();
-      throw Error(`Not the expected native ACEScg region for ${id}`);
-    }
-    let scratch, dest;
-    const uniforms = [];
-    const read = async (texture, w, h, ox, oy) => {
-      const stride = Math.ceil(w*8/256)*256;
-      const buffer = device.createBuffer({size:stride*h,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
-      try {
-        const encoder = device.createCommandEncoder();
-        encoder.copyTextureToBuffer({texture,origin:[ox,oy]}, {buffer,bytesPerRow:stride}, [w,h]);
-        device.queue.submit([encoder.finish()]);
-        await buffer.mapAsync(GPUMapMode.READ);
-        const raw = new Uint8Array(buffer.getMappedRange());
-        const bytes = new Uint8Array(w*h*8);
-        for (let row=0; row<h; row++) bytes.set(raw.subarray(row*stride,row*stride+w*8),row*w*8);
-        return bytes.toBase64();
-      } finally { buffer.destroy(); }
-    };
-    try {
-      scratch = renderer.createSplitCleanGrainScratch(margin);
-      dest = renderer.createDenoiseTexture(target.width,target.height,"clean-grain-cn-crop-parity");
-      const images = {source:await read(source.texture,rw,rh,0,0)};
-      const weights = [controls.amount,controls.luminance,controls.colorNoise,controls.detailRecovery];
-      const selector = {cache:{model,grain,adaptiveScratch:scratch}};
-      const defaultTile = scratch.tile;
-      for (const [variant,cn,tileSpan,splotches] of variants) {
-        scratch.tile = tileSpan ? {width:tileSpan,height:tileSpan} : defaultTile;
-        const sizes = adaptiveResolveOptions({...controls,strongerMottleRemoval:cn,guardedFringes:false,
-          colorSplotches:splotches ?? controls.colorSplotches});
-        device.pushErrorScope("validation");
-        let validation;
+  await page.evaluate(({id,sourceRect,variants,margin = 228,fullCrop = false}) => {
+    const receipt = {stage:"source",done:false};
+    window.cleanGrainReviewReadback = receipt;
+    const readback = (async () => {
+      const renderer = state.gpuPreview;
+      const doc = state.denoise.controls;
+      const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
+      const { device } = renderer;
+      const span = 512;
+      const { width, height } = grain;
+      const [left,top,w,h] = sourceRect;
+      // The lettering fixtures span the ordinary tile boundaries. Read each
+      // as one bounded tile, retaining the 16-pixel reconstruction phase.
+      const x = fullCrop ? (left & ~15) : Math.floor((left + w/2)/span)*span;
+      const y = fullCrop ? (top & ~15) : Math.floor((top + h/2)/span)*span;
+      const target = { x,y,width:Math.min(span,width-x),height:Math.min(span,height-y) };
+      // Sample up to 160² pixels inside the registered area and
+      // its centre's production tile. This leaves the original tile halo.
+      const sample = (at, count, core, coreCount) => {
+        const lo = Math.max(at,core), hi = Math.min(at+count,core+coreCount);
+        const size = Math.min(160,hi-lo);
+        return [Math.min(hi-size,Math.max(lo,Math.round(at+(count-size)/2))), size];
+      };
+      const [sx,sw] = fullCrop ? [left,w] : sample(left,w,x,target.width);
+      const [sy,sh] = fullCrop ? [top,h] : sample(top,h,y,target.height);
+      if (sx+sw>x+target.width || sy+sh>y+target.height) throw Error(`Crop outside the ${id} tile`);
+      if (sw < 32 || sh < 32) throw Error(`Too small a sample for ${id}`);
+      const pad = (at,count,limit) => {
+        const a = Math.max(0,Math.floor((at-margin)/4)*4);
+        const b = Math.min(limit,Math.ceil((at+count+margin)/4)*4);
+        return [a,b-a];
+      };
+      const [rx,rw] = pad(x,target.width,width);
+      const [ry,rh] = pad(y,target.height,height);
+      const source = await renderer.loadProxyRegion(state.session.session_id,state.currentView,grain.nativeEdge,
+        geometrySignature(),state.editRevision,
+        gradeSourceIdentity(state.currentView),null,{x:rx,y:ry,width:rw,height:rh},{transient:true});
+      if (source?.pixelFormat !== "rgba16float" || source.workingSpace !== "acescg"
+        || source.region.width !== rw || source.region.height !== rh || source.region.x !== rx || source.region.y !== ry) {
+        source?.texture.destroy();
+        throw Error(`Not the expected native ACEScg region for ${id}`);
+      }
+      let scratch, dest;
+      const uniforms = [];
+      const read = async (texture, w, h, ox, oy) => {
+        const stride = Math.ceil(w*8/256)*256;
+        const buffer = device.createBuffer({size:stride*h,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
         try {
           const encoder = device.createCommandEncoder();
-          uniforms.push(renderer.encodeAdaptiveDenoise(encoder,selector,weights,sizes,target,dest,target,source).paramBuffer);
+          encoder.copyTextureToBuffer({texture,origin:[ox,oy]}, {buffer,bytesPerRow:stride}, [w,h]);
           device.queue.submit([encoder.finish()]);
-        } finally { validation = device.popErrorScope(); }
-        const fault = await validation;
-        if (fault) throw Error(fault.message);
-        images[variant] = await read(dest.texture,sw,sh,sx-x,sy-y);
+          await buffer.mapAsync(GPUMapMode.READ);
+          const raw = new Uint8Array(buffer.getMappedRange());
+          const bytes = new Uint8Array(w*h*8);
+          for (let row=0; row<h; row++) bytes.set(raw.subarray(row*stride,row*stride+w*8),row*w*8);
+          return bytes.toBase64();
+        } finally { buffer.destroy(); }
+      };
+      try {
+        scratch = renderer.createSplitCleanGrainScratch(margin);
+        dest = renderer.createDenoiseTexture(target.width,target.height,"clean-grain-cn-crop-parity");
+        receipt.stage = "source readback";
+        const images = {source:await read(source.texture,rw,rh,0,0)};
+        const weights = [controls.amount,controls.luminance,controls.colorNoise,controls.detailRecovery];
+        const selector = {cache:{model,grain,adaptiveScratch:scratch}};
+        const defaultTile = scratch.tile;
+        for (const [variant,cn,tileSpan,splotches] of variants) {
+          scratch.tile = tileSpan ? {width:tileSpan,height:tileSpan} : defaultTile;
+          const sizes = adaptiveResolveOptions({...controls,strongerMottleRemoval:cn,guardedFringes:false,
+            colorSplotches:splotches ?? controls.colorSplotches});
+          receipt.stage = variant + " dispatch";
+          device.pushErrorScope("validation");
+          let validation;
+          try {
+            const encoder = device.createCommandEncoder();
+            uniforms.push(renderer.encodeAdaptiveDenoise(encoder,selector,weights,sizes,target,dest,target,source).paramBuffer);
+            device.queue.submit([encoder.finish()]);
+          } finally { validation = device.popErrorScope(); }
+          const fault = await validation;
+          if (fault) throw Error(fault.message);
+          receipt.stage = variant + " readback";
+          images[variant] = await read(dest.texture,sw,sh,sx-x,sy-y);
+        }
+        return { images,model,fit:grain.fit,controls:doc,region:[rx,ry,rw,rh],tile:[x,y],sample:[sx,sy,sw,sh] };
+      } finally {
+        uniforms.forEach(buffer => buffer.destroy());
+        source.texture.destroy();
+        dest?.texture.destroy();
+        Object.values(scratch?.textures || {}).forEach(texture => texture.destroy());
       }
-      return { images,model,fit:grain.fit,controls:doc,region:[rx,ry,rw,rh],tile:[x,y],sample:[sx,sy,sw,sh] };
-    } finally {
-      uniforms.forEach(buffer => buffer.destroy());
-      source.texture.destroy();
-      dest?.texture.destroy();
-      Object.values(scratch?.textures || {}).forEach(texture => texture.destroy());
-    }
+    })();
+    // Poll a receipt instead of asking CDP to await a large GPU readback.
+    readback.then(value => Object.assign(receipt,{value,done:true}),
+      error => Object.assign(receipt,{error:String(error),done:true}));
   },{...crop,variants});
+  try {
+    await page.waitForFunction(() => window.cleanGrainReviewReadback?.done, null,{timeout:30000});
+    const {value,error} = await page.evaluate(() => window.cleanGrainReviewReadback);
+    if (error) throw Error(error);
+    return value;
+  } catch (error) {
+    const stage = await page.evaluate(() => window.cleanGrainReviewReadback?.stage).catch(() => "unavailable");
+    throw Error(`CN review ${crop.id} at ${stage}: ${error.message}`);
+  } finally {
+    await page.evaluate(() => { delete window.cleanGrainReviewReadback; }).catch(() => {});
+  }
 }
 
 function pngSize(png) {
@@ -166,6 +187,8 @@ async function syntheticCn(page) {
     const scratch = gpu.createSplitCleanGrainScratch(384);
     const loadProxyRegion = gpu.loadProxyRegion, priorReduced = gpu.fineGrainReduced;
     gpu.fineGrainReduced = new Map();
+    const priorFits = gpu.fineGrainFits;
+    gpu.fineGrainFits = new Map();
     const uniforms = [], textures = [];
     const own = texture => (textures.push(texture), texture);
     const extent = (width,height) => ({x:0,y:0,width,height});
@@ -342,11 +365,35 @@ async function syntheticCn(page) {
           unfused.push({guardedFringes,dispatches:separate.dispatches,p99:percentile(error,.99)});
         } finally {stages.boxXY=boxXY; stages.bandXY=bandXY;}
       }
-      return {variants,fit:subtractive(before,after),fitNative:[after,fromNative],signedRecord,seam:seamScore,unfused};
+      const wide = extent(9000,512);
+      let wideCalibration = null;
+      if (device.limits.maxTextureDimension2D >= wide.width) {
+        const texture = own(device.createTexture({size:[wide.width,wide.height],format:"rgba16float",
+          usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING}));
+        const data = new Float16Array(wide.width*wide.height*4);
+        const small = new Float16Array(128*128*4);
+        for (let i=0; i<small.length; i+=4) {
+          const x=i/4%128, y=Math.floor(i/(4*128));
+          small.set([...rgb(.015+.006*Math.sin(x*.3+y*.1),.001*Math.sin(x),.001*Math.cos(y)),1],i);
+        }
+        for (let y=0; y<wide.height; y++) {
+          const row=small.subarray((y%128)*512,(y%128+1)*512);
+          for (let x=0; x<wide.width; x+=128) data.set(row.subarray(0,Math.min(128,wide.width-x)*4),
+            4*(y*wide.width+x));
+        }
+        device.queue.writeTexture({texture},data,{bytesPerRow:wide.width*8},[wide.width,wide.height]);
+        const {fit,width,height} = await gpu.calibrateFineGrain({
+          sessionId:"synthetic-wide-delivery", lane:"hdr", native:wide.width, model,
+          fitKey:"synthetic-wide-delivery", controls:cn, current:()=>true,
+        }, {deliveryGrainSource:{...wide,texture,workingSpace:"acescg",pixelFormat:"rgba16float"}});
+        wideCalibration={fit,width,height};
+      }
+      return {variants,fit:subtractive(before,after),fitNative:[after,fromNative],signedRecord,seam:seamScore,unfused,wideCalibration,textureLimit:device.limits.maxTextureDimension2D};
     } finally {
       gpu.loadProxyRegion=loadProxyRegion;
       gpu.releaseFineGrainReduced();
       gpu.fineGrainReduced=priorReduced;
+      gpu.fineGrainFits=priorFits;
       Object.values(scratch.textures).forEach(tex=>tex.destroy());
       textures.forEach(tex=>tex.destroy());
       uniforms.forEach(buffer=>buffer.destroy());
@@ -370,6 +417,12 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
   assert.ok(synthetic.fitNative.mean<.3 && synthetic.fitNative.p99<1.5,JSON.stringify(synthetic.fitNative));
   assert.ok(Math.max(synthetic.seam.step,synthetic.seam.p99)<1,JSON.stringify(synthetic.seam));
   assert.ok(synthetic.unfused.every(row=>row.p99<.00002),JSON.stringify(synthetic.unfused));
+  if (synthetic.textureLimit >= 9000) {
+    assert.equal(synthetic.wideCalibration.width,9000);
+    assert.equal(synthetic.wideCalibration.height,512);
+    assert.ok(synthetic.wideCalibration.fit?.length === 2
+      && synthetic.wideCalibration.fit.some(([scale,offset])=>scale<1 || offset>0), JSON.stringify(synthetic.wideCalibration));
+  }
   if (process.argv.includes("--cn-synthetic-only")) return;
   const approved = process.env.HDR_FINISHER_CN_APPROVED;
   assert.ok(approved && fs.existsSync(path.join(approved,"captures.json")),
@@ -427,7 +480,13 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
       const checkBlend = id==="red-seams" || id==="earbud-upper-rim";
       if (checkBlend) modes.push(["currentHalf",false,null,.5],["cnHalf",true,null,.5]);
       const {images,...meta} = await getRows(page,{id,sourceRect,fullCrop,margin:336},modes);
-      if (id==="clean" || id==="xtrans") assert.equal(images.current,images.cn,`${id} control changed`);
+      if (id==="clean" || id==="xtrans") {
+        const a=Buffer.from(images.current,"base64"), b=Buffer.from(images.cn,"base64");
+        const changed=Array.from({length:a.length/8},(_,i)=>i).filter(i=>!a.subarray(i*8,i*8+8).equals(b.subarray(i*8,i*8+8)));
+        console.log(id,"control",JSON.stringify({strength:meta.controls.color_splotches,changed:changed.length,
+          first:changed.slice(0,8).map(i=>[i,a.subarray(i*8,i*8+8).toString("hex"),b.subarray(i*8,i*8+8).toString("hex")])}));
+        assert.ok(a.equals(b),`${id} control changed`);
+      }
       const shot = tileSpan && rows.find(r => r.id==="redT" && r.zoom===100);
       const seamCapture = shot && {file:path.join(output,shot.file),origin:shot.image.slice(0,2).map(v=>-v*shot.physicalScale)};
       const shadowCapture = id==="chair" && registered("chair",200);
