@@ -12701,3 +12701,25 @@ G's largest absolute median change was about +245 ms cold Fit. The first
 100% frame was +68 ms. All nine holds reused grain preparation and showed
 56–59 accepted live GPU frames. All actions settled exactly on the GPU.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/edges/timings.json)
+
+## December 10, 2026 — Clean Grain Broad Mottle (MacBook Neo)
+
+Medians (ranges), 42 MP Sony `DSC00264.ARW`, lens Auto, 1408×794 Grade
+window, 4 GB app setting. Test-gated Broad Mottle on `4427ca77`. Three
+interleaved pairs after one warm-up per recipe.
+Cold Fit forces fresh grain calibration and reduction on the already
+developed RAW. First 100%, Amount 60→45%, and a two-second Color Splotches
+hold at 30 inputs/s use the same probe as the edges-only round.
+
+| Recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Splotches exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Current | 6.37 (5.69–6.77) s | 619 (584–626) ms | 2.39 (2.12–2.55) s | 29.4 (29.0–30.0) fps | 65 (62–78) ms | MacBook Neo, A18 Pro / 8 GB |
+| S, Broad Mottle | 6.35 (6.01–6.49) s | 746 (746–781) ms | 2.29 (2.27–2.39) s | 30.0 (29.5–30.0) fps | 64 (59–75) ms | MacBook Neo, A18 Pro / 8 GB |
+
+The first 100% picture takes 127 ms longer (+20.5%, outside the 15% / 30 ms
+screen). The larger tile overlap and extra endpoint preparation run at
+this point, before the picture is ready. Cold Fit, Amount release,
+Splotches cadence and exact release remain within the screen. Each timed
+hold reused its grain preparation and painted 58–60 distinct live frames.
+All finished on the GPU.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle/timings.json)

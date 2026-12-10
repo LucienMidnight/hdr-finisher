@@ -1406,3 +1406,16 @@ G visibly reduces some bright fringes, with a neon colour trade-off.
 Next, review those two spots before changing the default. The existing native
 Amount drag wait remains separate.
 [Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-edges-only-macbook-neo)
+
+## December 10 — Clean Grain Broad Mottle
+
+On the matched DSC00264 MacBook Neo replay, current and Broad Mottle
+painted at 29.4 and 30.0 fps (about 34 and 33 ms per accepted refresh).
+Both blend the same two prepared Splotches endpoints, with no additional
+filtering during drag. All six measured holds reused the fit and settled
+on the GPU. The first 100% picture needs 127 ms more (619 → 746 ms) for
+the wider colour endpoint preparation. Cold Fit and Amount release
+medians were within timing noise. No per-stage speed gain was claimed.
+Next, judge the shadow cleanup and colour retention in the Grade review
+before changing any default.
+[Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-broad-mottle-macbook-neo)
