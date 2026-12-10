@@ -3,9 +3,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { sanitizeOpenStageTimings } = require("../desktop/lib/application-preferences");
 
 const source = fs.readFileSync(require.resolve("../desktop/main.js"), "utf8");
-const previous = { theme: "default-dark", renderingMode: "auto", appMemoryBytes: null };
+const savedTimings = { raw: { decode: [4500] } };
+const previous = { theme: "default-dark", renderingMode: "auto", appMemoryBytes: null, openStageTimings: savedTimings };
 const next = { theme: "studio-gray", renderingMode: "cpu", appMemoryBytes: 5000000000 };
 
 function preferencesShell() {
@@ -24,7 +26,7 @@ function preferencesShell() {
     applicationPreferences: previous, renderingMode: previous.renderingMode, preferencesIo: Promise.resolve(),
     windows: new Map([["library", { window: library }]]), mainWindow: parent,
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
-    validateSender: () => ({ role: "main" }), sanitizeApplicationPreferences: value => value,
+    validateSender: () => ({ role: "main" }), sanitizeApplicationPreferences: value => value, sanitizeOpenStageTimings,
     buildMenu: () => events.push(["menu", context.renderingMode]),
     sendCommand: (command, { mode }) => events.push([command, mode]),
     dialog: { async showMessageBox(window, options) {
@@ -57,7 +59,8 @@ function preferencesShell() {
   return {
     failures, events, context, files,
     current: () => handlers.get("desktop:get-preferences")({}),
-    save: value => handlers.get("desktop:set-preferences")({}, value),
+    save: async value => structuredClone(await handlers.get("desktop:set-preferences")({}, value)),
+    learn: value => handlers.get("desktop:set-open-stage-timings")({}, value),
   };
 }
 
@@ -70,8 +73,9 @@ test("a blocked settings write preserves the saved appearance and native prefere
   assert.deepEqual(events, [["budget", null], ["error", "Settings could not be saved."]]);
 
   failures.write = false;
-  assert.deepEqual(await save(next), next);
-  assert.deepEqual(JSON.parse(files.get("application-preferences.json")), next);
+  const expected = { ...next, openStageTimings: savedTimings };
+  assert.deepEqual(await save(next), expected);
+  assert.deepEqual(JSON.parse(files.get("application-preferences.json")), expected);
   assert.deepEqual(events.slice(2), [["budget", next.appMemoryBytes], ["menu", "cpu"], ["library", "studio-gray"]]);
 });
 
@@ -93,9 +97,12 @@ test("a failed native rendering-mode save restores the menu and does not reach G
 });
 
 test("Settings and native rendering-mode changes persist in arrival order", async () => {
-  const { context, current, files, save } = preferencesShell();
-  await Promise.all([save(next), context.setRenderingMode("gpu")]);
-  const expected = { ...next, renderingMode: "gpu" };
+  const { context, current, events, files, save, learn } = preferencesShell();
+  const openStageTimings = { raw: { decode: [4500, 4900] } };
+  await learn(openStageTimings);
+  assert.deepEqual(events, [], "Learning timings should not reapply any user settings.");
+  await Promise.all([save({ ...next, openStageTimings: savedTimings }), context.setRenderingMode("gpu")]);
+  const expected = { ...next, renderingMode: "gpu", openStageTimings };
   assert.deepEqual(JSON.parse(JSON.stringify(await current())), expected);
   assert.deepEqual(JSON.parse(files.get("application-preferences.json")), expected);
 });
