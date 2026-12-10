@@ -47,5 +47,7 @@ def test_frontend_contract_split_preserves_the_reviewed_inventory() -> None:
     # live pointer, keyboard, and preview checks (aab6d698).
     # December 8: the Node viewport geometry test checks visible bounds in
     # place of the source match for the helper's argument list.
-    assert len(test_names) == 81
+    # December 10: the Node project-open status test checks the immediate
+    # notice and keeps it through first paint, replacing a source-copy match.
+    assert len(test_names) == 80
     assert len(test_names) == len(set(test_names))
