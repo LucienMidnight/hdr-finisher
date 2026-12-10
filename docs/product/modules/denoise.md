@@ -1011,12 +1011,21 @@ change. At 100% the T* background red tail fell from 7.75 to 3.44
 codes (AW 5.07, High ISO 2.19). The marked earbud rim matches stock and the
 dim ring keeps 89.1% of its colour. The T* stroke and seam checks pass.
 
-The old chair gate remains unchanged and blocks adoption. On the same
+At the end of cg-12 the old chair gate still blocked adoption. On the same
 stock input, fixed luminance and the new chroma cap imply an upper bound
-of 1.590 codes for the weakest native warmth patch. The old minimum is
-1.622. Changing hue cannot bridge that gap. The Grade chair is also cooler
-than the prior CN trial. Preserve both the new rule and the old tests while
-Steve reviews the trade-off. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
+of 1.590 codes for the weakest native warmth patch, below the old 1.622
+minimum. Changing hue cannot bridge that gap. The Grade chair is also
+cooler than the prior additive CN trial.
+
+**December 10 — Steve approved the subtractive CN look at `92538414`.**
+The CPU, GPU and Grade chair now compare to stock Clean Grain. Mean warmth
+must stay within 1.5 codes or be warmer, patch spread must not grow and the
+coldest patch must not cool. The older additive version met a generic 80%
+broad/fine cleanup-gap target on chair, table and seat, while the approved
+subtractive version does not. Those CN-only checks now pin the approved
+results to within the next lower percentage point (74/56%, 67/49%, 76/51%).
+The chair/seat/body hue and patch variation tests, the other CN targets, the
+AW targets and the hard subtractive rule are unchanged. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
 
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 

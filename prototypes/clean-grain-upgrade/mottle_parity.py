@@ -156,9 +156,17 @@ def check_shadow(id, images):
     rows = dict(hueDrift=float(cross), patchSpread=spread)
     if id == "chair":
         rows["warmth"] = {key: warmth(display_rgb(images[key]), 15) for key in ("current", "cn")}
-        stock, cn = (rows["warmth"][key] for key in ("current", "cn"))
-        assert cn["mean"] >= stock["mean"] and cn["minimum"] >= .25 * stock["mean"], rows
+        assert_chair_warmth(rows["warmth"])
     return rows
+
+
+def assert_chair_warmth(rows):
+    # The approved subtractive-only endpoint must not lose more than 1.5
+    # display codes of warmth, increase patchiness or cool the coldest patch.
+    stock, cn = rows["current"], rows["cn"]
+    assert cn["mean"] >= stock["mean"] - 1.5, rows
+    assert cn["patchStd"] <= stock["patchStd"], rows
+    assert cn["minimum"] >= stock["minimum"], rows
 
 
 def check_grade_chair(files):
@@ -166,10 +174,7 @@ def check_grade_chair(files):
     for key, file in files.items():
         rgb = cv2.imread(file, cv2.IMREAD_COLOR)[300:860, 90:940, ::-1].astype(np.float32)
         rows[key] = warmth(rgb, 31)
-    cn = rows["cn"]
-    assert cn["mean"] >= rows["current"]["mean"], rows
-    assert cn["patchStd"] <= min(3.91, rows["aw"]["patchStd"]), rows
-    assert cn["minimum"] >= 5, rows
+    assert_chair_warmth(rows)
     return rows
 
 
@@ -355,7 +360,7 @@ def main(file):
                                       shift=even[core]))
     if meta.get("checkShadow"):
         # Keep the parity and pixel-wise invariant receipts even when the
-        # older warmth gate fails. The caller still fails the full check.
+        # shadow warmth gate fails. The caller still fails the full check.
         shadow = findings["shadowColour"] = {}
         checks = [(route, check_shadow, (meta["id"], images))
                   for route, images in (("cpu", cpu), ("gpu", gpu))]
