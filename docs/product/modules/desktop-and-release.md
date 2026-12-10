@@ -1,3 +1,13 @@
+## December 10, 2026 — One live status line (Steve)
+
+The shared bar shows one activity on Grade, Library, Export and Proof. Errors
+stay until dismissed or resolved, followed in priority by attention, progress,
+success and information. Batch export leads other progress. The `+N` marker
+lists other activity on hover or focus. The idle line says Ready.
+
+Progress starts as text. The bar appears after one second of ongoing work,
+unless the job is already known to be long.
+
 ## November 29: desktop reliability follow-ups
 
 Cancelling Quit disarms it, including a declined or failed save. Detached

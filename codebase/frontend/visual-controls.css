@@ -156,10 +156,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root .status-entry-icon[data-icon="player-pause"] { --status-action-icon: url('assets/icons/tabler/player-pause.svg'); }
 :root .status-entry-icon[data-icon="player-play"] { --status-action-icon: url('assets/icons/tabler/player-play.svg'); }
 :root .status-entry-icon[data-icon="ban"] { --status-action-icon: url('assets/icons/tabler/ban.svg'); }
-:root .viewer-status-dock:has([data-status-id="batch-export"]) .application-status-entries { min-width: min-content; overflow: hidden; }
-:root .viewer-status-dock [data-status-id="batch-export"] { flex: 0 0 auto; }
 :root .viewer-status-dock [data-status-id="batch-export"] .status-entry-progress { flex: 0 0 calc(var(--panel-control-h) * 3); min-width: calc(var(--panel-control-h) * 3); }
-:root .viewer-status-dock [data-status-id="batch-export"] .status-entry-copy { flex-shrink: 0; }
 :root body[data-workflow="import"] #viewer-status-dock.library-status-dock { display: flex; position: fixed; box-sizing: border-box; }
 :root body.library-review #viewer-status-dock.library-status-dock { display: none; }
 :root .hsl-wheel [data-hsl-handle]:focus { filter: none; outline: 2px solid var(--text); outline-offset: 2px; }

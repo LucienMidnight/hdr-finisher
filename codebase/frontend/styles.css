@@ -1396,15 +1396,14 @@ input[type="text"] {
   pointer-events: auto;
 }
 
-.status-entry + .status-entry {
-  border-left: 1px solid var(--hairline);
-}
-
 .status-entry { overflow: hidden; }
-.status-entry.status-entry-folded { display: none; }
-.status-entry.status-entry-overflow {
-  flex: 0 0 auto;
+.status-entry[hidden] { display: none; }
+.status-entry-overflow {
+  order: 1;
+  align-self: center;
+  padding-inline: var(--space-8);
   color: var(--muted);
+  font: var(--font-weight-regular) var(--font-size-sm) var(--font-body);
   white-space: nowrap;
 }
 

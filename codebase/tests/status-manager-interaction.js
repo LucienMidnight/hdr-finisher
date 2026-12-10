@@ -29,12 +29,16 @@ function assert(condition, message) {
       HDRStatus.update("save-test", { message: "Saving revision 2…", progress: 60 });
     });
     assert(await page.locator('[data-status-id="save-test"]').count() === 1, "Updating a channel must replace its entry.");
-    assert(await page.locator('[data-status-id="export-test"]').count() === 1, "Save and export channels must coexist.");
+    assert(await page.locator("#application-status-entries > .status-entry:visible").count() === 1, "Only one activity may be visible.");
+    assert(await page.locator('[data-status-id="overflow"]').textContent() === "+1", "The other activity should be counted.");
+    assert(await page.locator('[data-status-id="overflow"]').getAttribute("title") === "Exporting…", "Hover should name the other activity.");
+    assert(await page.locator('[data-status-id="save-test"] progress').count() === 0, "The progress bar should not flash for quick work.");
+    await page.locator('[data-status-id="save-test"] progress').waitFor();
     assert((await page.locator('[data-status-id="save-test"] progress').getAttribute("value")) === "60", "Determinate progress did not update.");
     assert(await page.locator('[data-status-id="application"]').count() === 0, "Ready must yield the single fixed row to active status.");
     const fixedRow = await page.evaluate(() => {
       const dock = document.getElementById("viewer-status-dock").getBoundingClientRect();
-      return [...document.querySelectorAll("#application-status-entries > .status-entry")].every((entry) => {
+      return [...document.querySelectorAll("#application-status-entries > .status-entry:not([hidden])")].every((entry) => {
         const rect = entry.getBoundingClientRect();
         return Math.abs(rect.top - dock.top) < 1 && rect.bottom <= dock.bottom + 1;
       });

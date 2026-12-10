@@ -2608,6 +2608,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/status-manager.test.js",
+      "suite": "node",
+      "area": "status",
+      "purpose": "one activity wins and bars wait for long-running work",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": 0.0019
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/test-catalogue.test.js",
       "suite": "node",
       "area": "test",

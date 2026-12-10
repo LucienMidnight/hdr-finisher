@@ -319,14 +319,14 @@ async function setSlider(page, dataPath, value) {
       const result = {
         inside: shown.every((entry) => entry.getBoundingClientRect().right <= dock.right + 1 && entry.getBoundingClientRect().width >= 60),
         more: document.querySelector('[data-status-id="overflow"]')?.textContent || "",
-        errorShown: shown.some((entry) => entry.dataset.statusId === "crowd-13"),
+        errorShown: shown.length === 1 && shown[0].dataset.statusId === "crowd-13",
       };
       for (let index = 0; index < 14; index += 1) HDRStatus.clear(`crowd-${index}`);
       result.cleared = !document.querySelector('[data-status-id="overflow"]');
       return result;
     });
     report.crowded = crowded;
-    assert(crowded.inside && /^\+\d+ more$/.test(crowded.more) && crowded.errorShown && crowded.cleared, "A crowded status bar did not fold gracefully.");
+    assert(crowded.inside && /^\+\d+$/.test(crowded.more) && crowded.errorShown && crowded.cleared, "A crowded status bar did not fold gracefully.");
 
     // --- The View menu itself (Windows and Linux draw it in the page) -------
     if (await page.locator(".window-menu-bar").isVisible()) {
