@@ -12660,3 +12660,26 @@ All 12 releases reached exact GPU frames. Eight matched before/after
 compositor crops had identical hashes. In a separate held 60 Hz Splotches
 capture, four of four compositor crops showed distinct changes from idle.
 [Replay receipts](../../codebase/output/review/clean-grain-upgrade/baseline/)
+
+## December 10, 2026 — Stronger fringe repair Grade (MacBook Neo)
+
+Historical paired measurements from the edges-only experiment on
+`DSC00264.ARW` (42 MP, lens Auto, 4 GB app setting, revision `57736507`).
+Three interleaved replays at 1408×794 after a warm-up. Cold Fit forced fresh
+grain calibration on the developed RAW, followed by first 100%, Amount
+60→45% and a two-second Splotches hold at 30 inputs/s. G is the guarded
+fringe recipe used by **Stronger fringe repair**.
+
+| Recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Splotches exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Current | 5.37 (5.30–6.19) s | 564 (547–597) ms | 2.27 (2.18–2.28) s | 28.5 (28.0–29.5) fps | 51 (50–64) ms | MacBook Neo, A18 Pro / 8 GB |
+| G, guarded fringe | 5.61 (5.54–5.71) s | 632 (599–632) ms | 2.37 (2.22–2.57) s | 28.5 (28.5–29.0) fps | 66 (54–66) ms | MacBook Neo, A18 Pro / 8 GB |
+
+The largest median difference for G was about +245 ms at cold Fit.
+The first 100% frame was +68 ms. All actions settled exactly on the GPU.
+
+## December 10, 2026 — Stronger fringe repair delivery smoke (MacBook Neo)
+
+| Action | Recorded backend export time | Conditions |
+| --- | ---: | --- |
+| Export native-size Ultra HDR with Stronger fringe repair | GPU 0.93–1.09 s, reference CPU 0.26–0.49 s | MacBook Neo A18 Pro / 8 GB, 1408×794, `dd186525` plus the cg-4b review fix, two passing 192×128 fixture exports per route, Large Clean Grain, 1000 nits. No GPU fallback. The final run submitted a separate Proof job. These tiny-fixture times are not a photo export speed baseline. |

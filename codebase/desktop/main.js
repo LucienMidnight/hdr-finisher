@@ -1260,8 +1260,7 @@ async function createWindow(role = "main") {
     title: isMain ? "HDR Finisher" : "HDR Finisher — Library",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      additionalArguments: [`--hdr-finisher-theme=${applicationPreferences.theme}`, `--hdr-finisher-accent=${JSON.stringify(applicationPreferences.accent)}`,
-        ...(testMode && process.env.HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING === "1" ? ["--hdr-finisher-clean-grain-fringe-tuning"] : [])],
+      additionalArguments: [`--hdr-finisher-theme=${applicationPreferences.theme}`, `--hdr-finisher-accent=${JSON.stringify(applicationPreferences.accent)}`],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,

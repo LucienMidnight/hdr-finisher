@@ -519,10 +519,21 @@ test('new, method-less and retired Simple Denoise use Clean Grain', () => {
 test('Denoise sliders and Splotch Size stay editable through preparation and error', () => {
   const h = harness();
   vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
-  const element = () => ({ classList: { toggle() {} }, setAttribute() {}, closest: element, querySelector: () => null });
+  const element = () => {
+    const classes = new Set(), ancestors = new Map();
+    return {
+      classList: { toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+        contains: name => classes.has(name) },
+      setAttribute() {}, querySelector: () => null,
+      closest(selector) {
+        if (!ancestors.has(selector)) ancestors.set(selector, element());
+        return ancestors.get(selector);
+      },
+    };
+  };
   Object.assign(h.context.els, Object.fromEntries([
     'Bypass', 'Method', 'GrainControls', 'MicroControls', 'Amount', 'Detail', 'AdvancedToggle',
-    'CleanControls', 'CleanFringes', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
+    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
     'Evenness', 'Splotches', 'Recalculate', 'Status', 'AmountValue', 'LuminanceValue', 'ColorValue',
     'DetailValue', 'FinestValue', 'FineValue', 'MediumValue', 'CoarseValue', 'EvennessValue', 'SplotchesValue',
   ].map(name => ['denoise' + name, element()])), { denoiseMicroSliders: [] });
@@ -538,13 +549,46 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   }
   h.state.denoise.controls.clean_splotches = false;
   h.context.renderDenoiseControls();
+  const strongerRow = h.context.els.denoiseStrongerFringeRepair.closest('.denoise-stronger-fringe-row');
+  assert.equal(strongerRow.classList.contains('hidden'), false);
+  const rendererControls = () => h.context.denoiseRendererControls(h.state.denoise.controls);
+  assert.equal(rendererControls().guardedFringes, false);
   assert.equal(h.context.els.denoiseCleanFringes.checked, true);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.checked, false);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.disabled, false);
+  h.state.denoise.controls.stronger_fringe_repair = true;
+  assert.equal(rendererControls().guardedFringes, true);
+  h.state.denoise.controls.clean_fringes = false;
+  h.context.renderDenoiseControls();
+  assert.equal(strongerRow.classList.contains('hidden'), true);
+  assert.equal(rendererControls().guardedFringes, false);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.checked, true);
+  assert.equal(h.context.els.denoiseStrongerFringeRepair.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.checked, false);
   assert.equal(h.context.els.denoiseSplotchSize.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.disabled, true);
   // An older grade saved with splotch cleanup off shows the slider at 0%.
   assert.equal(h.context.els.denoiseSplotches.value, '0');
   assert.equal(h.context.els.denoiseSplotches.disabled, false);
+  h.state.denoise.controls.clean_fringes = true;
+  h.context.renderDenoiseControls();
+  assert.equal(strongerRow.classList.contains('hidden'), false);
+  h.state.denoise.controls.method = 'standard';
+  h.context.renderDenoiseControls();
+  assert.equal(strongerRow.classList.contains('hidden'), true);
+});
+
+test('Native CPU Clean Grain tiles only match the same fringe recipe', () => {
+  const h = harness(), gpu = renderer();
+  vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
+  const saved = vm.runInContext('defaultDenoiseDocument().controls', h.context);
+  const controls = stronger => h.context.denoiseRendererControls({ ...saved, stronger_fringe_repair: stronger });
+  const frame = { width: 1280, height: 720 };
+  for (const stronger of [false, true]) {
+    const grain = { ...frame, token: 'prepared', controls: controls(stronger) };
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(stronger)), true);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(!stronger)), false);
+  }
 });
 
 test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async () => {

@@ -543,10 +543,8 @@ fringes** checkbox. In High ISO, off skips only the fringe colour update,
 not the edge-tangent brightness smoothing. Toggling it rebuilds the
 correction planes without re-uploading Bayer. On and off use distinct Fit
 entries, and caches from the old recipe are rebuilt. Clean Grain still
-uses its 5×5 median. Its guarded alternative is only available in Electron
-test mode with `HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1` and the renderer
-flag `hdrFinisherCleanGrainGuardedFringes` set to `true`. The flag is not
-saved. Steve will decide after a paired timing check.
+uses its 5×5 median by default. See the December 10 decision below for
+its separate, saved stronger option.
 
 The MacBook Neo Grade replay matched the approved logo, Blue S and
 lighthouse at the default controls. All 52 regenerated CPU/GPU gate
@@ -623,6 +621,7 @@ renderer. The saved recipe and delivery paths are unchanged.
 | Coarse · 16–32 px | 50% | Broad cloudy patches. Each size slider uses the measured amount at 50% and leaves that band alone at 0%. |
 | Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. At 0% it does not even out the grain. |
 | Clean edge fringes | On | Clean Grain and High ISO share the fringe colour switch. High ISO keeps its brightness smoothing when this is off. |
+| Stronger fringe repair | Off | Clean Grain only, shown when Clean edge fringes is on. Changes colour without changing brightness. Grade, Export and Proof use the saved setting. |
 | Stronger light-halo cleanup | Off | High ISO only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
@@ -851,6 +850,34 @@ also shut off needed cleanup in the warm wood. The full native matrix was
 stopped at its time guard. This is an offline recommendation for a
 switchable Grade trial, not a recipe or default change.
 [Clean Grain sprint](../../technical/briefs/clean-grain-upgrade-sprint-2026-12-09.md#7-log)
+
+**December 10 — Stronger fringe repair (Steve's decision).** The optional
+Clean Grain checkbox sits below **Clean edge fringes** and appears only
+while that parent is checked. The
+default still uses the stock median and does not change the picture. The
+stronger recipe uses the guarded ±7 px shoulders from the High ISO trial
+on Clean Grain's colour, before Grain Evenness, without tangent brightness
+smoothing. HDR and SDR share the saved setting. It follows project and
+Library grades, Denoise presets and Library paste. Both CPU and GPU
+implement the same repair, including the Export and Proof paths. Turning
+off the parent bypasses both recipes but remembers the stronger preference.
+It can mute intentional bright colour, such as neon. In the MacBook Neo
+experiment, native switch-on crops measured at most 0.0133 mean and 0.0499
+p99 ΔE2000 against the CPU across the lighthouse and X-Trans window.
+Stock crop samples matched the old recipe byte for byte on both routes.
+For both RAWs, CPU JPEG Ultra HDR Export and full-size Proof produced
+identical files. No encoder input exceeded 1000 nits, and the accepted
+decodes peaked at 966.13 and 999.94 nits respectively.
+
+The follow-up fixes make Grade, GPU delivery and Photo Library use the
+same guarded shader. A switch in either direction invalidates mismatched
+Fit frames and prevents reuse of CPU tiles from the other recipe. The
+stock median remains unchanged. On the research branch, both displayed
+Fit crops changed when enabled and returned byte for byte to the matching
+crop from `621e2281` when disabled. The Grade check observes the displayed
+frame separately from delivery renderer parity.
+
+The former fringe test flags are removed. See the [paired Neo timings](../../technical/performance-table.md#december-10-2026--stronger-fringe-repair-grade-macbook-neo).
 
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 

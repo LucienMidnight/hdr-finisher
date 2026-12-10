@@ -306,7 +306,7 @@ const defaultDenoiseDocument = () => ({
   controls: {
     amount: 0.60, luminance: 0.5, color_noise: 0.75, detail_recovery: 0.5,
     finest_noise: 0.5, fine_noise: 0.5, medium_noise: 0.5, coarse_noise: 0.5,
-    method: "clean_grain", grain_evenness: 1, clean_splotches: true, clean_fringes: true, protect_color_edges: false, color_splotches: 1, splotch_size: "small",
+    method: "clean_grain", grain_evenness: 1, clean_splotches: true, clean_fringes: true, stronger_fringe_repair: false, protect_color_edges: false, color_splotches: 1, splotch_size: "small",
     micro_luminance: 0.5, micro_color: 0.5, micro_detail: 0.5,
     high_iso_luminance: 1, high_iso_color: 1, high_iso_grain: 0.15, high_iso_shadow_color: 0, high_iso_stronger_halo_cleanup: false,
   },
@@ -973,6 +973,7 @@ const els = {
   denoiseEvenness: document.getElementById("denoise-evenness"),
   denoiseEvennessValue: document.getElementById("denoise-evenness-value"),
   denoiseCleanFringes: document.getElementById("denoise-clean-fringes"),
+  denoiseStrongerFringeRepair: document.getElementById("denoise-stronger-fringe-repair"),
   denoiseHighIsoStrongerHaloCleanup: document.getElementById("denoise-high-iso-stronger-halo-cleanup"),
   denoiseProtectEdges: document.getElementById("denoise-protect-edges"),
   denoiseSplotches: document.getElementById("denoise-splotches"),

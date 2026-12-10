@@ -21,11 +21,13 @@ Click the switch again to compare. Turning Denoise off shows the original pictur
 
 If you open another photo while Denoise is preparing or updating, the old work is discarded; it cannot change the new photo’s settings or status.
 
-**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount to 60% and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Clean edge fringes**, switch off **Protect color edges**, and set Splotch Size to Small. Saved grades and presets keep the method and values they stored. Denoise starts off for new photos.
+**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount to 60% and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Clean edge fringes**, switch off **Protect color edges** and **Stronger fringe repair**, and set Splotch Size to Small. Saved grades and presets keep the method and values they stored. Denoise starts off for new photos.
 
 ## Choose a method
 
 - **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Denoise settings are shared by HDR and SDR.
+
+  If a coloured rim is still visible, try **Stronger fringe repair** just below **Clean edge fringes**. It starts off and appears only when **Clean edge fringes** is checked. Compare at 100%, especially around neon or other coloured lights that you want to keep vivid. Grade, Proof and export use the same saved setting. Turning off **Clean edge fringes** pauses both repairs without forgetting the stronger setting.
 - **Fine Grain · Experimental** cleans noise in Bayer RAW sensor data before the app builds the colour image. It aims to leave finer brightness grain. It has three controls, all starting at 50%:
   - **Luminance** reduces speckling in brightness.
   - **Color** reduces coloured specks and blotches.

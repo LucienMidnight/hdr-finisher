@@ -120,7 +120,7 @@
       mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes } = controls;
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, ...(method === "clean_grain"
-        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, ...(guardedFringes ? { guardedFringes: true } : {}) }
+        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes: guardedFringes === true }
         : { grainEvenness }) };
   }
 
@@ -9098,7 +9098,10 @@
           grainEvenness: controls.grainEvenness ?? controls.grain_evenness ?? 1,
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,
-          ...(controls.guardedFringes === true && window.hdrFinisherDesktop?.cleanGrainFringeTuning ? { guardedFringes: true } : {}),
+          ...((controls.method ?? "clean_grain") === "clean_grain" ? {
+            guardedFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false
+              && (controls.guardedFringes ?? controls.stronger_fringe_repair) === true,
+          } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
             ? 0 : (controls.colorSplotches ?? controls.color_splotches ?? 1),
@@ -9294,9 +9297,7 @@
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
       if (!adaptive.splitCompilation) {
         adaptive.splitCompilation = (async () => {
-          const trial = window.hdrFinisherDesktop?.cleanGrainFringeTuning;
-          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE +
-            (trial ? await window.HDRHighIsoGpu.cleanFringeShader() : "") });
+          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE });
           const diagnostics = await module.getCompilationInfo();
           const errors = diagnostics.messages.filter(message => message.type === "error");
           if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
@@ -9318,8 +9319,6 @@
           if (supportsGrainWorkgroupFusion(device)) {
             entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"]);
           }
-          if (trial) entries.push(["fringeFeatures", "splitFringeFeaturesMain"], ["fringeBlur", "splitFringeBlurMain"],
-            ["fringeTensors", "splitFringeTensorsMain"], ["guardedFringe", "splitGuardedFringeMain"]);
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
             name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
@@ -9332,6 +9331,32 @@
         });
       }
       await adaptive.splitCompilation;
+      if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
+    }
+
+    async ensureGuardedFringePipelines() {
+      await this.ensureSplitCleanGrainPipelines();
+      const adaptive = this.adaptiveDenoisePipelines;
+      const { device } = adaptive;
+      adaptive.guardedFringeCompilation ??= (async () => {
+        const guarded = await window.HDRHighIsoGpu.cleanFringeShader();
+        const module = device.createShaderModule({
+          code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE + guarded,
+        });
+        const diagnostics = await module.getCompilationInfo();
+        const errors = diagnostics.messages.filter(message => message.type === "error");
+        if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
+        const layout = device.createPipelineLayout({ bindGroupLayouts: [adaptive.splitLayouts.shared] });
+        const entries = [["fringeFeatures", "splitFringeFeaturesMain"], ["fringeBlur", "splitFringeBlurMain"],
+          ["fringeTensors", "splitFringeTensorsMain"], ["guardedFringe", "splitGuardedFringeMain"]];
+        Object.assign(adaptive.split, Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
+          name, await device.createComputePipelineAsync({ layout, compute: { module, entryPoint } }),
+        ]))));
+      })().catch(error => {
+        adaptive.guardedFringeCompilation = null;
+        throw error;
+      });
+      await adaptive.guardedFringeCompilation;
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
     }
 
@@ -11161,9 +11186,13 @@
         const request = { sessionId, lane, sourceIdentity: frame.sourceIdentity, native, longEdge,
           geometrySignature, editRevision, repairGeneration, refresh, model, controls, signal, current, action };
         const fitKey = request.fitKey = this.fineGrainFitKey(request);
-        const fit = () => this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit });
+        const fit = async () => {
+          if (controls.guardedFringes) await this.ensureGuardedFringePipelines();
+          return deliveryGrainSource ? this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit })
+            : this.gradeFineGrainFit(request);
+        };
         const calibration = deliveryGrainSource ? await fit()
-          : await this.runGrainAttempt(sourceKey, action, current, () => this.gradeFineGrainFit(request));
+          : await this.runGrainAttempt(sourceKey, action, current, fit);
         if (!current()) return false;
         if (calibration) {
           if (deliveryGrainSource && calibration.fit) this.rememberFineGrainFit(fitKey, calibration);
@@ -11185,7 +11214,8 @@
               finest_noise: controls.finestNoise, fine_noise: controls.fineNoise,
               medium_noise: controls.mediumNoise, coarse_noise: controls.coarseNoise,
               grain_evenness: controls.grainEvenness, clean_splotches: controls.cleanSplotches,
-              clean_fringes: controls.cleanFringes, protect_color_edges: controls.protectColorEdges === true,
+              clean_fringes: controls.cleanFringes, stronger_fringe_repair: controls.guardedFringes === true,
+              protect_color_edges: controls.protectColorEdges === true,
               splotch_size: controls.splotchSize,
             }),
           });

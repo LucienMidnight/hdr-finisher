@@ -117,6 +117,7 @@ SETTING_LABELS = {
     'luminance':'Luminance noise', 'color_noise':'Colour noise', 'detail_recovery':'Detail recovery',
     'finest_noise':'Finest noise', 'fine_noise':'Fine noise', 'medium_noise':'Medium noise', 'coarse_noise':'Coarse noise',
     'grain_evenness':'Grain Evenness', 'clean_splotches':'Clean color splotches', 'clean_fringes':'Clean edge fringes',
+    'stronger_fringe_repair':'Stronger fringe repair',
     'protect_color_edges':'Protect color edges',
     'color_splotches':'Color Splotches',
     'splotch_size':'Splotch Size',

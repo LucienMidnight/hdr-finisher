@@ -399,7 +399,7 @@ def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(set
     paste = LibraryPaste(grades); paste.copy(str(photo))
     paste.clipboard['grade']['denoise']['enabled'] = enabled
     controls = dict(method='clean_grain', grain_evenness=.7, color_splotches=.3,
-                    splotch_size='large')
+                    splotch_size='large', stronger_fringe_repair=True)
     paste.clipboard['grade']['denoise']['controls'].update(controls)
     # Denoise is shared by both renditions, so it pastes with no side ticked.
     selection = {'lanes': [], 'settings': ['denoise.enabled',

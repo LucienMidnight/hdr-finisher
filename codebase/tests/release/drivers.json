@@ -3797,7 +3797,8 @@
       "requirements": [
         "Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES.",
         "Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.",
-        "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 for --clean-grain-trial or --clean-grain-baseline."
+        "Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap.",
+        "For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch."
       ],
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
     },
@@ -14550,7 +14551,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Use --stronger-fringe-only for independent GPU Export and full-size Proof jobs with Stronger fringe repair enabled, compared against forced CPU with no GPU fallback. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

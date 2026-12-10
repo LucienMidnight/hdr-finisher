@@ -59,7 +59,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.4702 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.2183 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 37 | 1.4031 | 1.4973 |  |
 | tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0613 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0099 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0044 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0015 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.4224 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 1.9863 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 0.6201 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.2292 |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.7532 | 0.1159 |  |
@@ -247,10 +247,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_classical.py | Behavioural checks for non-shipping, CPU-only classical prototypes. | 10 | 0.7198 | 0.4366 | needs_native_helper; pytest.mark.skipif(not BINARY.exists(), reason='Offline GALOSH binary not built') |
 | tests/test_denoise_dark_noise.py | Behavioural regression cases for the isolated dark-noise research adapters. | 11 | 0.8852 | 0.3956 |  |
 | tests/test_denoise_demosaic_noise.py | Checks denoise demosaic noise behavior and regression contracts. | 20 | 0.1355 | 0.0315 |  |
-| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.1621 |  |
+| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.3484 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0201 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.166 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 17 | 8.5325 | 11.6849 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 18 | 8.5325 | 29.616 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0074 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0767 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2209 |  |
@@ -381,7 +381,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_os_junk.py | Checks library os junk behavior and regression contracts. | 3 | 0.1449 | 0.0115 |  |
 | tests/test_library_overlay_identity.py | Checks library overlay identity behavior and regression contracts. | 2 | 0.9571 | 0.3218 |  |
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6643 | 0.6122 |  |
-| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 6.6395 |  |
+| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 9.8301 |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 17.1539 | 2.8456 |  |
 | tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 24 | 3.1299 | 0.809 |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 12.3324 | 10.9874 |  |
@@ -559,7 +559,7 @@ Independent saved-grade exports under 3 GiB and 2 GiB memory admission agree wit
 
 #### `tests/gpu-delivery-smoke.js`
 
-Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Small GPU and forced-CPU export for all three Denoise methods, delivery resize/sharpening, watermarked full-size Proof byte identity, finished perceptual limits and HDR peak. Use --stronger-fringe-only for independent GPU Export and full-size Proof jobs with Stronger fringe repair enabled, compared against forced CPU with no GPU fallback. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 3.599; Mac 0.373.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3175,7 +3175,7 @@ Compares the logo, Blue S and lighthouse at natural exposure against the approve
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 for --clean-grain-trial or --clean-grain-baseline.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`
@@ -4285,7 +4285,7 @@ Compares the logo, Blue S and lighthouse at natural exposure against the approve
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 for --clean-grain-trial or --clean-grain-baseline.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Use --stronger-fringe-check on the unpackaged app with curated P7310465.ORF and DSCF6495.RAF, the JPEG Ultra HDR encoder and HDR_FINISHER_FORCE_CPU_DELIVERY=1. It compares the displayed Fit crop off/on/off and checks CPU Proof/export agreement with the 1000-nit pre-encode cap. For a comparison to the pre-switch app, run this test file there with --record-stronger-fringe-stock and set HDR_FINISHER_STRONGER_FRINGE_STOCK_RECEIPT to its stock-receipt.json when checking the switch.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`

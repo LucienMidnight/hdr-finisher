@@ -104,18 +104,54 @@ def test_grain_settings_round_trip_with_clean_grain_default():
     existing_grade = DenoiseDocumentSettings.model_validate({"enabled": True, "controls": {"amount": .35}})
     assert existing_grade.controls.method == "clean_grain"
     assert existing_grade.controls.amount == .35
+    assert not existing_grade.controls.stronger_fringe_repair
     grade = DenoiseDocumentSettings.model_validate({"enabled": True, "controls": {
         "method": "clean_grain", "grain_evenness": .57, "color_splotches": .33,
-        "splotch_size": "large", "clean_splotches": False, "clean_fringes": True,
+        "splotch_size": "large", "clean_splotches": False, "clean_fringes": True, "stronger_fringe_repair": True,
     }})
     restored = DenoiseDocumentSettings.model_validate_json(grade.model_dump_json())
     assert restored == grade
     assert restored.controls.clean_splotches is False
     assert restored.controls.clean_fringes is True
+    assert restored.controls.stronger_fringe_repair is True
 
     old = DenoiseDocumentSettings.model_validate({"controls": {"clean_color": False}})
     assert old.controls.clean_splotches and old.controls.clean_fringes
     assert "clean_color" not in old.controls.model_dump()
+
+
+def test_stronger_fringe_repairs_chroma_only_and_requires_parent():
+    from hdr_finisher import denoise_clean_split as split
+
+    seam = adaptive.TILE_SIZE
+    rgb = np.full((seam + 39, seam + 67, 3), .036, dtype=np.float32)
+    rgb[:, seam + 2:] = .42
+    rgb[:, seam - 1:seam + 2] = (.14, .035, .17)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", clean_splotches=False, grain_evenness=0)
+    guarded = replace(controls, stronger_fringe_repair=True)
+    stock = adaptive.resolve_adaptive(rgb, model, controls)
+    stronger = adaptive.resolve_adaptive(rgb, model, guarded)
+    off = replace(controls, clean_fringes=False)
+    bare = adaptive.resolve_adaptive(rgb, model, off)
+    np.testing.assert_array_equal(bare, adaptive.resolve_adaptive(rgb, model, replace(off, stronger_fringe_repair=True)))
+    np.testing.assert_allclose(stronger @ grain.LUMA, bare @ grain.LUMA, rtol=5e-7, atol=1e-8)
+    assert np.all(stronger[bare >= 0] >= 0)
+    fringe = np.s_[seam - 12:seam + 12, seam - 1:seam + 2]
+    chroma = lambda a: np.linalg.norm(a[fringe] @ grain.CHROMA.T, axis=-1).mean()
+    assert chroma(stronger) < .8 * chroma(stock)
+    # A vertical fringe samples across the column join. Turn it to make
+    # the guarded shoulder sample across the row/strip join as well.
+    turned = np.ascontiguousarray(rgb.transpose(1, 0, 2))
+    join = np.s_[seam - 16:seam + 16, seam - 16:seam + 16]
+    for photo, tiled in ((rgb, stronger), (turned, adaptive.resolve_adaptive(turned, model, guarded))):
+        wave, luma, variance, _ = split.wavelet(photo, model, guarded, None, separate_evenness=True)
+        delta, _ = split.colour_deltas(wave, luma, variance, guarded, splotches=False, fringes=True)
+        continuous = split.apply(wave, delta, None, guarded.color_splotches)
+        bands = np.concatenate([band.copy() for band in grain.resolve_grain_bands(
+            photo, model, guarded, check=lambda: None)])
+        for actual in (tiled, bands):
+            np.testing.assert_allclose(actual[join], continuous[join], rtol=5e-7, atol=1e-8)
 
 
 def test_clean_grain_protects_a_colour_edge_while_removing_a_local_blotch():

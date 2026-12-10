@@ -118,7 +118,9 @@ let startupTimer;
     "color-desat-delivery.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
     "jpegxl-high-fidelity.js", "photo-framing-delivery.js", "local-sdr-match.js", "gpu-delivery-repeat.js", "export-parity.js"];
   const captureFinished = captureDrivers.includes(path.basename(testPath));
-  const captureBoundaries = path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement");
+  const captureBoundaries = (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement"))
+    || path.basename(testPath) === "gpu-delivery-smoke.js"
+    || (path.basename(testPath) === "high-iso-fringe-review.js" && testArguments.includes("--stronger-fringe-check"));
   if (packaged && captureBoundaries) throw Error("Delivery boundary capture needs the unpackaged test backend");
   if (!packaged && (captureFinished || captureBoundaries)) {
     if (captureFinished) {

@@ -228,6 +228,11 @@ function renderDenoiseControls() {
   const splotches = settings.controls.clean_splotches === false ? 0 : settings.controls.color_splotches;
   els.denoiseCleanFringes.checked = settings.controls.clean_fringes !== false;
   els.denoiseCleanFringes.disabled = !editable;
+  const strongerFringe = els.denoiseStrongerFringeRepair;
+  const showStrongerFringe = settings.controls.method === "clean_grain" && els.denoiseCleanFringes.checked;
+  strongerFringe.closest(".denoise-stronger-fringe-row").classList.toggle("hidden", !showStrongerFringe);
+  strongerFringe.checked = settings.controls.stronger_fringe_repair === true;
+  strongerFringe.disabled = !editable || !showStrongerFringe;
   const strongerHalo = els.denoiseHighIsoStrongerHaloCleanup;
   strongerHalo.checked = settings.controls.high_iso_stronger_halo_cleanup === true;
   strongerHalo.disabled = !editable;
@@ -1229,8 +1234,9 @@ function denoiseRendererControls(controls) {
     grainEvenness: controls.grain_evenness,
     cleanSplotches: controls.clean_splotches !== false,
     cleanFringes: controls.clean_fringes !== false,
-    ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainFringeTuning
-      && window.hdrFinisherCleanGrainGuardedFringes === true ? { guardedFringes: true } : {}),
+    ...(controls.method === "clean_grain" ? {
+      guardedFringes: controls.clean_fringes !== false && controls.stronger_fringe_repair === true,
+    } : {}),
     protectColorEdges: controls.protect_color_edges === true,
     colorSplotches: controls.clean_splotches === false ? 0 : controls.color_splotches,
     splotchSize: controls.splotch_size,

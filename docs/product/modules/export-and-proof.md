@@ -1,3 +1,15 @@
+## December 10 — GPU Stronger fringe repair
+
+The delivery renderer loads the guarded Clean Grain shader before use, as
+Grade and Photo Library do. On the MacBook Neo the native-size Ultra HDR
+delivery fixture ran separate GPU jobs for Export and full-size Proof with
+Stronger fringe repair enabled and no CPU fallback. Proof matched Export
+through the encoder inputs and file bytes on each route. Against the CPU
+reference, finished SDR measured ΔE2000 0.0171 mean / 0.0562 p99 and HDR
+measured ΔE ITP 0.0241 / 0.0609. No finished sample exceeded 1000 nits and
+both decodes peaked at 998.44 nits. This small fixture verifies the route,
+not the existing approval limits for GPU Clean Grain delivery on large RAWs.
+
 ## December 6 — Shared Clean Grain fit trial
 
 Sharing the CPU fit between Grade, Export and Proof did not qualify GPU
