@@ -94,7 +94,9 @@ async function getRows(page, crop, variants = phase2Variants) {
       const images = {source:await read(source.texture,rw,rh,0,0)};
       const weights = [controls.amount,controls.luminance,controls.colorNoise,controls.detailRecovery];
       const selector = {cache:{model,grain,adaptiveScratch:scratch}};
-      for (const [variant,upgrade,guarded] of [...variants,...(old ? [["previous",0,false]] : [])]) {
+      const defaultTile = scratch.tile;
+      for (const [variant,upgrade,guarded,tileSpan] of [...variants,...(old ? [["previous",0,false]] : [])]) {
+        scratch.tile = tileSpan ? {width:tileSpan,height:tileSpan} : defaultTile;
         pipelines.split = variant === "previous" ? old : split;
         const sizes = adaptiveResolveOptions({...controls,cleanGrainUpgrade:upgrade,guardedFringes:guarded});
         device.pushErrorScope("validation");

@@ -148,10 +148,14 @@ def mark_surround(stock_uv, end, fine, sig, qg, qstd):
     saturation = chroma / np.maximum(coarse_light, .7 * sigma)
     seed = smooth(.95, 1.6, snr) * smooth(.40, .70, saturation) * smooth(.85, 1.5, coarse_light / sigma)
     weight = (1 - smooth(.11, .31, chroma / np.maximum(coarse_light, 1.5 * sigma))) * (1 - smooth(.35, .78, snr))
-    field = split.box(split.pool(np.dstack((weight[..., None] * qg[..., :2], weight, seed)), 2), 8)
+    taps = np.arange(-13, 14, dtype=np.float32)
+    kernel = np.exp(-.5 * (taps / 5.5)**2) * (1 - smooth(10, 13, np.abs(taps)))
+    field = split.pool(np.dstack((weight[..., None] * qg[..., :2], weight, seed)), 2)
+    field = cv2.sepFilter2D(field, -1, kernel / kernel.sum(), kernel / kernel.sum(),
+                            borderType=cv2.BORDER_REPLICATE)
     reach = split.sample(split.sample(field[..., 3], qg.shape[:2], 2), sig.shape, 4)
     light = fine[..., 2] / sig
-    surround = smooth(.001, .022, reach) * (1 - smooth(10, 16, light))
+    surround = smooth(.0005, .014, reach) * (1 - smooth(10, 16, light))
     if not surround.any():
         return end
     bg = split.sample(field[..., :2] / np.maximum(field[..., 2:3], .02), sig.shape, 8)
@@ -241,6 +245,10 @@ def chroma_nlm(stock, shift, qvar):
     isolated_blue *= 1 - smooth(.5, 1.5, magnitude(bg - target) / sig)
     end = uv + (.98 * (1 - stroke))[..., None] * delta
     end += (bg - end) * isolated_blue[..., None]
+    cast = smooth(.045, .13, (bg[..., 1] - 1.25 * np.abs(bg[..., 0])) / sig)
+    weak_tint = .9 * (1 - smooth(.70, 1.2, light))
+    weak_tint *= (1 - smooth(.45, .92, magnitude(fine[..., :2]) / sig)) * cast
+    end *= 1 - weak_tint[..., None]
     end = mark_surround(uv, uv + env[..., None] * (end - uv), fine, sig, qg, qstd)
     rgb_delta = (end - uv) @ RGB_FROM_CHROMA
     # Do not let already-signed read-noise pixels pin one positive channel

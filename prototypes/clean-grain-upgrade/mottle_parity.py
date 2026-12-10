@@ -119,6 +119,75 @@ def check_lettering(id, images, x, y):
     return rows
 
 
+def display_chroma(image):
+    rgb = np.clip(acescg_to_linear_srgb(image), 0, 1)
+    rgb = 255 * np.where(rgb <= .0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - .055)
+    return rgb[..., [0, 2]] - rgb[..., 1:2]
+
+
+def plate_steps(chroma, x, y):
+    """Scan all 8-pixel strip pairs in the two registered flat-plate lanes."""
+    # The strips avoid ink and the edge of the camera plate. Coordinates
+    # refer to the original RAW, not to a screenshot or a chosen tile grid.
+    def step(plane, along, across):
+        row = plane[:, along].mean(axis=1)
+        return max(float(np.linalg.norm(row[i-8:i].mean(axis=0) - row[i:i+8].mean(axis=0)))
+                   for i in across)
+
+    return dict(
+        plateHorizontal=step(chroma, slice(5376-x, 5706-x), range(214-y, 257-y)),
+        plateVertical=step(chroma.transpose(1, 0, 2), slice(289-y, 394-y), range(5786-x, 5827-x)),
+    )
+
+
+def check_seams(single, tiled, stock, x, y, join_x, join_y):
+    chroma = display_chroma(single)
+    rows = plate_steps(chroma, x, y)
+    # Across each tile join, compare the mean chroma on either side with
+    # the same two strips from the untiled result. Also bound per-pixel
+    # differences, so alternating discrepancies cannot cancel in the mean.
+    def join(plane, at):
+        before, after = plane[at-8:at], plane[at:at+8]
+        return float(np.linalg.norm(after.mean((0, 1)) - before.mean((0, 1))))
+
+    change = display_chroma(tiled) - chroma
+    tile_x, tile_y = join(change.transpose(1, 0, 2), join_x-x), join(change, join_y-y)
+    p99 = float(np.percentile(np.linalg.norm(change, axis=-1), 99))
+    rows.update(tileHorizontal=tile_y, tileVertical=tile_x, tileP99=p99)
+    assert max(rows.values()) < 1, rows
+
+    # The weak magenta outside the old lettering zone should also recede.
+    # A feathered zone alone could pass the step check with the cast intact.
+    original = display_chroma(stock)
+    for tag, (l, t, r, b) in {
+        "above": (5376, 194, 5726, 229),
+        "below": (5376, 239, 5726, 274),
+        "right": (5816, 274, 5888, 474),
+    }.items():
+        sl = np.s_[t-y:b-y, l-x:r-x]
+        prior = np.linalg.norm(original[sl].mean((0, 1)))
+        ratio = float(np.linalg.norm(chroma[sl].mean((0, 1))) / prior)
+        assert ratio <= .65, (tag, ratio)
+        rows[tag + "CastFraction"] = ratio
+    return rows
+
+
+def tiled_cn(stock, shift, qvar, core, span):
+    """Stitch the same globally phased endpoint with a 120-pixel halo."""
+    rows, cols = core
+    out = np.empty((rows.stop-rows.start, cols.stop-cols.start, 3), dtype=np.float32)
+    reach = 120
+    for y in range(rows.start, rows.stop, span):
+        for x in range(cols.start, cols.stop, span):
+            y1, x1 = min(y+span, rows.stop), min(x+span, cols.stop)
+            y0, x0 = max(0, y-reach), max(0, x-reach)
+            context = np.s_[y0:min(y1+reach, stock.shape[0]), x0:min(x1+reach, stock.shape[1])]
+            qcontext = tuple(slice(s.start // 4, (s.stop + 3) // 4) for s in context)
+            end = chroma_nlm(stock[context], shift[context], qvar[qcontext])
+            out[y-rows.start:y1-rows.start, x-cols.start:x1-cols.start] = end[y-y0:y1-y0, x-x0:x1-x0]
+    return out
+
+
 def main(file):
     meta = json.loads(file.read_text())
     rx, ry, rw, rh = meta["region"]
@@ -169,6 +238,19 @@ def main(file):
     if meta["id"] in ("red-lettering", "blue-lettering"):
         findings["lettering"] = {route: check_lettering(meta["id"], images, sx, sy)
                                   for route, images in (("cpu", cpu), ("gpu", gpu))}
+    if (span := meta.get("tileSpan")) is not None:
+        tiled = tiled_cn(stock, shift, qvar, core, span)
+        cpu_tiled = start[core] + mix * (tiled - start[core]) + even[core]
+        join_x, join_y = (axis + span for axis in meta["tile"])
+        findings["seams"] = {
+            "cpu": check_seams(cpu["cn"], cpu_tiled, cpu["current"], sx, sy, join_x, join_y),
+            "gpu": check_seams(gpu["cn"], load("cnTiled", sh, sw), gpu["current"], sx, sy, join_x, join_y),
+        }
+        if (capture := meta.get("seamCapture")) is not None:
+            rgb = cv2.imread(capture["file"], cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32)
+            grade = plate_steps(rgb[..., [0, 2]] - rgb[..., 1:2], *capture["origin"])
+            assert max(grade.values()) < 1, grade
+            findings["seams"]["grade"] = grade
     print(json.dumps(findings, allow_nan=False))
 
 

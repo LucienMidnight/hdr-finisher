@@ -1697,7 +1697,10 @@ fn splitMottle2GaussianMain(@builtin(global_invocation_id) id: vec3u) {
   var total = vec4f(0.);
   var norm = 0.;
   for (var tap = -r; tap <= r; tap++) {
-    let w = exp(-.5*f32(tap*tap)/(ap.strength.x*ap.strength.x));
+    var w = exp(-.5*f32(tap*tap)/(ap.strength.x*ap.strength.x));
+    if (ap.strength.y > 0.) {
+      w *= 1.-smoothstep(f32(r)-ap.strength.y,f32(r),f32(abs(tap)));
+    }
     total += w*splitHere(srcTex,p+tap*splitAxis());
     norm += w;
   }
@@ -2016,7 +2019,14 @@ fn m2CNShadow(p: vec2i, dims: vec2i, stock: vec3f, sig: f32,
   let isolatedBlue = smoothstep(.10,.30,(bg.x-dim.x)/sig)
     *(1.-smoothstep(.15,.42,-bg.x/sig))*(1.-smoothstep(.8,2.8,edge.z/sig))
     *(1.-smoothstep(.5,1.5,length(bg-targetUv)/sig));
-  return mix(stock.xy+.98*(1.-stroke)*delta,bg,isolatedBlue);
+  let matched = mix(stock.xy+.98*(1.-stroke)*delta,bg,isolatedBlue);
+  // Patch matching can inherit a broad magenta bias at the read-noise floor.
+  // Require the green-opponent direction to dominate red vs blue in the wide
+  // guide. A dim but coherent red mark must not lose its hue with the cast.
+  let magentaBias = smoothstep(.045,.13,(bg.y-1.25*abs(bg.x))/sig);
+  let weakTint = .9*(1.-smoothstep(.70,1.2,edge.z/sig))
+    *(1.-smoothstep(.45,.92,length(fine.xy)/sig))*magentaBias;
+  return (1.-weakTint)*matched;
 }
 
 @compute @workgroup_size(8, 8)
@@ -2030,7 +2040,7 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   let light = fine.z/sig;
   let amount = (1.-smoothstep(8.5,15.,light))
     *(1.-smoothstep(9.,16.,edge.y/sig))*(1.-smoothstep(2.5,5.,edge.x/sig));
-  let surround = smoothstep(.001,.022,edge.w)*(1.-smoothstep(10.,16.,light));
+  let surround = smoothstep(.0005,.014,edge.w)*(1.-smoothstep(10.,16.,light));
   let at = vec2i(id.xy);
   if (amount<=0. && surround<=0.) { textureStore(dstTex,at,vec4f(0.)); return; }
   let stock = textureLoad(srcTex,p,0).xyz;

@@ -971,6 +971,20 @@ sample, the larger offline X-Trans crop has a small CN-only difference
 (ΔE2000 mean 0.0033, p99 0.0973). Current Clean Grain and the delivery
 paths are unchanged.
 
+**December 10 — CN lettering box seam (test mode only).** The square
+surround kernel and fast confidence ramp made a visible rectangle around
+the T*. The new surround uses a Gaussian with tapered outer taps inside
+the same tile halo. Outside the old zone, ordinary CN was already active
+but matched other patches with the same magenta bias. CN now reduces that
+bias only at the read-noise floor and only when the wide colour estimate
+supports it. Blanket low-light neutralisation was rejected because it
+weakened the dim red ring and missed the seat's broad cleanup target.
+The Grade seam fell from 3.25 to 0.66 codes horizontally and from 1.14 to
+0.93 vertically. Continuous and tiled native outputs matched on both
+routes. The stroke keeps 96.2% of its displayed red, and the dim ring
+keeps 89.0% of its colour. Current, AW and delivery are unchanged.
+[Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

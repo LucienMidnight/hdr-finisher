@@ -9386,7 +9386,8 @@
         if (mottle === 1) stages.push(["Bright","shared"],["Delta","wave"]);
         if (mottle === 2) stages.push(...shared(["2Gaussian","AWWeights","AWPeak","AWNormalize","AWProject","AWSmooth"]),
           ["AWDesired","wave"]);
-        if (mottle === 3) stages.push(...shared(["CNSigma","CNNlm","CNEdge","CNGuide","CNMark","CNBackground"]),["CNDelta","wave"]);
+        if (mottle === 3) stages.push(...shared(["2Gaussian","CNSigma","CNNlm","CNEdge","CNGuide","CNMark","CNBackground"]),
+          ["CNDelta","wave"]);
         Object.assign(adaptive.split, Object.fromEntries(await Promise.all(stages.map(async ([stage,kind]) => [`mottle${stage}`, await device.createComputePipelineAsync({
           layout:device.createPipelineLayout({bindGroupLayouts:[layouts[kind]]}),
           compute:{module,entryPoint:`splitMottle${stage}Main`},
@@ -11949,14 +11950,15 @@
         const noise = [spotTile.x-region.x, spotTile.y-region.y, ...extent(quarter)];
         let fix = n[3];
         let mode = 0;
+        const gaussian = (domain, input, tmp, out, sigma, step, taper = 0) => {
+          const strength = [sigma,taper,0,0];
+          run("mottle2Gaussian",domain,input,tmp,{step,strength});
+          run("mottle2Gaussian",domain,tmp,out,{step,axis:1,strength});
+        };
         if (plan.mottle === 2) {
           // Scratch n[0] holds the original endpoint and n[2]/spots are
           // still needed to build the zero end. Reuse the dead spot plane.
           const desired = plan.large ? n[5] : n[6];
-          const gaussian = (domain, input, tmp, out, sigma, step) => {
-            run("mottle2Gaussian",domain,input,tmp,{step,strength:[sigma,0,0,0]});
-            run("mottle2Gaussian",domain,tmp,out,{step,axis:1,strength:[sigma,0,0,0]});
-          };
           pool(spotTile,spotEighth,n[1],q[0],8);
           run("mottleAWWeights",spotEighth,q[0],q[1],{noise,bindings:{sum:q[2]}});
           run("mottleAWPeak",spotEighth,q[0],q[6],{bindings:{aux:q[1]}});
@@ -11995,7 +11997,9 @@
           run("mottleCNEdge",spotQuarter,q[1],q[6],{bindings:{aux:q[0]}});
           // The NLM eighth and quarter work planes are dead after CNGuide.
           run("mottleCNMark",spotEighth,q[1],q[4],{from:spotQuarter,bindings:{aux:q[3]}});
-          box(spotEighth,q[4],q[5],q[7],8);
+          // Feather the outer taps as well as the mark confidence. Even
+          // with both lifts, the support stays inside the 120-pixel halo.
+          gaussian(spotEighth,q[4],q[5],q[7],5.5,13,3);
           run("mottleCNBackground",spotEighth,q[8],q[4],{bindings:{aux:q[7]}});
           run("mottleCNEdge",spotQuarter,q[6],q[10],{step:1,from:spotEighth,bindings:{aux:q[7]}});
           box(spotTile,n[1],n[3],n[4],1);

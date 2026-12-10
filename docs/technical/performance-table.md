@@ -12806,3 +12806,24 @@ median screen. First 100% rose 8 ms. All frames stayed on GPU. The
 surround calculation reuses existing work planes and runs during
 endpoint preparation, not while blending the slider.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-letter-timings.json)
+
+### CN box seam recheck
+
+December 10 full-recipe Grade runs on the same DSC00264.ARW, with a
+1408×794 window and 4 GB app setting. Each locked session excluded its
+warm-up and measured three cold recalculations followed by the first
+painted native frame. All accepted frames stayed on the GPU.
+
+| CN recipe | Cold Fit median (range) | Fit→100% median (range) | Machine |
+|---|---:|---:|---|
+| Before (`73d28644`) | 7.35 (7.18–7.87) s | 887 (881–1,064) ms | MacBook Neo, A18 Pro / 8 GB |
+| Tapered surround and noise-floor cast guard | 7.57 (7.47–7.79) s | 936 (918–965) ms | MacBook Neo, A18 Pro / 8 GB |
+
+Cold Fit rose 3.0%, within the 15% screen. First 100% rose 49 ms against
+the fresh baseline, outside the 30 ms screen, and 21 ms against the
+earlier cg-10 median above. The fresh ranges overlap. The timed
+viewport work varied between 18–30 tile encodes before and 18–32 after.
+Even the matched 18-tile pair was 55 ms apart. The difference is before
+presentation, but the receipt does not isolate its cause. Steve's
+hands-on check is next before spending another timing run.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-seam-timings.json)

@@ -101,20 +101,28 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       if (strongerMottle && name==="DSC00512.ARW") samples.push(["earbud-rim",[2560,1920,96,128]]);
       if (strongerMottle && name==="DSC00786.ARW") {
         samples.push(["red-lettering",[5376,240,420,280],true],["blue-lettering",[4944,2264,408,288],true]);
+        samples.push(["red-seams",[5376,144,512,464],true,256]);
       }
-      for (const [id,sourceRect,fullCrop] of samples) {
+      for (const [id,sourceRect,fullCrop,tileSpan] of samples) {
         const variants = timingVariants.map(([key,,mask,guard])=>[key,mask,guard]);
+        if (tileSpan) variants.push(["cnTiled",10,false,tileSpan]);
         const {images,...meta} = await getRows(page,{id,sourceRect,fullCrop,margin:strongerMottle ? 336 : 228},variants);
         assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
         const exact = Object.fromEntries(trials.map(([key])=>[key,images.current===images[key]]));
         if (id==="clean" || id==="xtrans") assert.ok(Object.values(exact).every(Boolean),`${id} control changed`);
+        let seamCapture;
+        if (tileSpan && !parityOnly) {
+          const shot = rows.find(r => r.id==="redT" && r.zoom===100 && r.variant==="cn");
+          assert.ok(shot.contentScale.every(s=>s===1), "Expected one capture pixel per native pixel");
+          seamCapture = {file:receipt(shot.file),origin:shot.image.slice(0,2).map(v=>-v*shot.physicalScale)};
+        }
         const directory = fs.mkdtempSync(receipt("readback-"));
         try {
           const file=path.join(directory,"meta.json");
           for (const [key,bytes] of Object.entries(images)) {
             fs.writeFileSync(path.join(directory,key+".rgba16f"),Buffer.from(bytes,"base64"));
           }
-          fs.writeFileSync(file,JSON.stringify({...meta,id,name,variants:trials.map(([key])=>key)}));
+          fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,variants:trials.map(([key])=>key)}));
           const score=JSON.parse(execFileSync(python,[path.join(__dirname,"mottle_parity.py"),file],{encoding:"utf8"}));
           score.stockExact = true;
           score.trialExact = strongerMottle ? exact : exact.s;

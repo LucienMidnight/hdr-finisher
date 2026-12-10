@@ -9,8 +9,10 @@ const {spots,variants} = require("./mottle-review.cjs").recipe(stronger);
 const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade",stronger ? "mottle2" : "mottle");
 const rows = JSON.parse(fs.readFileSync(path.join(output,"captures.json")));
 const cg10Links = stronger ? [
-  ["cn-lettering.json","T* and blue S measurements"],
-  ["cn-letter-timings.json","CN lettering timings"],
+  ["cn-seams.json","CN seam and colour measurements"],
+  ["cn-seam-timings.json","CN seam fix timings"],
+  ["cn-lettering.json","Earlier CN lettering measurements"],
+  ["cn-letter-timings.json","Earlier CN lettering timings"],
 ].filter(([file])=>fs.existsSync(path.join(output,file)))
   .map(([file,label])=>` · <a href="${file}">${label}</a>`).join("") : "";
 
