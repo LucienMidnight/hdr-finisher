@@ -930,6 +930,24 @@ within the timing-noise screen. This is a review candidate, not a new
 default or a change to Export or Proof. [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle/index.html)
 · [Paired Neo timings](../../technical/performance-table.md#december-10-2026--clean-grain-broad-mottle-macbook-neo)
 
+**December 10 — Stronger colour mottle (test mode, experiment branch only).**
+Steve found Broad Mottle too weak at 200%. AW now tests a protected wide
+average with an eighth-size colour guide and fixed-luminance correction.
+CN tests quarter- and eighth-size patch matching. Its dim-colour guard
+was protecting isolated blue/cyan noise, so CN now checks those islands
+against the wider tint in very dark areas. Real dim blue in an otherwise
+neutral shadow is the case to watch. Each candidate closes at least 80%
+of the broad and fine colour gap to High ISO on the five fixed CPU crops.
+AW/CN retain 99.3%/98.9% of red T* and 88.9%/89.0% of the dim red ring.
+Blue S width and ROG halo stay inside their exact limits. ISO 100 and
+X-Trans controls stay exact on the CPU screen.
+
+Both recipes change only the prepared full-strength Splotches endpoint.
+Grade can still blend it live with the original zero point. Neither
+shipping Grade nor Photo Library, Proof or Export changes. Both
+candidates are ready for Steve's review. No new default is proposed.
+[Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

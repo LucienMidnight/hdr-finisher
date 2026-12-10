@@ -233,12 +233,61 @@ def score(name, variants):
             m.update(de_mean=float(de.mean()),de_p95=float(np.percentile(de,95)),de_p99=float(np.percentile(de,99)),exact=bool(np.array_equal(a,variants['stock'])))
     return rows
 
+def score_stronger(name, source, stock, shift, variance, keep, high):
+    from mottle2_reference import chroma_nlm, wide_colour
+
+    rows = {"off": source[keep], "stock": (stock + shift[..., None])[keep]}
+    for key, recipe in (("aw", wide_colour), ("cn", chroma_nlm)):
+        end = recipe(stock, shift, variance)
+        protected = stock >= 0 if key == "aw" else np.all(stock >= 0, axis=-1, keepdims=True)
+        assert np.isfinite(end).all() and not (protected & (end < -1e-7)).any()
+        assert np.max(np.abs((end - stock) @ split.LUMA)) < 1e-7
+        rows[key] = (end + shift[..., None])[keep]
+    if name == "ring":
+        patch = np.s_[194:259, 189:292]
+        hue = (rows["stock"][patch] @ split.CHROMA.T).mean(axis=(0, 1))
+        result = {key: float((rows[key][patch] @ split.CHROMA.T).mean(axis=(0, 1)) @ hue / (hue @ hue))
+                  for key in ("aw", "cn")}
+        assert min(result.values()) >= .85, result
+        return result
+    if name == "xtrans":
+        return {key: dict(exact=bool(np.array_equal(rows[key], rows["stock"]))) for key in ("aw", "cn")}
+    if high is not None:
+        rows["high_iso"] = high
+    result = score(name, rows)
+    for key in ("aw", "cn"):
+        row = result[key]
+        if name in ("chair", "table", "seat", "body", "redT", "body_wide"):
+            for band in ("broad", "fine"):
+                stock_band, high_band = result["stock"][band], result["high_iso"][band]
+                row[band + "_closure"] = (stock_band - row[band]) / (stock_band - high_band)
+                if name != "body_wide":
+                    assert row[band + "_closure"] >= .80, (name, key, row)
+        if name == "redT":
+            row["red_keep"] = row["red"] / result["stock"]["red"]
+            assert row["red_keep"] >= .95, row
+        if name == "s7":
+            assert row["blue_S"]["width_20_80_px"] <= result["stock"]["blue_S"]["width_20_80_px"], row
+        if name == "logo":
+            assert all(row["red_logo"][metric] <= result["stock"]["red_logo"][metric]
+                       for metric in ("spill", "reach")), row
+        if name == "cheek":
+            assert row["de_mean"] <= .2, row
+        if name == "clean":
+            assert row["exact"] or row["de_p99"] < .5, row
+    return result
+
+
 def main():
+    stronger = "--stronger" in sys.argv
+    output = HERE.with_name("mottle2") if stronger else HERE
+    boxes = {**BOXES, "body_wide": ("DSC00786", 3008, 192, 640, 384),
+             "ring": ("DSC00786", 3360, 4400, 480, 456)} if stronger else BOXES
     allrows={}
-    HERE.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=HERE) as tmp:
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output) as tmp:
         lib=cpu.build_confidence(Path(tmp))
-        for photo in dict.fromkeys(v[0] for v in BOXES.values()):
+        for photo in dict.fromkeys(v[0] for v in boxes.values()):
             path=PHOTOS/(photo+('.RAF' if photo.startswith('DSCF') else '.ARW'))
             if not path.exists(): raise FileNotFoundError(path)
             print(photo,flush=True)
@@ -266,15 +315,21 @@ def main():
                 conf=cpu.step8.ahd.bind(lib,src.noise)
             model=ad.estimate_adaptive_model_from_windows(*shape,cgread,workers=1)
             fit=grain.fit_grain(*shape,cgread,model,CTL,serial=True)
-            for name,(p,x,y,w,h) in BOXES.items():
+            for name,(p,x,y,w,h) in boxes.items():
                 if p!=photo: continue
-                pad=160
+                pad=0 if name == "ring" else 160
                 x0,y0=max(0,(x-pad)&~7),max(0,(y-pad)&~7)
                 a=cgread(y0,x0,min(shape[0],(y+h+pad+7)&~7),min(shape[1],(x+w+pad+7)&~7))
                 keep=np.s_[y-y0:y-y0+h,x-x0:x-x0+w]
                 base,sy,qvar,shift=split.wavelet(a,model,CTL,fit,separate_evenness=True)
                 fr,sp=split.colour_deltas(base,sy,qvar,CTL,splotches=True,fringes=True)
                 stock=split.apply(base,fr,sp,CTL.color_splotches)
+                if stronger:
+                    high = high_iso(src,meta,matrix,conf,hisomodel,(x,y,w,h)) if src is not None and name != "ring" else None
+                    result = allrows[name] = score_stronger(name,a,stock,shift,qvar,keep,high)
+                    print(name,json.dumps(result),flush=True)
+                    (output/"cpu-screen.json").write_text(json.dumps(allrows,indent=2)+"\n")
+                    continue
                 n=guided_wiener(base,qvar,model,strength_by_lvl={2:2.4,3:2.5,4:2.5,5:2.2},c_mult_by_lvl={2:4.2,3:4.2,4:4.2,5:2.6})
                 n=split.apply(base,fr,n,1)+shift[...,None]
                 s=broad_mottle(stock,shift,qvar)+shift[...,None]

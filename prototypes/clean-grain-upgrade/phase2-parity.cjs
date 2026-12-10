@@ -24,7 +24,7 @@ function oldShader() {
 const phase2Variants = [["current",0,false],["b",2,false],["f",4,false],["bf",6,false],["bfg",6,true]];
 
 async function getRows(page, crop, variants = phase2Variants) {
-  return page.evaluate(async ({id,sourceRect,variants}) => {
+  return page.evaluate(async ({id,sourceRect,variants,margin = 228}) => {
     const renderer = state.gpuPreview;
     const doc = state.denoise.controls;
     const { controls, cache:{model,grain} } = renderer.denoiseSourceSelector;
@@ -32,7 +32,6 @@ async function getRows(page, crop, variants = phase2Variants) {
     const { device, adaptiveDenoisePipelines:pipelines } = renderer;
     const old = window.cgPhase2OldSplit;
     const split = pipelines.split;
-    const margin = 228;
     const span = 512;
     const { width, height } = grain;
     // Phase 1's cheek skin screen excludes the dark backdrop and hair.
@@ -120,7 +119,8 @@ async function installStockShader(page, source = oldShader()) {
     const old = {...split};
     const module = device.createShaderModule({code});
     const layout = device.createPipelineLayout({bindGroupLayouts:[splitLayouts.shared]});
-    for (const [key,entryPoint] of [["band","splitBandMain"],["bandXY","splitBandXYMain"],["spotGuides","splitSpotGuidesMain"]]) {
+    for (const [key,entryPoint] of [["band","splitBandMain"],["bandXY","splitBandXYMain"],
+      ["spotGuides","splitSpotGuidesMain"],["output","splitOutputMain"]]) {
       if (split[key]) old[key] = await device.createComputePipelineAsync({layout,compute:{module,entryPoint}});
     }
     window.cgPhase2OldSplit = old;

@@ -24,8 +24,19 @@ const controls = [
 ];
 const timingVariants = [["current","Current Clean Grain",0,false],["s","S · Broad Mottle",8,false]];
 const variants = [timingVariants[0],["high_iso","High ISO"],timingVariants[1]];
+function recipe(strongerMottle) {
+  if (!strongerMottle) return {spots,variants,timingVariants};
+  const pair = [timingVariants[0],["aw","AW · Protected wide average",9,false],["cn","CN · Two-scale chroma NLM",10,false]];
+  return {
+    spots: [...spots,["DSC00786.ARW",12800,"body-wide","Dark camera body · wider shadow",[3008,192,640,384]]],
+    variants: [pair[0],["high_iso","High ISO"],...pair.slice(1)], timingVariants:pair,
+  };
+}
 
-async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}) {
+async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,strongerMottle}) {
+  const {spots,variants,timingVariants} = recipe(strongerMottle);
+  const trials = timingVariants.slice(1);
+  const lastTrial = trials.at(-1)[0];
   const parityOnly = process.argv.includes("--parity");
   const receipt = file => path.join(output,file);
   const read = file => only && fs.existsSync(receipt(file))
@@ -40,7 +51,7 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}
     const photoSpots = spots.filter(row=>row[0]===name);
     const header = page.locator('[data-group="denoise"] .group-toggle');
     if (await header.getAttribute("aria-expanded")==="false") await header.click();
-    for (const [variant,,upgrade] of !parityOnly && photoSpots.length ? variants : [timingVariants[1]]) {
+    for (const [variant,,upgrade] of !parityOnly && photoSpots.length ? variants : [trials.at(-1)]) {
       const highIso = variant==="high_iso";
       await page.evaluate(async ({upgrade,highIso}) => {
         setZoomMode("fit");
@@ -71,23 +82,26 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}
         }
         save("captures.json",rows);
       }
-      if (variant!=="s") continue;
-      assert.ok(await installStockShader(page),"Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=dd186525");
+      if (variant!==lastTrial) continue;
+      if (strongerMottle) await page.evaluate(() => state.gpuPreview.ensureCleanGrainMottlePipelines(2));
+      assert.ok(await installStockShader(page), "Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION="
+        + (strongerMottle ? "c653e190" : "dd186525"));
       for (const [, , id, , sourceRect] of [...photoSpots,...controls.filter(row=>row[0]===name)]) {
-        const {images,...meta} = await getRows(page,{id,sourceRect},[["current",0,false],["s",8,false]]);
+        const variants = timingVariants.map(([key,,mask,guard])=>[key,mask,guard]);
+        const {images,...meta} = await getRows(page,{id,sourceRect,margin:strongerMottle ? 336 : 228},variants);
         assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
-        const trialExact = images.current===images.s;
-        if (id==="clean" || id==="xtrans") assert.ok(trialExact,`${id} control changed`);
+        const exact = Object.fromEntries(trials.map(([key])=>[key,images.current===images[key]]));
+        if (id==="clean" || id==="xtrans") assert.ok(Object.values(exact).every(Boolean),`${id} control changed`);
         const directory = fs.mkdtempSync(receipt("readback-"));
         try {
           const file=path.join(directory,"meta.json");
           for (const [key,bytes] of Object.entries(images)) {
             fs.writeFileSync(path.join(directory,key+".rgba16f"),Buffer.from(bytes,"base64"));
           }
-          fs.writeFileSync(file,JSON.stringify({...meta,id,name}));
+          fs.writeFileSync(file,JSON.stringify({...meta,id,name,variants:trials.map(([key])=>key)}));
           const score=JSON.parse(execFileSync(python,[path.join(__dirname,"mottle_parity.py"),file],{encoding:"utf8"}));
           score.stockExact = true;
-          score.trialExact = trialExact;
+          score.trialExact = strongerMottle ? exact : exact.s;
           for (const {mean,p99} of Object.values(score.parity)) assert.ok(mean<1 && p99<3,JSON.stringify(score));
           parity.push(score);
           save("parity.json",parity);
@@ -99,4 +113,4 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean}
   console.log(`${rows.length} matched Grade captures, ${parity.length} same-input CPU/GPU samples`);
 }
 
-module.exports={run,spots,variants,timingVariants};
+module.exports={run,recipe};

@@ -12729,3 +12729,43 @@ All finished on the GPU.
 | Action | Recorded backend export time | Conditions |
 | --- | ---: | --- |
 | Export native-size Ultra HDR with Stronger fringe repair | GPU 0.93–1.09 s, reference CPU 0.26–0.49 s | MacBook Neo A18 Pro / 8 GB, 1408×794, `dd186525` plus the cg-4b review fix, two passing 192×128 fixture exports per route, Large Clean Grain, 1000 nits. No GPU fallback. The final run submitted a separate Proof job. These tiny-fixture times are not a photo export speed baseline. |
+
+## December 10, 2026 — Clean Grain stronger mottle (MacBook Neo)
+
+Medians (ranges) on 42 MP Sony `DSC00264.ARW`, lens Auto, 1408×794 Grade,
+4 GB app setting, app revision `c653e190` plus the AW/CN test-gated change.
+Three rotating Current/AW/CN triplets after one warm-up
+per recipe. Cold Fit forces a new grain fit and reduction on the
+already-developed RAW. First 100%, Amount 60→45%, and a two-second
+Splotches hold use the same probe as the Broad Mottle round.
+
+| Recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Splotches exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Current | 5.08 (5.06–5.18) s | 534 (534–566) ms | 2.09 (1.92–2.09) s | 29.5 (29.5–30.0) fps | 49 (32–50) ms | MacBook Neo, A18 Pro / 8 GB |
+| AW | 8.94 (8.87–9.20) s | 1,312 (1,283–1,317) ms | 2.79 (2.66–2.80) s | 27.5 (25.0–29.0) fps | 48 (45–66) ms | MacBook Neo, A18 Pro / 8 GB |
+| CN | 7.17 (7.13–7.40) s | 899 (899–916) ms | 2.27 (2.22–2.37) s | 30.0 (29.5–30.0) fps | 47 (47–54) ms | MacBook Neo, A18 Pro / 8 GB |
+
+The cold Fit and first 100% changes exceed the 15% / 30 ms timing
+screen. AW's Amount release also exceeds it. CN's Amount release and
+both live/exact Splotches medians remain inside. All nine holds reused
+the fit and settled on GPU.
+
+Cold Fit reduction, not grain calibration, explains the increased wait.
+The same 72 tiles and 1024×768 Fit cores took 3.52 s Current, 7.37 s AW
+and 5.61 s CN in the paired runs. The separate GPU trace added pass
+boundaries for attribution. Existing wavelet, lift, Splotches/guide and
+fringe stages grew by 2.33 s AW and 1.38 s CN. The post-stock preparation
+took a further 1.47 s AW and 0.65 s CN, of which 0.25 s was CN patch
+matching. The test-only halos add 200 px and 120 px per side respectively.
+The larger experimental wait is real even with the existing wide Fit
+cores.
+
+Larger cores alone buy less now that Fit is already using the wide
+route, and their working planes would cost more on the Neo. A shared
+whole-frame quarter/eighth guide is realistic to prototype. A half-float
+RGBA guide of each size is about 26 MB total at 42 MP, before companion
+planes. It would move the wide searches off the repeated native tile
+work, although AW would still need its native cleanup. Neither route
+was timed or admitted under the memory budget in this trial.
+[Paired timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/timings.json) ·
+[Separate GPU stage trace](../../codebase/output/review/clean-grain-upgrade/mottle2/stage-costs.json)

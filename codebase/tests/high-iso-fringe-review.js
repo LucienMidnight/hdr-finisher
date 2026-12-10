@@ -14,11 +14,12 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
 const baseline = process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
-const mottleReview = process.argv.includes("--clean-grain-mottle");
+const strongerMottle = process.argv.includes("--clean-grain-mottle2");
+const mottleReview = strongerMottle || process.argv.includes("--clean-grain-mottle");
 const edgeReview = process.argv.includes("--clean-grain-edges");
 const strongerCheck = process.argv.includes("--stronger-fringe-check");
 const output = path.resolve(__dirname, strongerCheck ? "../output/clean-grain-stronger-fringe"
-  : mottleReview ? "../output/review/clean-grain-upgrade/mottle"
+  : mottleReview ? "../output/review/clean-grain-upgrade/" + (strongerMottle ? "mottle2" : "mottle")
   : edgeReview ? "../output/review/clean-grain-upgrade/stronger-edges"
   : upgradeReview ? "../output/review/clean-grain-upgrade/colour-trials"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
@@ -477,7 +478,7 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
     previous = wanted;
   };
-  const timingVariants = mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").timingVariants
+  const timingVariants = mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").recipe(strongerMottle).timingVariants
     : edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
     : upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
     : [["current","",0,false],["guarded","",0,true]];
@@ -702,11 +703,14 @@ async function installBaselineGpuTrace(page) {
       nativeSplit.call(this,(...params) => dispatches.push(params),stages,...args);
       const fringe = dispatches.findIndex(([pipeline]) => names.get(pipeline) === "fringe");
       const startFringe = fringe - (stages.boxXY ? 1 : 2);
-      let color = false;
+      let color = false, mottle = false;
       for (const [i,params] of dispatches.entries()) {
         const name = names.get(params[0]);
         if (name === "luma") color = true;
-        if (name === "liftWave" || name === "spotLift") stage = "guided lift";
+        if (name === "mottleEndpoint") mottle = true;
+        if (name === "mottleCNNlm") stage = "chroma patch matching";
+        else if (mottle) stage = "mottle preparation";
+        else if (name === "liftWave" || name === "spotLift") stage = "guided lift";
         else if (fringe >= 0 && i >= startFringe && i <= fringe) stage = "fringe";
         else if (name === "pack" || name === "output") stage = "pack/output";
         else stage = color ? "splotches + shared color guides" : "wavelet bands";
@@ -783,15 +787,24 @@ async function installBaselineGpuTrace(page) {
 }
 
 async function profileBaselineStages(page,controls) {
-  const timestamps = await installBaselineGpuTrace(page);
-  const action = await beginBaselineAction(page,"fit",{guarded:false,controls});
-  const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(false)},action);
-  const durations = timestamps ? await page.evaluate(() => window.cgReadFitTrace()) : null;
-  if (durations) for (const stage of ["wavelet bands","guided lift","splotches + shared color guides","fringe","grain fit"]) {
-    assert.ok(durations[stage]?.ms > 0,`No GPU timestamp for ${stage}`);
+  const recipes = strongerMottle ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").recipe(true).timingVariants
+    : [["current","Current Clean Grain",0,false]];
+  const results = {};
+  for (const [key,,upgrade,guarded] of recipes) {
+    const timestamps = await installBaselineGpuTrace(page);
+    const action = await beginBaselineAction(page,"fit",{guarded,upgrade,controls});
+    const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(guarded,upgrade)},action);
+    const durations = timestamps ? await page.evaluate(() => window.cgReadFitTrace()) : null;
+    if (durations) {
+      const stages = ["wavelet bands","guided lift","splotches + shared color guides","fringe","grain fit"];
+      if (upgrade) stages.push("mottle preparation");
+      if (key === "cn") stages.push("chroma patch matching");
+      for (const stage of stages) assert.ok(durations[stage]?.ms > 0,`No GPU timestamp for ${stage}`);
+    }
+    results[key] = {durations,fit};
+    console.log("Fit stage costs",JSON.stringify({recipe:key,durations,fitMs:fit.ms}));
   }
-  fs.writeFileSync(path.join(output,"stage-costs.json"),JSON.stringify({durations,fit},null,2)+"\n");
-  console.log("Fit stage costs",JSON.stringify({durations,fitMs:fit.ms,stages:fit.stages.slice(-5)}));
+  fs.writeFileSync(path.join(output,"stage-costs.json"),JSON.stringify(strongerMottle ? results : results.current,null,2)+"\n");
 }
 
 // Exercise the saved control without either experiment flag. Reference
@@ -971,6 +984,10 @@ async function runBaseline(page) {
   if (strongerCheck) return verifyStrongerFringe(page);
   if (upgradeReview || mottleReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
     "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");
+  if (strongerMottle) await page.evaluate(async () => {
+    for (const mottle of [2,3]) await state.gpuPreview.ensureCleanGrainMottlePipelines(mottle);
+  });
+  if (strongerMottle && process.argv.includes("--compile")) return;
   if (upgradeReview && process.argv.includes("--parity")) {
     const {run} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
     const enable = async page => {
@@ -982,7 +999,7 @@ async function runBaseline(page) {
   if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
   if (mottleReview) return require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").run({
-    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,
+    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,strongerMottle,
   });
   if (edgeReview) return require("../../prototypes/clean-grain-upgrade/edge-review.cjs").run({
     page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,expectedClean,

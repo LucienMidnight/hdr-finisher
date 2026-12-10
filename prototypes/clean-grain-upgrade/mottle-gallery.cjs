@@ -4,8 +4,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pngSize} = require("./edge-review.cjs");
-const {spots,variants} = require("./mottle-review.cjs");
-const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade/mottle");
+const stronger = process.argv.includes("--mottle2");
+const {spots,variants} = require("./mottle-review.cjs").recipe(stronger);
+const output = path.resolve(__dirname,"../../codebase/output/review/clean-grain-upgrade",stronger ? "mottle2" : "mottle");
 const rows = JSON.parse(fs.readFileSync(path.join(output,"captures.json")));
 
 assert.equal(rows.length,spots.length*2*variants.length);
@@ -64,8 +65,8 @@ a{color:var(--accent-strong)}
 <main>
 <h1>Clean Grain · Colour mottle</h1>
 <p>Look for green and purple clouds on the chair, table and camera body. Check that the T*, blue S and ROG logo keep their colour without spreading it into the dark surround.</p>
-<p>Click the picture to cycle Current Clean Grain → High ISO → S · Broad Mottle. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
-<p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. Broad Mottle is test-only and changes the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
+<p>Click the picture to cycle ${variants.map(([,label])=>label).join(" → ")}. With the picture focused, use Left and Right to move back or forward. Each flip holds the same Grade framing.</p>
+<p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. ${stronger ? "AW and CN are test-only. Each changes" : "Broad Mottle is test-only and changes"} the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
 ${spots.map(([name,iso,id,subject])=>`<details${id==="chair" ? " open" : ""}><summary>${subject} · ${name} · ISO ${iso}</summary>
 ${[100,200].map(zoom=>comparison(id,zoom)).join("")}</details>`).join("")}
 <p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a></p>

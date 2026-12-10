@@ -1419,3 +1419,20 @@ medians were within timing noise. No per-stage speed gain was claimed.
 Next, judge the shadow cleanup and colour retention in the Grade review
 before changing any default.
 [Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-broad-mottle-macbook-neo)
+
+## December 10 — Clean Grain stronger mottle
+
+Paired Sony DSC00264 replays on the MacBook Neo accepted current/AW/CN
+Splotches updates at median 29.5/27.5/30.0 fps (about 34/36/33 ms per
+accepted refresh). Each held drag kept the fitted grain and blended
+prepared Splotches inputs. Neither candidate adds a filter to the slider
+pass. Exact release stayed at 49/48/47 ms. AW's slowest hold painted 25 fps,
+but the medians stayed inside the timing-noise screen.
+
+Preparation is the cost. The first 100% frame took 534/1,312/899 ms.
+On a separate GPU trace, wider tile overlap added about 2.33/1.38 s to
+AW/CN's existing Fit reconstruction stages. The new stages took another
+1.47/0.65 s, including 0.25 s for CN's patch matching. Fit already uses
+1024×768 cores. A shared quarter/eighth colour guide is the next speed
+route to try if Steve chooses either look.
+[Paired Neo timings](../performance-table.md#december-10-2026--clean-grain-stronger-mottle-macbook-neo)

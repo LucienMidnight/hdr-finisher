@@ -8,6 +8,7 @@ import numpy as np
 
 from edge_metrics import difference, halo_rows
 from metrics import edge_lines
+from mottle2_reference import wide_colour, chroma_nlm
 from hdr_finisher import denoise_adaptive as ad, denoise_clean_split as split
 
 
@@ -58,23 +59,27 @@ def main(file):
                                        fringes=controls.clean_fringes)
     start = split.apply(wave, fringe, None, 0)
     stock = split.apply(wave, fringe, spots, 1)
-    broad = broad_mottle(stock, shift, qvar)
+    recipes = dict(s=broad_mottle, aw=wide_colour, cn=chroma_nlm)
+    variants = meta.get("variants", ["s"])
     mix = np.float32(controls.color_splotches)
     even = np.float32(controls.grain_evenness) * shift[..., None]
     pairs = {}
-    gpu = {key: load(key, sh, sw) for key in ("current", "s")}
-    for key, end in (("current",stock), ("s",broad)):
+    gpu = {key: load(key, sh, sw) for key in ("current", *variants)}
+    for key in gpu:
+        end = stock if key == "current" else recipes[key](stock, shift, qvar)
         cpu = ((start + mix * (end - start)) + even)[core]
         pairs[key] = difference(gpu[key],cpu)
+    diffs = {key: difference(gpu["current"],gpu[key]) for key in variants}
     findings = dict(name=meta["name"], id=meta["id"], sample=meta["sample"], parity=pairs,
-                    trialDifference=difference(gpu["current"], gpu["s"]))
+                    trialDifference=diffs if variants != ["s"] else diffs["s"])
     if meta["id"] == "logo":
         x, y, dx, dy, component = edge_lines("logo")["red_logo"]
         line = x + 2379 - sx, y + 1898 - sy, dx, dy, component
         raw = source[core]
-        findings["halo"] = {key: halo_rows(gpu[key], raw, line) for key in ("current", "s")}
+        findings["halo"] = {key: halo_rows(image, raw, line) for key, image in gpu.items()}
         for metric in ("red_at_4px", "width_px_at_0.01"):
-            assert findings["halo"]["s"][metric] <= findings["halo"]["current"][metric], findings["halo"]
+            for key in variants:
+                assert findings["halo"][key][metric] <= findings["halo"]["current"][metric], findings["halo"]
     print(json.dumps(findings, allow_nan=False))
 
 
