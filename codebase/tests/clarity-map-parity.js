@@ -115,18 +115,18 @@ tifffile.imwrite(sys.argv[1], rgb, photometric="rgb")
     const neutral = await compare({});
     if (neutral.error) throw new Error(neutral.error);
     const failures = [];
-    for (const radius of AMOUNTS) {
-      const clarity = await compare({ clarity_amount: radius, clarity_radius_percent: radius });
-      if (clarity.error) throw new Error(`${radius}: ${clarity.error}`);
+    for (const amount of AMOUNTS) {
+      const clarity = await compare({ clarity_amount: amount });
+      if (clarity.error) throw new Error(`${amount}: ${clarity.error}`);
       // What Clarity adds, pixel by pixel, over the graph's own GPU/CPU gap.
       const added = clarity.differences.map((value, index) => Math.max(0, value - neutral.differences[index]) / 255);
       const mean = added.reduce((sum, value) => sum + value, 0) / added.length;
       const sorted = [...added].sort((left, right) => left - right);
       const p999 = sorted[Math.floor(sorted.length * 0.999)];
       const passed = mean <= MAX_CLARITY_MEAN_DIFFERENCE && p999 <= MAX_CLARITY_P999_DIFFERENCE;
-      if (!passed) failures.push({ radius, mean, p999 });
+      if (!passed) failures.push({ amount, mean, p999 });
       console.log(
-        `Clarity ${String(radius).padEnd(4)}  ${clarity.size[0]}x${clarity.size[1]}  `
+        `Clarity ${String(amount).padEnd(4)}  ${clarity.size[0]}x${clarity.size[1]}  `
         + `added GPU/CPU difference: mean ${(mean * 255).toFixed(3)} levels, p99.9 ${(p999 * 255).toFixed(1)} levels  `
         + `${passed ? "PASS" : "FAIL"}`,
       );

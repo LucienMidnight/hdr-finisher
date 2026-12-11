@@ -2136,73 +2136,7 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
 
 `;
 
-  const MICRO_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
-@compute @workgroup_size(8, 8)
-fn microAccumulateMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let band = textureLoad(srcTex, p, 0).xyz - textureLoad(auxTex, p, 0).xyz;
-  let energy = textureLoad(aux2Tex, p, 0).xyz;
-  let variance = textureLoad(aux3Tex, p, 0).x;
-  let strength = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
-  let gain = max(energy - strength * strength * variance, vec3f(0.)) / max(energy, vec3f(1e-20));
-  var sum = vec3f(0.);
-  if (ap.frame.z > 0.) { sum = textureLoad(sumTex, p, 0).xyz; }
-  let fine = select(1., ap.strength.z, ap.frame.z == 0.);
-  textureStore(dstTex, p, vec4f(sum + band * (gain - 1.) * vec3f(fine, 1., 1.), 0.));
-}
-
-@compute @workgroup_size(8, 8)
-fn microGateMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let source = textureLoad(auxTex, p + scratchOrigin() - vec2i(ap.dest.zw), 0);
-  let correction = textureLoad(srcTex, p, 0).xyz;
-  let keep = clamp(1. - ap.strength.w * (1. - source.a), 0., 1.);
-  textureStore(dstTex, p, vec4f(correction.x * keep, correction.yz, 0.));
-}
-
-@compute @workgroup_size(8, 8)
-fn microBaseMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let source = textureLoad(srcTex, p + scratchOrigin() - vec2i(ap.dest.zw), 0).rgb;
-  let correction = textureLoad(auxTex, p, 0).xyz - textureLoad(aux2Tex, p, 0).xyz;
-  let chroma = fromOpponent(vec3f(0., correction.yz));
-  let rgb = source + chroma + vec3f(correction.x * INV_SQRT3 - dot(chroma, ACES_LUMA));
-  textureStore(dstTex, p, vec4f(rgb, dot(rgb, ACES_LUMA)));
-}
-
-@compute @workgroup_size(8, 8)
-fn microColourDeltaMain(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= vec2u(ap.model.zw))) { return; }
-  let p = vec2i(ap.model.xy) + vec2i(id.xy);
-  textureStore(dstTex, p, vec4f(cleanCorrection(p, cleanRead(p).rgb), 0., 0.));
-}
-
-fn microRgb(p: vec2i) -> vec3f {
-  let base = textureLoad(srcTex, p, 0).rgb;
-  let colour = textureLoad(auxTex, p, 0).xy - textureLoad(aux2Tex, p, 0).xy;
-  let delta = fromOpponent(vec3f(0., colour * ap.strength.x));
-  return base + delta - vec3f(dot(delta, ACES_LUMA));
-}
-
-@compute @workgroup_size(8, 8)
-fn microOutputMain(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
-  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  textureStore(outTex, at - vec2i(ap.dest.xy), vec4f(microRgb(at - scratchOrigin()) * ap.strength.y, 1.));
-}
-
-@compute @workgroup_size(8, 8)
-fn microLensInputMain(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
-  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  textureStore(dstTex, vec2i(id.xy), vec4f(microRgb(at - scratchOrigin()), 1.));
-}`;
-
-  function grainResizeShader(clean) {
-    return `
+  const CLEAN_GRAIN_RESIZE_SHADER_SOURCE = `
 struct Resize {
   sizes: vec4f,
   strip: vec4f,
@@ -2216,12 +2150,12 @@ struct Resize {
 @group(0) @binding(4) var sampled: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(5) var minValues: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(6) var maxValues: texture_storage_2d<rgba32float, write>;
-${clean ? `
+
 @group(0) @binding(7) var resizedFields: texture_storage_2d<rgba32uint, write>;
 @group(0) @binding(8) var nativeFields: texture_2d<u32>;
 @group(0) @binding(9) var baseStripOut: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(10) var baseStrip: texture_2d<f32>;
-` : "@group(0) @binding(7) var resizedPixels: texture_storage_2d<rgba16float, write>;"}
+
 
 fn sinc(x: f32) -> f32 {
   if (abs(x) < 1e-5) { return 1.0; }
@@ -2241,7 +2175,7 @@ fn rangeWindow(center: f32, extent: f32) -> vec2i {
 }
 
 @compute @workgroup_size(8, 8)
-fn fineGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
+fn denoiseGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(resize.block.w) || id.y >= u32(resize.strip.y)) { return; }
   let row = i32(id.y);
   let ratio = resize.sizes.x / resize.sizes.z;
@@ -2253,11 +2187,10 @@ fn fineGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
   var minimum = vec3f(65504.0);
   var maximum = vec3f(-65504.0);
   for (var col = min(taps.x, bounds.x); col < max(taps.y, bounds.y); col++) {
-    ${clean ? `let fields = textureLoad(nativeFields, vec2i(col - i32(resize.source.x), row), 0);
+    let fields = textureLoad(nativeFields, vec2i(col - i32(resize.source.x), row), 0);
     let by = unpack2x16float(fields.y);
     let value = select(vec3f(unpack2x16float(fields.x),by.x),
-      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);`
-      : "let value = textureLoad(pixels, vec2i(col - i32(resize.source.x), row), 0).rgb;"}
+      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);
     if (col >= taps.x && col < taps.y) {
       let weight = lanczos((f32(col) + 0.5 - center) / max(1.0, ratio));
       sum += value * weight;
@@ -2299,28 +2232,24 @@ fn resizeVertical(destination: vec2i) -> vec3f {
 }
 
 @compute @workgroup_size(8, 8)
-fn fineGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
+fn denoiseGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(resize.block.w) || id.y >= u32(resize.strip.w)) { return; }
   let destination = vec2i(i32(id.x), i32(resize.strip.z) + i32(id.y));
   let value = resizeVertical(destination);
   // The taps are always in frame coordinates, even for a bounded output.
   let outputPoint = destination + vec2i(i32(resize.block.z), 0) - vec2i(resize.source.yz);
-  ${clean ? `let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
+  let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
   textureStore(resizedFields, outputPoint, vec4u(pack2x16float(base.rg),
-    pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));`
-    : "textureStore(resizedPixels, outputPoint, vec4f(value, 1.0));"}
+    pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));
 }
-${clean ? `
+
 @compute @workgroup_size(8, 8)
-fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
+fn denoiseGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(resize.block.w) || id.y >= u32(resize.strip.w)) { return; }
   let destination = vec2i(i32(id.x), i32(resize.strip.z) + i32(id.y));
   textureStore(baseStripOut, vec2i(id.xy), vec4f(resizeVertical(destination), 1.0));
 }
-` : ""}`;
-  }
-  const GRAIN_RESIZE_SHADER_SOURCE = grainResizeShader(false);
-  const CLEAN_GRAIN_RESIZE_SHADER_SOURCE = grainResizeShader(true);
+`;
 
   const SHADER_SOURCE = String.raw`
     @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
@@ -5541,9 +5470,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     editingPeakCandidateSignal,
     SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE,
     ADAPTIVE_DENOISE_SHADER_SOURCE,
-    GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_MOTTLE_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
+    GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_MOTTLE_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK,
     CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_RESIZE_SHADER_SOURCE,
-    MICRO_GRAIN_SHADER_SOURCE,
     SHADER_SOURCE,
     LUMA_MASK_SHADER_SOURCE,
   });

@@ -56,7 +56,7 @@ const memory = page => page.evaluate(() => {
   const r = state.gpuPreview, resident = r.resourceMemorySnapshot().resident;
   return { residentMB: Math.round(resident.totalBytes / 1e6), allocatorMB: Math.round(r.gpuAllocator.usedBytes() / 1e6),
     tileBudgetMB: Math.round(r.denoiseTileBudget() / 1e6), denoiseTileMB: Math.round(resident.categories.denoiseTileBytes / 1e6),
-    reducedMB: Math.round(r.fineGrainReducedBytes() / 1e6), appHeadroomMB: Math.round((r.grainMemorySnapshot().app_headroom_bytes ?? -1) / 1e6),
+    reducedMB: Math.round(r.denoiseGrainReducedBytes() / 1e6), appHeadroomMB: Math.round((r.grainMemorySnapshot().app_headroom_bytes ?? -1) / 1e6),
     gpuBudgetMB: Math.round(r.memoryBudgetBytes() / 1e6), appMB: Math.round((r.grainMemorySample?.totalBytes || 0) / 1e6),
     ceilingMB: Math.round((r.grainMemorySample?.ceilingBytes || 0) / 1e6),
     unavailable: state.previewUnavailableReason, refusal: state.lastGpuDraftRefusal?.reason, refusals: { ...state.gpuDraftRefusals },

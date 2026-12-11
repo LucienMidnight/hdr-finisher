@@ -3,14 +3,86 @@
 from concurrent.futures import ThreadPoolExecutor
 from functools import cached_property
 from pathlib import Path
+import struct
 from time import perf_counter
 
 import cv2
 import numpy as np
 
 from . import denoise_adaptive as wave, denoise_clean_split as split, raw_import
-from .denoise_micro_grain import MicroSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
+from .denoise_bayer import BayerSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
 from .raw_pixel_cleanup import source_stamp
+
+
+def delivery_refusal(frame, adjustments):
+    """Deep Clean cannot be substituted by a developed-RGB denoiser."""
+    from .finishing import geometry_is_identity
+
+    owner = getattr(frame, "delivery_owner", frame)
+    metadata = getattr(owner, "metadata", {})
+    if not metadata.get("raw_development", {}).get("signed_sensor_samples") or metadata.get("dng_input"):
+        return "Deep Clean needs an ordinary Bayer RAW."
+    if any(edge % 2 for edge in owner.image.shape[:2]):
+        return "Deep Clean needs complete Bayer cells at the sensor edges."
+    if not geometry_is_identity(adjustments.shared.geometry):
+        return "Deep Clean is unavailable with a crop or geometry adjustment."
+    highlights = owner.raw_import_settings.highlight_reconstruction
+    if highlights.enabled and highlights.method == "edge_colour_v1":
+        return "Deep Clean is unavailable with Edge Colour highlight reconstruction."
+    if getattr(owner, "repairs", None):
+        return "Deep Clean is unavailable with retouch repairs."
+    if (getattr(owner, "sdr_reference_image", None) is not None
+            and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr):
+        return "Deep Clean needs sensor data, not an authored SDR image."
+    try:
+        current_raw_file(owner)
+    except BayerSourceUnavailable as error:
+        return str(error)
+    return None
+
+
+def preview_source_header(source, owner):
+    """One Bayer wire format and one Lensfun calibration for Grade and delivery."""
+    from .import_defaults import RAW_CALIBRATION_EV
+    from .library_gpu_raw import _lens_grid, frame as pack_frame
+
+    packed_width, packed_height = source.frame
+    width, height = 2 * packed_width, 2 * packed_height
+    if source.flip in (5, 6):
+        width, height = height, width
+    metadata = owner.metadata
+    recorded_ev = metadata.get("raw_start_brightness", {}).get("recorded_brightness_ev", 0.)
+    header = {"width": width, "height": height, "frame": source.frame, "flip": source.flip,
+              "calibration": source.sensor_calibration, "hasRows": source.has_rows,
+              "gain": float(2 ** (RAW_CALIBRATION_EV + recorded_ev)),
+              "cpuMs": {"decode": source.decode_ms}}
+    values = b""
+    if metadata.get("lens_correction", {}).get("applied"):
+        lens = _lens_grid(metadata.get("raw_exif", {}), width, height, 0, owner.raw_import_settings.lens)
+        if lens is not None:
+            header["lens"], values = lens
+    return pack_frame(header, values)
+
+
+def write_delivery_source(owner, destination, cancelled):
+    """Publish the same packed Bayer stream as Grade without holding a float mosaic."""
+    from .library_gpu_raw import frame as pack_frame
+
+    path, _ = current_raw_file(owner)
+    source = HighIsoBayerSource(path, owner.raw_import_settings, cancelled=cancelled,
+                                raw_exif=owner.metadata.get("raw_exif"))
+    with destination.open("wb") as output:
+        output.write(preview_source_header(source, owner))
+        for band in source.packed_bands():
+            if cancelled():
+                raise InterruptedError("Deep Clean delivery cancelled.")
+            output.write(band)
+        if source.has_rows:
+            output.write(source.rows[:source.frame[1]].astype("<f4", copy=False).tobytes())
+            output.write(struct.pack("<d", source.row_fit_ms))
+        model = source.fit_scene(cancelled)
+        current_raw_file(owner)
+        output.write(pack_frame({"model": model, "modelMs": source.model_fit_ms}))
 
 
 def coarse_band_sigmas(model):
@@ -24,10 +96,10 @@ def current_raw_file(session):
     path = Path(session.source_path)
     stamp = source_stamp(path)
     if stamp is None:
-        raise MicroSourceUnavailable("The High ISO RAW source is unavailable.")
+        raise BayerSourceUnavailable("The Deep Clean RAW source is unavailable.")
     decoded = session.source_decode
     if decoded is None or stamp != decoded.stat_key:
-        raise MicroSourceUnavailable("The source photo has changed. Reopen the original photo before using High ISO.")
+        raise BayerSourceUnavailable("The source photo has changed. Reopen the original photo before using Deep Clean.")
     return path, stamp
 
 
@@ -109,7 +181,7 @@ class HighIsoBayerSource:
 
     Coordinates are absolute in the unrotated sensor with a trailing incomplete
     2×2 cell omitted. Apply orientation, lens remap and RAW calibration after
-    high-ISO processing, just as for Fine Grain.
+    Deep Clean processing.
     """
     def __init__(self, path, settings, *, cancelled=None, row_holdout=None, raw_exif=None, defer_rows=False):
         started = perf_counter()
@@ -185,7 +257,7 @@ class HighIsoBayerSource:
             self._fit_rows(*original, cancelled)
         return self.rows
 
-    def fit_scene(self, cancelled=None):
+    def fit_scene_model(self, cancelled=None):
         started = perf_counter()
         h, w = self.sensor.shape
         if self.flip in (5, 6):
@@ -198,6 +270,10 @@ class HighIsoBayerSource:
             h, w, lambda *rect: read_unfiltered_bayer(self.sensor, self.profile, self.flip, *rect,
                                                       cancelled=cancelled), workers=2)
         self.model_fit_ms = (perf_counter()-started)*1000
+        return model
+
+    def fit_scene(self, cancelled=None):
+        model = self.fit_scene_model(cancelled)
         return {
             "variance": [model.a, model.b, model.c],
             "bandSigma": float(np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))),

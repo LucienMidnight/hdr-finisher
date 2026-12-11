@@ -73,7 +73,7 @@ def test_high_iso_source_survives_metadata_only_changes(tmp_path):
     import pytest
 
     from hdr_finisher.denoise_high_iso import current_raw_file
-    from hdr_finisher.denoise_micro_grain import MicroSourceUnavailable
+    from hdr_finisher.denoise_bayer import BayerSourceUnavailable
     from hdr_finisher.sessions import source_stat_key
 
     source = tmp_path / "photo.arw"
@@ -90,5 +90,95 @@ def test_high_iso_source_survives_metadata_only_changes(tmp_path):
 
     stat = source.stat()
     os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
-    with pytest.raises(MicroSourceUnavailable):
+    with pytest.raises(BayerSourceUnavailable):
         current_raw_file(session)
+
+
+def test_deep_clean_cpu_reconstructs_signed_bayer_and_blends_authored_controls():
+    from types import SimpleNamespace
+
+    from hdr_finisher import denoise_adaptive as wave
+    from hdr_finisher.denoise_high_iso_bayer import bayer_search
+    from hdr_finisher.denoise_high_iso_cpu import _blend, _develop, _terms, _unpack
+    from hdr_finisher.models import DenoiseDocumentSettings
+
+    # Force shared, repeatable structures and independent noise in all four
+    # CFA phases. A negative shadow patch exercises signed sensor transport.
+    y, x = np.indices((36, 40))
+    light = np.where(x < 19, 6, 600) + np.where(y > 22, 13, 0)
+    mosaic = light[..., None] + np.random.default_rng(19).normal(0, 14, (*light.shape, 4))
+    mosaic = mosaic.astype(np.float32)
+    luma = wave.ACESCG_LUMINANCE
+    profile = SimpleNamespace(cfa=np.array([[0, 1], [1, 2]]), lab=np.eye(3, dtype=np.float32),
+        inverse_range=np.full(3, 1/1024, np.float32), white_balance=np.ones(3, np.float32),
+        acescg=np.eye(3, dtype=np.float32))
+    noise = np.array([[.3, 196]] * 4, dtype=np.float32)
+    project = np.array([luma[0], luma[1]/2, luma[1]/2, luma[2]], dtype=np.float32)/1024
+    source = SimpleNamespace(profile=profile, noise=noise, sensor_calibration={
+        "readSigmaY": np.sqrt(np.sum(project**2*noise[:,1]))})
+    filtered = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                            stronger=False,cancelled=lambda: False)
+    region = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                          stronger=False,cancelled=lambda: False,region=(6, 7, 22, 27))
+    np.testing.assert_array_equal(region,filtered[7:27,6:22])
+    stronger = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                            stronger=True,cancelled=lambda: False)
+    assert np.isfinite(filtered).all()
+    assert abs(filtered - stronger).mean() > .005
+    untreated, clean = _develop(mosaic,source), _develop(filtered,source)
+    assert np.min(untreated) < 0
+    assert (clean[:, :28] @ luma).std() < (untreated[:, :28] @ luma).std()
+    noise_model = wave.AdaptiveNoiseModel(a=1.e-5, b=.00015, c=0., band_sigmas=((1., .5, .25, .125, .0625),)*3)
+    prepared = _unpack(_terms(untreated,clean,source,noise_model,True))
+    unfringed = _unpack(_terms(untreated,clean,source,noise_model,False))
+    controls = DenoiseDocumentSettings().controls
+    picture = _blend(prepared,controls)
+    assert not np.allclose(picture,_blend(unfringed,controls),atol=1.e-6)
+    for field,value in (("high_iso_luminance",1.6),("high_iso_color",1.6),
+                        ("high_iso_grain",.45),("high_iso_shadow_color",.8)):
+        changed = _blend(prepared,controls.model_copy(update={field:value}))
+        assert np.isfinite(changed).all()
+        assert not np.allclose(picture,changed,atol=1.e-6), field
+
+
+
+def test_deep_clean_lens_uses_green_for_extras_and_reuses_falloff(tmp_path):
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from hdr_finisher.denoise_high_iso_cpu import _lens_blend
+
+    height, width = 6, 9
+    y, x = np.indices((height, width), dtype=np.float32)
+    terms = np.stack((x, y, x+y, 2*x, 2*y, x-y, 3*x, x+y, 2*x+y), axis=-1)
+    scratch = DeliveryFrame(tmp_path / "endpoints.f32", terms.shape)
+    output = np.empty((height, width, 3), np.float32)
+    # Different coordinates for each colour. Green also maps all three of
+    # the extra-cleanup fields. Both lens gain and source gain apply once.
+    positions = np.broadcast_to(np.array([[4, 4], [2, 2], [1, 1]], np.float32), (2, 2, 3, 2))
+    description = dict(gain_width=2, gain_height=2, coordinate_width=2, coordinate_height=2)
+    grid = np.concatenate((np.full(4, 2., np.float32), positions.ravel()))
+    with scratch.map("w+") as pixels:
+        np.copyto(pixels, terms)
+    _lens_blend(scratch, (description, grid), output, .5, lambda: False)
+    # 4 + 2*4 + 3*2, 2 + 2*2 + (2+2), (1+1) + (1-1) + (2*2+2).
+    np.testing.assert_array_equal(output, np.broadcast_to([18., 10., 8.], output.shape))
+
+
+def test_deep_clean_bayer_reuses_a_tile_halo_without_a_boundary_seam():
+    from hdr_finisher.denoise_high_iso_bayer import bayer_search
+
+    rng = np.random.default_rng(21)
+    raw = rng.normal(30, 4, (67, 132, 4)).astype(np.float32)
+    noise = np.broadcast_to(np.array([.4, 2.], np.float32), (4, 2))
+    project = np.array([.27, .337, .337, .056], np.float32)
+    neutral = np.ones(4, np.float32)
+
+    def search(samples, box):
+        return bayer_search(samples, noise, project, neutral,
+                            stronger=True, cancelled=lambda: False, region=box)
+
+    # Two different source rectangles and vector alignments cover the same
+    # 29-cell area. The apron includes the radius-30 search and all pilot taps.
+    expected = search(raw, (52, 12, 81, 21))
+    actual = np.concatenate((search(raw[:, 10:110].copy(), (42, 12, 58, 21)),
+                             search(raw[:, 25:125].copy(), (43, 12, 56, 21))), axis=1)
+    np.testing.assert_array_equal(actual, expected)

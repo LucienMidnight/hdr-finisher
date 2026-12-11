@@ -149,6 +149,7 @@ async function authoredSdr(page, api) {
   const api=route=>new URL(route,base).href;
   try{
     await page.goto(process.env.HDR_FINISHER_URL||"http://127.0.0.1:8765");
+    await require("./helpers/wait-delivery-worker.cjs")(page);
     const upload=await page.request.post(api("/api/session"),{multipart:{file:{name:"fixture.tiff",mimeType:"image/tiff",buffer:fs.readFileSync(path.join(root,"fixture.tiff"))}}});
     if(!upload.ok())throw Error(await upload.text());
     console.log("fixture uploaded");

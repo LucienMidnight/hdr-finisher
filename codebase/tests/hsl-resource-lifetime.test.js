@@ -229,7 +229,7 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   const captureInputs = [], reduces = [];
   const companionRequests = [];
   const wideTileAllowed = [];
-  renderer.fineGrainReduced = new Map();
+  renderer.denoiseGrainReduced = new Map();
   let compact;
 
   renderer.pipelineFor = () => ({});
@@ -240,7 +240,7 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
     assert.equal(edge, original.width);
     return original;
   };
-  renderer.ensureFineGrainReduced = async (source, _revision, _current, _interactive, _signal,
+  renderer.ensureDenoiseGrainReduced = async (source, _revision, _current, _interactive, _signal,
     _action, _checkpoint, levels, _moving, selector, { allowWideTile = true } = {}) => {
     if (source.width > 1024) {
       companionRequests.push(...await levels(source.width));

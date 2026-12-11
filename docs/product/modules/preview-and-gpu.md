@@ -1,3 +1,18 @@
+## December 11, 2026 — Settled Clean Grain scope cache priority
+
+Settled scopes and Peak Fit can reuse the viewer's exact Clean Grain
+reduction only when the dimensions and recipe match. They can keep their
+current measurement input within the existing five shared slots and byte
+allowance. Older measurement levels and unvisited zoom prefetches yield
+before prepared viewer inputs. The current scope input stays warm during
+routine reclaim, but must still yield to real memory admission or critical
+pressure. After zooming above Fit, a new viewer level can replace the
+other Size's inactive Fit reduction before taking an unvisited prefetch
+slot. The scope can then borrow that prefetch slot while the current Fit
+and both HSL guides stay available. Shader, scale, scopes, peak and memory
+ceilings are unchanged.
+[MacBook Neo timings](../../technical/performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
+
 ## December 9, 2026 — Navigator scheduling
 
 At settled zoom the Navigator starts when foreground render or scope work
@@ -235,7 +250,7 @@ fence under the unchanged 200 MB cap.
 A stationary release keeps the drag's guarded viewport and allocation.
 Navigation still pads its viewport. The ordinary exact draw skips its
 unused tile peak readback and still fences GPU completion. Peak Fit,
-Show noise, Show selection, Local Show mask, Micro Grain, catch-up,
+Show noise, Show selection, Local Show mask, Deep Clean, catch-up,
 measurements, Export and Proof keep the single-phase path and their
 existing measurement rules. The intermediate picture is transient and
 admitted against the existing GPU and app limits. [Measurements and parity](../../technical/audits/2026-12-02-mac-interactivity-audit.md#stage-2c--one-exact-path-for-bounded-grade)
@@ -840,14 +855,7 @@ after a two-minute wait and has a six-minute attempt cap of its own.
 7. **Completed November 25:** Navigate and scopes recover after a
    refused zoom or auxiliary GPU request without waiting for native
    resolution. The scope peak remains labelled as a preview or estimate.
-   CPU Micro Grain instruments retry when a matching whole-picture source
-   arrives; a viewport tile alone cannot supply it. The CPU Micro Grain
-   viewport now grades Scan Sharpening's three-pixel reach around the
-   visible region and trims it, so its edges match the whole frame.
-8. Peak Fit from a Fit view still measures without Denoise for Simple (Standard)
-   and Micro Grain. The native noise model is already warmed at Fit and could
-   be kept for Simple (Neon review, November 30).
-9. **Completed December 1:** a normal 70%+ visit no longer evicts the middle
+8. **Completed December 1:** a normal 70%+ visit no longer evicts the middle
    zooms. Genuine memory pressure can still reclaim them. The heavy-grade
    check reached 2.0 and 2.3 Exposure pictures/s at 80% and 100% on the MacBook
    Neo. Further native drag speed work remains open.

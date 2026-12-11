@@ -251,6 +251,15 @@ def read_saved(model, original):
             # Handle one section at a time so list indexes cannot move under us.
             error = exc.errors()[0]
             loc = error["loc"]
+            # An unsupported Denoise method has no meaningful slider settings.
+            # Reset just that saved panel. Live edits still reject invalid methods.
+            if error["type"] == "literal_error":
+                if model is EditDocument and loc == ("denoise", "controls", "method"):
+                    data.pop("denoise", None)
+                    continue
+                if model.__name__ == "DenoiseDocumentSettings" and loc == ("controls", "method"):
+                    data = {}
+                    continue
             path, fields, label = _boundary(model, data, loc)
             repair = model.__name__ in ("RepairRecord", "InpaintRecipe") or loc[:1] == ("repairs",)
             if error["type"] in ("extra_forbidden", "literal_error", "enum") and not repair:

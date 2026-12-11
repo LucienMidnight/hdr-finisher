@@ -118,7 +118,7 @@ def stage_input_signature(adjustments, lane):
     return {key: value for key, value in branch.items() if key not in downstream}
 
 
-def sample_stage(cache, request, *, micro_preview=None):
+def sample_stage(cache, request):
     started = perf_counter()
     timings = {}
     from .adjustments import apply_adjustments
@@ -134,18 +134,15 @@ def sample_stage(cache, request, *, micro_preview=None):
         getattr(target, f"{request.lane.value}_grade").enabled = True
     scale = min(1, request.long_edge / max(cache.image.shape[:2]))
     denoise_controls = request.denoise_controls
-    if denoise_controls is not None and denoise_controls.method in ("micro_grain", "high_iso"):
-        # Fine Grain can supply an already prepared Bayer preview. CPU
-        # samplers use the ordinary source when no Bayer preview is supplied.
+    if denoise_controls is not None and denoise_controls.method == "high_iso":
+        # Deep Clean is prepared by the Bayer route, not the bounded CPU picker.
         denoise_controls = None
     token = _target.set(("stage", request.local_id))
     try:
         try:
             if request.local_id is None:
                 raise _Captured(cache.hsl_stage_input(request.adjustments, request.long_edge, request.lane,
-                                                      denoise_controls=denoise_controls,
-                                                      micro_preview=micro_preview,
-                                                      want_shared_hsl=request.selection_recipe is not None), request.lane)
+                                                      denoise_controls=denoise_controls), request.lane)
             source, reference = cache._proxies(request.long_edge)
             apply_adjustments(source, request.adjustments, request.lane,
                               sdr_reference_image=reference, local_adjustments=locals_,
@@ -181,7 +178,7 @@ def sample_stage(cache, request, *, micro_preview=None):
                         chosen = next((i for i, r in enumerate(frame_map_recipes(getattr(request.adjustments, creative.value)))
                                        if (r.ranges, r.edge_feather) == (recipe.ranges, recipe.edge_feather)), None)
                         maps = (cache._preview_hsl_map(request.adjustments, request.lane, cache.source_epoch, None,
-                                                       denoise_controls=denoise_controls, micro_preview=micro_preview)
+                                                       denoise_controls=denoise_controls)
                                 if chosen is not None else None)
                         if maps is not None and maps[chosen] is not None:
                             weight = np.maximum(weight, sample_frame_map(maps[chosen], weight.shape, (height, width), origin))

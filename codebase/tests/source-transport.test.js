@@ -407,7 +407,7 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
     finestNoise: 0.5, fineNoise: 0.5, mediumNoise: 0.5, coarseNoise: 0.5,
     method: "clean_grain", grainEvenness: 1, splotchSize: "small", guardedFringes: false,
   };
-  const grain = { token: "prepared", controls: { ...controls, microLuminance: 0.5, microColor: 0.5, microDetail: 0.5 } };
+  const grain = { token: "prepared", controls: { ...controls } };
   const selector = { cache: { grain } };
   const routes = [];
   Object.assign(renderer, {
@@ -1784,7 +1784,7 @@ test("a wide source region covers every output column within the wire and buffer
   assert.ok(coverage.every(count => count === 1));
 });
 
-test("Fine Grain calibration matches the whole-width fit when GPU readback forces chunks", async () => {
+test("Clean Grain calibration matches the whole-width fit when GPU readback forces chunks", async () => {
   const Renderer = loadPreview(async () => { throw new Error("Unexpected network request"); });
   const width = 1457, height = 579;
   async function fit(maxStorageBufferBindingSize, prefetch = false, admit = true) {
@@ -1817,9 +1817,9 @@ test("Fine Grain calibration matches the whole-width fit when GPU readback force
       },
       ensureGrainFitPipeline: async () => ({}),
       createAdaptiveDenoiseScratch: () => ({ textures: {} }),
-      reserveFineGrain(kind, allocations) {
+      reserveDenoiseGpu(kind, allocations) {
         reservations.push([kind, allocations]);
-        if (kind === "fine-grain-fit-prefetch" && !admit) throw Object.assign(Error("no spare strip"), { grainReason: "gpu_budget_exceeded" });
+        if (kind === "denoise-grain-fit-prefetch" && !admit) throw Object.assign(Error("no spare strip"), { grainReason: "gpu_budget_exceeded" });
       },
       recordStage() {},
       loadProxyRegion: async (session, lane, native, geometry, revision, identity, key, requested, { stripUpload }) => {
@@ -1861,7 +1861,7 @@ test("Fine Grain calibration matches the whole-width fit when GPU readback force
         return { paramBuffer: { destroy() {} } };
       },
     });
-    const result = await renderer.measureFineGrain("photo", "hdr", width, "{}", 1, "source", {}, {}, null, () => true, { prefetch });
+    const result = await renderer.measureDenoiseGrain("photo", "hdr", width, "{}", 1, "source", {}, {}, null, () => true, { prefetch });
     assert.ok(buffers.every(buffer => buffer.destroyed));
     const [storage, readback] = buffers;
     assert.ok(storage.data.byteLength <= maxStorageBufferBindingSize);
@@ -1903,7 +1903,7 @@ test("Clean Grain scratch growth reserves, reuses and retires all three scales",
     return plane;
   } };
   r.gpuAllocator = { releaseReservation: id => released.push(id) };
-  r.reserveFineGrain = (kind, { planes: bytes }) => new Promise(resolve => {
+  r.reserveDenoiseGpu = (kind, { planes: bytes }) => new Promise(resolve => {
     const id = reserves.length + 1;
     reserves.push({ kind, bytes, grant: () => resolve(id) });
   });
@@ -1937,18 +1937,6 @@ test("Clean Grain scratch growth reserves, reuses and retires all three scales",
   assert.equal(cache.adaptiveScratch, scratch);
   assert.equal(retiring.length, 1);
   assert.ok(planes.slice(before).every(plane => plane.destroys === 1));
-});
-
-test("Micro Grain's Bayer work limit follows the padded region and device storage limit", () => {
-  const context = vm.createContext({ window: {} });
-  vm.runInContext(frontendSource("micro-grain-gpu.js"), context);
-  const { regionLimit } = context.window.HDRMicroGrainGpu;
-  const device = { limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535,
-    maxBufferSize: 16 * 1024 * 1024, maxStorageBufferBindingSize: 4 * 1024 * 1024 } };
-  assert.equal(regionLimit(device, { width: 768, height: 720 }), null);
-  assert.equal(regionLimit(device, { width: 1536, height: 720 }).reason, "source_too_large");
-  assert.equal(regionLimit(device, { width: 2048, height: 2049 }).reason, "source_too_large");
-  assert.equal(regionLimit(device, { width: 8193, height: 128 }).reason, "source_too_large");
 });
 
 
@@ -2018,25 +2006,25 @@ test("Grade release reuses a pending warm calibration without replacing its live
     controls: { method: "clean_grain", amount: .7, luminance: .7, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
   Object.assign(r, { sessionId: "photo", denoiseSourceSelector: selector, denoiseSelectorGeneration: 9,
     ensureSplitCleanGrainPipelines: async () => {},
-    fineGrainFits: new Map(), deliveryActivityTimer: true, reportDeliveryActivity: async () => ({ reserved: 0 }),
+    denoiseGrainFits: new Map(), deliveryActivityTimer: true, reportDeliveryActivity: async () => ({ reserved: 0 }),
     recordStage() {} });
   let release, entered;
   const measuring = new Promise(resolve => { entered = resolve; });
   const calibration = { fit: [[Math.fround(.29), Math.fround(.17)]] };
   let measurements = 0;
-  r.measureFineGrain = (...args) => {
+  r.measureDenoiseGrain = (...args) => {
     assert.equal(args.at(-1).warm, true);
     assert.equal(args.at(-1).prefetch, true);
     measurements++;
     entered();
     return new Promise(resolve => { release = () => resolve(calibration); });
   };
-  const warm = r.warmGradeFineGrainFit(request, () => true);
+  const warm = r.warmGradeDenoiseGrainFit(request, () => true);
   await measuring;
-  const pending = r.pendingGradeFineGrainFit(request);
+  const pending = r.pendingGradeDenoiseGrainFit(request);
   assert.equal(pending, warm);
   const foreground = { ...request, model: selector.cache.model, current: () => true };
-  const settled = r.gradeFineGrainFit({ ...foreground, fitKey: r.fineGrainFitKey(foreground) });
+  const settled = r.gradeDenoiseGrainFit({ ...foreground, fitKey: r.denoiseGrainFitKey(foreground) });
   assert.equal(measurements, 1);
   assert.equal(r.denoiseSourceSelector, selector);
   assert.equal(selector.controls.amount, .6);
@@ -2044,10 +2032,10 @@ test("Grade release reuses a pending warm calibration without replacing its live
   release();
   assert.equal(await settled, calibration);
   assert.deepEqual(events, [["grain_fit_cache", false], ["grain_fit_cache", true]]);
-  assert.equal(r.fineGrainFitFlights.size, 0);
+  assert.equal(r.denoiseGrainFitFlights.size, 0);
 });
 
-test("Exact Fine Grain fit hits refresh the per-photo LRU and ignore chroma and nonzero Evenness", async () => {
+test("Exact Clean Grain fit hits refresh the per-photo LRU and ignore chroma and nonzero Evenness", async () => {
   const Renderer = loadPreview(async () => { throw Error("A fit cache hit must not fetch"); });
   const r = new Renderer(null);
   const controls = { amount: .7, luminance: .7, detailRecovery: .6, fineNoise: .4, mediumNoise: .6,
@@ -2055,26 +2043,26 @@ test("Exact Fine Grain fit hits refresh the per-photo LRU and ignore chroma and 
   const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
     geometrySignature: "{}", repairGeneration: 0, refresh: 0, model: { noise: 1 }, controls, current: () => true };
   r.ensureSplitCleanGrainPipelines = async () => { throw Error("A fit hit must not compile"); };
-  r.fineGrainFits = new Map();
-  const key = r.fineGrainFitKey(request);
+  r.denoiseGrainFits = new Map();
+  const key = r.denoiseGrainFitKey(request);
   const fit = { fit: [[.7, .3], [.8, .2]] };
-  r.rememberFineGrainFit(key, fit);
-  const otherKeys = [.1, .2, .3, .4].map(amount => r.fineGrainFitKey({ ...request, controls: { ...controls, amount } }));
-  otherKeys.slice(0, 3).forEach(key => r.rememberFineGrainFit(key, { fit: null }));
+  r.rememberDenoiseGrainFit(key, fit);
+  const otherKeys = [.1, .2, .3, .4].map(amount => r.denoiseGrainFitKey({ ...request, controls: { ...controls, amount } }));
+  otherKeys.slice(0, 3).forEach(key => r.rememberDenoiseGrainFit(key, { fit: null }));
   const changed = { ...request, controls: { ...controls, colorNoise: .2, grainEvenness: .3, colorSplotches: .5 } };
-  changed.fitKey = r.fineGrainFitKey(changed);
+  changed.fitKey = r.denoiseGrainFitKey(changed);
   assert.equal(changed.fitKey, key);
-  assert.equal(await r.calibrateFineGrain(changed), fit);
-  r.rememberFineGrainFit(otherKeys[3], {});
-  assert.equal(r.fineGrainFits.size, 4);
-  assert.equal(r.fineGrainFits.has(otherKeys[0]), false);
-  assert.equal(await r.calibrateFineGrain(changed), fit);
+  assert.equal(await r.calibrateDenoiseGrain(changed), fit);
+  r.rememberDenoiseGrainFit(otherKeys[3], {});
+  assert.equal(r.denoiseGrainFits.size, 4);
+  assert.equal(r.denoiseGrainFits.has(otherKeys[0]), false);
+  assert.equal(await r.calibrateDenoiseGrain(changed), fit);
   for (const [name, value] of Object.entries({ amount: .9, luminance: .8, detailRecovery: .9,
     fineNoise: .9, mediumNoise: .9, grainEvenness: 0 })) {
-    assert.notEqual(r.fineGrainFitKey({ ...request, controls: { ...controls, [name]: value } }), key);
+    assert.notEqual(r.denoiseGrainFitKey({ ...request, controls: { ...controls, [name]: value } }), key);
   }
-  assert.notEqual(r.fineGrainFitKey({ ...request, sourceIdentity: "authored-sdr" }), key);
-  assert.notEqual(r.fineGrainFitKey({ ...request, repairGeneration: 1 }), key);
+  assert.notEqual(r.denoiseGrainFitKey({ ...request, sourceIdentity: "authored-sdr" }), key);
+  assert.notEqual(r.denoiseGrainFitKey({ ...request, repairGeneration: 1 }), key);
 });
 
 test("Grade warm calibration yields to delivery and will not start during a shrink", async () => {
@@ -2083,35 +2071,35 @@ test("Grade warm calibration yields to delivery and will not start during a shri
   const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
     geometrySignature: "{}", repairGeneration: 0, refresh: 0,
     controls: { method: "clean_grain", amount: .73, luminance: .7, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
-  Object.assign(r, { sessionId: "photo", deliveryActivityTimer: true, fineGrainFits: new Map(),
+  Object.assign(r, { sessionId: "photo", deliveryActivityTimer: true, denoiseGrainFits: new Map(),
     ensureSplitCleanGrainPipelines: async () => {},
-    fineGrainReductionFlights: new Map([["shrink", {}]]), reportDeliveryActivity: async () => ({ reserved: 0 }),
+    denoiseGrainReductionFlights: new Map([["shrink", {}]]), reportDeliveryActivity: async () => ({ reserved: 0 }),
     denoiseSourceSelector: { selected: "resolved", cache: { grain: { gpu: true }, model: {} } } });
-  assert.equal(r.warmGradeFineGrainFit(request, () => true), undefined);
-  r.fineGrainReductionFlights.clear();
+  assert.equal(r.warmGradeDenoiseGrainFit(request, () => true), undefined);
+  r.denoiseGrainReductionFlights.clear();
   let claimAborted = false;
   r.reportDeliveryActivity = (_active, signal) => new Promise((_resolve, reject) => {
     signal.addEventListener("abort", () => { claimAborted = true; reject(signal.reason); }, { once: true });
   });
-  const claiming = r.warmGradeFineGrainFit(request, () => true);
-  assert.equal(r.cancelGradeFineGrainWarmup(), claiming);
+  const claiming = r.warmGradeDenoiseGrainFit(request, () => true);
+  assert.equal(r.cancelGradeDenoiseGrainWarmup(), claiming);
   assert.equal(await claiming, null);
   assert.equal(claimAborted, true, "new input also aborts a pending delivery check");
   r.reportDeliveryActivity = async () => ({ reserved: 0 });
   let entered, cancelled;
   const measuring = new Promise(resolve => { entered = resolve; });
-  r.measureFineGrain = (...args) => new Promise((_resolve, reject) => {
+  r.measureDenoiseGrain = (...args) => new Promise((_resolve, reject) => {
     const signal = args[8];
     signal.addEventListener("abort", () => { cancelled = true; reject(signal.reason); }, { once: true });
     entered();
   });
-  const warm = r.warmGradeFineGrainFit(request, () => true);
+  const warm = r.warmGradeDenoiseGrainFit(request, () => true);
   await measuring;
-  const delivery = r.beginFineGrainDelivery();
+  const delivery = r.beginDenoiseGrainDelivery();
   assert.equal(delivery.ready, warm);
   assert.equal(cancelled, true);
   assert.equal(await delivery.ready, null);
-  assert.equal(r.warmGradeFineGrainFit(request, () => true), undefined);
-  assert.equal(r.fineGrainFits.size, 0);
+  assert.equal(r.warmGradeDenoiseGrainFit(request, () => true), undefined);
+  assert.equal(r.denoiseGrainFits.size, 0);
   delivery.release();
 });

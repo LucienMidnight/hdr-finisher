@@ -274,8 +274,7 @@ async function applyRenderingMode(mode) {
     invalidatePreview("hdr", { markDirty: false });
     invalidatePreview("sdr", { markDirty: false });
     await settlePreview(lane);
-    if (state.denoise?.enabled && state.denoise.controls.method === "micro_grain"
-      && scopePresentationMatches(state.acceptedPresentation, lane)) debounceOverlayAndScopes();
+
   }
   renderReadouts();
   return true;

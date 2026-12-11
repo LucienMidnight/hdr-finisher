@@ -19,27 +19,23 @@ test('CPU reason distinguishes eligibility and actual renderer refusal',()=>{
   state.renderingMode='cpu';
   assert.equal(ctx.cpuPreviewReason('sdr'),'user-selected-cpu');
 });
-test('inactive preloads skip CPU Micro and native size but keep GPU Fit and explicit compare', async () => {
+test('inactive preloads skip CPU and native size but keep GPU Fit and explicit compare', async () => {
   const queued = [], loaded = [];
   const state = {
     session: { session_id: 'photo' }, activeWorkflow: 'grade', currentView: 'hdr', compareLayout: 'single',
     previewResolutionOverride: false, previewGeneration: { sdr: 2 }, gpuPreparedLane: {},
     gpuPreview: { available: true, loadProxy: async (_session, lane, edge) => loaded.push([lane, edge]) },
     previewScheduler: { scheduleInactive: (...args) => queued.push(args) },
-    denoise: { enabled: true, controls: { method: 'micro_grain', micro_luminance: 1 } },
-    denoiseRuntime: { sdr: { microBackup: {} } },
+    denoise: { enabled: true, controls: { method: 'clean_grain' } },
+    denoiseRuntime: { sdr: {} },
   };
   const ctx = context(state);
   let edge = 1600, gpuAllowed = true;
   Object.assign(ctx, {
     AbortController, cacheReady: () => false, renderCompareStatus() {},
-    gpuPreviewEligible: () => gpuAllowed, geometrySignature: () => 'geometry', microGrainUnavailable: () => '',
-    gradeSourceIdentity: () => 'generated-sdr', settledProxyLongEdge: () => edge, previewTargetLongEdge: () => 7968,
+    gpuPreviewEligible: () => gpuAllowed, geometrySignature: () => 'geometry', gradeSourceIdentity: () => 'generated-sdr', settledProxyLongEdge: () => edge, previewTargetLongEdge: () => 7968,
   });
 
-  ctx.prepareInactivePreview();
-  assert.equal(queued.length, 0);
-  state.denoiseRuntime.sdr.microBackup = null;
   gpuAllowed = false;
   ctx.prepareInactivePreview();
   assert.equal(queued.length, 0);

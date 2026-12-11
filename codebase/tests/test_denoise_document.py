@@ -20,16 +20,14 @@ from hdr_finisher.sessions import SessionStore
     (True, False, (21, 24, 3), "opposed_color_v1", "complete Bayer cells"),
     (True, False, (20, 24, 3), "edge_colour_v1", "Edge Colour"),
 ])
-def test_micro_grain_requires_supported_sensor_source(tmp_path, signed, dng, shape, method, reason):
-    from hdr_finisher.denoise_micro_grain import unavailable_reason
+def test_deep_clean_needs_supported_bayer_source(signed, dng, shape, method, reason):
+    from hdr_finisher.denoise_bayer import bayer_unavailable_reason
     from hdr_finisher.models import RawImportSettings
 
-    source = tmp_path / "synthetic.ARW"
-    source.touch()
-    frame = SimpleNamespace(image=np.zeros(shape, dtype=np.float32), source_path=source,
+    frame = SimpleNamespace(image=np.zeros(shape, dtype=np.float32),
                             metadata={"raw_development": {"signed_sensor_samples": signed}, "dng_input": dng},
                             raw_import_settings=RawImportSettings(highlight_reconstruction={"enabled": True, "method": method}))
-    actual = unavailable_reason(frame)
+    actual = bayer_unavailable_reason(frame)
     if reason is None:
         assert actual is None
     else:
@@ -112,11 +110,12 @@ def test_high_iso_halo_option_survives_saved_grade(tmp_path: Path) -> None:
     save_project(store.get(payload.session_id), project)
     reopened = open_project(store, project)
     assert reopened.denoise == settings
-    # Until High ISO has a delivery path, never export an undenoised result
-    # under an enabled High ISO recipe, whichever halo option was saved.
+    # A real RGB source still cannot run Deep Clean with either halo recipe.
     assert experimental_denoise_delivery_error(reopened)
-    settings.controls.high_iso_stronger_halo_cleanup = False
-    assert experimental_denoise_delivery_error(type("Session", (), {"denoise": settings})())
+    reopened.denoise.controls.high_iso_stronger_halo_cleanup = False
+    assert experimental_denoise_delivery_error(reopened)
+    reopened.denoise.enabled = False
+    assert experimental_denoise_delivery_error(reopened) is None
 
 
 def test_new_denoise_settings_use_current_product_defaults() -> None:
@@ -129,12 +128,10 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
                     medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True,
                     stronger_fringe_repair=False, protect_color_edges=False, color_splotches=1, splotch_size="small")
-    expected |= dict(micro_luminance=0.5, micro_color=0.5, micro_detail=0.5)
     expected |= dict(high_iso_luminance=1.0, high_iso_color=1.0, high_iso_grain=0.15, high_iso_shadow_color=0.0,
                      high_iso_stronger_halo_cleanup=False)
     assert DenoiseLiveControls().model_dump() == expected
-    # The low-level Standard controls are also used by Fine Grain and the
-    # historical research baseline, not as the authored Clean Grain default.
+    # The low-level Standard controls are used by the historical research baseline, not as the authored Clean Grain default.
     assert asdict(AdaptiveControls()) == {**expected, "method": "standard", "amount": 0.75}
     assert asdict(AppDefault().controls) == asdict(AdaptiveControls())
     settings = DenoiseDocumentSettings()
@@ -186,48 +183,8 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
     assert EditDocument.model_validate_json(saved.model_dump_json()).denoise == saved.denoise
 
 
-def test_micro_grain_controls_round_trip_without_reusing_standard_values() -> None:
-    from hdr_finisher.denoise_micro_grain import MicroGrainControls
-
-    settings = DenoiseDocumentSettings(**{"enabled": True, "controls": {
-        "method": "micro_grain", "micro_luminance": 0.2, "micro_color": 0.9, "micro_detail": 0.7,
-    }})
-    restored = DenoiseDocumentSettings.model_validate_json(settings.model_dump_json())
-    assert restored == settings
-    assert MicroGrainControls.from_settings(restored.controls) == MicroGrainControls(0.2, 0.9, 0.7)
-    assert restored.controls.color_noise == 0.75
 
 
-def test_micro_grain_retains_three_bayer_bands_and_evicts_by_bytes(monkeypatch) -> None:
-    from collections import OrderedDict
-    from threading import RLock
-
-    from hdr_finisher import denoise_micro_grain as micro
-
-    sensor = np.random.default_rng(21).integers(100, 400, (800, 280), dtype=np.uint16)
-    phases = np.ones(4, dtype=np.float32)
-    profile = micro.BayerProfile(phases * 64, phases * 1024, phases * .01, phases * .01,
-                                 np.eye(4, dtype=np.float32), np.eye(4, dtype=np.float32),
-                                 np.array(((0, 1), (1, 2))), np.eye(3), np.ones(3), np.ones(3), np.eye(3))
-    source = SimpleNamespace(sensor=sensor, profile=profile, flip=0, tiles=OrderedDict(), tiles_lock=RLock(),
-                             _claim_recent_source_tiles=lambda *args, **kwargs: True)
-    controls = micro.MicroGrainControls(0, 0, .5)
-    changed = micro.MicroGrainControls(.61, .78, .7)
-    rects = [(106, row, 174, row + 32) for row in (130, 290, 450, 610)]
-    get = lambda rect, settings, retain: micro.MicroGrainSource.bayer_region(source, rect, settings, retain=retain)
-    bound = 3 * micro.BayerTile.retained_nbytes(252, 216)
-    monkeypatch.setattr(micro, "VIEWPORT_BAYER_CACHE_BYTES", bound)
-    cold = [get(rect, controls, True)[0] for rect in rects[:3]]
-    for rect, cached in zip(rects[:3], cold):
-        tile, outer, demosaic, _ = get(rect, changed, True)
-        uncached = get(rect, changed, False)[0]
-        central = micro._inset(demosaic, outer, step=2)
-        assert cached is tile
-        assert cached.nbytes == micro.BayerTile.retained_nbytes(252, 216)
-        np.testing.assert_array_equal(tile.apply(changed, central), uncached.apply(changed, central))
-    get(rects[3], changed, True)
-    assert len(source.tiles) == 3
-    assert next(iter(source.tiles.values())) is cold[1]
 
 
 def test_a_live_edit_refuses_the_removed_wavelet_fields() -> None:
@@ -236,3 +193,40 @@ def test_a_live_edit_refuses_the_removed_wavelet_fields() -> None:
     with pytest.raises(ValueError):
         DenoiseDocumentSettings.model_validate({"analysis": {"preset": "photo_fine", "levels": 2}})
 
+
+
+def test_saved_unsupported_method_opens_with_default_denoise_without_notice(tmp_path):
+    import json
+    import zipfile
+
+    from hdr_finisher.projects import validate_saved
+
+    source = tmp_path / "photo.png"
+    Image.fromarray(np.full((16, 24, 3), 96, dtype=np.uint8)).save(source)
+    store = SessionStore()
+    payload = store.create_session(source, owns_source_path=False)
+    session = store.get(payload.session_id)
+    session.adjustments.hdr.exposure = 0.7
+    saved = tmp_path / "grade.hdrfinisher"
+    save_project(session, saved)
+
+    retired = {"enabled": True, "controls": {"method": "micro_grain", "micro_luminance": .7}}
+    with zipfile.ZipFile(saved) as project:
+        entries = {name: project.read(name) for name in project.namelist()}
+    name = "edit-state.json"
+    data = json.loads(entries[name])
+    data["denoise"] = retired
+    entries[name] = json.dumps(data).encode()
+    with zipfile.ZipFile(saved, "w") as project:
+        for name, data in entries.items():
+            project.writestr(name, data)
+    original = saved.read_bytes()
+
+    reopened = open_project(store, saved)
+    assert reopened.denoise == DenoiseDocumentSettings()
+    assert reopened.adjustments.hdr.exposure == 0.7
+    assert reopened.grade_notice is None
+    assert saved.read_bytes() == original
+    preset = validate_saved(DenoiseDocumentSettings, retired)
+    assert preset == DenoiseDocumentSettings()
+    assert getattr(preset, "_saved_grade_notice", None) is None

@@ -54,7 +54,6 @@
   }
   window.HDRLibraryHost = Object.freeze({
     isDetached: () => detached, openDrop, preparePaste, dispatch,
-    deferThumbnailDraw: () => state.zoomMode === "custom" && cpuMicroPreviewSelected(state.currentView),
   });
   const away = document.createElement("div"); away.className = "library-away"; away.hidden = true;
   away.innerHTML = '<p>Library is open in its own window.</p><button class="button-secondary">Show Library</button>';

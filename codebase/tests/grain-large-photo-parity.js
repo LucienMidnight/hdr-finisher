@@ -58,7 +58,7 @@ async function installCapture(page) {
     const active = { generation: 0, frame: null };
     window.largeGrainCapture = active;
     renderer.renderTo = function (canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size, options) {
-      if (options?.applicationGeneration === undefined || options.fineGrainUnderlayer || options.measureOnly) {
+      if (options?.applicationGeneration === undefined || options.denoiseGrainUnderlayer || options.measureOnly) {
         return render.apply(this, arguments);
       }
       return render.call(this, canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size, {
@@ -101,12 +101,10 @@ async function selectGrain(page, lane, method, useGpu) {
     state.gpuPreview.enableGradeCleanGrainGpu = useGpu;
     const cleanColor = method !== "clean_grain_off";
     await commitDenoiseControl("method", cleanColor ? method : "clean_grain");
-    if (method !== "micro_grain") {
-      await commitDenoiseControl("grain_evenness", 0.65);
-      await commitDenoiseControl("clean_splotches", cleanColor);
-      await commitDenoiseControl("clean_fringes", cleanColor);
-      await commitDenoiseControl("splotch_size", "small");
-    }
+    await commitDenoiseControl("grain_evenness", 0.65);
+    await commitDenoiseControl("clean_splotches", cleanColor);
+    await commitDenoiseControl("clean_fringes", cleanColor);
+    await commitDenoiseControl("splotch_size", "small");
     const generation = window.largeGrainCapture.generation;
     await setDenoiseEnabled(true);
     return generation;
@@ -251,35 +249,7 @@ assert not failures, "Finished Grain disagreement: " + ", ".join(failures)
 `, path.join(__dirname, "helpers"), scratch, ...cases], { stdio: "inherit" });
 }
 
-async function checkMicroFit(page) {
-  await page.evaluate(() => {
-    const api = globalThis.HDRDiagnostics;
-    const emit = api.event;
-    window.largeGrainRefusals = [];
-    api.event = function (area, event, fields, action) {
-      if (event === "grain_gpu_refused" && fields?.route === "refused" && action?.id) {
-        window.largeGrainRefusals.push({ reason: fields.reason, action: action.id });
-      }
-      return emit.apply(this, arguments);
-    };
-  });
-  const marker = await selectGrain(page, "hdr", "micro_grain", true);
-  await page.waitForFunction(marker => {
-    const grain = state.gpuPreview.denoiseSourceSelector?.cache?.grain;
-    return (previewIdleNow() && state.acceptedPresentation?.exact && state.zoomMode === "fit"
-      && window.largeGrainCapture.generation > marker && grain?.micro && grain.gpu)
-      || window.largeGrainRefusals.length > 0;
-  }, marker, { timeout: 40000 });
-  const result = await page.evaluate(() => {
-    const grain = state.gpuPreview.denoiseSourceSelector?.cache?.grain;
-    return { gpu: Boolean(grain?.micro && grain.gpu && previewIdleNow() && state.acceptedPresentation?.exact),
-      refusals: window.largeGrainRefusals };
-  });
-  const reasons = new Set(["source_too_large", "gpu_budget_exceeded", "gpu_request_too_large", "gpu_allocation_pressure",
-    "gpu_validation_error", "transport_timeout", "device_lost", "unsupported_lens_correction", "unsupported_grain_source", "grain_gpu_error"]);
-  assert.ok(result.gpu || result.refusals.some(({ reason }) => reasons.has(reason)), JSON.stringify(result));
-  console.log(JSON.stringify({ case: "micro_grain-hdr-Fit", route: result.gpu ? "gpu" : "refused", ...result }));
-}
+
 
 (async () => {
   const start = Date.now();
@@ -311,7 +281,6 @@ async function checkMicroFit(page) {
         }
       }
     }
-    await checkMicroFit(page);
     compare(scratch);
     const memory = await page.evaluate(() => largeGrainMemory);
     console.log(JSON.stringify({ appMemory: memory }));

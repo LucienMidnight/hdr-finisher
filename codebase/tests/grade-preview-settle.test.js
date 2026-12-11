@@ -15,11 +15,11 @@ function grainRenderer(context, method, edge) {
     sessionId: "photo",
     renderSerials: new Map(),
     intermediates: new Map(),
-    fineGrainReduced: new Map(),
+    denoiseGrainReduced: new Map(),
     denoiseSourceSelector: { controls: { method }, cache: { grain: { gpu: true, width: 6000, height: 4000 } } },
     adaptiveDenoiseFor: () => true,
     adaptiveDenoiseSelected: () => true,
-    resizeNativeFineGrain: async () => ({ ...proxy }),
+    resizeNativeDenoiseGrain: async () => ({ ...proxy }),
     loadProxy: async () => proxy,
     roiRegionFor: () => null,
     prefetchZoomMasks() {},
@@ -33,7 +33,7 @@ function grainRenderer(context, method, edge) {
     uploadParamsAndCurves() {},
     tiledExecutionRefusals: () => [],
     encodeTiledGeneration: async (_canvas, _context, _proxy, _surface, _pipelines, _params, options) => ({
-      rendered: true, nativeReduced: Boolean(options.fineGrainReduced),
+      rendered: true, nativeReduced: Boolean(options.denoiseGrainReduced),
     }),
     recordStage() {},
     finishActiveRender() {},
@@ -113,7 +113,6 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     geometryDraftActive: () => false,
     geometrySignature: () => "frame",
     gpuDetailGraphActive: () => false,
-    cpuMicroPreviewSelected: () => false,
     requiredProcessingLongEdge: () => target,
     settledProxyLongEdge: () => target,
     refinementProxyLongEdge: () => target,
@@ -146,7 +145,6 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     scopeLongEdge: () => 960,
     localsBypassed: () => false,
     activeScopeRegion: () => null,
-    microGrainPreviewRequest: () => ({}),
     prepareInactivePreview() {},
     wakePendingHighlightAnchor(lane) { anchorWakes.push([lane, state.editRevision]); },
     cancelExactScopePeakMeasurements() {},
@@ -166,9 +164,8 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
   vm.runInContext('let zoomMotionTimer = 0;\n' + declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
     "settlePreview", "settlePreviewInner", "settlePreviewFrame", "holdingNativeDenoisePictureForFit", "refreshScopes", "cancelGpuScopeRequests",
     "gpuScopeEligible", "liveScopeVisible", "gradeLiveScopeInterval", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
-    "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation", "yieldGradeMeasurementsForEdit",
-    "gradeSourceIdentity", "microGrainPreviewKey",
-    "clearZoomScopeRefresh", "debouncePreview", "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
+    "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "yieldGradeMeasurementsForEdit",
+    "gradeSourceIdentity", "clearZoomScopeRefresh", "debouncePreview", "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
     "scheduleLocalPreview", "commitSelectedLocal"), c);
   Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("hdr"));
   if (denoiseMethod) state.gpuPreview = grainRenderer(c, denoiseMethod, target);
@@ -412,7 +409,7 @@ test("a local commit after a pause settle redraws and measures the saved revisio
   assert.equal(state.previewGeneration.hdr, generation);
 });
 
-for (const method of ["fine_grain", "clean_grain"]) {
+for (const method of ["high_iso", "clean_grain"]) {
   test(`release replaces the proxy-scale ${method} drag frame with native-reduced denoise`, async () => {
     const { state, events, edit, tick } = grade({ denoiseMethod: method });
     state.previewScheduler.beginInteraction();

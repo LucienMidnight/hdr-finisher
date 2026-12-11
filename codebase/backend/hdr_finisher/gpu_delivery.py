@@ -23,9 +23,11 @@ from threading import RLock
 from functools import wraps
 from weakref import finalize
 import numpy as np
-from fastapi import APIRouter, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, StreamingResponse
 from .color_context import RenderColorContext
 from .desktop_security import secret_matches
+from .export_timing import stage as _timed_stage
 from .models import AdjustmentState, DenoiseDocumentSettings, LocalAdjustment
 from .projects import validate_saved
 from .render_cache import SessionRenderCache
@@ -36,6 +38,7 @@ GRAIN_TRIAL_ENV = "HDR_FINISHER_GPU_GRAIN_DELIVERY"
 STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
+DEEP_CLEAN_STREAM_ROWS = 64
 ROW_FILE_MAX_BYTES = 16 * 1024**2
 ROW_FILE_MAX_ROWS = 256
 VALIDATION_ROWS = 128
@@ -51,6 +54,7 @@ INVALID_ANCHOR = "GPU delivery returned an invalid SDR Peak Fit anchor."
 STREAMED_DEFAULT_MAX_PIXELS = 5202 * 3464
 _sessions = {}
 _borrowed_sources = {}
+_deep_clean_fit_sources = {}
 _router_pid = None
 _lock = RLock()
 _clients = {}
@@ -191,11 +195,16 @@ def grain_delivery_enabled(frame):
 
 def streamed_delivery_enabled(frame, settings, adjustments):
     from . import app_memory
-    from .exporters import denoise_settings_for_export
+    from .exporters import deep_clean_delivery, denoise_settings_for_export
     from .finishing import resolve_output_dimensions
     from .models import GeometryAdjustments, PreviewKind
     from .photo_framing import delivery_layout
 
+    deep_clean = deep_clean_delivery(frame) is not None
+    if deep_clean:
+        # The renderer builds its own Bayer scene. Only the small-row output
+        # transfer belongs to the spool, including resized/framed outputs.
+        return frame.image.dtype == np.float32 and not getattr(frame, "raw_development", None)
     if (settings.format not in {"jpeg_ultrahdr", "sdr_jpeg"} or
             adjustments.shared.geometry != GeometryAdjustments() or
             settings.output_finishing.sharpening != "off" or getattr(frame, "raw_development", None)):
@@ -334,12 +343,12 @@ def _validate_delivery_rgb(rgb, lane, job, *, top=0, ceiling=None):
         raise InvalidDeliveryPixels(f"GPU delivery returned invalid {lane.upper()} pixels.")
 
 
-def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, offset=0):
+def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, offset=0, channels=4):
     from .adjustments import _enforce_exact_hdr_output_target
     from .hdr_ceiling import delivery_ceiling_nits
 
-    rgba = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, 4)
-    rgb = np.ascontiguousarray(rgba[..., :3])
+    pixels = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, channels)
+    rgb = pixels if channels == 3 else np.ascontiguousarray(pixels[..., :3])
     ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
     active_ceiling = ceiling if frame.adjustments.hdr.highlight_section_enabled else None
     _validate_delivery_rgb(rgb, lane, job, top=row, ceiling=active_ceiling)
@@ -355,7 +364,8 @@ def _streamed_host_bytes(job):
     # Electron can retain the HTTP request-body storage after acknowledging
     # each band. Reserve one job's complete RGBA transfer in addition to the
     # existing strip workspace. Previously retained bytes are in the census.
-    return STREAMED_HOST_BYTES + (job["width"] * job["height"] * 16 * len(job["lanes"])
+    width, height = job["output"] if job.get("deep_clean") else (job["width"], job["height"])
+    return STREAMED_HOST_BYTES + (width * height * 16 * len(job["lanes"])
                                   if job.get("row_file_upload") else 0)
 
 
@@ -373,13 +383,8 @@ def _uses_grain_reconstruction(frame):
 def _render_pair(frame, owner, settings, adjustments):
     from .delivery import log_delivery, preferences, renderer_record
     from .diagnostics import current_action
-    from .exporters import denoise_settings_for_export
-    from .models import PreviewKind
+    from .exporters import deep_clean_delivery
 
-    if any((lane := denoise_settings_for_export(frame, kind)) is not None and lane.controls.method == "micro_grain"
-           for kind in (PreviewKind.HDR, PreviewKind.SDR)):
-        frame._delivery_record = {"renderer": "cpu", "fallback_reason": "Micro Grain uses the CPU delivery source."}
-        return None
     try:
         policy = preferences()
     except (OSError, ValueError, AttributeError):
@@ -389,10 +394,13 @@ def _render_pair(frame, owner, settings, adjustments):
     from .finishing import geometry_output_dimensions
     native_size = getattr(frame, "framing_source_size", None) or geometry_output_dimensions(
         frame.image.shape[1], frame.image.shape[0], adjustments.shared.geometry)
+    deep_clean = deep_clean_delivery(frame) is not None
     grain_reconstruction = _uses_grain_reconstruction(frame)
     streamed = streamed_delivery_enabled(frame, settings, adjustments)
     grain_trial = grain_reconstruction and (streamed or os.environ.get(GRAIN_TRIAL_ENV) == "1")
-    lanes = ("sdr",) if streamed and settings.format == "sdr_jpeg" else ("hdr", "sdr")
+    sdr_only = settings.format in {"sdr_jpeg", "sdr_png", "sdr_jpegxl"} if deep_clean else (
+        streamed and settings.format == "sdr_jpeg")
+    lanes = ("sdr",) if sdr_only else ("hdr", "sdr")
     # Full-size Proof states this size and passes only enabled locals; export
     # derives the same size and passes all locals. Key on what is rendered so
     # both share one finished pair and one CPU fallback decision.
@@ -468,6 +476,7 @@ def _render_pair(frame, owner, settings, adjustments):
         resized = tuple(photo_output) != native
         if layout:
             output = (layout.width, layout.height)
+        full_finish = deep_clean and (resized or layout is not None or settings.output_finishing.sharpening != "off")
         raw = getattr(frame, "raw_development", None)
         if grain_trial and not streamed:
             from . import app_memory
@@ -491,6 +500,36 @@ def _render_pair(frame, owner, settings, adjustments):
         except FileNotFoundError as error: raise SpoolRemovedError(str(error)) from error
         output_releases = {}
         file_sources = None
+        if deep_clean:
+            from copy import deepcopy
+            from . import app_memory
+            from .denoise_high_iso import write_delivery_source
+            preparation = ("delivery-bayer", identity)
+            # Two rows-fit phase workers, the sensor, sparse cleanup and
+            # one packed transfer band. No native floating RGB staging.
+            scratch_bytes = width * height * 14 + 64 * 1024**2
+            if not app_memory.admit(preparation, scratch_bytes, refresh=True, scoped=True)["granted"]:
+                reason = "app_memory_ceiling"
+                memory_refused = True
+                record = {"renderer": "cpu", "fallback_reason":
+                          "Deep Clean Bayer preparation does not fit the app memory ceiling."}
+                return None
+            try:
+                # Use one snapshot for Bayer preparation and the optional
+                # Grade cache lookup. Later edits must not change either.
+                kept = SimpleNamespace(image=SimpleNamespace(shape=owner.image.shape),
+                    source_path=owner.source_path, source_decode=owner.source_decode,
+                    metadata=deepcopy(owner.metadata), raw_import_settings=owner.raw_import_settings.model_copy(deep=True),
+                    render_cache=SimpleNamespace(source_identity=owner.render_cache.source_identity),
+                    adjustments=adjustments)
+                with _timed_stage("deep_clean_bayer_preparation"):
+                    write_delivery_source(kept, directory / "bayer.bin", lambda: bool(
+                        getattr(owner, "proof_retired", False) or getattr(frame, "delivery_cancelled", False)))
+            finally:
+                app_memory.admit(preparation, 0, release=True)
+            if _router_pid == os.getpid():
+                with _lock:
+                    _deep_clean_fit_sources[identity] = kept
         if streamed:
             if _router_pid == os.getpid():
                 with _lock: _borrowed_sources[identity] = (frame.image, reference)
@@ -531,10 +570,12 @@ def _render_pair(frame, owner, settings, adjustments):
             "denoise": denoise.model_dump(mode="json"), "denoise_source_identity": source_identity(frame),
             **({"pre_tca_noise_model": floor.as_dict()} if floor is not None else {}),
             "grain_reconstruction": grain_trial,
-            "row_file_upload": streamed and not grain_trial,
+            "deep_clean": deep_clean,
+            "full_finish": full_finish,
+            "row_file_upload": streamed and not grain_trial and (not deep_clean or full_finish),
             # Do not allocate another full final-size RGBA array for browser
             # readback and upload while a resized job holds finishing buffers.
-            "row_upload": grain_trial or resized,
+            "row_upload": grain_trial or deep_clean or resized,
             "retire_before_finish": resized and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
             "priority": getattr(frame, "delivery_priority", 20), "created": time.time()}
@@ -590,6 +631,7 @@ def _render_pair(frame, owner, settings, adjustments):
             with _lock:
                 _sessions.pop(directory.name, None)
                 _borrowed_sources.pop(directory.name, None)
+                _deep_clean_fit_sources.pop(directory.name, None)
             try: (directory / "cancelled").touch()
             except OSError: pass
             shutil.rmtree(directory, ignore_errors=True)
@@ -972,6 +1014,37 @@ def create_gpu_delivery_router():
                 gpu_budget_bytes=value["budget"], ceiling_bytes=app_memory.CEILING)
         return {key: item for key, item in value.items() if key not in {"memory", "file_sources"}}
 
+    @router.get("/{identity}/deep-clean-source")
+    def deep_clean_source(identity: str):
+        item = active.get(identity)
+        if item is None or not item[1].get("deep_clean"):
+            raise HTTPException(404, "Deep Clean delivery job expired.")
+        return FileResponse(item[0] / "bayer.bin", media_type="application/octet-stream")
+
+    @router.get("/{identity}/deep-clean-source/fit-cache")
+    def deep_clean_fit_cache(identity: str, width: int = Query(ge=1), height: int = Query(ge=1),
+                             adapter: str = Query(min_length=1, max_length=512)):
+        from .config import APP_DATA_DIR
+        from .denoise_high_iso_cache import GAIN, KEY, TERMS_BYTES, _stream, cache_identity, read_fit
+        from .library_cache import LibraryCache
+        from .library_gpu_raw import NotEligible
+
+        with _lock:
+            frame = _deep_clean_fit_sources.get(identity)
+        if identity in active and frame is not None:
+            cache = LibraryCache(APP_DATA_DIR)
+            try:
+                key, _, gain = cache_identity(frame, width, height, adapter)
+                size = width * height * TERMS_BYTES
+                if cache.preferences()["enabled"]:
+                    file = cache.directory("library-full-pictures") / f"high-iso-fit-{key}.f32"
+                    if (handle := read_fit(file, size)) is not None:
+                        return StreamingResponse(_stream(handle), media_type="application/octet-stream",
+                            headers={KEY: key, GAIN: repr(gain), "Cache-Control": "no-store", "Content-Length": str(size)})
+            except (ValueError, OSError, NotEligible):
+                pass  # A missing, changed or invalid optional cache is not a GPU failure.
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
     @router.get("/{identity}/dng-source")
     def dng_source(identity: str):
         item = active.get(identity)
@@ -1091,15 +1164,18 @@ def create_gpu_delivery_router():
             await socket.accept()
             width, height = value["output"]
             next_row = 0
+            deep_clean = value.get("deep_clean")
+            max_rows = DEEP_CLEAN_STREAM_ROWS if deep_clean else STREAMED_WRITE_ROWS
+            channels = 3 if deep_clean else 4
             with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
                 while next_row < height:
                     body = await asyncio.wait_for(socket.receive_bytes(), timeout=20)
-                    rows, remainder = divmod(len(body) - 4, width * 16)
+                    rows, remainder = divmod(len(body) - 4, width * channels * 4)
                     row = int.from_bytes(body[:4], "little")
                     if (identity not in active or remainder or row != next_row
-                            or not 1 <= rows <= STREAMED_WRITE_ROWS or row + rows > height):
+                            or not 1 <= rows <= max_rows or row + rows > height):
                         raise ValueError("Incorrect delivery pixel rows.")
-                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4)
+                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4, channels=channels)
                     next_row += rows
                     if next_row == height:
                         received.append(lane)

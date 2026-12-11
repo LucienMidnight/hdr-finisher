@@ -38,16 +38,9 @@
     return Math.min(tileBudget - occupied, (headroom(snapshot) - ownBytes) * 0.5);
   }
 
-  function microFallback(previous, error, action) {
-    return {
-      key: error?.grainSourceKey ?? previous?.key,
-      reason: error ? failureReason(error) : previous?.reason || "grain_gpu_error",
-      action: action ?? previous?.action,
-    };
-  }
 
-  function gpuPreferred(method, renderer, microUnavailable, microBackup) {
-    if (method === "micro_grain") return !microUnavailable && !microBackup;
+  function gpuPreferred(method, renderer) {
+
     return method === "clean_grain" && renderer.enableGradeCleanGrainGpu !== false;
   }
 
@@ -67,7 +60,7 @@
     transport_timeout: "the GPU preparation request timed out",
     gpu_validation_error: "the GPU result failed a validity check",
   };
-  const METHODS = { micro_grain: "Fine Grain", clean_grain: "Clean Grain" };
+  const METHODS = { clean_grain: "Clean Grain" };
 
   function describe({ method, enabled, original, unavailable, error, frame, cpuBusy, canRetry, retryNote }) {
     // Steve, Nov 21: say nothing while the GPU does its job. One line
@@ -79,7 +72,7 @@
     if (!frame) return { message: cpuBusy ? "Preparing the denoised preview on the CPU…" : "" };
     const progress = cpuBusy ? "Preparing the next preview on the CPU…" : "";
     if (frame.route !== "cpu") return { message: progress };
-    const action = canRetry ? "Retry on GPU" : method === "micro_grain" ? "Switch to Clean Grain" : null;
+    const action = canRetry ? "Retry on GPU" : (null);
     const reason = REASONS[frame.reason] || "the GPU preview could not be used";
     const size = frame.reducedEdge ? ` Preview limited to ${frame.reducedEdge.toLocaleString()} px. Export is full size.`
       : " Export is unchanged.";
@@ -152,7 +145,7 @@
     }
   }
 
-  const api = { failureReason, headroom, zoomLevelBudget, microFallback, gpuPreferred, describe, Failures };
+  const api = { failureReason, headroom, zoomLevelBudget, ...{}, gpuPreferred, describe, Failures };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.HDRGrainRoute = api;
 })(globalThis);

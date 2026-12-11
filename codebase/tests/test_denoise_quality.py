@@ -1,18 +1,18 @@
 from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 
 import numpy as np
 import pytest
 
-from hdr_finisher import denoise_grain, denoise_micro_grain, loader, raw_pixel_cleanup, raw_speck_cleanup
+from hdr_finisher import denoise_grain, loader, raw_pixel_cleanup, raw_speck_cleanup
 from test_raw_pixel_cleanup import config, metadata
 
 
 @pytest.fixture(autouse=True)
 def switches_off(monkeypatch):
-    for candidate in ('COLOUR_LEVELS', 'MICRO_GUARD', 'RAW_LEVELS'):
+    for candidate in ('COLOUR_LEVELS', 'RAW_LEVELS'):
         monkeypatch.delenv(f'HDR_FINISHER_QUAL_{candidate}', raising=False)
 
 
@@ -45,33 +45,12 @@ def test_off_threshold_candidates_match_pre_qualification_bytes_with_the_same_fi
     assert raw_speck_cleanup.apply(actual, settings) == old_speck.apply(expected, settings)
     assert actual.tobytes() == expected.tobytes()
 
-    camera = SimpleNamespace(**vars(metadata()), black_level=np.full(3, 1000), white_level=np.full(3, 13000),
-                             as_shot_wb=np.ones(3), camera_to_acescg=np.eye(3))
-    profile = denoise_micro_grain.BayerProfile.from_camera(settings, camera, None)
-    old_micro = previous(denoise_micro_grain, monkeypatch)
-    controls = denoise_micro_grain.MicroGrainControls(1, 1, 0)
-    center = np.s_[4:-4, 4:-4]
-    actual = denoise_micro_grain.BayerTile(actual, profile).apply(controls, center)
-    expected = old_micro.BayerTile(expected, profile).apply(controls, center)
-    assert [value.tobytes() for value in actual] == [value.tobytes() for value in expected]
-
     rgb = rng.normal(np.linspace(.002, .15, 128)[None, :, None], .002, (120, 128, 3)).astype(np.float32)
     old_grain = previous(denoise_grain, monkeypatch)
     for broad in (False, True):
         assert denoise_grain.colour_delta(rgb, broad).tobytes() == old_grain.colour_delta(rgb, broad).tobytes()
 
 
-def test_micro_guard_tracks_signal_and_noise_scale(monkeypatch):
-    cells = np.zeros((30, 30, 4), np.float32)
-    cells[7, 7, 0] = .13
-    cells[21, 21, :2] = .01
-    profile = SimpleNamespace(shot=np.zeros(4, np.float32), read=np.full(4, .001**2, np.float32))
-    legacy = denoise_micro_grain._highlight_guard(cells, profile)
-    monkeypatch.setenv('HDR_FINISHER_QUAL_MICRO_GUARD', '1')
-    assert legacy[7, 7] and legacy[21, 21] and not legacy[15, 15]
-    for scale in (.125, 1, 8):
-        scaled = SimpleNamespace(shot=profile.shot * scale, read=profile.read * scale**2)
-        np.testing.assert_array_equal(denoise_micro_grain._highlight_guard(cells * scale, scaled), legacy)
 
 
 def test_raw_excess_tracks_read_noise_and_separates_cache(monkeypatch):

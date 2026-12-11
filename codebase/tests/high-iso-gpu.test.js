@@ -51,7 +51,7 @@ function fitTransfer() {
     cancel: () => new DOMException("replaced","AbortError"), GPUBufferUsage: {}, GPUMapMode: {},
     device: { createBuffer: () => staging },
     renderer: {
-      async reserveFineGrain() {
+      async reserveDenoiseGpu() {
         assert.equal(ownsQueue, false);
         events.push("reserve");
         return reservationPending.promise;

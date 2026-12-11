@@ -71,10 +71,6 @@ class StaleRender(RuntimeError):
     """Raised before expensive work when a newer render superseded this one."""
 
 
-class MicroScopeSourceUnavailable(RuntimeError):
-    """Raised when a scope cannot reuse a matching whole-picture Micro source."""
-
-
 def adjustment_signature(adjustments: AdjustmentState) -> str:
     payload = adjustments.model_dump(mode="json")
     shared = payload.get("shared", {})
@@ -106,7 +102,6 @@ def scope_region_view(
     x1 = min(width, max(x0 + 1, int(np.ceil((x + region_width) * width))))
     y1 = min(height, max(y0 + 1, int(np.ceil((y + region_height) * height))))
     return image[y0:y1, x0:x1]
-
 
 
 class TileUnavailableError(RuntimeError):
@@ -860,15 +855,6 @@ class SessionRenderCache:
     eager_peak_candidates: InitVar[bool] = True
 
     def __post_init__(self, eager_peak_candidates: bool) -> None:
-        self._micro_prepared = {}
-        self._micro_previews = {}
-        self._micro_hsl_bases = {}
-        self._micro_tiles = None
-        self._micro_flights = {}
-        self._micro_condition = Condition(self._lock)
-        self._micro_render_lock = Lock()
-        self._micro_closed = False
-        self._micro_source_epoch = 0
         self._hue_stages: OrderedDict = OrderedDict()
         self._hsl_inputs: OrderedDict = OrderedDict()
         self._hsl_maps: OrderedDict = OrderedDict()
@@ -940,11 +926,6 @@ class SessionRenderCache:
         if controls.method == "high_iso":
             return None
         recipe = AdaptiveControls(**controls.model_dump())
-        if recipe.method == "micro_grain":
-            # A scene proxy has no Bayer mosaic. Use the same reduced recipe
-            # as the quick Grade picture, without starting native RAW work.
-            recipe = AdaptiveControls(amount=.75, luminance=.4 * recipe.micro_luminance,
-                                      color_noise=.8 * recipe.micro_color, detail_recovery=recipe.micro_detail)
         if recipe.amount <= 0 or not (recipe.luminance or recipe.color_noise):
             return None
 
@@ -965,473 +946,12 @@ class SessionRenderCache:
 
         return filter_source
 
-    def _micro_preview_key(self, frame, controls, edge, epoch):
-        from .denoise_micro_grain import preparation_key
-
-        lens_applied = bool(frame.metadata.get("lens_correction", {}).get("applied"))
-        exif = frame.metadata.get("raw_exif", {})
-        lens_key = (lens_applied, frame.raw_import_settings.lens.model_dump_json(),
-                    *(exif.get(name) for name in ("focal_length_mm", "aperture",
-                      "focus_distance_m", "camera_maker", "camera_model", "lens_maker", "lens_model", "lens_name")))
-        return (epoch, preparation_key(frame), lens_key, controls, edge)
-
-    @staticmethod
-    def _micro_hsl_base_key(preview_key, geometry):
-        from .hsl_selection import FRAME_MAP_EDGE
-
-        epoch, source, lens, controls, _edge = preview_key
-        return epoch, source, (lens, geometry.model_dump_json()), controls, FRAME_MAP_EDGE
-
-    def _micro_hsl_geometry(self, adjustments, kind):
-        from .bloom import bloom_is_active
-        from .hsl_selection import frame_map_recipes
-
-        lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
-        geometry = adjustments.shared.geometry
-        branch = getattr(adjustments, lane.value)
-        if bloom_is_active(branch) or frame_map_recipes(branch):
-            return geometry
-
-    def cached_micro_preview_source(self, frame, controls, edge):
-        from .denoise_micro_grain import MicroGrainControls, MicroSourceUnavailable, unavailable_reason
-
-        with self._lock:
-            if self._micro_closed or unavailable_reason(frame, check_source=False):
-                raise MicroScopeSourceUnavailable()
-            try:
-                key = self._micro_preview_key(frame, MicroGrainControls.from_settings(controls), edge, self._micro_source_epoch)
-            except MicroSourceUnavailable as exc:
-                raise MicroScopeSourceUnavailable() from exc
-            matching = [candidate for candidate in self._micro_previews if candidate[:-1] == key[:-1]]
-            if not matching:
-                raise MicroScopeSourceUnavailable()
-            selected = min(matching, key=lambda candidate: (candidate[-1] < edge, abs(candidate[-1] - edge)))
-            # Histogram and Navigate can read a different size from the one
-            # on screen. Keep foreground use as the eviction priority.
-            return self._micro_previews[selected], selected
-
-    def micro_preview_source(self, frame, controls, edge, is_current, *, foreground=True,
-                             geometry_for_hsl=None, hsl_only=False):
-        from .denoise_micro_grain import MicroSourceUnavailable, unavailable_reason
-        from .diagnostics import log
-        from .grain_work import current_check
-        from .hsl_selection import compact_frame_source
-
-        parent_current = current_check()
-        epoch = self._micro_source_epoch
-
-        def caller_current():
-            return (not self._micro_closed and self._micro_source_epoch == epoch
-                    and (is_current is None or is_current())
-                    and (parent_current is None or parent_current()))
-
-        if not caller_current():
-            raise StaleRender("The CPU Micro Grain preview was replaced.")
-        def ordinary_source():
-            if not caller_current():
-                raise StaleRender("The CPU Micro Grain preview was replaced.")
-            try:
-                if hsl_only:
-                    return compact_frame_source(frame.image, geometry_for_hsl, is_current=caller_current), None
-                return downsample_image(frame.image, edge, is_current=caller_current), None
-            except ResizeCancelled as error:
-                raise StaleRender("The CPU Micro Grain preview was replaced.") from error
-
-        if unavailable_reason(frame, check_source=False):
-            return ordinary_source()
-
-        try:
-            key = self._micro_preview_key(frame, controls, edge, epoch)
-        except MicroSourceUnavailable:
-            return ordinary_source()
-        hsl_key = None if geometry_for_hsl is None else self._micro_hsl_base_key(key, geometry_for_hsl)
-        collection = "_micro_hsl_bases" if hsl_only else "_micro_previews"
-        if hsl_only:
-            key = hsl_key
-        _, source_key, _, _, _ = key
-        path = source_key[0]
-        photo = {"id": str(path), "name": path.name}
-
-        while True:
-            started = time.perf_counter()
-            with self._micro_condition:
-                if not caller_current():
-                    raise StaleRender("The CPU Micro Grain preview was replaced.")
-                cached = getattr(self, collection).get(key)
-                if cached is not None:
-                    if foreground:
-                        if source_key in self._micro_prepared:
-                            self._touch_ram_locked("_micro_prepared", source_key)
-                        self._touch_ram_locked(collection, key)
-                    log("denoise", "micro_cpu_source", photo=photo, route="cpu",
-                        reason="micro_source_cache_hit", edge_px=edge,
-                        duration_ms=round((time.perf_counter() - started) * 1000, 2))
-                    return cached, key
-
-                flight = self._micro_flights.get(key)
-                owner = flight is None
-                if owner:
-                    flight = self._micro_flights[key] = (Future(), set())
-                build_hsl = geometry_for_hsl if hsl_only or hsl_key not in self._micro_hsl_bases else None
-                future, callers = flight
-                callers.add(caller_current)
-                self._micro_condition.notify_all()
-
-            cancelled = False
-
-            def needed():
-                nonlocal cancelled
-                with self._micro_condition:
-                    if cancelled:
-                        return False
-                    # An abort can retire the owner before its replacement
-                    # reaches this worker. Allow one bounded handoff window.
-                    def resolved():
-                        return self._micro_source_epoch != epoch or self._micro_closed or any(
-                            check() for check in callers
-                        )
-                    has_caller_or_invalidated = self._micro_condition.wait_for(resolved, timeout=0.15)
-                    cancelled = not has_caller_or_invalidated or self._micro_source_epoch != epoch or self._micro_closed
-                    return not cancelled
-
-            reason = "micro_source_cache_miss" if owner else "micro_source_in_flight"
-            outcome = "failed"
-            cache_details = {}
-            try:
-                if owner:
-                    try:
-                        reduced, hsl_base = self._build_micro_preview(
-                            frame, controls, edge, epoch, source_key, needed, cache_details,
-                            geometry_for_hsl=build_hsl, hsl_only=hsl_only,
-                        )
-                        # The census can still include the native render and
-                        # resize scratch, even with Lens Correction off.
-                        readings = app_memory.refresh_after_scratch(reduced.nbytes + (hsl_base.nbytes if hsl_base is not None else 0))
-                        if readings is not None:
-                            cache_details.update(before_refresh_bytes=readings[0], after_refresh_bytes=readings[1])
-                        with self._lock:
-                            if self._micro_source_epoch != epoch or self._micro_closed:
-                                raise StaleRender("The CPU Micro Grain source changed.")
-                            if hsl_only or hsl_base is not None:
-                                self._micro_hsl_bases.clear()
-                                if hsl_base is not None and self._store_derived_locked(
-                                    "_micro_hsl_bases", hsl_key, hsl_base, protect_micro=not foreground,
-                                ):
-                                    self._touch_ram_locked("_micro_hsl_bases", hsl_key)
-                            if reduced.nbytes <= app_memory.limit("working") and self._store_derived_locked(
-                                collection, key, reduced, protect_micro=not foreground,
-                            ):
-                                self._touch_ram_locked(collection, key)
-                                if not foreground:
-                                    self._ram_lru.move_to_end((collection, key), last=False)
-                            self._rebalance_locked()
-                            cache_details["preview_kept"] = key in getattr(self, collection)
-                            self._micro_flights.pop(key)
-                            future.set_result(reduced)
-                    except BaseException as error:
-                        failure = error
-                        if cancelled and isinstance(error, Exception) and not isinstance(error, StaleRender):
-                            failure = StaleRender("The CPU Micro Grain preview was replaced.")
-                            failure.__cause__ = error
-                        with self._lock:
-                            self._micro_flights.pop(key)
-                            future.set_exception(failure)
-                        raise failure
-                else:
-                    while not wait((future,), timeout=0.05).done:
-                        if not caller_current():
-                            raise StaleRender("The CPU Micro Grain preview was replaced.")
-                result = future.result()
-                outcome = "completed"
-                if not caller_current():
-                    raise StaleRender("The CPU Micro Grain preview was replaced.")
-                if foreground and not owner:
-                    # A viewer may have joined a comparison that started this work.
-                    with self._lock:
-                        if getattr(self, collection).get(key) is result:
-                            self._touch_ram_locked(collection, key)
-                return result, key
-            except MicroSourceUnavailable:
-                # The owner has removed the flight and woken its waiters.
-                # Do not cache the ordinary image under a Micro source key.
-                return ordinary_source()
-            except StaleRender:
-                if outcome != "completed":
-                    outcome = "cancelled"
-                # A replacement arriving after shared work observed that
-                # nobody needed it can take over once the owner exits.
-                if owner or not caller_current():
-                    raise
-            finally:
-                with self._lock:
-                    callers.discard(caller_current)
-                log("denoise", "micro_cpu_source", photo=photo, route="cpu", reason=reason,
-                    edge_px=edge, outcome=outcome, duration_ms=round((time.perf_counter() - started) * 1000, 2),
-                    **cache_details)
-
-    def _build_micro_preview(self, frame, controls, edge, epoch, source_key, needed, timings, *,
-                             geometry_for_hsl=None, hsl_only=False):
-        from .denoise_micro_grain import TILE_SCRATCH_BYTES, _TILE_WORK, render_prepared_source
-        from .grain_work import render_work
-        from .hsl_selection import compact_frame_source
-
-        def cancelled():
-            return not needed()
-
-        # Different edges share preparation. Serialize full-size scratch.
-        while not self._micro_render_lock.acquire(timeout=0.05):
-            if cancelled():
-                raise StaleRender("The CPU Micro Grain preview was replaced.")
-        try:
-            with render_work(needed, shared=True), ExitStack() as scratch:
-                started = time.perf_counter()
-                source = self._micro_source(frame, epoch, source_key, cancelled)
-                timings["micro_prepare_ms"] = round((time.perf_counter() - started) * 1000, 2)
-                tiles = self._micro_tiles
-                height, width = source.shape
-                shape = (height, width, 3)
-                rgb_bytes = height * width * 12
-                tile_bytes = _TILE_WORK.workers * TILE_SCRATCH_BYTES
-                lease = (self._ram_key, "micro-preview-assembly")
-                reduced_lens = frame.metadata.get("lens_correction", {}).get("applied") and max(frame.image.shape[:2]) > edge
-
-                def map_scratch(name, shape):
-                    # The desktop's per-launch scratch root is swept after a crash.
-                    directory = scratch.enter_context(TemporaryDirectory(
-                        prefix="micro-lens-", dir=proof_scratch_root(), ignore_cleanup_errors=True,
-                    ))
-                    return scratch.enter_context(DeliveryFrame(Path(directory) / name, shape).map("w+"))
-
-                grant = app_memory.admit(lease, rgb_bytes + tile_bytes, refresh=True,
-                                         minimum=rgb_bytes + TILE_SCRATCH_BYTES, scoped=True)
-                # Keep the same native lattice when a private RGB plane would
-                # overlap too much live work. The reduced lens route already
-                # uses file-backed scratch for the remapped plane.
-                mapped = not grant["granted"] and reduced_lens
-                if mapped:
-                    grant = app_memory.admit(lease, tile_bytes, refresh=True,
-                                             minimum=TILE_SCRATCH_BYTES, scoped=True)
-                if not grant["granted"]:
-                    raise StaleRender("Waiting for memory to assemble the CPU Micro Grain preview.")
-                scratch.callback(app_memory.admit, lease, 0, release=True)
-                workers = (grant["grantedBytes"] - (0 if mapped else rgb_bytes)) // TILE_SCRATCH_BYTES
-                timings.update(micro_workers=workers, micro_assembly_mapped=mapped,
-                               micro_admission_bytes=grant["grantedBytes"],
-                               micro_admission_app_bytes=grant.get("totalBytes"))
-                output = map_scratch("assembled.rgb", shape) if mapped else None
-                if tiles is not None and tiles.source() is source and tiles.controls == controls:
-                    render = lambda stop: tiles.read(source, (0, 0, width, height), cancelled=stop,
-                                                     consume=True, output=output, workers=workers)
-                else:
-                    render = lambda stop: source.render(controls, cancelled=stop, output=output, workers=workers)
-                allocate_lens_output = (lambda shape: map_scratch("remapped.rgb", shape)) if reduced_lens else None
-                result = render_prepared_source(
-                    frame, source, controls, cancelled=cancelled, render=render,
-                    allocate_lens_output=allocate_lens_output, timings=timings,
-                )
-                started = time.perf_counter()
-                hsl_base = (None if geometry_for_hsl is None else
-                            compact_frame_source(result, geometry_for_hsl, is_current=needed))
-                if isinstance(hsl_base, np.memmap):
-                    hsl_base = np.array(hsl_base)
-                reduced = hsl_base if hsl_only else downsample_image(
-                    result, edge, is_current=needed, bounded=allocate_lens_output is not None,
-                )
-                timings["micro_resize_ms"] = round((time.perf_counter() - started) * 1000, 2)
-                if reduced is result and isinstance(result, np.memmap):
-                    # The source and displayed image can have different sizes.
-                    # The preview cache must never keep a job's map.
-                    reduced = np.array(result)
-                del result
-
-            reduced.setflags(write=False)
-            if hsl_base is not None:
-                hsl_base.setflags(write=False)
-            return reduced, None if hsl_only else hsl_base
-        finally:
-            self._micro_render_lock.release()
-
-    def _micro_source(self, frame, epoch, source_key, cancelled):
-        from .denoise_micro_grain import MicroGrainSource, MicroSourceUnavailable, take_recent_preparation
-
-        with self._lock:
-            source = self._micro_prepared.get(source_key)
-            if source is not None:
-                self._touch_ram_locked("_micro_prepared", source_key)
-        if source is None:
-            if frame.metadata.get("lens_correction", {}).get("applied"):
-                source = take_recent_preparation(source_key)
-            if source is None:
-                try:
-                    source = MicroGrainSource(source_key[0], frame.raw_import_settings, cancelled=cancelled)
-                except OSError as error:
-                    raise MicroSourceUnavailable("The Micro Grain RAW source could not be read.") from error
-            if cancelled():
-                raise StaleRender("The CPU Micro Grain preview was replaced.")
-            with self._lock:
-                if self._micro_source_epoch != epoch or self._micro_closed:
-                    raise StaleRender("The CPU Micro Grain source changed.")
-                if source.prepared_nbytes <= app_memory.limit("working"):
-                    self._micro_prepared.clear()
-                    self._micro_prepared[source_key] = source
-                    self._touch_ram_locked("_micro_prepared", source_key)
-                    self._rebalance_locked()
-        return source
-
-    def micro_preview_region(self, frame, controls, adjustments, kind, viewport, local_adjustments, is_current):
-        from .adjustments import FrameWindow, apply_fixed_source_adjustments
-        from .cpu_strips import _grade_halo
-        from .detail import TEXTURE_COMPACT_REACH
-        from .denoise_micro_grain import (
-            MicroPreviewTiles, MicroRegionRefused, MicroSourceUnavailable, _lens_region, _vignette_region,
-            preparation_key, unavailable_reason,
-        )
-        from .diagnostics import log
-        from .finishing import _crop_bounds
-        from .grain_work import current_check
-        from .lens_correction import remap_region
-        from .raw_import import _raise_if_cancelled
-
-        geometry = adjustments.shared.geometry
-        if unavailable_reason(frame, check_source=False):
-            raise MicroRegionRefused("micro_unsupported_source")
-        if geometry_resample_stage(geometry) != "index":
-            raise MicroRegionRefused("micro_resampled_geometry")
-        branch = (adjustments.hdr if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr
-                  else adjustments.sdr)
-        compact_texture = branch.detail_section_enabled and bool(branch.detail.texture_amount)
-        if strip_execution_refusals(adjustments, kind, local_adjustments=local_adjustments,
-                                    compact_texture_halo=compact_texture):
-            raise MicroRegionRefused("micro_spatial_grade")
-        if (adjustments.hdr if kind == PreviewKind.HDR else adjustments.sdr).highlight_section_enabled:
-            # Global peak measurement and the HDR ceiling's frame-wide branch
-            # cannot be reproduced from a visible subset.
-            raise MicroRegionRefused("micro_whole_frame_highlight")
-        if kind == PreviewKind.SDR and frame.sdr_reference_image is not None and adjustments.sdr.use_authored_base:
-            raise MicroRegionRefused("micro_authored_sdr")
-
-        image_height, image_width = frame.image.shape[:2]
-        oriented_width, oriented_height = ((image_height, image_width) if geometry.rotation in (90, 270)
-                                           else (image_width, image_height))
-        left, top, right, bottom = _crop_bounds(oriented_width, oriented_height, geometry)
-        width, height = right - left, bottom - top
-        # Align to pixel boundaries after mapping from the displayed fraction.
-        # Eight pixels of view padding avoid a refresh on tiny scrolls.
-        x = max(0, int(np.floor(viewport.x * width)) - 8)
-        y = max(0, int(np.floor(viewport.y * height)) - 8)
-        end_x = min(width, int(np.ceil((viewport.x + viewport.width) * width)) + 8)
-        end_y = min(height, int(np.ceil((viewport.y + viewport.height) * height)) + 8)
-        if (end_x - x) * (end_y - y) >= width * height:
-            raise MicroRegionRefused("micro_whole_frame_viewport")
-        # Pad sequential stages by their combined reach. Texture pools on
-        # even coordinates of the cropped, oriented frame, not the viewport.
-        # Preserve the requested (possibly odd) origin in the returned patch.
-        halo = scan_sharpening_halo(branch, 1.0)
-        alignment = 1
-        if compact_texture:
-            halo += _grade_halo(branch) + TEXTURE_COMPACT_REACH
-            alignment = 2
-        out_x, out_y, out_end_x, out_end_y = x, y, end_x, end_y
-        x, y = max(0, x - halo), max(0, y - halo)
-        x, y = x // alignment * alignment, y // alignment * alignment
-        end_x, end_y = min(width, end_x + halo), min(height, end_y + halo)
-
-        l, t, r, b = x + left, y + top, end_x + left, end_y + top
-        if geometry.flip_horizontal:
-            l, r = oriented_width - r, oriented_width - l
-        if geometry.flip_vertical:
-            t, b = oriented_height - b, oriented_height - t
-        rect = {
-            0: (l, t, r, b),
-            90: (t, image_height - r, b, image_height - l),
-            180: (image_width - r, image_height - b, image_width - l, image_height - t),
-            270: (image_width - b, l, image_width - t, r),
-        }[geometry.rotation]
-
-        try:
-            source_key = preparation_key(frame)
-        except MicroSourceUnavailable as error:
-            raise MicroRegionRefused("micro_source_unavailable") from error
-        path = source_key[0]
-        epoch = self._micro_source_epoch
-        parent = current_check()
-        started = time.perf_counter()
-
-        def cancelled():
-            return (self._micro_closed or self._micro_source_epoch != epoch
-                    or not is_current() or (parent is not None and not parent()))
-
-        while not self._micro_render_lock.acquire(timeout=0.05):
-            if cancelled():
-                raise StaleRender("The CPU Micro Grain preview was replaced.")
-        try:
-            if cancelled():
-                raise StaleRender("The CPU Micro Grain preview was replaced.")
-            source = self._micro_source(frame, epoch, source_key, cancelled)
-            if source.shape != (image_height, image_width):
-                raise MicroRegionRefused("micro_resized_source")
-            bounds, coordinates, vignette, coordinate_bytes = _lens_region(frame, source.shape, rect)
-            with self._lock:
-                if cancelled():
-                    raise StaleRender("The CPU Micro Grain preview was replaced.")
-                tiles = self._micro_tiles
-                if tiles is None or tiles.source() is not source or tiles.controls != controls:
-                    if tiles is not None:
-                        tiles.close()
-                    tiles = self._micro_tiles = MicroPreviewTiles(source, controls)
-            pixels = tiles.read(source, bounds, cancelled=cancelled)
-            if vignette is not None:
-                _vignette_region(vignette, source.shape, bounds, pixels)
-            if coordinates is not None:
-                pixels = remap_region(
-                    pixels, coordinates, frame_shape=source.shape, origin=bounds[:2],
-                    check=lambda: _raise_if_cancelled(cancelled),
-                )
-            del coordinates
-            pixels *= source.gain
-        except (InterruptedError, RuntimeError, ValueError) as error:
-            if cancelled():
-                raise StaleRender("The CPU Micro Grain preview was replaced.") from error
-            if isinstance(error, MicroSourceUnavailable):
-                raise MicroRegionRefused("micro_source_unavailable") from error
-            raise
-        finally:
-            self._micro_render_lock.release()
-        fixed = np.ascontiguousarray(_oriented_view(pixels, geometry))
-        hsl_map = self._preview_hsl_map(adjustments, kind, self.source_epoch, is_current, micro_preview=(frame, controls))
-        bloom_map = self._preview_bloom_map(
-            adjustments, kind, local_adjustments, self.source_epoch, is_current, micro_preview=(frame, controls),
-            hsl_map=hsl_map,
-        )
-        result = apply_fixed_source_adjustments(
-            fixed, adjustments, kind, color_context=self.color_context,
-            frame_window=FrameWindow(left=x, top=y, width=width, height=height),
-            bloom_map=bloom_map, hsl_map=hsl_map,
-        )
-        if halo:
-            result = np.ascontiguousarray(result[out_y - y:out_end_y - y, out_x - x:out_end_x - x])
-            x, y, end_x, end_y = out_x, out_y, out_end_x, out_end_y
-        if cancelled():
-            raise StaleRender("The CPU Micro Grain preview was replaced.")
-        tiles.start_fill(source)
-        log("denoise", "micro_cpu_region", photo={"id": str(path), "name": path.name}, route="cpu",
-            reason="micro_visible_region", width_px=end_x - x, height_px=end_y - y,
-            coordinate_bytes=coordinate_bytes, vignette_scratch_bytes=image_width * image_height * 12 if vignette else 0,
-            duration_ms=round((time.perf_counter() - started) * 1000, 2))
-        return result, (x, y, width, height)
-
-    def close_micro_preview(self):
-        with self._micro_condition:
-            self._micro_closed = True
-            self._clear_micro_preview_locked()
-            self._rebalance_locked()
 
     def release_development_cache(self) -> None:
         """Discard work derived from the old RAW while keeping its decoded source."""
         with self._lock:
             self._source_epoch += 1
             self._cancel_inflight_locked()
-            self._clear_micro_preview_locked()
             self.discard_grain_preparation()
             self._rebalance_locked(0)
             if self.mip_store is not None:
@@ -1439,15 +959,6 @@ class SessionRenderCache:
                     if identity is not None:
                         self.mip_store.discard_memory(identity)
 
-    def _clear_micro_preview_locked(self):
-        self._micro_source_epoch += 1
-        if self._micro_tiles is not None:
-            self._micro_tiles.close()
-            self._micro_tiles = None
-        self._micro_prepared.clear()
-        self._micro_previews.clear()
-        self._micro_hsl_bases.clear()
-        self._micro_condition.notify_all()
 
     def matching_grain_preparation(self, signature: tuple):
         with self._lock:
@@ -1530,7 +1041,6 @@ class SessionRenderCache:
             self.source_identity = identity
             self.sdr_identity = sdr_identity
             self._source_epoch += 1
-            self._clear_micro_preview_locked()
             self.discard_grain_preparation()
             self._source_proxies.clear()
             if not same_sdr:
@@ -1616,12 +1126,6 @@ class SessionRenderCache:
                 model_for=lambda fixed: cpu_delivery_model(frame, authored_image=fixed if authored else None, geometry=geometry))
             return pixels, space, signature
 
-        if controls is not None and controls.method == "micro_grain" and not authored:
-            from .denoise_micro_grain import MicroGrainControls
-
-            pixels, _ = self.micro_preview_source(frame, MicroGrainControls.from_settings(controls), BLOOM_SOURCE_LONG_EDGE,
-                is_current, geometry_for_hsl=geometry, hsl_only=True)
-            return pixels, space, signature
 
         def current():
             return epoch == self.source_epoch and (is_current is None or is_current())
@@ -1950,19 +1454,10 @@ class SessionRenderCache:
         return result
 
     def hsl_stage_input(self, adjustments: AdjustmentState, edge: int, lane: PreviewKind, *,
-                        denoise_controls=None, micro_preview=None, want_shared_hsl=False):
+                        denoise_controls=None):
         from .hsl_sampling import capture_stage_input, stage_input_signature
         lane = PreviewKind(lane)
         epoch = self.source_epoch
-        micro_key = None
-        if micro_preview is not None:
-            from .denoise_micro_grain import MicroGrainControls
-
-            frame, controls = micro_preview
-            source, micro_key = self.micro_preview_source(
-                frame, MicroGrainControls.from_settings(controls), edge, None,
-                geometry_for_hsl=self._micro_hsl_geometry(adjustments, lane) if want_shared_hsl else None,
-            )
         with self._lock:
             if epoch != self._source_epoch:
                 raise StaleRender("The HSL sample source changed.")
@@ -1970,15 +1465,12 @@ class SessionRenderCache:
             key = (epoch, edge, lane.value, repr(context.cache_key),
                    adjustments.shared.geometry.model_dump_json(),
                    json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
-                   denoise_controls.model_dump_json() if denoise_controls is not None else None, micro_key)
+                   denoise_controls.model_dump_json() if denoise_controls is not None else None)
             cached = self._hsl_inputs.get(key)
             if cached is not None:
                 self._touch_ram_locked('_hsl_inputs', key)
                 return cached
-            if micro_preview is None:
-                source, reference = self._proxies_locked(edge)
-            else:
-                reference = None  # Authored SDR does not use the Bayer source.
+            source, reference = self._proxies_locked(edge)
             scale = min(1.0, edge / max(self.image.shape[:2]))
         source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch, usage="HSL sampling")
                          if denoise_controls is not None else None)
@@ -2364,7 +1856,7 @@ class SessionRenderCache:
             self._hsl_grain_lock.release()
 
     def _preview_hsl_map(self, adjustments, kind, epoch, is_current, *,
-                         denoise_controls=None, micro_preview=None, cached_micro=None):
+                         denoise_controls=None):
         from .hsl_sampling import stage_input_signature
         from .hsl_selection import FRAME_MAP_EDGE, build_frame_maps, frame_map_recipes
 
@@ -2377,53 +1869,27 @@ class SessionRenderCache:
             source, reference, context = self.image, self.sdr_reference_image, self.color_context
         authored = lane == PreviewKind.SDR and adjustments.sdr.use_authored_base and reference is not None
         base = reference if authored else source
-        native_edge = max(geometry_output_dimensions(base.shape[1], base.shape[0], geometry))
         edge = FRAME_MAP_EDGE
         controls_key = None if denoise_controls is None else denoise_controls.model_dump_json()
-        clean_grain = (micro_preview is None and cached_micro is None and denoise_controls is not None
+        clean_grain = (denoise_controls is not None
                        and denoise_controls.method == "clean_grain" and denoise_controls.amount > 0
                        and (denoise_controls.luminance or denoise_controls.color_noise))
         grain_key = (epoch, authored, geometry.model_dump_json(), controls_key) if clean_grain else None
-        guide = None
-        micro = (micro_preview is not None or cached_micro is not None) and not authored
-        preparation = grain_key if clean_grain else controls_key
-        if micro:
-            if cached_micro is not None:
-                micro_key = self._micro_hsl_base_key(cached_micro[1], geometry)
-            else:
-                from .denoise_micro_grain import MicroGrainControls
-
-                frame, controls = micro_preview
-                if not isinstance(controls, MicroGrainControls):
-                    controls = MicroGrainControls.from_settings(controls)
-                guide, micro_key = self.micro_preview_source(
-                    frame, controls, edge, is_current, geometry_for_hsl=geometry, hsl_only=True,
-                )
-            preparation = ("micro", micro_key)
         key = (epoch, lane.value, repr(context.cache_key), geometry.model_dump_json(),
                json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
                tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge_feather) for recipe in recipes),
-               preparation)
+               grain_key if clean_grain else controls_key)
         with self._lock:
             cached = self._hsl_maps.get(key)
             if cached is not None:
                 self._touch_ram_locked('_hsl_maps', key)
                 return cached
-            if micro and cached_micro is not None:
-                guide = self._micro_hsl_bases.get(micro_key)
-                if guide is None:
-                    # Scopes and Navigate must not start a full Bayer render.
-                    # The foreground Preview will publish the matching guide.
-                    raise MicroScopeSourceUnavailable()
         try:
             if clean_grain:
                 reduced, scale = self._compact_grain_base(base, geometry, denoise_controls, authored,
                                                           grain_key, is_current, long_edge=edge)
                 maps = build_frame_maps(reduced, reduced if authored else None, adjustments, lane, context, scale,
                                         is_current=is_current)
-            elif micro:
-                scale = max(guide.shape[:2]) / native_edge
-                maps = build_frame_maps(guide, None, adjustments, lane, context, scale, is_current=is_current)
             else:
                 source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
                     usage="CPU HSL map", is_current=is_current) if denoise_controls is not None else None)
@@ -2441,7 +1907,7 @@ class SessionRenderCache:
         return maps
 
     def _preview_bloom_map(self, adjustments, kind, local_adjustments, epoch, is_current,
-                           *, denoise_controls=None, micro_preview=None, cached_micro=None, hsl_map=None, frame=None):
+                           *, denoise_controls=None, hsl_map=None, frame=None):
         from .adjustments import _film_diagnostic_map_active, apply_fixed_source_adjustments
         from .bloom import (BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
                             compact_bloom_source, downsample_local_masks)
@@ -2452,27 +1918,8 @@ class SessionRenderCache:
             return None
         edge = BLOOM_SOURCE_LONG_EDGE
         geometry = adjustments.shared.geometry
-        if micro_preview is not None:
-            from .denoise_micro_grain import MicroGrainControls
-            from .models import DenoiseLiveControls
-
-            frame, controls = micro_preview
-            if not isinstance(controls, MicroGrainControls):
-                controls = MicroGrainControls.from_settings(controls)
-            denoise_controls = DenoiseLiveControls(method="micro_grain", micro_luminance=controls.luminance,
-                                                   micro_color=controls.color, micro_detail=controls.detail)
-        if cached_micro is not None and frame is None:
-            # Background Navigate only has the held Micro Grain level and
-            # must not start a native Bayer reconstruction.
-            key = self._micro_hsl_base_key(cached_micro[1], geometry)
-            with self._lock:
-                source = self._micro_hsl_bases.get(key)
-            if source is None:
-                source = compact_bloom_source(cached_micro[0], geometry, is_current=is_current)
-            space = "acescg"
-        else:
-            source, space, _ = self.compact_bloom_source(lane, adjustments, is_current, frame=frame,
-                                                         controls=denoise_controls)
+        source, space, _ = self.compact_bloom_source(lane, adjustments, is_current, frame=frame,
+                                                     controls=denoise_controls)
         if local_adjustments:
             mask_source, _ = self._proxies(edge, is_current=is_current)
             masks = self._compiled_masks(mask_source, adjustments, local_adjustments, edge, source_epoch=epoch)
@@ -2498,7 +1945,7 @@ class SessionRenderCache:
         is_current: Callable[[], bool] | None = None,
         local_adjustments: list[LocalAdjustment] | None = None,
         _record_diagnostics: bool = True,
-        *, denoise_controls=None, micro_preview=None, scope_source=False, cached_micro=None, prioritize_micro=True,
+        *, denoise_controls=None, scope_source=False,
         bloom_frame=None,
     ) -> np.ndarray:
         edge = max(256, int(long_edge))
@@ -2507,18 +1954,6 @@ class SessionRenderCache:
         signature = adjustment_signature(adjustments) + local_adjustment_signature(local_adjustments) + repr(self.color_context.cache_key)
         if denoise_controls is not None:
             signature += denoise_controls.model_dump_json()
-        if micro_preview is not None:
-            from .denoise_micro_grain import MicroGrainControls
-
-            frame, controls = micro_preview
-            source, micro_key = self.micro_preview_source(
-                frame, MicroGrainControls.from_settings(controls), edge, is_current, foreground=prioritize_micro,
-                geometry_for_hsl=self._micro_hsl_geometry(adjustments, kind),
-            )
-            signature += repr(("micro", micro_key))
-        elif cached_micro is not None:
-            source, micro_key = cached_micro
-            signature += repr(("micro", micro_key))
         key = (source_epoch, kind.value, edge, signature)
         flight_key = ("frame", *key)
         cached, flight = self._acquire_frame_flight(
@@ -2528,21 +1963,11 @@ class SessionRenderCache:
             return cached
         assert flight is not None
         try:
-            if cached_micro is not None:
-                try:
-                    source = downsample_image(source, edge, is_current=is_current, bounded=True)
-                except ResizeCancelled as exc:
-                    raise StaleRender("A newer scope request replaced this one.") from exc
-            if scope_source and cached_micro is None:
+            if scope_source:
                 source, sdr_reference = self._scope_proxies(edge, source_epoch, is_current)
             else:
                 with self._lock:
-                    if micro_preview is None and cached_micro is None:
-                        source, sdr_reference = self._proxies_locked(edge)
-                    elif kind == PreviewKind.SDR and self.sdr_reference_image is not None and adjustments.sdr.use_authored_base:
-                        sdr_reference = self._source_level_locked(edge, PreviewKind.SDR)
-                    else:
-                        sdr_reference = None
+                    source, sdr_reference = self._proxies_locked(edge)
             compiled_masks = self._compiled_masks(
                 source,
                 adjustments,
@@ -2560,38 +1985,13 @@ class SessionRenderCache:
             with render_work(is_current):
                 hsl_map = self._preview_hsl_map(
                     adjustments, kind, source_epoch, is_current, denoise_controls=denoise_controls,
-                    micro_preview=micro_preview, cached_micro=cached_micro,
                 )
                 bloom_map = self._preview_bloom_map(
                     adjustments, kind, local_adjustments, source_epoch, is_current,
-                    denoise_controls=denoise_controls, micro_preview=micro_preview, cached_micro=cached_micro,
+                    denoise_controls=denoise_controls,
                     hsl_map=hsl_map, frame=bloom_frame,
                 )
-                # Reuse the reduced Micro source, but keep SDR finishing
-                # intermediates in strips when the grade supports exact strips.
-                if ((micro_preview is not None or cached_micro is not None) and kind == PreviewKind.SDR
-                        and sdr_reference is None and not adjustments.sdr.linked_to_hdr
-                        and (not adjustments.sdr.film_look_section_enabled or adjustments.sdr.film_look == FilmLookAdjustments())
-                        and (not adjustments.sdr.vignette_section_enabled or adjustments.sdr.vignette.amount == 0)
-                        and not adjustments.sdr.black_and_white_section_enabled
-                        and geometry_resample_stage(adjustments.shared.geometry) == "index"
-                        and not strip_execution_refusals(
-                            adjustments, kind, local_adjustments=local_adjustments,
-                            denoise_active=source_filter is not None, source_width=source.shape[1],
-                            source_height=source.shape[0], long_edge=edge,
-                        )):
-                    try:
-                        processed, _ = render_in_strips(
-                            source, adjustments, kind, sdr_reference_image=sdr_reference,
-                            color_context=self.color_context, source_pixel_scale=scale,
-                            long_edge=edge, is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
-                        )
-                    except StripCancelled as exc:
-                        with self._lock:
-                            self._stale_cancellations += 1
-                        raise StaleRender("A newer adjustment replaced this render.") from exc
-                else:
-                    processed = apply_adjustments(
+                processed = apply_adjustments(
                         source,
                         adjustments,
                         kind,
@@ -2611,9 +2011,7 @@ class SessionRenderCache:
             with self._lock:
                 if self._source_epoch != source_epoch:
                     raise StaleRender("The preview source changed.")
-                if self._store_derived_locked('_frames', key, processed, protect_micro=(
-                    scope_source or (micro_preview is not None and micro_key in self._micro_previews)
-                )):
+                if self._store_derived_locked('_frames', key, processed):
                     self._touch_ram_locked('_frames', key)
                     self._evict_locked()
         finally:
@@ -2742,20 +2140,15 @@ class SessionRenderCache:
         local_adjustments: list[LocalAdjustment] | None = None,
         channel_names: tuple[str, ...] | None = None,
         scope_region: tuple[float, float, float, float] | None = None,
-        *, micro_preview=None, denoise_controls=None, bloom_frame=None, display_peak_nits: float = 1000.0,
+        *, denoise_controls=None, bloom_frame=None, display_peak_nits: float = 1000.0,
     ) -> Any:
         """Return a cached, single-flight scope payload for the adjusted proxy."""
         edge = max(256, int(long_edge))
         with self._lock:
             source_epoch = self._source_epoch
-            cached_micro = self.cached_micro_preview_source(*micro_preview, edge) if micro_preview is not None else None
         signature = adjustment_signature(adjustments) + local_adjustment_signature(local_adjustments) + repr(self.color_context.cache_key)
         if denoise_controls is not None:
             signature += denoise_controls.model_dump_json()
-        if cached_micro is not None:
-            source, micro_key = cached_micro
-            edge = min(edge, micro_key[-1])
-            signature += repr(("micro", micro_key))
         requested_channels = tuple(channel_names or ("R", "G", "B", "Y"))
         region_key = tuple(round(float(value), 6) for value in scope_region) if scope_region is not None else None
         key = (source_epoch, kind.value, edge, signature, mode, int(bins), int(columns), int(max_nits), requested_channels, region_key)
@@ -2764,7 +2157,7 @@ class SessionRenderCache:
         flight_key = ("scope", *key)
         while True:
             with self._lock:
-                if self._source_epoch != source_epoch or (cached_micro is not None and self._micro_source_epoch != micro_key[0]):
+                if self._source_epoch != source_epoch:
                     raise StaleRender("The scope source changed.")
                 cached = self._scopes.get(key)
                 if cached is not None:
@@ -2796,7 +2189,6 @@ class SessionRenderCache:
                 local_adjustments=local_adjustments,
                 _record_diagnostics=False,
                 scope_source=True,
-                cached_micro=cached_micro,
                 denoise_controls=denoise_controls,
                 bloom_frame=bloom_frame,
             )
@@ -2816,16 +2208,14 @@ class SessionRenderCache:
                 channel_names=requested_channels,
                 display_peak_nits=display_peak_nits,
             )
-            if cached_micro is not None:
-                result.micro_source_long_edge = min(edge, max(source.shape[:2]))
             if is_current is not None and not is_current():
                 with self._lock:
                     self._stale_cancellations += 1
                 raise StaleRender("A newer scope request replaced this one.")
             with self._lock:
-                if self._source_epoch != source_epoch or (cached_micro is not None and self._micro_source_epoch != micro_key[0]):
+                if self._source_epoch != source_epoch:
                     raise StaleRender("The scope source changed.")
-                if self._store_derived_locked('_scopes', key, result.model_copy(deep=True), protect_micro=True):
+                if self._store_derived_locked('_scopes', key, result.model_copy(deep=True)):
                     while len(self._scopes) > 12:
                         self._scopes.popitem(last=False)
                         self._evictions += 1
@@ -2845,10 +2235,6 @@ class SessionRenderCache:
             frame_bytes = sum(int(frame.nbytes) for frame in self._frames.values())
             scope_bytes = sum(len(scope.model_dump_json().encode("utf-8")) for scope in self._scopes.values())
             mask_bytes = sum(int(mask.nbytes) for mask in self._masks.values())
-            micro_bytes = sum(source.prepared_nbytes for source in self._micro_prepared.values()) + sum(
-                image.nbytes for image in self._micro_previews.values()
-                if image is not self.image
-            )
             source_mip = self.mip_store.diagnostics() if self.mip_store is not None else None
             source_identity = self.source_identity.digest() if self.source_identity is not None else None
             return {
@@ -2859,10 +2245,8 @@ class SessionRenderCache:
                 "local_mask_bytes": mask_bytes,
                 "local_mask_entries": len(self._masks),
                 "local_mask_budget_bytes": self._mask_budget_locked(),
-                "micro_source_bytes": micro_bytes,
-                "managed_bytes": source_bytes + proxy_bytes + frame_bytes + scope_bytes + mask_bytes + micro_bytes,
-                "entries": (len(self._source_proxies) + len(self._frames) + len(self._scopes) + len(self._masks)
-                            + len(self._micro_prepared) + len(self._micro_previews)),
+                "managed_bytes": source_bytes + proxy_bytes + frame_bytes + scope_bytes + mask_bytes,
+                "entries": (len(self._source_proxies) + len(self._frames) + len(self._scopes) + len(self._masks)),
                 "hits": self._hits,
                 "misses": self._misses,
                 "evictions": self._evictions,
@@ -2940,7 +2324,7 @@ class SessionRenderCache:
         # here would keep an evicted payload alive outside its reported bytes.
         cache = getattr(self, name)
         if self.mip_store is None or identity is None:
-            if not self._store_derived_locked(name, edge, value, protect_micro=scope_source):
+            if not self._store_derived_locked(name, edge, value):
                 return
             cache.move_to_end(edge)
             self._touch_ram_locked(name, edge)
@@ -3092,7 +2476,7 @@ class SessionRenderCache:
                             existing = self._masks.get(key)
                             if existing is None:
                                 self._misses += 1
-                                if self._store_derived_locked('_masks', key, mask, protect_micro=scope_source):
+                                if self._store_derived_locked('_masks', key, mask):
                                     self._touch_ram_locked('_masks', key)
                                     self._evict_masks_locked(self._mask_budget_locked())
                             else:
@@ -3127,20 +2511,9 @@ class SessionRenderCache:
         self._ram_lru[(name, key)] = None
         self._ram_lru.move_to_end((name, key))
 
-    def _store_derived_locked(self, name, key, value, *, protect_micro):
-        cache = getattr(self, name)
-        if not protect_micro or not (self._micro_prepared or self._micro_previews):
-            cache[key] = value
-            return True
-        had_entry, previous = key in cache, cache.get(key)
-        cache[key] = value
-        if app_memory.claim(self._ram_key, 'working', self._retained_bytes_locked()):
-            return True
-        if had_entry:
-            cache[key] = previous
-        else:
-            cache.pop(key)
-        return False
+    def _store_derived_locked(self, name, key, value):
+        getattr(self, name)[key] = value
+        return True
 
     def _retained_bytes_locked(self):
         from dataclasses import fields, is_dataclass
@@ -3163,17 +2536,15 @@ class SessionRenderCache:
         # The active decoded source belongs to the current document, not a
         # reconstructible cache. Views into it allocate no additional payload.
         count(self.image); count(self.sdr_reference_image)
-        return (sum(count(getattr(self, name)) for name in self._ram_collections())
-                + sum(source.prepared_nbytes for source in self._micro_prepared.values()))
+        return sum(count(getattr(self, name)) for name in self._ram_collections())
 
     @staticmethod
     def _ram_collections():
         return ('_source_proxies', '_sdr_proxies', '_frames', '_scopes',
                 '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_hsl_grain_bases',
-                '_peak_candidates', '_source_ranges', '_bloom_sources',
-                '_micro_prepared', '_micro_previews', '_micro_hsl_bases')
+                '_peak_candidates', '_source_ranges', '_bloom_sources')
 
-    def _rebalance_locked(self, target=None, *, preserve_micro=False):
+    def _rebalance_locked(self, target=None):
         # Range scans store their entry without this lock, so read snapshots.
         live = {(name, key) for name in self._ram_collections() for key in list(getattr(self, name))}
         for old in list(self._ram_lru):
@@ -3181,24 +2552,10 @@ class SessionRenderCache:
         for name in self._ram_collections():
             for key in list(getattr(self, name)):
                 if (name, key) not in self._ram_lru: self._touch_ram_locked(name, key)
-        micro_caches = ('_micro_prepared', '_micro_previews')
-        protected = set()
-        if preserve_micro:
-            # Keep the most recently used preparation and preview on periodic
-            # pressure trims. Reservations and critical pressure may still free them.
-            for name in micro_caches:
-                entry = next((entry for entry in reversed(self._ram_lru) if entry[0] == name), None)
-                if entry is not None:
-                    protected.add(entry)
-        # Preserve LRU order within each group. A newly built Micro result is
-        # last to go, even when masks or adjusted frames were used more recently.
-        eviction_order = sorted(self._ram_lru, key=lambda entry: entry[0] in micro_caches)
         size = self._retained_bytes_locked()
-        for name, key in eviction_order:
+        for name, key in list(self._ram_lru):
             if (target is None or size <= target) and app_memory.claim(self._ram_key, 'working', size):
                 return
-            if (name, key) in protected:
-                continue
             del self._ram_lru[(name, key)]
             getattr(self, name).pop(key, None)
             if name == '_frames': self._frame_scope_peaks.pop(key, None)
@@ -3210,7 +2567,7 @@ class SessionRenderCache:
         with self._lock: self._rebalance_locked(target)
 
     def trim_moderate_memory(self, target):
-        with self._lock: self._rebalance_locked(target, preserve_micro=True)
+        with self._lock: self._rebalance_locked(target)
 
     def _evict_locked(self) -> None:
         while len(self._frames) > self.max_frames:

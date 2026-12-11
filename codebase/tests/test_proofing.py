@@ -924,13 +924,13 @@ def test_proof_signature_tracks_denoise_state() -> None:
     enabled.controls.amount = 0.8
     disabled = DenoiseDocumentSettings()
 
-    fine_grain_off = disabled.model_copy(deep=True)
-    fine_grain_off.controls.method = "micro_grain"
+    deep_clean_off = disabled.model_copy(deep=True)
+    deep_clean_off.controls.method = "high_iso"
     legacy = enabled.model_dump(mode="json")
     legacy["controls"]["method"] = "standard"
     signature = lambda request, denoise: ProofArtifactStore._request_signature("session", request, context, denoise)
     assert signature(request, None) == signature(request, disabled)
-    assert signature(request, disabled) == signature(request.model_copy(update={"edit_revision": 1}), fine_grain_off)
+    assert signature(request, disabled) == signature(request.model_copy(update={"edit_revision": 1}), deep_clean_off)
     assert signature(request, enabled) != signature(request, disabled)
     assert signature(request, enabled) == signature(request, DenoiseDocumentSettings.model_validate(legacy))
 

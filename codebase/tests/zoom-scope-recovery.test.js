@@ -55,7 +55,6 @@ function fixture() {
     document: { hidden: false },
     console: { error: (...args) => errors.push(args) },
     gpuPreviewEligible: () => true,
-    cpuMicroPreviewSelected: () => false,
     renderViewerStatus() {},
     requiredProcessingLongEdge: () => viewer.target,
     geometrySignature: () => viewer.signature,
@@ -70,7 +69,6 @@ function fixture() {
     scopeLongEdge: () => 960,
     localsBypassed: () => false,
     activeScopeRegion: () => null,
-    microGrainPreviewRequest: () => ({}),
     gpuScopeEligible: () => !state.comparePeekActive && state.acceptedPresentation?.lane === state.currentView,
     enqueueGpuScopeRequest: async (request) => { scopes.push({ ...request, at: now }); return true; },
     renderGpuDraft: async (_lane, { longEdge }) => {
@@ -85,8 +83,8 @@ function fixture() {
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
     "liveScopeVisible", "liveTiledScopeSlot", "gradeLiveScopeInterval", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
     "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
-    "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "scopeWaitingForWholePicture",
-    "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled", "showUnavailableMicroScope", "microGrainPreviewKey",
+    "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation",
+    "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled",
     "debouncePreview", "runQueuedGpuScopeRequest",
     "installPreviewWatchdog", "restoreScopeFreshnessIfIdle", "scopeFreshnessLabel", "markScopeUpdating",
     "enqueueScopeRequest", "runScopeRequest", "renderPreviewForLane",
@@ -265,105 +263,30 @@ for (const stage of ["JSON decoding", "peak measurement"]) {
   });
 }
 
-test("CPU Micro Grain zoom survives a save that outlasts the quiet period", async () => {
-  const { c, state, scopes, tick } = fixture();
-  let finishSync;
-  const sync = new Promise(resolve => { finishSync = resolve; });
-  c.gpuPreviewEligible = () => false;
-  c.cpuMicroPreviewSelected = () => true;
-  c.cpuMicroViewport = () => null;
-  c.syncGlobalEditState = () => sync;
-  c.renderPreviewForLaneInner = async (_lane, _display, longEdge) => {
-    state.acceptedPresentation.processedLongEdge = longEdge;
-    return true;
-  };
-  c.scheduleZoomRefinement();
-  await tick(200, { waitForCallbacks: false });
-  assert.equal(state.cpuPreviewInflight, undefined);
-  assert.equal(scopes.length, 0);
-  finishSync(true);
-  await new Promise(setImmediate);
-  await tick(200);
-  assert.deepEqual(scopes.map(({ at }) => at), [400]);
-});
 
-for (const execution of ["cpu-viewport", null]) {
-  test(`a current CPU ${execution || "whole canvas"} wakes the scope without accepting a stale picture`, async () => {
-    const { c, state, scopes, freshness } = fixture();
-    c.gpuScopeEligible = () => false;
-    c.enqueueScopeRequest = request => { scopes.push(request); request.resolve(true); };
-    state.previewGeneration.sdr++;
-    assert.equal(await c.refreshScopes(), false);
-    assert.equal(freshness.textContent, "Updating");
-
-    const current = { ...state.acceptedPresentation, transport: "Raw RGBA8", execution, generation: 5 };
-    for (const stale of [{ generation: 4 }, { sessionId: "old" }, { lane: "hdr" }, { geometrySignature: "old crop" }]) {
-      state.acceptedPresentation = { ...current, ...stale };
-      c.refreshScopesAfterPresentation("sdr");
-    }
-    assert.equal(scopes.length, 0);
-    state.acceptedPresentation = current;
-    c.refreshScopesAfterPresentation("sdr");
-    c.refreshScopesAfterPresentation("sdr");
-    assert.deepEqual(scopes.map(({ tier, lane }) => [tier, lane]), [["settled", "sdr"]]);
-    assert.equal(state.scopeAwaitingPresentation, null);
-  });
-}
-
-test("a cache-only Micro scope miss clears the old histogram and stops Updating", async () => {
-  const { c, state, freshness, updating } = fixture();
-  const controls = { method: "micro_grain", micro_luminance: 0.55 };
-  c.gpuScopeEligible = () => false;
-  state.acceptedPresentation.transport = "Raw RGBA8";
-  state.acceptedPresentation.execution = "cpu-viewport";
-  c.microGrainPreviewRequest = () => ({ micro_grain_controls: controls });
-  c.safeJson = response => response.json();
-  let calls = 0;
-  c.fetch = async (_url, options) => {
-    calls++;
-    assert.deepEqual(JSON.parse(options.body).micro_grain_controls, controls);
-    return { ok: false, status: 409, json: async () => ({ detail: { code: "micro_scope_source_unavailable" } }) };
-  };
-  c.drawHistogram = scope => assert.equal(scope, null);
-  c.updateExportAvailability = () => {};
-  assert.equal(await c.refreshScopes(), false);
-  assert.equal(calls, 1);
-  assert.equal(state.lastScope, null);
-  assert.equal(freshness.textContent, "Unavailable");
-  assert.equal(updating.has("updating"), false);
-});
-
-test("the scheduler leaves CPU Micro scopes to its settled picture pass", async () => {
-  const { c, state, scopes } = fixture();
-  c.gpuScopeEligible = () => false;
-  c.cpuMicroPreviewSelected = () => true;
-  c.enqueueScopeRequest = request => { scopes.push(request); request.resolve(true); };
-  assert.equal(await c.refreshScopes(960, { tier: "interactive", generation: 1 }), false);
-  assert.equal(state.scopeAwaitingPresentation ?? null, null);
-  assert.equal(await c.refreshScopes(960, { tier: "settled", generation: 1 }), true);
-  assert.deepEqual(scopes.map(({ tier }) => tier), ["settled"]);
-});
-
-test("a whole-picture CPU Micro preview wakes the histogram when its image has been presented", async () => {
+test("a current CPU whole canvas wakes the scope without accepting a stale picture", async () => {
   const { c, state, scopes, freshness } = fixture();
-  c.gpuScopeEligible = c.gpuPreviewEligible = () => false;
-  c.cpuMicroPreviewSelected = () => true;
-  c.els.previewCanvas.style.display = "none";
-  c.els.previewImage.style.display = "block";
+  c.gpuScopeEligible = () => false;
   c.enqueueScopeRequest = request => { scopes.push(request); request.resolve(true); };
   state.previewGeneration.sdr++;
-
   assert.equal(await c.refreshScopes(), false);
-  assert.equal(scopes.length, 0);
   assert.equal(freshness.textContent, "Updating");
-  state.acceptedPresentation = { ...c.scopePresentationIdentity("sdr"), transport: "AVIF" };
+
+  const current = { ...state.acceptedPresentation, transport: "Raw RGBA8", generation: 5 };
+  for (const stale of [{ generation: 4 }, { sessionId: "old" }, { lane: "hdr" }, { geometrySignature: "old crop" }]) {
+    state.acceptedPresentation = { ...current, ...stale };
+    c.refreshScopesAfterPresentation("sdr");
+  }
+  assert.equal(scopes.length, 0);
+  state.acceptedPresentation = current;
   c.refreshScopesAfterPresentation("sdr");
-  assert.equal(scopes.length, 1);
+  c.refreshScopesAfterPresentation("sdr");
+  assert.deepEqual(scopes.map(({ tier, lane }) => [tier, lane]), [["settled", "sdr"]]);
   assert.equal(state.scopeAwaitingPresentation, null);
 });
 
+
 for (const [name, change] of [
-  ["Micro strength", ({ state }) => { state.denoise.controls.micro_luminance = 0.8; }],
   ["authored SDR", ({ viewer }) => { viewer.source = "authored-sdr"; }],
   ["Denoise enabled", ({ state }) => { state.denoise.enabled = false; }],
   ["Denoise method", ({ state }) => { state.denoise.controls.method = "standard"; }],
@@ -377,14 +300,14 @@ for (const [name, change] of [
   test(`a CPU histogram response is dropped after ${name} changes with no preview generation bump`, async () => {
     const harness = fixture();
     const { c, state, scopes } = harness;
-    state.denoise = { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } };
+    state.denoise = { enabled: true, controls: { method: "clean_grain", luminance: 0.55 } };
     state.denoiseRuntime = { sdr: { showOriginal: false } };
     state.editRevision = state.importGeneration = 1;
     Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
     c.gpuScopeEligible = () => false;
     c.fetch = async () => {
       change(harness);
-      return { ok: true, json: async () => ({ generation: 1, micro_source_long_edge: 960 }) };
+      return { ok: true, json: async () => ({ generation: 1 }) };
     };
     c.applyEditingScopePeak = c.applyAcceptedCpuScopePeak = c.recordDisplayedScopePeak = () => {};
     c.presentScopePayload = () => scopes.push({ source: "cpu" });
@@ -393,34 +316,12 @@ for (const [name, change] of [
   });
 }
 
-for (const [name, zoomMode, zoomPercent, expected] of [
-  ["Fit", "fit", 30, 1], ["60%", "custom", 60, 1], ["100% viewport", "custom", 100, 0],
-  ["100% whole picture", "custom", 100, 1],
-]) test(`${name} retries an unavailable Micro scope only at a whole-picture scale`, async () => {
-  const { c, state, scopes, tick, viewer } = fixture();
-  c.gpuPreviewEligible = c.gpuScopeEligible = () => false;
-  c.cpuMicroPreviewSelected = () => true;
-  c.cpuMicroViewport = () => null;
-  c.syncGlobalEditState = async () => true;
-  c.renderPreviewForLaneInner = async () => {
-    state.acceptedPresentation = { ...c.scopePresentationIdentity("sdr"), exact: false,
-      transport: "Raw RGBA8", processedLongEdge: viewer.target - 200, reducedNotice: "Reduced",
-      execution: expected ? null : "cpu-viewport" };
-    return true;
-  };
-  c.enqueueScopeRequest = request => { scopes.push(request); request.resolve(true); };
-  state.scopeUnavailable = { ...c.scopePresentationIdentity("sdr"), accepted: state.acceptedPresentation };
-  Object.assign(state, { zoomMode, zoomPercent });
-  c.scheduleZoomRefinement();
-  await tick(200);
-  await new Promise(setImmediate);
-  assert.equal(scopes.length, expected);
-});
+
 
 test("framing history can clear the original flag without changing a disabled Denoise picture", () => {
   const { c, state } = fixture();
   state.denoiseRuntime = { sdr: { showOriginal: true } };
-  for (const method of ["standard", "clean_grain", "micro_grain"]) {
+  for (const method of ["standard", "clean_grain", "high_iso"]) {
     state.denoise = { enabled: false, controls: { method } };
     state.denoiseRuntime.sdr.showOriginal = true;
     const frame = c.scopePresentationIdentity("sdr");
@@ -487,6 +388,7 @@ for (const conflict of ["queued save", "backend revision", "obsolete CPU request
     Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
     c.gpuScopeEligible = () => false;
     c.safeJson = response => response.json();
+    c.measureExactScopePeak = async () => null;
     c.applyEditingScopePeak = c.applyAcceptedCpuScopePeak = c.recordDisplayedScopePeak = () => {};
     c.presentScopePayload = () => scopes.push("cpu");
     let reloads = 0;
@@ -502,7 +404,7 @@ for (const conflict of ["queued save", "backend revision", "obsolete CPU request
           ? "Stale scope request dropped." : "Edit revision conflict" }) };
       }
       if (conflict === "revision after retry") state.editRevision++;
-      return { ok: true, json: async () => ({ generation: request.generation, micro_source_long_edge: 960 }) };
+      return { ok: true, json: async () => ({ generation: request.generation }) };
     };
     const canRetry = !["obsolete CPU request", "new repair source"].includes(conflict);
     const canPresent = canRetry && conflict !== "revision after retry";
@@ -513,21 +415,6 @@ for (const conflict of ["queued save", "backend revision", "obsolete CPU request
   });
 }
 
-test("Edge Colour RAW does not schedule CPU Micro preview work", () => {
-  const { c, state } = fixture();
-  vm.runInContext(declarations("cpuMicroPreviewSelected", "microGrainUnavailable"), c);
-  state.session.metadata = { extra: { micro_grain_bayer: true } };
-  state.session.source = { width: 3200, height: 2000 };
-  state.denoise = { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } };
-  c.gpuPreviewEligible = () => false;
-  assert.equal(c.cpuMicroPreviewSelected("sdr"), true);
-  state.editDocument = { source: { raw_import_settings: {
-    highlight_reconstruction: { enabled: true, method: "edge_colour_v1" },
-  } } };
-  assert.equal(c.cpuMicroPreviewSelected("sdr"), false);
-  c.scheduleZoomRefinement();
-  assert.equal(state.zoomRefinementTimer, undefined);
-});
 
 test("holding V prevents a CPU fallback and refreshes once after the original lane returns", async () => {
   const { c, state, scopes, tick } = fixture();
@@ -682,7 +569,7 @@ for (const source of ["gpu", "cpu"]) {
 test("changing the disabled Denoise method does not invalidate the visible picture", async () => {
   const testFixture = fixture();
   const { c: context, state } = testFixture;
-  state.denoise = { enabled: false, controls: { method: "micro_grain" } };
+  state.denoise = { enabled: false, controls: { method: "clean_grain" } };
   Object.assign(state.acceptedPresentation, context.scopePresentationIdentity("sdr"));
   useRealGpuScopes(testFixture);
   state.denoise.controls.method = "clean_grain";
@@ -971,19 +858,6 @@ for (const failure of ["null readback", "failed readback", "failed proxy", "abor
   });
 }
 
-test("an unavailable Micro histogram wakes for a matching whole source but not a second zoom tile", async () => {
-  const { c, state, scopes } = fixture();
-  c.gpuScopeEligible = () => false;
-  state.acceptedPresentation.execution = "cpu-viewport";
-  state.scopeUnavailable = { ...c.scopePresentationIdentity("sdr"), accepted: state.acceptedPresentation };
-  c.enqueueScopeRequest = request => { scopes.push(request); request.resolve(true); };
-  state.acceptedPresentation = { ...state.acceptedPresentation };
-  c.refreshScopesAfterPresentation("sdr");
-  assert.equal(scopes.length, 0);
-  state.acceptedPresentation = { ...state.acceptedPresentation, execution: null };
-  c.refreshScopesAfterPresentation("sdr");
-  assert.equal(scopes.length, 1);
-});
 
 test("failed auxiliary scope fallback is rescheduled once and then stops", async () => {
   const f = fixture();

@@ -72,7 +72,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   // Peak Fit may clip work only when the picture already carries its one
   // frame-wide shoulder anchor. Keep explicit reductions and view modes on
   // their original footprint, even when the picture has an anchor.
-  function usesBoundedGradeTilePath(params, options, micro = false) {
+  function usesBoundedGradeTilePath(params, options) {
     const mode = params[GPU_PARAMS.HIGHLIGHT_MODE];
     const frameAnchor = options?.frameHighlightAnchor;
     return Boolean(options?.gradePreview && options.boundedPresentation && options.viewport
@@ -80,7 +80,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       && !options.measureOnly && !options.delivery && !options.analysisPatch && !options.roiCatchUp
       && !options.scopeAnalysis && !options.auxiliaryFrame && !options.underlayerOnly && !options.backgroundUnderlayer
       && !options.peakReadback && !options.requireTilePeak && !options.neutralPaperAnchor && !options.highlightAnchorOnly
-      && !options.noiseView && !params[NOISE_VIEW_INDEX] && !micro && !options.microQuick
+      && !options.noiseView && !params[NOISE_VIEW_INDEX]
       && !options.hslOverlay && !(options.overlayIndex >= 0) && mode >= 0
       && (mode !== 1 || (Number.isFinite(frameAnchor) && frameAnchor >= 0 && frameAnchor === params[GPU_PARAMS.HIGHLIGHT_ANCHOR])));
   }
@@ -131,7 +131,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     ADAPTIVE_DENOISE_SHADER_SOURCE,
     GRAIN_DENOISE_SHADER_SOURCE,
     CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_RESIZE_SHADER_SOURCE,
-    GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
+    GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK,
     SHADER_SOURCE,
     LUMA_MASK_SHADER_SOURCE,
   } = shaderSources();
@@ -181,10 +181,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   function adaptiveResolveOptions(controls) {
     const sizes = adaptiveDenoiseSizes(controls);
     if (!controls.method || controls.method === "standard") return sizes;
-    if (controls.method === "micro_grain") {
-      return { ...sizes, method: controls.method, microLuminance: controls.microLuminance ?? 0.5,
-        microColor: controls.microColor ?? 0.5, microDetail: controls.microDetail ?? 0.5 };
-    }
+
     const options = { ...sizes, method: controls.method, cleanSplotches: controls.cleanSplotches !== false,
       cleanFringes: controls.cleanFringes !== false,
       ...(controls.method === "clean_grain" ? {

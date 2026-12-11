@@ -45,8 +45,8 @@ function installObserver() {
   wrap(renderer, 'encodeTiledGeneration', 'tiled generation', args => ({
     generation: args[6]?.applicationGeneration, action: args[6]?.action
   }));
-  wrap(renderer, 'measureFineGrain', 'Clean Grain calibration (includes readback)', args => ({ action: args[9]?.action }));
-  wrap(renderer, 'ensureFineGrainReduced', 'Clean Grain Fit solve/cache', args => ({ action: args[5] }));
+  wrap(renderer, 'measureDenoiseGrain', 'Clean Grain calibration (includes readback)', args => ({ action: args[9]?.action }));
+  wrap(renderer, 'ensureDenoiseGrainReduced', 'Clean Grain Fit solve/cache', args => ({ action: args[5] }));
   wrap(renderer, 'waitForSubmittedWork', 'GPU queue wait', () => {
     const renders = [...active].filter(s => s.kind === 'tiled generation');
     const render = renders.length === 1 ? renders[0] : null;
@@ -114,7 +114,7 @@ function installObserver() {
   if (lab.profile) {
     wrap(state.previewScheduler.callbacks, 'onFrame', 'scheduled frame');
     for (const [method, kind] of [
-      ['resizeNativeFineGrain', 'resize resolved Grain base'],
+      ['resizeNativeDenoiseGrain', 'resize resolved Grain base'],
       ['resolveDenoiseProxy', 'resolve Denoise base'],
       ['loadPreparedGrainCores', 'fetch/pack native Grain cores'],
       ['encodePreparedDenoiseBatch', 'encode cached Grain mix'],
@@ -195,7 +195,7 @@ function installObserver() {
       lane: a.lane, tier: a.schedulerTier, transport: a.transport, execution: a.execution,
       route: a.execution === 'tiled' && renderer.lastPresentedFrame?.applicationGeneration === a.generation
         ? (() => { const m = renderer.tiledExecutionMetrics; return m && { source: m.sourceRoute,
-          filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores,
+          filmSplit: m.filmSpatialTiles > 0, splitGrainCores: m.nativePackedDenoiseCores,
           filmCheckpointHit: m.filmCheckpointHit, filmFinishHit: m.filmFinishHit,
           processedPixels: m.processedPixels, filmSpatialBytes: m.filmSpatialBytes, batches: m.gradeBatches,
           ...(lab.profile ? { visibleTiles: m.visibleCount, foregroundTiles: m.foregroundTiles,

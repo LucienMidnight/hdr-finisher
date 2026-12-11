@@ -63,7 +63,11 @@ def test_scope_histogram_follows_cpu_preview_clean_grain(tmp_path, monkeypatch, 
     for response, expected in (
         (client.get(url), mild_expected),
         (client.post(url, json={}), mild_expected),
-        (client.post(url, json={"micro_grain_original": True}), original),
     ):
         assert response.status_code == 200, response.text
         assert [channel["bins"] for channel in response.json()["channels"]] == expected
+
+    session.denoise.enabled = False
+    response = client.post(url, json={})
+    assert response.status_code == 200, response.text
+    assert [channel["bins"] for channel in response.json()["channels"]] == original

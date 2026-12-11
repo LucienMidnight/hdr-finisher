@@ -13,7 +13,7 @@ from starlette.requests import ClientDisconnect
 
 from .config import APP_VERSION, FRONTEND_DIR
 from .denoise_high_iso import current_raw_file
-from .denoise_micro_grain import unavailable_reason
+from .denoise_bayer import bayer_unavailable_reason
 from .denoise_quality import raw_cache_suffix
 from .finishing import geometry_is_identity
 from .import_defaults import RAW_CALIBRATION_EV
@@ -36,11 +36,11 @@ def _recipe(raw_levels):
     # Hash the actual high-ISO sources to invalidate exact terms when the
     # recipe changes, including untagged experimental builds.
     backend = Path(__file__).parent
-    files = [backend / name for name in ("denoise_high_iso.py", "denoise_micro_grain.py",
+    files = [backend / name for name in ("denoise_high_iso.py", "denoise_bayer.py",
                                          "denoise_adaptive.py", "denoise_clean_split.py", "library_gpu_raw.py", "raw_pixel_cleanup.py",
                                          "raw_speck_cleanup.py", "raw_import.py")]
     files += [FRONTEND_DIR / name for name in ("high-iso-gpu.js", "high-iso-grade.js",
-                                              "library-gpu-raw.js", "micro-grain-gpu.js")]
+                                              "library-gpu-raw.js", "bayer-lens-grid.js")]
     files += sorted((FRONTEND_DIR / "high-iso").glob("*.wgsl"))
     identity = sha256(("high-iso-fit-v4:" + APP_VERSION + raw_levels).encode())
     for file in files:
@@ -52,16 +52,16 @@ def _recipe(raw_levels):
 
 
 def cache_identity(session, width, height, adapter):
-    if (unavailable_reason(session, check_source=False)
+    if (bayer_unavailable_reason(session)
             or not geometry_is_identity(session.adjustments.shared.geometry)):
-        raise ValueError("High ISO is unavailable for this session.")
+        raise ValueError("Deep Clean is unavailable for this session.")
     source, stamp = current_raw_file(session)
     identity = session.render_cache.source_identity
     if identity is None or not identity.content_key or stamp[2] != identity.byte_size:
-        raise ValueError("High ISO has no stable RAW identity.")
+        raise ValueError("Deep Clean has no stable RAW identity.")
     native_height, native_width = session.image.shape[:2]
     if width > native_width or height > native_height or width * height * TERMS_BYTES > MAX_BYTES:
-        raise ValueError("High ISO cache dimensions are out of range.")
+        raise ValueError("Deep Clean cache dimensions are out of range.")
     settings = session.raw_import_settings
     lens = None
     if session.metadata.get("lens_correction", {}).get("applied"):

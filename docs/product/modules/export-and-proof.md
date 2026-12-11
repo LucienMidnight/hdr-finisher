@@ -1,3 +1,22 @@
+## December 11 — Deep Clean in Export and Proof
+
+Deep Clean renders from native signed Bayer on the existing delivery GPU
+worker. It blends the saved Grade terms before the creative look and uses
+one resolved scene for both renditions. A failed GPU attempt uses the
+bounded CPU version of the same recipe rather than silently delivering an
+undenoised image. Smaller Proof uses delivery's finishing resize and keeps
+its finished endpoints for reconstruction instead of developing the RAW
+again. Existing exact pre-encode targets and the encoded allowance apply
+without change. The [Denoise module](denoise.md) owns eligibility and the new
+perceptual gates. [MacBook Neo measurements](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo)
+
+Native Deep Clean sends only the encoder's original RGB float32 channels
+from the GPU worker. Alpha is not part of the finished picture. The
+file-backed receiver still validates each band and its exact HDR ceiling.
+The CPU fallback reuses each Bayer search result for adjacent scene tiles
+from job-owned scratch. Neither change carries unchecked pixels forward
+to a separate export. [Speed follow-up](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
+
 ## December 10 — GPU Stronger fringe repair
 
 The delivery renderer loads the guarded Clean Grain shader before use, as

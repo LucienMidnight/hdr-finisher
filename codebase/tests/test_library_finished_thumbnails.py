@@ -91,7 +91,6 @@ def test_finished_thumbnail_rejects_pixels_from_retired_simple(tmp_path, monkeyp
 @pytest.mark.parametrize(("effect", "changed_lanes"), [
     ("remove_hot_pixels", {"hdr", "sdr"}),
     ("even_out_specks", {"hdr", "sdr"}),
-    ("micro_grain", {"hdr", "sdr"}),  # Denoise is shared by both renditions.
     ("off", set()),
 ])
 def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch, effect, changed_lanes):
@@ -103,10 +102,7 @@ def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch,
     raw = dict(filename=photo.name, luminance=dict(luminance_semantics="scene_relative", transfer_function="linear"),
                raw_import_settings=dict(pixel_cleanup=dict(remove_hot_pixels=False, even_out_specks=False)))
     document = EditDocument(hdr_reference_white_nits=203, source=raw)
-    if effect == "micro_grain":
-        document.denoise.enabled = True
-        document.denoise.controls.method = "micro_grain"
-    elif effect != "off":
+    if effect != "off":
         setattr(document.source.raw_import_settings.pixel_cleanup, effect, True)
     grade = document.model_dump(mode="json")
     db = marks._connect()
@@ -253,12 +249,12 @@ def test_pre_shadow_fix_thumbnail_rebuilds_without_redeveloping_source(tmp_path,
     assert cache.read(str(source), 'sdr', 'bgra8unorm')[1] == bytes([17])*512
 
 
-def test_v1_dng_fine_grain_thumbnail_rebuilds_after_shared_denoise(tmp_path, monkeypatch):
+def test_v1_dng_grain_thumbnail_rebuilds_after_shared_denoise(tmp_path, monkeypatch):
     from hdr_finisher import library_finished_thumbnails as module
     from hdr_finisher.library_pictures import PICTURE_VERSION
 
     source, marks, cache, meta = setup_cache(tmp_path, 'photo.dng')
-    v1_grade = {'denoise': {'schema_version': 1, 'hdr': {'enabled': True, 'controls': {'method': 'micro_grain'}},
+    v1_grade = {'denoise': {'schema_version': 1, 'hdr': {'enabled': True, 'controls': {'method': 'clean_grain'}},
                             'sdr': {'enabled': False, 'controls': {'method': 'clean_grain'}}}}
     db = marks._connect()
     db.execute('INSERT INTO photo_grades VALUES (?,?)', (str(source), json.dumps(dict(indexed_grade=v1_grade))))

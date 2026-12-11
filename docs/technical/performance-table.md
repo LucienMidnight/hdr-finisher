@@ -1,3 +1,138 @@
+## December 11, 2026 — Deep Clean delivery on the MacBook Neo
+
+Target: about 10 s per action, with ±5% run-to-run variation treated as
+timing noise. Each action starts from an open session in a disposable app
+profile. Ultra HDR JPEG Q95,
+1000-nit guarantee, native size, Deep Clean L127/C133/Grain37/Shadow43,
+Stronger light-halo cleanup on and Clean edge fringes off.
+
+| Action | Conditions | MacBook Neo |
+| --- | --- | --- |
+| Deep Clean GPU Export | P7310446.ORF, 4640×3472, Lensfun off, smoke and finished-parity capture on 6ad6ed7e | 24.7–29.0 s, no fallback |
+| Deep Clean CPU Export | Same native ORF, forced CPU with finished-parity capture on 6ad6ed7e | 266.3 s, 1.62 GB peak |
+| Deep Clean GPU Export / Proof | Same ORF, 1200×898 finishing, d1e5ac24 | 10.0 / 9.8 s, byte-identical, 1.68 / 1.79 GB peak |
+| Deep Clean CPU Export / Proof | Same ORF and 1200×898 finishing, forced CPU on efc49860 | 214.2 / 218.0 s, byte-identical, 1.40 / 1.43 GB peak |
+| Deep Clean GPU Export | DSC05622.ARW, 7968×5320, Lensfun Auto, 6ad6ed7e | 63.4 s driver wait with DevTools recording, 3.87 GB peak. Superseded for speed comparisons by the controlled rerun below. |
+| Deep Clean GPU Proof | Same Sony grade and full-size settings, independent GPU turn | 60.7 s driver wait with DevTools recording, 3.85 GB peak, byte-identical to Export |
+| Deep Clean CPU Export | Same native Sony grade, forced CPU with finished-parity capture on d1e5ac24 | 947.2 s, 2.67 GB peak |
+
+On the Sony, the GPU turn took 45.4 s for Export and 42.1 s for Proof.
+The native scene accounted for 24.2 / 23.2 s (Bayer search 14.8 / 13.8 s).
+Finishing, readback and encoder handoff took 20.0 / 17.9 s. The actual
+Export wait also included 3.4 s of CPU Bayer preparation and native file
+encoding and verification. The decoded Sony pair peaked at 561.4 nits.
+On the Sony CPU run, native reconstruction including Lensfun took 930.2 of
+947.2 seconds. GPU delivery took 57.4 s inside the backend in that comparison;
+the instrumented request took 90.4 s end to end, so it is not the
+un-instrumented GPU timing baseline. Finished GPU/CPU HDR ΔE ITP was
+0.0333 mean / 0.0785 p99.9 and SDR ΔE2000 was 0.0160 / 0.0641. The
+pre-encode peaks were 557.979 and 558.044 nits.
+On the native ORF CPU run, the reconstruction takes nearly the entire wait.
+Finished GPU/CPU HDR ΔE ITP was 0.0363 mean / 0.0737 p99.9, and SDR
+ΔE2000 was 0.0163 / 0.0427, below 0.5 / 3. Pre-encode HDR peaks were
+999.998 and 999.282 nits. Independently rendered native Grade ORF samples
+(three 256×192 crops; fixed cap and pointwise finishing) matched delivery
+at HDR 0.000007 mean / 0.000026 p99.9 and SDR 0.00806 / 0.02595.
+The 1200 px Proof initially took 21.0 s on 6ad6ed7e because it prepared the
+scene twice. The retained endpoints remove the second turn, and reconstructed
+Proof still returns a picture. The decoded pairs peaked at 278.7 nits on GPU
+and 285.2 on CPU. Reducing the CPU delivery does not skip native Bayer
+development, which took 212.7 of the 214.2 s Export wait.
+
+
+## December 11, 2026 — Deep Clean delivery speed follow-up
+
+MacBook Neo A18 Pro / 8 GB, 1408×794, same opened RAWs, Deep Clean
+L127/C133/Grain37/Shadow43 and Ultra HDR JPEG settings as above. One sample
+per action. The baseline is `ce42f493`. The after values are from this branch. Other system work
+caused critical pressure during the large GPU trial, so its wall times do
+not establish a regression or a speedup on an idle machine.
+
+| Action | Baseline | After | Result |
+| --- | ---: | ---: | --- |
+| P7310446.ORF native CPU Export | 266.3–274.0 s | 193.9 s | 27–29% shorter, 1.94 GB app peak. |
+| Same native CPU Proof | Not timed | 177.5 s | Independent action, identical Export bytes, 1.75 GB app peak. |
+| P7310446.ORF native GPU Export / Proof | 24.7–29.0 s / not previously timed | 33.34 / 33.23 s | Both exact against the saved baseline, 2.08 / 2.04 GB peak. The later baseline capture with pre-encode instrumentation took 31.86 s to return, so this does not establish an end-to-end gain. |
+| DSC05622.ARW native GPU Export / Proof, Lensfun Auto | 63.42 / 60.74 s driver wait | 79.34 s driver wait / not observed | Historical DevTools-on runs, not app wait. Export backend 47.11 s, 3.62 GB app peak. The Proof file was published before the test cutoff, and both files match the old SHA-256. |
+
+The new separate Bayer search took 87.5 s of native ORF CPU Export. Other
+RAW and scene reconstruction took 92.5 s. Finished HDR ΔE ITP against the
+old CPU path was 0.00001150 mean / 0.00004090 p99.9. SDR ΔE2000 was
+0.00000400 / 0.00001648. The finished HDR peak was exactly 999.2821655 nits
+on both versions, below the 1000-nit ceiling. The new Export and Proof
+decoded to 742.61 nits. A synthetic per-channel Lensfun comparison also
+matched the former float32 sampler exactly. CPU Sony and reduced ORF were
+not repeated within the 30-minute slow-check allowance.
+
+Native GPU moves three float32 channels instead of four, with no additional
+renderer packet copy. Sony worker time fell from 45.41 / 42.14 to
+35.03 / 35.01 s. Finishing and handoff went from 20.04 / 17.88 to
+11.91 / 12.36 s, while native scene assembly still took 22.23 / 21.90 s
+and Bayer search alone took 12.41 / 12.60 s. The ORF finish-and-handoff
+stage took 4.54 / 4.12 s compared with 5.75 s in the fresh baseline Export.
+On the final Sony run, the driver received Export 32.23 s after the
+backend timing ended. It reached the 2.6-minute run cap without receiving
+Proof, but the backend logged the published Proof and a direct byte
+comparison of its file passed. The identical Sony and ORF files decode
+to the baseline peaks of 561.42 and 736.17 nits respectively.
+The reduced ORF GPU route kept byte identity and reconstructed its Proof
+during the strip trial (14.90 / 13.88 s during system pressure). The final
+RGB path does not change resized delivery, so these are not new target
+timings for that route. The unretained larger RGBA trial under critical
+system memory pressure is not evidence of a product speedup or regression.
+
+### Sony native GPU Export with network recording off
+
+MacBook Neo A18 Pro / 8 GB, 1408×794 Electron, December 11. Four fresh
+locked turns, alternating `ce42f493` then `dab48a93` twice. Same read-only
+DSC05622.ARW, Lensfun Auto, native 7968×5320, same Deep Clean grade and
+Q95 Ultra HDR JPEG with full Q95 gain map and 1000-nit guarantee. The
+same driver timed the browser request, final filename and response.
+DevTools Network logging was off during the export, but app networking,
+GPU and safety checks stayed on. macOS pressure was normal before each
+run and at every five-second sample. Pre-run free estimates in order
+were 67%, 64%, 62%, 62%, with no increase in swap use.
+
+| Stage | `ce42f493`, runs 1 / 2 | `dab48a93`, runs 1 / 2 |
+| --- | ---: | ---: |
+| Request → published JPEG | 37.69 / 37.42 s | 37.03 / 35.81 s |
+| Request → app renderer receives complete response | 37.71 / 37.43 s | 37.04 / 35.83 s |
+| Backend before GPU worker | 3.50 / 3.41 s | 3.42 / 3.39 s |
+| GPU worker, total | 26.61 / 26.48 s | 25.14 / 25.40 s |
+| Of that, native scene | 22.08 / 22.08 s | 21.76 / 22.25 s |
+| Of that, final GPU finishing and handoff | 3.55 / 3.39 s | 2.49 / 2.29 s |
+| Backend after GPU worker, including encoder preparation, encode, validation and publish | 7.59 / 7.54 s | 8.47 / 7.04 s |
+| Peak observed app memory | 2.65 / 2.65 GB | 2.65 / 2.65 GB |
+
+The whole request-to-file wait averaged 37.55 → 36.42 s, about 3% shorter
+and inside the 5% timing noise band. The GPU handoff itself saved about
+1.1 s. Its measured socket portion on the new route was 1.97 / 1.81 s.
+The older worker did not split that out. The native scene remains the
+largest cost. All four JPEGs matched the exact baseline SHA-256
+`a818bf825da5ddd7ab2ac4b07a5953848efcf6b0d8f28c10b6d5cad5b5d1f1f4`.
+No output or memory-limit changes. Proof speed was not retimed in this
+comparison.
+
+A separate four-run series with DevTools Network recording on reproduced
+34–38 seconds of waiting **after** the app renderer already had the
+response. The validated file was already published and the backend had
+answered within milliseconds. The Electron process had a busy DevTools
+thread and an idle main thread while Playwright drained copies of the
+hidden GPU worker's large WebSocket pixel messages. Turning off only
+DevTools Network logging reduced this test-only return delay to 2–16 ms
+and also removed load from GPU delivery itself. Neither the debugger-on
+times nor the earlier 63.42 / 79.34 s driver waits are valid app speed
+comparisons. The real app does not record or wait for that debug traffic.
+
+For this driver, `export_seconds` and `proof_seconds` now measure the
+renderer request through reading the response. `*_driver_seconds` adds
+the test round trip, with `*_driver_return_seconds` identifying the delay
+after reading the response. Use plain Electron or turn off debugger
+network collection for a speed comparison. Merely subtracting the
+return lag still leaves the debugger's load in the render.
+[Per-run memory and timing evidence](../../codebase/output/deep-clean-export-speed/gap/).
+
+
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
 
 MacBook Neo (Mac17,5, A18 Pro, 8 GiB), `5d704454`, locked 1408 × 794
@@ -12977,6 +13112,129 @@ work alone.
 [Timings](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-timings.json)
 · [GPU profiles](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-profile.json)
 
+
+## December 11, 2026 — Clean Grain Splotch Size cache (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GiB), Electron 43.4.0 at 1408 × 794 points, 2×,
+fixed DSC05622.ARW heavy Grade recipe and grain seed. App baseline
+`5d704454` compared with `7ffd5562` plus the cache change in this commit.
+The ordered prefix follows the bisect through the 88th cell. The full
+matrix repeats that same prefix and adds two histogram cells. The timer is
+release to the first accepted exact picture, not the scope/peak idle time.
+The full-matrix timing screen is more than 15% and more than 30 ms.
+
+The bisect traced the 100% reverse slowdown after guarded-fringe
+normalization to eviction of the exact Small guide, not to an observed
+key mismatch. The fit and pixel recipes stay unchanged.
+
+
+| Zoom | Dec 10 Small → Large | Dec 11 prefix / full | Dec 10 Large → Small | Dec 11 prefix / full |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 8.858 s | >12 s (timeout) / 9.472 s | 6.726 s | 0.132 / 0.067 s |
+| 74% | 6.141 s | 1.769 / 1.484 s | 4.501 s | 1.876 / 1.270 s |
+| 100% | 6.904 s | 2.111 / 1.176 s | 1.328 s | 4.728 / 1.500 s |
+| 124.1% | 5.796 s | 2.781 / 0.506 s | 3.916 s | 0.438 / 0.135 s |
+
+The prefix reached 87/88 exact with no recorded fallback or renderer
+error. A concurrent Detail research process used about 1.4 GB and CPU
+during the run. It was not a clean comparison. Fit Small → Large reached
+the 12 s driver timeout seen on the first Dec 10 attempt as well. At 100%
+forward and 124.1% in both directions the HSL preparation was 0.8–4.0 ms,
+so those waits did not come from a whole-picture Grain solve. The 100%
+reverse spent 3.775 s in HSL preparation. That span includes waits, so
+the duration alone does not establish a guide miss. Peak app
+footprint was 3.817 GB and allocator high-water was 1,258 MB, within the
+unchanged 4 GB and 2 GiB limits. [Prefix receipt](../../codebase/output/splotch-size-scope-cache/prefix-a/matrix.json).
+
+
+GPU output check based on `tests/denoise-display-range-masks.js`: both
+warm and freshly rebuilt settled scopes matched the 1285 × 858 GPU Fit
+picture byte for byte, including scope colour and all peak samples. The
+viewer source was unchanged by either measurement. The original cold
+74% mixed-mask GPU and bounded-transport checks also passed.
+[GPU check log](../../codebase/output/splotch-size-scope-cache/pixel-proof.log).
+
+
+The full replay of `b96000c0` reached **90/90 exact** with no renderer
+errors, fallback or Fit timeout. Peak app footprint was 3.958 GB (3.874 GB
+on Dec 10) and allocator high-water was 1.558 GB (1.492 GB on Dec 10).
+Both stayed within the unchanged limits. In the two 124.1% Size clicks
+and the 100% forward click HSL preparation was only 0.5–2.4 ms on the full
+replay. The 100% reverse still spent 1.308 s preparing HSL, versus 1.137 s
+on Dec 10. It is within the relative regression screen, but neither 100%
+direction met the one-second target on this replay.
+
+**Outside the comparison screen:** 11 non-Size exact-picture flags (eight
+positive baselines, plus three that had already reached the exact picture
+at release on Dec 10). The largest were 100% and 124.1% Amount, up from
+3.872/3.729 s to 4.848/4.845 s, mostly cold HSL preparation. At 74%, Color
+Splotches went 123 → 614 ms with about 0.54 s extra GPU queue wait. Other
+exact-picture flags were 31–73 ms slower. Ten non-Size rows also crossed
+the background settle screen. In the three biggest scope cases (74%
+Exposure, Curve and HSL Saturation), the picture itself still took 63–127
+ms, but the separate scope rebuilt for 3.82–4.27 s and idle settlement
+moved from 0.79–0.81 s to 4.02–4.48 s. This is a partial fix, not a
+regression-free sign-off. A follow-up needs to keep the current exact
+scope level resident through the 74% rotation and check why the 100%
+reverse guide goes cold under that history.
+[Full receipt](../../codebase/output/splotch-size-scope-cache/full/matrix.json).
+
+
+### Follow-up: the inactive Fit slot
+
+The first Dec 10 pass independently had the same three 74% edits settled
+in 0.75–0.81 s, with a 11–24 ms scope pass. The candidate's slow scopes
+were new. An exact-order trace up through 100% showed what filled the
+five slots immediately after zooming to 74%: the current and inactive
+1,285-edge Fit reductions, two 1,024-edge HSL guides and the viewport
+reduction. The new viewport had discarded the unused 2,817-edge prefetch
+rather than the inactive Fit reduction. The 960-edge scope could not
+keep its exact pixels. The foreground can now retire that inactive Fit
+recipe first, and the scope can use the unvisited prefetch slot. The
+active Fit, both guides, byte allowance and hard memory reclaim are
+unchanged. [Cache trace](../../codebase/output/splotch-size-scope-cache/trace-v4.log).
+
+The full ordered replay of `d81bdb2f` reached 90/90 exact with no fallback
+or renderer errors. The three 74% scope passes were back at 10–15 ms and
+total settle was 0.76–0.80 s. The 74% Color Splotches release is back within
+the screen (123 → 100 ms), as are 100% and 124.1% Amount (3.872/3.729 s →
+3.870/3.675 s). Peak app footprint fell to 3.634 GB and allocator
+high-water to 1.401 GB. Warm and freshly rebuilt scope pictures and peak
+samples again matched the 1285 × 858 Fit picture byte for byte.
+[Full receipt](../../codebase/output/splotch-size-scope-cache/slot-full/matrix.json)
+· [GPU pixel check](../../codebase/output/splotch-size-scope-cache/slot-pixels.log).
+
+Seven non-Size exact-picture comparisons crossed 15% and 30 ms on this
+full replay, all earlier than 144 ms and at most 56 ms slower. The
+remaining large flag was background 100% Exposure settle, 0.807 → 3.566 s
+with a single cold 3.398 s scope pass. It was 0.754 s in the `b96000c0`
+trace. Fit Exposure also settled 0.228 s later. The 100% reverse Size
+click still exceeds the one-second target. The `b96000c0` trace retained
+both HSL guides through that click despite a 1.075 s HSL preparation span,
+so it does not establish a key mismatch or new guide eviction. Timing
+qualification remains open for those waits.
+
+
+| Zoom | Dec 10 Small → Large | Follow-up full / short | Dec 10 Large → Small | Follow-up full / short |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 8.858 s | 8.320 / 8.356 s | 6.726 s | 0.057 / 0.055 s |
+| 74% | 6.141 s | 0.808 / 0.874 s | 4.501 s | 0.125 / 0.112 s |
+| 100% | 6.904 s | 0.907 / 0.923 s | 1.328 s | 1.429 / 0.108 s |
+| 124.1% | 5.796 s | 0.270 / 0.405 s | 3.916 s | 0.095 / 0.074 s |
+
+The 24-cell repetition used the bisect's shorter ordered history, not the
+124.1% exact prefix. All pictures were exact and no fallback occurred.
+The 100% reverse is still history-dependent (0.108–1.429 s). The extra
+locked GPU work was about 13 minutes, including the trace, full replay,
+short replay and pixel comparison. No further timing runs were started.
+[Short receipt](../../codebase/output/splotch-size-scope-cache/slot-short/matrix.json).
+
+
+The final Node suite passed (1,952 passed, one skipped). The Python
+suite passed in the first round (5,592 passed, 129 skipped and the
+existing non-strict XPASS); the follow-up only changed the JavaScript
+cache policy. Scratch output started and ended at 15.7 GB.
+
 ## December 12, 2026 — Detail review build (MacBook Neo)
 
 | Action | Observation | Revision and conditions |
@@ -12987,3 +13245,17 @@ work alone.
 | Background Ready after Detail | 133–158 ms at Fit and 730–873 ms zoomed. The picture was already up by 174 ms in every zoomed cell. | Same MacBook Neo run. Includes separate scope/peak readback, not just picture presentation. |
 
 [Drag ledger with scope and caveats](briefs/realtime-drag-ledger-2026-12-04.md#december-12--fixed-size-texture-and-clarity).
+
+## December 12, 2026 — Combined Detail and Deep Clean build (MacBook Neo)
+
+MacBook Neo A18 Pro, 8 GB, locked 1408 × 794 Electron. One replay per
+action on the merge of `a7f4950e` and `8c3a5f74`, during the parallel
+Python suite.
+
+| Action | Observation | Conditions |
+| --- | --- | --- |
+| Deep Clean native GPU Export / Proof | 22.1 / 21.8 s from request to result. Both JPEGs matched `8c3a5f74` byte for byte. | P7310446.ORF, 4640 × 3472, Ultra HDR Q95, Lensfun off, Detail zero and 1000-nit target. |
+| Deep Clean resized GPU Export / Proof | 11.4 / 11.7 s. The two JPEGs matched byte for byte and the finished HDR peak was 383.798 nits. | Same ORF, 1200 × 898 output, Texture +52, Clarity +64, HDR Peak Fit at 1000 nits. |
+| Clarity drag at 100% zoom | First change in 121 ms and exact final picture in 83 ms from release. Background Ready took 782 ms. | DSC05622.ARW, heavy Grade stack and scopes folded. WebGPU at native resolution throughout. |
+
+[Verification receipts](../../codebase/output/detail-sliders-app/MERGE-HANDOFF.md).

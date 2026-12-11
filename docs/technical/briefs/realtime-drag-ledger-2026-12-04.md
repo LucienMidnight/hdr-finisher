@@ -1495,6 +1495,103 @@ slow cold enable and slow cold Bloom did not recur. For the confirmed
 Size wait, check why the Fit prepare is on the visible path before
 adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).
 
+## December 11 — Deep Clean delivery speed follow-up
+
+Delivery only. Grade cadence was not changed or remeasured. The Neo's
+native ORF forced-CPU Export fell from 266–274 to 194 s by removing
+duplicate Bayer searches across tile borders and running four cells at
+once on ARM64. Independent Proof took 178 s, with the same bytes as
+Export. The Bayer search still used 87.5 s and the remaining RAW and scene
+work used 92.5 s. The native Lensfun sampler matched the old float32
+output in a focused check. Full-size Sony and reduced ORF CPU timings
+remain open. Native Grade terms are device-private, so this work did not
+pretend that a cached reduced Fit guide could replace the native picture.
+Native GPU handoff now sends exact RGB only and avoids a second renderer
+copy. The controlled Sony rerun on the MacBook Neo, with DevTools
+network recording off and normal OS pressure, measured 37.42–37.69 s
+from request to JPEG on `ce42f493` and 35.81–37.03 s on `dab48a93`.
+The roughly 3% whole-wait reduction is inside the 5% timing band. The
+handoff went from 3.39–3.55 to 2.29–2.49 s and the worker from 26.48–26.61
+to 25.14–25.40 s. The previous 32-second wait after publication was
+Playwright draining debugger copies of GPU pixel messages, not an app
+delay. The driver now reports those waits separately. Export and the
+previously published Proof kept the old bytes. The next largest delivery
+cost is still the roughly 22-second native scene, not file publication
+or the response. No change to Grade's drag path.
+[Measurements and finished-pixel checks](../performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
+
+## December 11 — Fixed-scale Clarity feasibility (CPU lab)
+
+No renderer changes or GPU timing. A quarter-grid, range-guarded octave
+field is the preferred bake-once design (42 MP estimate: 25–60 ms cold
+analysis, 2–7 ms incremental cached viewport blend, 10.5 MB retained).
+It nearly doubles low-contrast 40–64 px detail, without negative inversion
+in the synthetic sweep. It kept the real rock/sky rim quiet, but the guard
+suppressed much of the busy stone and the Fit effect was too subtle. Tune
+the boundary guard before a locked GPU trial. The sampled local Laplacian
+costs more to bake and showed slight −100 inversion of one low-contrast
+pattern. [Lab notes, settings and assumptions](../../../codebase/output/detail-target/NOTES.md).
+
+## December 11 — Detail endpoint review, round 2 (CPU lab)
+
+No app change or GPU timing. On the 42 MP MacBook Neo model, stronger
+Clarity now bakes two signed quarter-grid fields (35–85 ms cold, 15.75 MB
+retained with guide). Texture peaks near 8 px on the reference sweep and
+uses one native field (55–145 ms cold, 84 MB whole or about 8 MB for a
+4 MP view before tile overlap). Both still make Amount a cheap gain blend.
+Estimate 2–8 ms incremental for a fused, warmed 3–5 MP view, not a
+measured drag. Both cold maps may exceed 200 ms together. Validate staged
+prep and the live Fit path on the minimum Mac if Steve chooses this look.
+[Review and estimates](../../../codebase/output/detail-target/round2/NOTES.md).
+
+## December 11 — Unguarded Detail review, round 3 (CPU lab)
+
+No renderer change or GPU timing. Clarity removes range weights, the boundary
+gate and native luminance guidance. The same quarter-grid band serves both
+signs with one bilinear lookup (42 MP Neo estimate: 20–50 ms cold, 5.25 MB
+retained). Positive Texture keeps its native band but removes the guards
+(35–90 ms cold, 84 MB whole-frame or about 8 MB per 4 MP view before overlap).
+Negative Texture restores the prior half-grid result. The warm fused
+3–5 MP viewport estimate is 2–7 ms incremental, not a measured drag. The
+roomier response is obvious on eyes and stone, with visible edge halos.
+Let Steve choose which amount looks useful before a locked Neo drag/Fit
+comparison. [Round 3 review](../../../codebase/output/detail-target/round3/NOTES.md).
+
+
+## December 11 — Clean Grain Size and settled analysis (MacBook Neo)
+
+Settled analysis could evict the packed Clean Grain input needed to
+rebuild the whole-picture HSL Feather map. The old work took several
+seconds before the next picture, even though that gesture's own scope
+started after the picture. A transient-only policy caused avoidable
+3–4 s scope rebuilds during ordinary edits once all five shared slots
+were occupied. The cache now lets exact measurements borrow matching
+levels or replace stale measurements and unused zoom prefetches. The
+viewer releases an obsolete Amount guide when it returns to an existing
+Size pair. Hard memory reclaim and the original limits remain in place.
+[Same-Mac timings and verification](../performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
+
+
+On the full rerun the two 124.1% releases took 506/135 ms, down from
+5,796/3,916 ms. The 100% forward reached 1,176 ms but the reverse still
+took 1,500 ms, including 1,308 ms of HSL preparation. This is not a
+continuous-drag speedup. At 74% several ordinary edits reacquired scope
+preparation (3.82–4.27 s of separate work, with the picture already
+visible), and Color Splotches paid additional GPU queue wait. Keep
+scope residency and the 100% reverse open before treating the fix as
+ready. No scope or picture pixels changed in the focused GPU comparison.
+
+
+The follow-up trace found that the inactive 1,285-edge Fit recipe stood
+between the current 960-edge scope and its slot at 74%. The foreground
+now retires that inactive Fit recipe before unused zoom prefetch whenever
+the viewport needs a slot. The three affected scope passes took 10–15 ms
+again, for 0.76–0.80 s to idle. The full matrix returned the visible Size
+result at 907/1,429 ms at 100% and 270/95 ms at 124.1%. It stays a partial
+speed pass because the 100% reverse still takes over a second, and the
+first 100% Exposure scope was cold on this run. Exact picture, scope
+and peak samples again matched byte for byte.
+
 ## December 12 — Fixed-size Texture and Clarity
 
 MacBook Neo A18 Pro, 8 GB, locked 1408 × 794 Electron, base `3ce94b75`
@@ -1534,3 +1631,14 @@ comparison (HDR Delta E ITP mean 0.074, p99.9 0.554, SDR Delta E 2000 mean
 the 1,000-nit ceiling held. The full-size IMG_0114.CR2 run hit the available
 memory guard at neutral GPU Proof before it reached Detail. That RAW case
 and a separate HDR Grade-to-CPU-export comparison are not qualified.
+
+### Combined build spot check
+
+The MacBook Neo reran the 100% Clarity drag on the same heavy DSC05622.ARW
+recipe with the histogram folded. All accepted pictures were WebGPU at the
+native 7968-pixel processing edge, and the final picture was exact. The
+first changed picture took 121 ms and the exact picture appeared 83 ms
+after release. Background Ready took 782 ms. Held cadence was 14.9
+pictures/s. The fast Python suite was running, so this single replay
+checks the route and settled picture. App memory peaked at 2.551 GB.
+[Drag receipt](../../../codebase/output/detail-sliders-app/merge-clarity-drag/matrix.json).

@@ -57,8 +57,10 @@ without the same caching as Tiled Grade. An exact native-first match at those
 sizes is open. The natural-exposure eye crop gains 1.36× band contrast at
 Clarity +100 (target about 1.7×). Stone gains 1.35× and the distant sky median
 does not darken. Steve can compare the review crops before further strength
-tuning. The full-size RAW Proof check and separate HDR Grade-to-CPU-export
-comparison are not qualified. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md).
+tuning. Native WebGPU Grade agreed with CPU Export in both lanes on the
+385 × 257 fixture with Texture and Clarity active. The brightest HDR sample
+was 999.998 nits in Grade and 1000 in Export. Full-size RAW Proof with
+Detail active remains open. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md).
 
 ## December 5 — Windows exact CPU hue selection and Texture windows
 
@@ -67,7 +69,8 @@ filter columns on each compact grid. OpenCV's vector and scalar loops can
 round differently when a window ends at a different column. Only haloed
 windows use bounded full-width filter rows; whole-frame filtering and the
 shader paths are unchanged. Exact mask tests cover odd origins and physical
-corners, and lens-corrected Micro Grain viewports match the full Texture grade.
+corners. The lens-corrected Micro Grain comparison was part of the trial
+retired on December 11.
 
 ## December 5, 2026 — Windows Edge Colour qualification
 
@@ -3186,13 +3189,10 @@ Sharpen review below are v1. Item 2 waits on Steve's recorded photo. Item 4
   sharpening, edge or noise masking, and darktable’s diffuse-or-sharpen
   approach. Compare quality and processing cost before choosing.
 - **V2: consider a Defringe tool (Steve, November 19, 2026).** In the Canon
-  night test, lit edges keep an orange-yellow colour fringe in Standard and
-  Fine Grain. Clean Grain removes it, but only as a side effect of its colour
-  cleanup. A dedicated Defringe tool would act only along high-contrast edges,
-  as defringe tools in other editors do. It would let a Fine Grain photo get
-  clean edges without Clean Grain's other changes. Not v1; no design yet. The
-  Clean Grain fixes round reports whether Fine Grain strengthens these edges
-  or keeps what is already there
+  night test, lit edges kept an orange-yellow colour fringe in the retired
+  methods. Clean Grain removes it as part of its colour cleanup. A dedicated
+  Defringe tool would act only along high-contrast edges, without other
+  Denoise changes. Not v1; no design yet. The original comparison is recorded
   ([brief](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md)).
 
 1. **Built October 27:** Highlight and Shadow Desaturation in Color

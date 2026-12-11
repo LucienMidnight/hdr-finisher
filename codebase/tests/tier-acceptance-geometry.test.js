@@ -63,7 +63,7 @@ function shell({ previewResolution = "4096" } = {}) {
         "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge", "grainZoomPolicy", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep",
         "steppedProcessingLongEdge", "deriveViewerState", "finishPerspectivePresentation",
         "acceptPreviewGeometry", "acceptPresentation", "residentAuthoringLongEdge", "renderDenoiseRoute", "currentGrainFrame",
-        "scopePresentationIdentity", "gradeSourceIdentity", "microGrainPreviewKey", "retireStaleGradeExactLabel",
+        "scopePresentationIdentity", "gradeSourceIdentity", "retireStaleGradeExactLabel",
       ),
       "globalThis.api = { acceptPresentation, deriveViewerState, residentAuthoringLongEdge, previewTargetLongEdge, retireStaleGradeExactLabel };",
     ].join("\n"),

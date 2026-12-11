@@ -236,8 +236,8 @@ class AdaptiveControls:
     fine_noise: float = 0.5
     medium_noise: float = 0.5
     coarse_noise: float = 0.5
-    # The low-level wavelet baseline also serves reduced Fine Grain previews
-    # and research. Authored settings default to Clean Grain in models.py.
+    # The low-level wavelet baseline is retained for research. Authored settings
+    # default to Clean Grain in models.py.
     method: str = "standard"
     grain_evenness: float = 1.0
     clean_splotches: bool = True
@@ -246,9 +246,6 @@ class AdaptiveControls:
     protect_color_edges: bool = False
     color_splotches: float = 1.0
     splotch_size: str = "small"
-    micro_luminance: float = 0.5
-    micro_color: float = 0.5
-    micro_detail: float = 0.5
     high_iso_luminance: float = 1.0
     high_iso_color: float = 1.0
     high_iso_grain: float = 0.15
@@ -408,7 +405,7 @@ def resolve_adaptive(image: np.ndarray, model: AdaptiveNoiseModel, controls: Ada
     source = np.asarray(image, dtype=np.float32)
     if source.ndim != 3 or source.shape[2] not in (3, 4):
         raise ValueError("Denoise input must be an H x W scene-linear RGB or RGBA array.")
-    if controls.method in ("micro_grain", "high_iso"):
+    if controls.method == "high_iso":
         return source
     if controls.method != "standard":
         from .denoise_grain import resolve_grain

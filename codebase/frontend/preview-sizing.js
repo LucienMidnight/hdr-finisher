@@ -281,16 +281,6 @@ function noteViewerPan() {
   // viewport when it runs. An unchanged scroll must not interrupt a hold.
   if (gradeZoomMoving() || pendingCustomZoom()) return true;
   const accepted = state.acceptedPresentation;
-  if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
-    cancelGeometryUnderlayer();
-    const covered = region && els.previewCanvas.hdrCpuMicroRegion === cpuMicroViewportKey(lane)
-      && window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }));
-    if (moved) window.HDRGradeGesture?.pan(Boolean(covered));
-    if (!covered) {
-      scheduleZoomRefinement({ continuous: true });
-    }
-    return true;
-  }
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
   syncSharpPatchVisibility(lane);
