@@ -6,6 +6,8 @@ viewer's place in the cache. A measurement's own level may replace stale
 measurement work or an as-yet unused zoom prefetch, but not a prepared
 viewer level. When the viewer returns to an already prepared Splotch Size
 pair after an Amount edit, it releases the temporary Amount guide.
+Above Fit the viewer gives up the inactive Fit recipe before an unvisited
+prefetch, which leaves a slot the exact scope can use.
 [MacBook Neo timings](../../technical/performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
 
 ## December 6 — Shared Clean Grain noise estimate trial, not adopted

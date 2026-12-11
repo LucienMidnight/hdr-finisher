@@ -9657,16 +9657,23 @@
       if (slots > FINE_GRAIN_REDUCED_CACHE_SIZE || bytes > budget) {
         const selector = this.denoiseSourceSelector;
         const sourceKey = selector?.cache?.grain?.sourceKey;
+        const fitEdge = fitKey && this.canvas?.hdrWholeFrame?.edge;
         const candidates = [...this.fineGrainReduced].filter(([id, level]) => id !== fitKey && !level.allocatorEntry?.pins)
           .map(([id, level]) => {
             const current = level.sourceFrame && selector?.cache?.grain && id === this.reducedGrainKey(level.sourceFrame, selector);
-            const priority = level.measurementOnly ? (current ? 2 : 0) : level.prefetched ? 1
-              : level.hslGuideSourceKey && level.hslGuideSourceKey === sourceKey ? 4 : 3;
+            const guide = level.hslGuideSourceKey && level.hslGuideSourceKey === sourceKey;
+            // When the viewer moves above Fit, keep the current Fit, not the
+            // other recipe's Fit. This leaves an unused prefetch replaceable
+            // by the exact scope rather than filling all slots with pictures.
+            const inactiveFit = entry.displayRegion && fitEdge && !current && level.sourceFrame?.longEdge === fitEdge
+              && level.sessionId === entry.sessionId && level.geometrySignature === entry.geometrySignature;
+            const priority = level.measurementOnly ? (current ? 3 : 0) : guide ? 5
+              : inactiveFit ? 1 : level.prefetched ? 2 : 4;
             return { id, level, priority };
           }).sort((a, b) => a.priority - b.priority);
         const victims = [];
         for (const { id, level, priority } of candidates) {
-          if (entry.measurementOnly && priority >= 2) break;
+          if (entry.measurementOnly && priority >= 3) break;
           victims.push(id);
           slots -= 1;
           bytes -= level.byteSize;

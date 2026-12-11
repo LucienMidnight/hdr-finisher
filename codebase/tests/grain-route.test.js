@@ -789,6 +789,25 @@ test("Clean Grain measurements share exact reductions without displacing the vie
   assert.equal(retain(scope, measured, 450), false, "measurement cannot reclaim viewer bytes");
   assert.ok(renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" }));
   assert.equal(renderer.fineGrainReduced.size, 0, "the unchanged hard budget can still reclaim both guides");
+
+  const fit = frame(1280), viewport = frame(3200);
+  renderer.canvas = { hdrWholeFrame: { edge: fit.longEdge } };
+  selector.controls = { ...selector.controls, splotchSize: "small" };
+  const activeFitKey = key(fit);
+  assert.ok(retain(fit, make(fit)));
+  assert.ok(retain(guide, small));
+  selector.controls = { ...selector.controls, splotchSize: "large" };
+  const inactiveFitKey = key(fit);
+  assert.ok(retain(fit, make(fit)));
+  assert.ok(retain(guide, large));
+  assert.ok(retain(unusedZoom, make(unusedZoom, { prefetched: true })));
+  selector.controls = { ...selector.controls, splotchSize: "small" };
+  const viewportLevel = make(viewport, { displayRegion: { x: 0, y: 0, width: 1500, height: 1000 } });
+  assert.ok(renderer.retainFineGrainReduced(key(viewport), viewportLevel, 500, activeFitKey));
+  assert.ok(!renderer.fineGrainReduced.has(inactiveFitKey), "leaving Fit replaces the inactive Fit recipe");
+  assert.ok(retain(scope, measured), "the scope can now replace the unused zoom instead of recomputing continuously");
+  assert.ok(renderer.fineGrainReduced.has(activeFitKey) && renderer.fineGrainReduced.has(smallKey)
+    && renderer.fineGrainReduced.has(largeKey), "the active Fit and both Size guides remain warm");
 });
 
 test("reclaim frees the shortfall that reservations and growth cause below the app ceiling", () => {

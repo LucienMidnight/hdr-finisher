@@ -6,7 +6,11 @@ current measurement input within the existing five shared slots and byte
 allowance. Older measurement levels and unvisited zoom prefetches yield
 before prepared viewer inputs. The current scope input stays warm during
 routine reclaim, but must still yield to real memory admission or critical
-pressure. Shader, scale, scopes, peak and memory ceilings are unchanged.
+pressure. After zooming above Fit, a new viewer level can replace the
+other Size's inactive Fit reduction before taking an unvisited prefetch
+slot. The scope can then borrow that prefetch slot while the current Fit
+and both HSL guides stay available. Shader, scale, scopes, peak and memory
+ceilings are unchanged.
 [MacBook Neo timings](../../technical/performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
 
 ## December 9, 2026 — Navigator scheduling

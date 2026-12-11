@@ -13006,7 +13006,8 @@ during the run. It was not a clean comparison. Fit Small → Large reached
 the 12 s driver timeout seen on the first Dec 10 attempt as well. At 100%
 forward and 124.1% in both directions the HSL preparation was 0.8–4.0 ms,
 so those waits did not come from a whole-picture Grain solve. The 100%
-reverse was a guide miss and spent 3.775 s in HSL preparation. Peak app
+reverse spent 3.775 s in HSL preparation. That span includes waits, so
+the duration alone does not establish a guide miss. Peak app
 footprint was 3.817 GB and allocator high-water was 1,258 MB, within the
 unchanged 4 GB and 2 GiB limits. [Prefix receipt](../../codebase/output/splotch-size-scope-cache/prefix-a/matrix.json).
 
