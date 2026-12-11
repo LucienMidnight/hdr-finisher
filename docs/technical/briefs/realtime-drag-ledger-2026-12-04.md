@@ -1494,3 +1494,16 @@ source even though Grade was zoomed in. The first Fit size timeout,
 slow cold enable and slow cold Bloom did not recur. For the confirmed
 Size wait, check why the Fit prepare is on the visible path before
 adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).
+
+## December 11 — Deep Clean delivery speed follow-up
+
+Delivery only. Grade cadence was not changed or remeasured. The Neo's
+native ORF forced-CPU Export fell from 266–274 to 194 s by removing
+duplicate Bayer searches across tile borders and running four cells at
+once on ARM64. Independent Proof took 178 s, with the same bytes as
+Export. The Bayer search still used 87.5 s and the remaining RAW and scene
+work used 92.5 s. The native Lensfun sampler matched the old float32
+output in a focused check. Full-size Sony and reduced ORF CPU timings
+remain open. Native Grade terms are device-private, so this work did not
+pretend that a cached reduced Fit guide could replace the native picture.
+[Measurements and finished-pixel checks](../performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)

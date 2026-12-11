@@ -102,7 +102,7 @@ def bayer_search(raw, noise, project, neutral, *, stronger, cancelled, region=No
     from .denoise_filters import library
 
     native = library()
-    if native is None or not hasattr(native, "deep_clean_search_row"):
+    if native is None or not hasattr(native, "deep_clean_search_row_planes"):
         raise ValueError("The installed Deep Clean CPU renderer is missing. Run setup to rebuild the native filters.")
     variance, guide, energy = prepare(raw, noise, "fix2" if stronger else "fix1")
     y = cv2.transform(raw, project[None])
@@ -115,20 +115,20 @@ def bayer_search(raw, noise, project, neutral, *, stronger, cancelled, region=No
     reach = 30
     padded = [cv2.copyMakeBorder(data, reach, reach, reach, reach, cv2.BORDER_REFLECT_101)
               for data in (raw, variance, guide, energy*variance, y)]
-    totals = np.zeros((rh,rw,9),np.float32)
+    totals = np.zeros((9,rh,rw),np.float32)
     scratch = np.empty((rh+2,rw+2),np.float32)
     for dy in range(-reach,reach+1):
         if cancelled():
             raise InterruptedError("Deep Clean Bayer search cancelled.")
-        native.deep_clean_search_row(*padded, width, height, width+2*reach, x0, y0, rw, rh,
+        native.deep_clean_search_row_planes(*padded, width, height, width+2*reach, x0, y0, rw, rh,
                                      dy, reach, 2. if stronger else 3., scratch, totals)
 
     roi = np.s_[y0:y1,x0:x1]
-    light, den_c, den_y, best_c, best_y = np.moveaxis(totals[...,4:],2,0)
+    light, den_c, den_y, best_c, best_y = totals[4:]
     rare = np.maximum(1 - _ramp(den_c, 1.5, 7.5), 1e-6)
     wc, wy = np.maximum(best_c, rare), np.maximum(best_y, rare)
     light = (light + wy*y[roi]) / (den_y+wy)
     light = _impulse_clamp(light, den_c, den_y)
-    colour = (totals[...,:4] + wc[..., None]*raw[roi]) / (den_c+wc)[..., None]
+    colour = (np.moveaxis(totals[:4],0,-1) + wc[..., None]*raw[roi]) / (den_c+wc)[..., None]
     colour += (light - cv2.transform(colour, project[None]))[..., None] * neutral
     return colour[top-y0:bottom-y0,left-x0:right-x0]

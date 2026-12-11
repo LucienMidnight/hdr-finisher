@@ -3,6 +3,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#if defined(__aarch64__) && !defined(_MSC_VER)
+#include <arm_neon.h>
+#define DEEP_CLEAN_NEON 1
+#endif
+
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #define RESTRICT __restrict
@@ -506,59 +511,212 @@ API int deep_clean_ahd(const float *sensor, int height, int width, const int *cf
     return 0;
 }
 
-/* One row of offsets in the exact radius-1 Deep Clean Bayer search. The
- * caller supplies only the output region (with the impulse halo) and one
- * reusable cost plane. The already reflected input includes the search
- * margin, so neither the NLM stencil nor tile boundaries change the guide. */
-API void deep_clean_search_row(const float *RESTRICT raw, const float *RESTRICT variance,
+#ifdef DEEP_CLEAN_NEON
+/* Vector exp for nonpositive NLM weights. Reduce to |r| <= ln(2)/2
+ * before the polynomial, then restore the power of two. Below -87
+ * weights cannot affect any Bayer term at sensor precision. */
+static inline float32x4_t deep_clean_weight(float32x4_t x) {
+    const uint32x4_t live = vcgeq_f32(x,vdupq_n_f32(-87.0f));
+    x = vmaxq_f32(x,vdupq_n_f32(-87.0f));
+    const int32x4_t n = vcvtnq_s32_f32(vmulq_n_f32(x,1.4426950408889634f));
+    const float32x4_t nf = vcvtq_f32_s32(n);
+    const float32x4_t r = vfmsq_n_f32(vfmsq_n_f32(x,nf,.693359375f),nf,-.00021219444005469f);
+    float32x4_t p = vdupq_n_f32(.0013888949f);
+    p = vfmaq_f32(vdupq_n_f32(.0083333679f),p,r);
+    p = vfmaq_f32(vdupq_n_f32(.0416666418f),p,r);
+    p = vfmaq_f32(vdupq_n_f32(.1666666716f),p,r);
+    p = vfmaq_f32(vdupq_n_f32(.5f),p,r);
+    p = vfmaq_f32(vdupq_n_f32(1.0f),vmulq_f32(r,r),p);
+    p = vaddq_f32(r,p);
+    const float32x4_t scale = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(n,vdupq_n_s32(127)),23));
+    return vbslq_f32(live,vmulq_f32(p,scale),vdupq_n_f32(0.f));
+}
+
+/* Four adjacent Bayer cells, not four phases, so each lane keeps the
+ * original phase addition and per-pixel offset accumulation order. */
+static inline float32x4_t deep_clean_distance4(const float *raw, const float *var, int a, int b) {
+    const float32x4x4_t x = vld4q_f32(raw+4*a), y = vld4q_f32(raw+4*b);
+    const float32x4x4_t v = vld4q_f32(var+4*a), w = vld4q_f32(var+4*b);
+    float32x4_t cost[4];
+    for (int p=0; p<4; p++) {
+        const float32x4_t d = vsubq_f32(x.val[p],y.val[p]);
+        cost[p] = vdivq_f32(vmulq_f32(d,d),vmulq_n_f32(vaddq_f32(v.val[p],w.val[p]),.5f));
+    }
+    return vmulq_n_f32(vaddq_f32(vaddq_f32(vaddq_f32(cost[0],cost[1]),cost[2]),cost[3]),.25f);
+}
+
+static inline void deep_clean_add4(float *target, float32x4_t value) {
+    vst1q_f32(target,vaddq_f32(vld1q_f32(target),value));
+}
+#endif
+
+static inline float deep_clean_distance(const float *raw, const float *var, int a, int b) {
+    float cost[4];
+    for (int p=0; p<4; p++) {
+        const float d = raw[4*a+p]-raw[4*b+p];
+        cost[p] = d*d/(.5f*(var[4*a+p]+var[4*b+p]));
+    }
+    return (cost[0]+cost[1]+cost[2]+cost[3])*.25f;
+}
+
+/* One row of offsets in the radius-1 Bayer search. The output region includes
+ * the impulse halo and the reflected input includes the search margin. */
+API void deep_clean_search_row_planes(const float *RESTRICT raw, const float *RESTRICT variance,
                  const float *RESTRICT pilot, const float *RESTRICT guide_var,
                  const float *RESTRICT luma, int width, int height, int stride,
                  int x0, int y0, int rw, int rh, int dy, int search, float sigma,
                  float *RESTRICT scratch, float *RESTRICT totals) {
     const float hc2 = (1.05f * .75f) * (1.05f * .75f), hy2 = hc2 * .25f;
-    const int scratch_width = rw + 2;
+    const int scratch_width = rw + 2, plane = rw*rh;
     for (int dx = -search; dx <= search; ++dx) {
         if (!dx && !dy) continue;
         const int offset = dy * stride + dx;
         const float deadzone = 6.0f * (1.0f - expf(-(float)(dx*dx + dy*dy)/(4.0f*sigma*sigma)));
         for (int r = 0; r < rh + 2; ++r) {
-            const int rr = boundary(y0 + r - 1, height, 1, 1) + search;
-            for (int c = 0; c < rw + 2; ++c) {
-                const int k = rr * stride + boundary(x0 + c - 1, width, 1, 1) + search;
-                float phase_cost[4];
-                for (int phase = 0; phase < 4; ++phase) {
-                    const int a = k * 4 + phase, b = (k + offset) * 4 + phase;
-                    const float difference = raw[a] - raw[b];
-                    phase_cost[phase] = difference*difference/(.5f*(variance[a]+variance[b]));
-                }
-                scratch[r*scratch_width+c] = (phase_cost[0]+phase_cost[1]+phase_cost[2]+phase_cost[3])*.25f;
+            const int base = (boundary(y0 + r - 1, height, 1, 1)+search)*stride+search;
+            float *out = scratch+r*scratch_width;
+            int c = 0;
+#ifdef DEEP_CLEAN_NEON
+            if (x0 == 0) {
+                out[0] = deep_clean_distance(raw,variance,base+1,base+1+offset);
+                c = 1;
+            }
+            for (; c+3 < scratch_width && x0+c+2 < width; c+=4) {
+                const int a = base+x0+c-1;
+                vst1q_f32(out+c,deep_clean_distance4(raw,variance,a,a+offset));
+            }
+#endif
+            for (; c < scratch_width; ++c) {
+                const int a = base+boundary(x0+c-1,width,1,1);
+                out[c] = deep_clean_distance(raw,variance,a,a+offset);
             }
         }
         for (int r = 0; r < rh; ++r) {
-            for (int c = 0; c < rw; ++c) {
-                const int a = (r+y0+search)*stride+c+x0+search, b = a+offset;
-                const float *fine = scratch+r*scratch_width+c;
-                float sum = 0.0f, coarse[4];
+            const int base = (r+y0+search)*stride+x0+search;
+            const float *fine = scratch+r*scratch_width;
+            float *out = totals+r*rw;
+            int c = 0;
+#ifdef DEEP_CLEAN_NEON
+            for (; c+3 < rw; c+=4) {
+                const int a = base+c, b = a+offset;
+                float32x4_t sum = vdupq_n_f32(0.f);
+                for (int j = 0; j < 3; j++) {
+                    const float *p = fine+c+j*scratch_width;
+                    const float32x4_t row = vaddq_f32(vaddq_f32(vld1q_f32(p),vld1q_f32(p+1)),vld1q_f32(p+2));
+                    sum = vaddq_f32(sum,row);
+                }
+                const float32x4_t zero = vdupq_n_f32(0.0f);
+                const float32x4_t gate = vdivq_f32(vmaxq_f32(
+                    vsubq_f32(deep_clean_distance4(pilot,guide_var,a,b),vdupq_n_f32(deadzone)),zero),vdupq_n_f32(6.25f));
+                const float32x4_t cost = vmaxq_f32(vsubq_f32(vmulq_n_f32(sum,1.f/9.f),vdupq_n_f32(2.f)),zero);
+                const float32x4_t wc = deep_clean_weight(vsubq_f32(vdivq_f32(cost,vdupq_n_f32(-hc2)),gate));
+                const float32x4_t wy = deep_clean_weight(vsubq_f32(vdivq_f32(cost,vdupq_n_f32(-hy2)),gate));
+                const float32x4x4_t sample = vld4q_f32(raw+4*b);
+                float *target = out+c;
+                for (int p = 0; p < 4; p++) deep_clean_add4(target+p*plane,vmulq_f32(wc,sample.val[p]));
+                deep_clean_add4(target+4*plane,vmulq_f32(wy,vld1q_f32(luma+b)));
+                deep_clean_add4(target+5*plane,wc);
+                deep_clean_add4(target+6*plane,wy);
+                vst1q_f32(target+7*plane,vmaxq_f32(vld1q_f32(target+7*plane),wc));
+                vst1q_f32(target+8*plane,vmaxq_f32(vld1q_f32(target+8*plane),wy));
+            }
+#endif
+            for (; c < rw; ++c) {
+                const int a = base+c, b = a+offset;
+                float sum = 0.0f;
                 for (int j = 0; j < 3; ++j) {
-                    const float *p = fine+j*scratch_width;
+                    const float *p = fine+c+j*scratch_width;
                     sum += (p[0]+p[1])+p[2];
                 }
-                for (int p = 0; p < 4; ++p) {
-                    const int ka = a*4+p, kb = b*4+p;
-                    const float d = pilot[ka]-pilot[kb];
-                    coarse[p] = d*d/(.5f*(guide_var[ka]+guide_var[kb]));
-                }
-                const float gate = fmaxf((coarse[0]+coarse[1]+coarse[2]+coarse[3])*.25f-deadzone,0.0f)/6.25f;
+                const float gate = fmaxf(deep_clean_distance(pilot,guide_var,a,b)-deadzone,0.0f)/6.25f;
                 const float cost = fmaxf(sum*(1.0f/9.0f)-2.0f,0.0f);
+#ifdef DEEP_CLEAN_NEON
+                // Tail cells use the same weights even if a different tile
+                // alignment puts them in a full vector on a subsequent render.
+                const float32x4_t args = { -cost/hc2-gate, -cost/hy2-gate, 0.f, 0.f };
+                const float32x4_t weights = deep_clean_weight(args);
+                const float wc = vgetq_lane_f32(weights,0), wy = vgetq_lane_f32(weights,1);
+#else
                 const float wc = expf(-cost/hc2-gate), wy = expf(-cost/hy2-gate);
-                float *target = totals+(r*rw+c)*9;
-                for (int p = 0; p < 4; ++p) target[p] += wc*raw[b*4+p];
-                target[4] += wy*luma[b];
-                target[5] += wc;
-                target[6] += wy;
-                target[7] = fmaxf(target[7],wc);
-                target[8] = fmaxf(target[8],wy);
+#endif
+                float *target = out+c;
+                for (int p = 0; p < 4; ++p) target[p*plane] += wc*raw[b*4+p];
+                target[4*plane] += wy*luma[b];
+                target[5*plane] += wc;
+                target[6*plane] += wy;
+                target[7*plane] = fmaxf(target[7*plane],wc);
+                target[8*plane] = fmaxf(target[8*plane],wy);
             }
         }
     }
+}
+
+static inline int deep_clean_clamp_index(int p, int high) {
+    return p < 0 ? 0 : p > high ? high : p;
+}
+
+static inline void deep_clean_lens_keys(float v, int high, int *indexes, float *weights) {
+    v = v < 0.f ? 0.f : v > high ? (float)high : v;
+    const int i = (int)v;
+    const float t = v-(float)i, s = 1.f-t;
+    for (int k=0; k<4; k++) indexes[k] = deep_clean_clamp_index(i+k-1,high);
+    weights[0] = -.75f*t*s*s;
+    weights[1] = 1.f+t*t*(1.25f*t-2.25f);
+    weights[2] = 1.f+s*s*(1.25f*s-2.25f);
+    weights[3] = -.75f*s*t*t;
+}
+
+/* The input is the nine scene-linear slider endpoints after lens falloff.
+ * Baseline and residual follow the channel's transform, the extra cleanup
+ * follows green. Only the baseline has the central four-tap ringing guard. */
+API int deep_clean_lens_remap(const float *RESTRICT terms, const float *RESTRICT grid,
+                 float *RESTRICT output, int w, int h, int gw, int gh, int top, int count, float gain) {
+    const float sx = (float)((double)(gw-1)/(w>1 ? w-1 : 1));
+    const float sy = (float)((double)(gh-1)/(h>1 ? h-1 : 1));
+    for (int r=0; r<count; r++) {
+        const float y = (float)(r+top)*sy;
+        const int iy = deep_clean_clamp_index((int)y,gh-1), jy = deep_clean_clamp_index(iy+1,gh-1);
+        const float fy = y-(float)iy;
+        for (int c=0; c<w; c++) {
+            const float x = (float)c*sx;
+            const int ix = deep_clean_clamp_index((int)x,gw-1), jx = deep_clean_clamp_index(ix+1,gw-1);
+            const float fx = x-(float)ix;
+            const float *a = grid+((size_t)iy*gw+ix)*6, *b = grid+((size_t)iy*gw+jx)*6;
+            const float *d = grid+((size_t)jy*gw+ix)*6, *e = grid+((size_t)jy*gw+jx)*6;
+            float values[9];
+            for (int p=0; p<3; p++) {
+                int cols[4], rows[4];
+                float wx[4], wy[4];
+                for (int k=0; k<2; k++) {
+                    const int i = 2*p+k;
+                    const float v = ((1.f-fx)*a[i]+fx*b[i])*(1.f-fy) + ((1.f-fx)*d[i]+fx*e[i])*fy;
+                    if (!isfinite(v)) return 0;
+                    deep_clean_lens_keys(v,k ? h-1 : w-1,k ? rows : cols,k ? wy : wx);
+                }
+                const int channels = p==1 ? 5 : 2;
+                float sum[5] = {0.f}, lo = INFINITY, hi = -INFINITY;
+                for (int j=0; j<4; j++) {
+                    float line[5] = {0.f};
+                    for (int i=0; i<4; i++) {
+                        const float *tap = terms+((size_t)rows[j]*w+cols[i])*9;
+                        line[0] += wx[i]*tap[p];
+                        line[1] += wx[i]*tap[p+3];
+                        if (p==1) {
+                            for (int k=0; k<3; k++) line[k+2] += wx[i]*tap[k+6];
+                        }
+                        if (j>=1 && j<=2 && i>=1 && i<=2) {
+                            lo = lo < tap[p] ? lo : tap[p];
+                            hi = hi > tap[p] ? hi : tap[p];
+                        }
+                    }
+                    for (int k=0; k<channels; k++) sum[k] += wy[j]*line[k];
+                }
+                values[p] = sum[0] < lo ? lo : sum[0] > hi ? hi : sum[0];
+                values[p+3] = sum[1];
+                if (p==1) for (int k=0; k<3; k++) values[k+6] = sum[k+2];
+            }
+            for (int p=0; p<3; p++) output[((size_t)r*w+c)*3+p] = (values[p]+values[p+3]+values[p+6])*gain;
+        }
+    }
+    return 1;
 }

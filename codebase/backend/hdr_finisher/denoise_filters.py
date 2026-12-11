@@ -43,9 +43,12 @@ def library():
         cfa = np.ctypeslib.ndpointer(dtype=np.int32, flags=("C_CONTIGUOUS", "ALIGNED"))
         native.deep_clean_ahd.argtypes = [floats, ctypes.c_int, ctypes.c_int, cfa, floats, floats, floats]
         native.deep_clean_ahd.restype = ctypes.c_int
-    if hasattr(native, "deep_clean_search_row"):
-        native.deep_clean_search_row.argtypes = [floats] * 5 + [ctypes.c_int] * 9 + [ctypes.c_float, floats, floats]
-        native.deep_clean_search_row.restype = None
+    if hasattr(native, "deep_clean_search_row_planes"):
+        native.deep_clean_search_row_planes.argtypes = [floats] * 5 + [ctypes.c_int] * 9 + [ctypes.c_float, floats, floats]
+        native.deep_clean_search_row_planes.restype = None
+    if hasattr(native, "deep_clean_lens_remap"):
+        native.deep_clean_lens_remap.argtypes = [floats] * 3 + [ctypes.c_int] * 6 + [ctypes.c_float]
+        native.deep_clean_lens_remap.restype = ctypes.c_int
     if hasattr(native, "micro_brightness"):
         integer = ctypes.c_int
         uint16 = np.ctypeslib.ndpointer(dtype=np.uint16, flags="ALIGNED")

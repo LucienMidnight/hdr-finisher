@@ -1,6 +1,8 @@
 """Compare the two actual finished Deep Clean encoder inputs, before coding."""
 from dataclasses import asdict
 import json
+from pathlib import Path
+import shutil
 import sys
 
 import numpy as np
@@ -11,7 +13,10 @@ from hdr_finisher.hdr_ceiling import channel_nits
 
 
 def compare(gpu, cpu):
-    captures = [finished_capture(file) for file in (gpu, cpu)]
+    return compare_captures(*(finished_capture(file) for file in (gpu, cpu)))
+
+
+def compare_captures(*captures):
     white = captures[0][1]["reference_white_nits"]
     assert white == captures[1][1]["reference_white_nits"]
     result = {}
@@ -28,7 +33,6 @@ def compare(gpu, cpu):
 
 
 def grade_compare(filename, grade_json):
-    from pathlib import Path
     from hdr_finisher.adjustments import apply_adjustments
     from hdr_finisher.color_context import RenderColorContext
     from hdr_finisher.models import AdjustmentState, PreviewKind
@@ -56,5 +60,21 @@ def grade_compare(filename, grade_json):
 if __name__ == "__main__":
     if sys.argv[1] == "--grade":
         print(json.dumps(grade_compare(*sys.argv[2:])))
+    elif sys.argv[1] in ("--save-reference", "--compare-reference"):
+        current, baseline = map(Path, sys.argv[2:])
+        capture = finished_capture(current)
+        folder = baseline.with_suffix(".finished")
+        if sys.argv[1] == "--save-reference":
+            baseline.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(current, baseline)
+            if folder.exists():
+                shutil.rmtree(folder)
+            shutil.copytree(capture[0], folder)
+        else:
+            metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+            if capture[1]["sha256"] == metadata["sha256"]:
+                print(json.dumps({"exact": True}))
+            else:
+                print(json.dumps({"exact": False, "differences": compare_captures(capture, (folder, metadata))}))
     else:
         print(json.dumps(compare(*sys.argv[1:])))

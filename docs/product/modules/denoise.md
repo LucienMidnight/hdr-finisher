@@ -383,6 +383,17 @@ delivery and Export/Proof. The exact finished HDR ceiling, 1% encoded
 allowance and app memory budgets do not change. Delivery speed target is
 about 10 seconds per action.
 
+CPU delivery now searches each packed Bayer cell once, then lets the
+unchanged native scene tiles read the overlapping borders from a temporary
+file. ARM64 processes four cells at a time with the same search and ordered
+accumulation. On the Lensfun path the slider fields are blended once per
+source pixel and the native sampler keeps the same channel maps, green
+extra-cleanup map and baseline-only ringing guard. The same RAM admission
+limits still apply. This does not change Grade or share its private GPU
+textures. Native ORF Export was 27–29% shorter on the Neo. It still misses
+the 10-second target, and the Sony and 1200-pixel CPU times need a rerun.
+[Measurements](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
+
 ## 1. Purpose and goals
 
 Remove sensor noise without harming structure or sharpness. Clean up brightness grain, colour specks and broad shadow blotches while keeping real texture, small lights, edges and highlight detail. The result must hold up in SDR and HDR, including lifted shadows. Steve judges the photos at normal viewing size and at 100%. [November 16 quality trial](../../technical/briefs/denoise-v1-quality-trial-2026-11-16.md#1-goal-steve-november-16-2026)

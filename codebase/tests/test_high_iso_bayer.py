@@ -139,3 +139,46 @@ def test_deep_clean_cpu_reconstructs_signed_bayer_and_blends_authored_controls()
         changed = _blend(prepared,controls.model_copy(update={field:value}))
         assert np.isfinite(changed).all()
         assert not np.allclose(picture,changed,atol=1.e-6), field
+
+
+
+def test_deep_clean_lens_uses_green_for_extras_and_reuses_falloff(tmp_path):
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from hdr_finisher.denoise_high_iso_cpu import _lens_blend
+
+    height, width = 6, 9
+    y, x = np.indices((height, width), dtype=np.float32)
+    terms = np.stack((x, y, x+y, 2*x, 2*y, x-y, 3*x, x+y, 2*x+y), axis=-1)
+    scratch = DeliveryFrame(tmp_path / "endpoints.f32", terms.shape)
+    output = np.empty((height, width, 3), np.float32)
+    # Different coordinates for each colour. Green also maps all three of
+    # the extra-cleanup fields. Both lens gain and source gain apply once.
+    positions = np.broadcast_to(np.array([[4, 4], [2, 2], [1, 1]], np.float32), (2, 2, 3, 2))
+    description = dict(gain_width=2, gain_height=2, coordinate_width=2, coordinate_height=2)
+    grid = np.concatenate((np.full(4, 2., np.float32), positions.ravel()))
+    with scratch.map("w+") as pixels:
+        np.copyto(pixels, terms)
+    _lens_blend(scratch, (description, grid), output, .5, lambda: False)
+    # 4 + 2*4 + 3*2, 2 + 2*2 + (2+2), (1+1) + (1-1) + (2*2+2).
+    np.testing.assert_array_equal(output, np.broadcast_to([18., 10., 8.], output.shape))
+
+
+def test_deep_clean_bayer_reuses_a_tile_halo_without_a_boundary_seam():
+    from hdr_finisher.denoise_high_iso_bayer import bayer_search
+
+    rng = np.random.default_rng(21)
+    raw = rng.normal(30, 4, (67, 132, 4)).astype(np.float32)
+    noise = np.broadcast_to(np.array([.4, 2.], np.float32), (4, 2))
+    project = np.array([.27, .337, .337, .056], np.float32)
+    neutral = np.ones(4, np.float32)
+
+    def search(samples, box):
+        return bayer_search(samples, noise, project, neutral,
+                            stronger=True, cancelled=lambda: False, region=box)
+
+    # Two different source rectangles and vector alignments cover the same
+    # 29-cell area. The apron includes the radius-30 search and all pilot taps.
+    expected = search(raw, (52, 12, 81, 21))
+    actual = np.concatenate((search(raw[:, 10:110].copy(), (42, 12, 58, 21)),
+                             search(raw[:, 25:125].copy(), (43, 12, 56, 21))), axis=1)
+    np.testing.assert_array_equal(actual, expected)

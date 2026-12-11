@@ -1,5 +1,5 @@
 """Bounded CPU reconstruction of the Deep Clean scene used by Export and Proof."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -16,11 +16,12 @@ from .denoise_high_iso_scene import (
     edge_structure, fix_guarded_fringe, fix_specks, guided_chroma, repair_colour,
     rgb_with_chroma, smooth_tangent, smoothstep, speck_evidence,
 )
-from .export_timing import timed
+from .export_timing import stage, timed
 
 LUMA = wave.ACESCG_LUMINANCE
 OPPONENT = wave.OPPONENT[1:]
 CORE_EDGE = 448
+SEARCH_EDGE = CORE_EDGE * 2
 TILE_BYTES = 256 * 1024**2
 
 
@@ -117,71 +118,47 @@ def _lens_grid(lens, shape):
     return sample, gain, coordinates
 
 
-def _keys(t):
-    s = 1-t
-    return (-.75*t*s*s, 1+t*t*(1.25*t-2.25), 1+s*s*(1.25*s-2.25), -.75*s*t*t)
+
+def _lens_terms(terms, controls):
+    base, light, colour, grain, shadow, extra_y, extra_c = _unpack(terms)
+    c = min(1., controls.high_iso_color)
+    l = controls.high_iso_luminance
+    residual = ((1-min(1., l))*light + (1-c)*colour + (controls.high_iso_grain-.15)*grain
+                + (c*controls.high_iso_shadow_color)*shadow)
+    extras = max(0., l-1)*extra_y + max(0., controls.high_iso_color-1)*extra_c
+    return np.concatenate((base, residual, extras), axis=-1)
 
 
-def _lens_blend(scratch, lens, controls, output, gain, cancelled):
-    """Use the Grade grid, baseline-only anti-ringing and green extra terms."""
+def _lens_blend(scratch, lens, output, gain, cancelled):
+    """Move the per-tap slider blends out of the cubic sampler."""
     h, w = scratch.shape[:2]
     sample, falloff, coordinates = _lens_grid(lens, (h,w))
     x = np.arange(w, dtype=np.float32)[None]
-    def render_band(terms, top):
+    if falloff is not None:
+        for top in range(0,h,128):
+            if cancelled():
+                raise InterruptedError("Deep Clean Lensfun remap cancelled.")
+            bottom = min(top+128,h)
+            y = np.arange(top,bottom,dtype=np.float32)[:,None]
+            with scratch.map("r+") as terms:
+                terms[top:bottom] *= sample(falloff,y,x)[..., None]
+
+    native = denoise_filters.library()
+    if coordinates is not None and (native is None or not hasattr(native,"deep_clean_lens_remap")):
+        raise RuntimeError("The installed Deep Clean CPU renderer is missing. Run setup to rebuild the native filters.")
+    # Avoid retaining faulted-in pages for every band visited by Lensfun.
+    for top in range(0,h,128):
         if cancelled():
             raise InterruptedError("Deep Clean Lensfun remap cancelled.")
-        y = np.arange(top,min(top+128,h),dtype=np.float32)[:,None]
-        photos = []
-        for channel in range(3):
-            coeff = LUMA
-            def at(row, col):
-                value = terms[row,col]
-                scale = sample(falloff,row.astype(np.float32),col.astype(np.float32)) if falloff is not None else 1
-                def uv(index):
-                    if channel == 1:
-                        return -(coeff[0]*value[..., index]+coeff[2]*value[..., index+1])/coeff[1]
-                    return value[...,index+(channel==2)]
-                c = min(1., controls.high_iso_color)
-                l = controls.high_iso_luminance
-                residual = ((1-min(1.,l))*value[...,3]+ (1-c)*uv(4)
-                            +(controls.high_iso_grain-.15)*value[...,6]+c*controls.high_iso_shadow_color*uv(8))
-                extras = max(0.,l-1)*value[...,7]+max(0.,controls.high_iso_color-1)*uv(10)
-                return tuple(scale*part for part in (value[...,channel],residual,extras))
-
-            def remap(grid_channel, ids):
-                if coordinates is None:
-                    values = at(y.astype(np.int32),x.astype(np.int32))
-                    return [values[i] for i in ids]
-                fx = np.clip(sample(coordinates[...,grid_channel,0],y,x),0,w-1)
-                fy = np.clip(sample(coordinates[...,grid_channel,1],y,x),0,h-1)
-                ix, iy = fx.astype(np.int32), fy.astype(np.int32)
-                wx, wy = _keys((fx-ix).astype(np.float32)), _keys((fy-iy).astype(np.float32))
-                collected = [np.zeros_like(fx) for _ in ids]
-                centre = []
-                for j in range(4):
-                    rows = [np.zeros_like(fx) for _ in ids]
-                    for i in range(4):
-                        values = at(np.clip(iy+j-1,0,h-1),np.clip(ix+i-1,0,w-1))
-                        for buf,k in zip(rows,ids,strict=True):
-                            buf += wx[i]*values[k]
-                        if 0 in ids and 1 <= j <= 2 and 1 <= i <= 2:
-                            centre.append(values[0])
-                    for buf, line in zip(collected,rows,strict=True):
-                        buf += wy[j]*line
-                if centre:
-                    collected[ids.index(0)] = np.clip(collected[ids.index(0)],
-                        np.minimum.reduce(centre), np.maximum.reduce(centre))
-                return collected
-
-            base, delta = remap(channel,(0,1))
-            extra, = remap(1,(2,))
-            photos.append((base+delta+extra)*gain)
-        output[top:top+len(y)] = np.stack(photos,axis=-1)
-
-    # Avoid retaining faulted-in pages for every band visited by Lensfun.
-    for top in range(0, h, 128):
+        count = min(128,h-top)
         with scratch.map("r") as terms:
-            render_band(terms, top)
+            band = output[top:top+count]
+            if coordinates is None:
+                base, residual, extras = np.split(terms[top:top+count],3,axis=2)
+                band[:] = (base+residual+extras)*gain
+            elif not native.deep_clean_lens_remap(terms,coordinates,band,w,h,
+                    coordinates.shape[1],coordinates.shape[0],top,count,gain):
+                raise ValueError("Deep Clean Lensfun returned invalid coordinates.")
 
 
 @timed("deep_clean_cpu_reconstruction")
@@ -218,8 +195,48 @@ def resolve_source(frame, controls, *, allocate_output=None):
         tiles = [(x,y,min(x+CORE_EDGE,sw),min(y+CORE_EDGE,sh)) for y in range(0,sh,CORE_EDGE)
                  for x in range(0,sw,CORE_EDGE)]
         workers = max(1,min(desired,(reservation["grantedBytes"]-output_bytes)//TILE_BYTES))
-        with TemporaryDirectory(prefix="deep-clean-lens-") as directory, ThreadPoolExecutor(max_workers=workers) as pool:
-            def render(target, work, terms=False):
+        with TemporaryDirectory(prefix="deep-clean-cpu-") as directory, ThreadPoolExecutor(max_workers=workers) as pool:
+            # The Bayer estimate has no scene-tile dependency. Save exact cores
+            # once and let neighbouring AHD tiles read their overlapping halos,
+            # like the GPU's full-sensor filtered texture.
+            filtered_file = DeliveryFrame(Path(directory)/"filtered-bayer.f32",(sh//2,sw//2,4))
+            def gather(x, y, r, b, margin=0):
+                px, py = max(0,x-margin), max(0,y-margin)
+                packed, rows = source.packed_region((px,py,min(sw//2,r+margin),min(sh//2,b+margin)))
+                if rows is not None:
+                    packed -= rows[:,None,:]
+                return packed, (x-px,y-py,r-px,b-py)
+
+            def chunks(boxes):
+                for first in range(0,len(boxes),workers):
+                    yield boxes[first:first+workers]
+
+            def run_batch(operation, boxes):
+                futures = [pool.submit(operation, box) for box in boxes]
+                try:
+                    for future in futures:
+                        future.result()
+                finally:
+                    # Even on a failed tile, finish all readers/writers
+                    # before the caller unmaps a shared scratch file.
+                    wait(futures)
+
+            def filter_core(target, bounds):
+                x,y,r,b = (p//2 for p in bounds)
+                packed, region = gather(x,y,r,b,42)
+                target[y:b,x:r] = bayer_search(packed,source.noise,source.project,source.neutral,
+                    stronger=controls.high_iso_stronger_halo_cleanup,cancelled=cancelled,region=region)
+
+            search_tiles = [(x,y,min(x+SEARCH_EDGE,sw),min(y+SEARCH_EDGE,sh))
+                            for y in range(0,sh,SEARCH_EDGE) for x in range(0,sw,SEARCH_EDGE)]
+            with stage("deep_clean_cpu_bayer_search"):
+                with filtered_file.map("w+"):
+                    pass
+                for batch in chunks(search_tiles):
+                    with filtered_file.map("r+") as target:
+                        run_batch(lambda box: filter_core(target,box),batch)
+
+            def render(target, filtered, work, terms=False):
                 output_view = _turned(target,{5:6,6:5}.get(source.flip,source.flip))
 
                 def tile(bounds):
@@ -228,34 +245,29 @@ def resolve_source(frame, controls, *, allocate_output=None):
                     x,y,r,b = bounds
                     dx,dy = max(0,x-60)//4*4,max(0,y-60)//4*4
                     dr,db = min(sw,(r+63)//4*4),min(sh,(b+63)//4*4)
-                    # Keep the patch and its pilot inside the input rectangle.
-                    px,py = max(0,dx//2-42),max(0,dy//2-42)
-                    packed, rows = source.packed_region((px,py,min(sw//2,dr//2+42),min(sh//2,db//2+42)))
-                    if rows is not None:
-                        packed -= rows[:,None,:]
-                    roi = np.s_[dy//2-py:db//2-py,dx//2-px:dr//2-px]
-                    filtered = bayer_search(packed,source.noise,source.project,source.neutral,
-                                            stronger=controls.high_iso_stronger_halo_cleanup,cancelled=cancelled,
-                                            region=(roi[1].start,roi[0].start,roi[1].stop,roi[0].stop))
+                    packed, _ = gather(dx//2,dy//2,dr//2,db//2)
+                    denoised = filtered[dy//2:db//2,dx//2:dr//2]
                     # The scene path gets the same 60 px halo and four-pixel
                     # wavelet phase as the Grade tile.
-                    for_develop = _develop(packed[roi],source), _develop(filtered,source)
+                    for_develop = _develop(packed,source), _develop(denoised,source)
                     prepared = _terms(*for_develop,source,model,controls.clean_fringes)[y-dy:b-dy,x-dx:r-dx]
-                    output_view[y:b,x:r] = prepared if terms else _blend(_unpack(prepared),controls)*gain
+                    output_view[y:b,x:r] = _lens_terms(prepared,controls) if terms else _blend(_unpack(prepared),controls)*gain
 
-                for _ in pool.map(tile,work):
-                    pass
+                run_batch(tile,work)
 
             if lens is None:
-                render(output,tiles)
+                for batch in chunks(tiles):
+                    with filtered_file.map("r") as filtered:
+                        render(output,filtered,batch)
             else:
-                scratch = DeliveryFrame(Path(directory)/"slider-terms.f32",(height,width,12))
+                scratch = DeliveryFrame(Path(directory)/"slider-terms.f32",(height,width,9))
                 with scratch.map("w+"):
                     pass
-                for first in range(0,len(tiles),workers):
-                    with scratch.map("r+") as terms:
-                        render(terms,tiles[first:first+workers],True)
-                _lens_blend(scratch,lens,controls,output,gain,cancelled)
+                for batch in chunks(tiles):
+                    with filtered_file.map("r") as filtered, scratch.map("r+") as terms:
+                        render(terms,filtered,batch,True)
+                with stage("deep_clean_cpu_lens"):
+                    _lens_blend(scratch,lens,output,gain,cancelled)
         current_raw_file(owner)
         for top in range(0,height,128):
             if not np.isfinite(output[top:top+128]).all():

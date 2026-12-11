@@ -18,7 +18,14 @@ const reduced = process.argv.includes("--reduced");
 const gradeParity = process.argv.includes("--grade-parity");
 assert.ok(!gradeParity || !reduced,"Grade native samples require native delivery.");
 const digest = body => createHash("sha256").update(body).digest("hex");
-const fixtures = path.resolve("output/deep-clean-export");
+const fixtures = path.resolve(process.env.HDR_DEEP_CLEAN_RESULTS || "output/deep-clean-export");
+const flagValue = name => process.argv.find(arg => arg.startsWith(name+"="))?.slice(name.length+1);
+const reference = flagValue("--save-reference");
+const compareTo = flagValue("--compare-reference");
+const expectedHash = flagValue("--sha256");
+const baselineRenderer = flagValue("--baseline-renderer");
+const variant = reduced ? "-reduced" : gradeParity ? "-grade" : "";
+const referenceFile = (folder,renderer) => path.resolve(folder, `${photo}-${renderer}${variant}.jpg`);
 
 async function gradeSamples(page, root, session, edit) {
   await page.waitForFunction(() => state.gpuPreview?.available, null, {timeout:30000});
@@ -64,7 +71,7 @@ async function gradeSamples(page, root, session, edit) {
 (async () => {
   fs.mkdirSync(fixtures,{recursive:true});
   const root = fs.mkdtempSync(path.join(fixtures, "run-"));
-  const source = reusePhoto(reusePhoto.source(photo), path.join(root, photo));
+  const source = reusePhoto(reusePhoto.source(photo), path.resolve("output/deep-clean-export", photo));
   const rows = [];
   let browser;
   const api = async (route, data, method = "POST") => {
@@ -131,6 +138,19 @@ async function gradeSamples(page, root, session, edit) {
       assert.ok(exported.accepted,JSON.stringify(exported));
       assert.equal(exported.renderer,renderer,JSON.stringify(exported));
       assert.ok(row.export_memory.peak <= 4_400_000_000 || process.platform !== "darwin", "Export memory ceiling");
+      row.export_sha256=digest(fs.readFileSync(file));
+      if(expectedHash)assert.equal(row.export_sha256,expectedHash,"Export differs from the baseline file.");
+      if(reference || compareTo){
+        const target=referenceFile(reference || compareTo,baselineRenderer || renderer);
+        const {stdout}=await execute(pythonExecutable(),["tests/helpers/deep_clean_delivery_compare.py",
+          reference?"--save-reference":"--compare-reference",file,target],
+          {env:{...process.env,PYTHONPATH:path.resolve("backend")}});
+        if(!reference){
+          row.baseline=JSON.parse(stdout);
+          assert.ok(row.baseline.exact || Object.values(row.baseline.differences).every(x=>x.mean<=.5&&x.p999<=3),
+            JSON.stringify(row.baseline));
+        }
+      }
       if(process.argv.includes("--export-only")) continue;
       await page.evaluate(()=>{window.deepCleanMemory={peak:0,last:0,samples:0};});
       start=performance.now();
@@ -192,7 +212,6 @@ async function gradeSamples(page, root, session, edit) {
     reusePhoto.cleanup();
     fs.rmSync(root,{recursive:true,force:true});
     fs.mkdirSync(fixtures,{recursive:true});
-    const variant=reduced?"-reduced":gradeParity?"-grade":"";
     fs.writeFileSync(path.join(fixtures,`${photo}-${route.join("-")}${variant}.json`),JSON.stringify(rows,null,2));
   }
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>harness.close());

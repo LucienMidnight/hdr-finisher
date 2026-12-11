@@ -40,6 +40,29 @@ and 285.2 on CPU. Reducing the CPU delivery does not skip native Bayer
 development, which took 212.7 of the 214.2 s Export wait.
 
 
+## December 11, 2026 — Deep Clean delivery speed follow-up
+
+MacBook Neo A18 Pro / 8 GB, 1408×794, same opened RAWs, Deep Clean
+L127/C133/Grain37/Shadow43 and Ultra HDR JPEG settings as above. One sample
+per action. Baseline `ce42f493`; after is this change. Other system work
+caused critical pressure during the large GPU trial, so its wall times do
+not establish a regression or a speedup on an idle machine.
+
+| Action | Baseline | After | Result |
+| --- | ---: | ---: | --- |
+| P7310446.ORF native CPU Export | 266.3–274.0 s | 193.9 s | 27–29% shorter, 1.94 GB app peak. |
+| Same native CPU Proof | Not timed | 177.5 s | Independent action, identical Export bytes, 1.75 GB app peak. |
+
+The new separate Bayer search took 87.5 s of native ORF CPU Export. Other
+RAW and scene reconstruction took 92.5 s. Finished HDR ΔE ITP against the
+old CPU path was 0.00001150 mean / 0.00004090 p99.9. SDR ΔE2000 was
+0.00000400 / 0.00001648. The finished HDR peak was exactly 999.2821655 nits
+on both versions, below the 1000-nit ceiling. The new Export and Proof
+decoded to 742.61 nits. A synthetic per-channel Lensfun comparison also
+matched the former float32 sampler exactly. CPU Sony and reduced ORF were
+not repeated within the 30-minute slow-check allowance.
+
+
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
 
 MacBook Neo (Mac17,5, A18 Pro, 8 GiB), `5d704454`, locked 1408 × 794

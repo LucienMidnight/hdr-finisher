@@ -325,7 +325,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 97 | 306.5033 | 7.3564 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
 | tests/test_hdr_delivery.py | Check decoded HDR ceilings and the shipping Web Default AVIF round trip. | 6 | 19.7969 | 0.1998 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.5379 | 0.2333 |  |
-| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 6 | unknown | 0.2524 |  |
+| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 8 | unknown | 0.2217 |  |
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0136 | 0.0065 |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 14.717 | 1.0946 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_highlight_edge_colour.py | Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip. | 4 | 1.3659 | 0.5099 |  |
@@ -421,7 +421,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_media_browser_peek.py | Checks media browser peek behavior and regression contracts. | 6 | 0.3384 | 0.0514 |  |
 | tests/test_metadata_helper_lifecycle.py | Metadata helper shutdown releases pipes as well as the child process. | 1 | 0.2047 | 0.1217 |  |
 | tests/test_metadata.py | Checks metadata behavior and regression contracts. | 16 | 0.0162 | 0.0073 |  |
-| tests/test_micro_grain_cpu_preview.py | Checks micro grain cpu preview behavior and regression contracts. | 55 | 5.1657 | 3.6262 |  |
+| tests/test_micro_grain_cpu_preview.py | Checks micro grain cpu preview behavior and regression contracts. | 55 | 5.1657 | 2.6531 |  |
 | tests/test_model_declaration_contracts.py | Checks model declaration contracts behavior and regression contracts. | 2 | 0.0092 | 0.0043 |  |
 | tests/test_native_source_stream.py | Checks native source stream behavior and regression contracts. | 16 | 0.1964 | 0.0881 |  |
 | tests/test_negative_source_gamut.py | Import-boundary gamut projection: signed conversion, shared routes and cache identity. | 11 | 0.0284 | 0.0086 |  |

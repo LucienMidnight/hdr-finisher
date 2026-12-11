@@ -23,7 +23,7 @@ _APPLY_LENS_CORRECTION = raw_import.apply_lens_correction
 
 
 @pytest.fixture
-def micro_frame(tmp_path, monkeypatch):
+def micro_frame(tmp_path, monkeypatch, normal_cache_headroom):
     path = tmp_path / "synthetic.ARW"
     path.touch()
     image = np.linspace(-0.05, 1.6, 320 * 272 * 3, dtype=np.float32).reshape(272, 320, 3)
@@ -120,7 +120,7 @@ def normal_cache_headroom(monkeypatch):
     monkeypatch.setattr(app_memory, "system_pressure", lambda: "none")
 
 
-def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame, normal_cache_headroom):
+def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame):
     frame, controls, built, rendered = micro_frame
     first = preview(frame, controls)
     frame.render_cache.clear_adjusted()
@@ -137,7 +137,7 @@ def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame, 
     assert rendered == [MicroGrainControls.from_settings(c) for c in (controls, changed, controls)]
 
 
-def test_histogram_matches_whole_micro_grade_across_zooms_and_lanes(micro_frame, monkeypatch, normal_cache_headroom):
+def test_histogram_matches_whole_micro_grade_across_zooms_and_lanes(micro_frame, monkeypatch):
     from hdr_finisher import main
 
     frame, controls, _, rendered = micro_frame
@@ -648,7 +648,7 @@ def test_micro_region_preview_uses_the_display_transport(micro_frame, monkeypatc
                                  + main.encode_processed_rgba8(base, PreviewKind.HDR))
 
 
-def test_late_gpu_micro_region_does_not_retain_bayer_tiles_after_cpu_handoff(monkeypatch):
+def test_late_gpu_micro_region_does_not_retain_bayer_tiles_after_cpu_handoff(monkeypatch, normal_cache_headroom):
     from collections import OrderedDict
     from threading import RLock
 
@@ -751,7 +751,7 @@ def test_moderate_app_reclaim_keeps_the_active_micro_source_after_scopes(micro_f
     assert cache.diagnostics()["micro_source_bytes"] == 0
 
 
-def test_moderate_trim_keeps_the_visible_micro_region(monkeypatch):
+def test_moderate_trim_keeps_the_visible_micro_region(monkeypatch, normal_cache_headroom):
     both_cached = Event()
     calls = []
     cores = [(0, 0, 4, 3), (4, 0, 8, 3)]

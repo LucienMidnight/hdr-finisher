@@ -4504,10 +4504,10 @@
       "suite": "python",
       "area": "high",
       "purpose": "Whole-sensor row fitting and signed packed views for the Step 15 source.",
-      "test_count": 6,
+      "test_count": 8,
       "seconds": {
         "windows": null,
-        "mac": 0.2524
+        "mac": 0.2217
       },
       "markers": [],
       "requirements": [],
@@ -6129,7 +6129,7 @@
       "test_count": 55,
       "seconds": {
         "windows": 5.1657,
-        "mac": 3.6262
+        "mac": 2.6531
       },
       "markers": [
         "parametrize"
