@@ -92,3 +92,47 @@ def test_high_iso_source_survives_metadata_only_changes(tmp_path):
     os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     with pytest.raises(MicroSourceUnavailable):
         current_raw_file(session)
+
+
+def test_deep_clean_cpu_reconstructs_signed_bayer_and_blends_authored_controls():
+    from types import SimpleNamespace
+
+    from hdr_finisher import denoise_adaptive as wave
+    from hdr_finisher.denoise_high_iso_bayer import bayer_search
+    from hdr_finisher.denoise_high_iso_cpu import _blend, _develop, _terms, _unpack
+    from hdr_finisher.models import DenoiseDocumentSettings
+
+    # Force shared, repeatable structures and independent noise in all four
+    # CFA phases. A negative shadow patch exercises signed sensor transport.
+    y, x = np.indices((36, 40))
+    light = np.where(x < 19, 6, 600) + np.where(y > 22, 13, 0)
+    mosaic = light[..., None] + np.random.default_rng(19).normal(0, 14, (*light.shape, 4))
+    mosaic = mosaic.astype(np.float32)
+    luma = wave.ACESCG_LUMINANCE
+    profile = SimpleNamespace(cfa=np.array([[0, 1], [1, 2]]), lab=np.eye(3, dtype=np.float32),
+        inverse_range=np.full(3, 1/1024, np.float32), white_balance=np.ones(3, np.float32),
+        acescg=np.eye(3, dtype=np.float32))
+    noise = np.array([[.3, 196]] * 4, dtype=np.float32)
+    project = np.array([luma[0], luma[1]/2, luma[1]/2, luma[2]], dtype=np.float32)/1024
+    source = SimpleNamespace(profile=profile, noise=noise, sensor_calibration={
+        "readSigmaY": np.sqrt(np.sum(project**2*noise[:,1]))})
+    filtered = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                            stronger=False,cancelled=lambda: False)
+    stronger = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                            stronger=True,cancelled=lambda: False)
+    assert np.isfinite(filtered).all()
+    assert abs(filtered - stronger).mean() > .005
+    untreated, clean = _develop(mosaic,source), _develop(filtered,source)
+    assert np.min(untreated) < 0
+    assert (clean[:, :28] @ luma).std() < (untreated[:, :28] @ luma).std()
+    noise_model = wave.AdaptiveNoiseModel(a=1.e-5, b=.00015, c=0., band_sigmas=((1., .5, .25, .125, .0625),)*3)
+    prepared = _unpack(_terms(untreated,clean,source,noise_model,True))
+    unfringed = _unpack(_terms(untreated,clean,source,noise_model,False))
+    controls = DenoiseDocumentSettings().controls
+    picture = _blend(prepared,controls)
+    assert not np.allclose(picture,_blend(unfringed,controls),atol=1.e-6)
+    for field,value in (("high_iso_luminance",1.6),("high_iso_color",1.6),
+                        ("high_iso_grain",.45),("high_iso_shadow_color",.8)):
+        changed = _blend(prepared,controls.model_copy(update={field:value}))
+        assert np.isfinite(changed).all()
+        assert not np.allclose(picture,changed,atol=1.e-6), field

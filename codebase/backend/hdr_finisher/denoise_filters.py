@@ -39,6 +39,10 @@ def library():
             native.colour_guides_relative.restype = None
     except AttributeError:
         pass
+    if hasattr(native, "deep_clean_ahd"):
+        cfa = np.ctypeslib.ndpointer(dtype=np.int32, flags=("C_CONTIGUOUS", "ALIGNED"))
+        native.deep_clean_ahd.argtypes = [floats, ctypes.c_int, ctypes.c_int, cfa, floats, floats, floats]
+        native.deep_clean_ahd.restype = ctypes.c_int
     if hasattr(native, "micro_brightness"):
         integer = ctypes.c_int
         uint16 = np.ctypeslib.ndpointer(dtype=np.uint16, flags="ALIGNED")
