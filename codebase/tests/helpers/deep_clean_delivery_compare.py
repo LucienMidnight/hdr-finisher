@@ -27,5 +27,34 @@ def compare(gpu, cpu):
     return result
 
 
+def grade_compare(filename, grade_json):
+    from pathlib import Path
+    from hdr_finisher.adjustments import apply_adjustments
+    from hdr_finisher.color_context import RenderColorContext
+    from hdr_finisher.models import AdjustmentState, PreviewKind
+
+    directory, delivered = finished_capture(filename)
+    white = delivered["reference_white_nits"]
+    source = json.loads(Path(grade_json).read_text(encoding="utf-8"))
+    adjustments = AdjustmentState.model_validate(source["adjustments"])
+    results = {}
+    for kind in (PreviewKind.HDR, PreviewKind.SDR):
+        expected = np.load(directory / f"{kind.value}.npy", mmap_mode="r")
+        grades, delivery = [], []
+        for row in source["samples"]:
+            x, y, w, h = (row[key] for key in ("x","y","width","height"))
+            scene = np.fromfile(row["file"],dtype="<f2").reshape(h,w,4)
+            image = np.ascontiguousarray(scene[...,:3],dtype=np.float32)
+            assert np.isfinite(image).all() and (scene[...,3] == 1).all()
+            grades.append(apply_adjustments(image,adjustments,kind,color_context=RenderColorContext(white)))
+            delivery.append(expected[y:y+h,x:x+w])
+        results[kind.value] = asdict(compare_finished_pixels(np.concatenate(grades),np.concatenate(delivery),
+                                                           kind.value,reference_white_nits=white))
+    return results
+
+
 if __name__ == "__main__":
-    print(json.dumps(compare(*sys.argv[1:])))
+    if sys.argv[1] == "--grade":
+        print(json.dumps(grade_compare(*sys.argv[2:])))
+    else:
+        print(json.dumps(compare(*sys.argv[1:])))

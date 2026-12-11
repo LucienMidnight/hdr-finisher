@@ -5,9 +5,10 @@ worker. It blends the saved Grade terms before the creative look and uses
 one resolved scene for both renditions. A failed GPU attempt uses the
 bounded CPU version of the same recipe rather than silently delivering an
 undenoised image. Smaller Proof uses delivery's finishing resize and keeps
-its finished endpoints for reconstruction instead of developing the RAW again. The
-existing pre-encode target and decoded +1% guard apply. The [Denoise
-module](denoise.md) owns eligibility and the new perceptual gates.
+its finished endpoints for reconstruction instead of developing the RAW
+again. Existing exact pre-encode targets and the encoded allowance apply
+without change. The [Denoise module](denoise.md) owns eligibility and the new
+perceptual gates. [MacBook Neo measurements](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo)
 
 ## December 10 — GPU Stronger fringe repair
 

@@ -118,7 +118,8 @@ let startupTimer;
     "color-desat-delivery.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
     "jpegxl-high-fidelity.js", "photo-framing-delivery.js", "local-sdr-match.js", "gpu-delivery-repeat.js", "export-parity.js"];
   const captureFinished = captureDrivers.includes(path.basename(testPath))
-    || (path.basename(testPath) === "deep-clean-delivery.js" && testArguments.includes("--parity"));
+    || (path.basename(testPath) === "deep-clean-delivery.js"
+      && (testArguments.includes("--parity") || testArguments.includes("--grade-parity")));
   const captureBoundaries = (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement"))
     || path.basename(testPath) === "gpu-delivery-smoke.js"
     || (path.basename(testPath) === "high-iso-fringe-review.js" && testArguments.includes("--stronger-fringe-check"));

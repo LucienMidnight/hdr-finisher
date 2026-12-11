@@ -1,13 +1,41 @@
 ## December 11, 2026 — Deep Clean delivery on the MacBook Neo
 
 Target: about 10 s per action, with ±5% run-to-run variation treated as
-timing noise. Each action starts from the open photo. Ultra HDR JPEG Q95,
+timing noise. Each action starts from an open session in a disposable app
+profile. Ultra HDR JPEG Q95,
 1000-nit guarantee, native size, Deep Clean L127/C133/Grain37/Shadow43,
 Stronger light-halo cleanup on and Clean edge fringes off.
 
 | Action | Conditions | MacBook Neo |
 | --- | --- | --- |
-| Deep Clean GPU Export | P7310446.ORF, 4640×3472, Lensfun off, initial delivery smoke on the 7ffd5562 feature branch | 29.0 s, no fallback |
+| Deep Clean GPU Export | P7310446.ORF, 4640×3472, Lensfun off, smoke and finished-parity capture on 6ad6ed7e | 24.7–29.0 s, no fallback |
+| Deep Clean CPU Export | Same native ORF, forced CPU with finished-parity capture on 6ad6ed7e | 266.3 s, 1.62 GB peak |
+| Deep Clean GPU Export / Proof | Same ORF, 1200×898 finishing, d1e5ac24 | 10.0 / 9.8 s, byte-identical, 1.68 / 1.79 GB peak |
+| Deep Clean GPU Export | DSC05622.ARW, 7968×5320, Lensfun Auto, 6ad6ed7e | 63.4 s, 3.87 GB peak |
+| Deep Clean GPU Proof | Same Sony grade and full-size settings, independent GPU turn | 60.7 s, 3.85 GB peak, byte-identical to Export |
+| Deep Clean CPU Export | Same native Sony grade, forced CPU with finished-parity capture on d1e5ac24 | 947.2 s, 2.67 GB peak |
+
+On the Sony, the GPU turn took 45.4 s for Export and 42.1 s for Proof.
+The native scene accounted for 24.2 / 23.2 s (Bayer search 14.8 / 13.8 s).
+Finishing, readback and encoder handoff took 20.0 / 17.9 s. The actual
+Export wait also included 3.4 s of CPU Bayer preparation and native file
+encoding and verification. The decoded Sony pair peaked at 561.4 nits.
+On the Sony CPU run, native reconstruction including Lensfun took 930.2 of
+947.2 seconds. GPU delivery took 57.4 s inside the backend in that comparison;
+the instrumented request took 90.4 s end to end, so it is not the
+un-instrumented GPU timing baseline. Finished GPU/CPU HDR ΔE ITP was
+0.0333 mean / 0.0785 p99.9 and SDR ΔE2000 was 0.0160 / 0.0641. The
+pre-encode peaks were 557.979 and 558.044 nits.
+On the native ORF CPU run, the reconstruction takes nearly the entire wait.
+Finished GPU/CPU HDR ΔE ITP was 0.0363 mean / 0.0737 p99.9, and SDR
+ΔE2000 was 0.0163 / 0.0427, below 0.5 / 3. Pre-encode HDR peaks were
+999.998 and 999.282 nits. Independently rendered native Grade ORF samples
+(three 256×192 crops; fixed cap and pointwise finishing) matched delivery
+at HDR 0.000007 mean / 0.000026 p99.9 and SDR 0.00806 / 0.02595.
+The 1200 px Proof initially took 21.0 s on 6ad6ed7e because it prepared the
+scene twice. The retained endpoints remove the second turn, and reconstructed
+Proof still returns a picture. The decoded pair peaked at 278.7 nits.
+
 
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
 

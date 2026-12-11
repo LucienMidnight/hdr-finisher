@@ -15,8 +15,51 @@ const harness = global.HDRFinisherElectronTestHarness;
 const photo = process.argv.find(arg => arg.startsWith("--photo="))?.slice(8) || "P7310446.ORF";
 const route = process.argv.includes("--cpu-only") ? ["cpu"] : process.argv.includes("--parity") ? ["gpu","cpu"] : ["gpu"];
 const reduced = process.argv.includes("--reduced");
+const gradeParity = process.argv.includes("--grade-parity");
+assert.ok(!gradeParity || !reduced,"Grade native samples require native delivery.");
 const digest = body => createHash("sha256").update(body).digest("hex");
 const fixtures = path.resolve("output/deep-clean-export");
+
+async function gradeSamples(page, root, session, edit) {
+  await page.waitForFunction(() => state.gpuPreview?.available, null, {timeout:30000});
+  const samples = await page.evaluate(async ({id,width,height,c}) => {
+    const renderer=state.gpuPreview,device=renderer.device;
+    const controller=new AbortController();
+    const picture=window.HDRHighIsoGrade.open(renderer,`/api/session/${id}/denoise-high-iso`,controller.signal,{
+      width,height,cleanFringes:c.clean_fringes,strongerHaloCleanup:c.high_iso_stronger_halo_cleanup,
+    });
+    const weights={highIsoLuminance:c.high_iso_luminance,highIsoColor:c.high_iso_color,
+      highIsoGrain:c.high_iso_grain,highIsoShadowColor:c.high_iso_shadow_color};
+    const boxes=[[0,0],[400,416],[Math.floor(width/2),Math.floor(height/2)]];
+    const records=[];
+    try {
+      for(const [x,y] of boxes){
+        const rect={x,y,width:256,height:192};
+        const scene=await picture.native(rect,weights,()=>true);
+        const stride=rect.width*8;
+        const staging=device.createBuffer({size:stride*rect.height,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+        try {
+          const encoder=device.createCommandEncoder();
+          encoder.copyTextureToBuffer({texture:scene.texture},{buffer:staging,bytesPerRow:stride},[rect.width,rect.height]);
+          device.queue.submit([encoder.finish()]);
+          await staging.mapAsync(GPUMapMode.READ);
+          records.push({rect,data:new Uint8Array(staging.getMappedRange()).toBase64()});
+        }finally{staging.destroy();scene.dispose();}
+      }
+      return records;
+    }finally{controller.abort();await picture.close();}
+  },{id:session.session_id,width:session.source.width,height:session.source.height,c:edit.document.denoise.controls});
+  const metadata = samples.map(({rect,data},index)=>{
+    const file=path.join(root,`grade-${index}.rgba16`);
+    fs.writeFileSync(file,Buffer.from(data,"base64"));
+    return {...rect,file};
+  });
+  const input=path.join(root,"grade.json");
+  fs.writeFileSync(input,JSON.stringify({samples:metadata,adjustments:edit.document.global_adjustments}));
+  const {stdout}=await execute(pythonExecutable(),["tests/helpers/deep_clean_delivery_compare.py",
+    "--grade",path.join(root,"gpu.jpg"),input],{env:{...process.env,PYTHONPATH:path.resolve("backend")}});
+  return JSON.parse(stdout);
+}
 
 (async () => {
   fs.mkdirSync(fixtures,{recursive:true});
@@ -34,6 +77,17 @@ const fixtures = path.resolve("output/deep-clean-export");
     browser = await chromium.launch();
     const page = await browser.newPage();
     await page.goto(process.env.HDR_FINISHER_URL);
+    // The forced fallback on a 42 MP RAW can outlast Node fetch's default
+    // response-header timeout. Use the authenticated renderer's usual fetch.
+    const deliver = async(route,data) => {
+      const response=await page.evaluate(async({route,data})=>{
+        const result=await fetch(route,{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify(data)});
+        return {ok:result.ok,body:await result.text()};
+      },{route,data});
+      assert.ok(response.ok,response.body);
+      return JSON.parse(response.body);
+    };
     await page.evaluate(() => {
       window.deepCleanMemory = {peak:0,last:0,samples:0};
       addEventListener("message",({origin,data}) => {
@@ -54,6 +108,9 @@ const fixtures = path.resolve("output/deep-clean-export");
       high_iso_stronger_halo_cleanup:true,clean_fringes:false});
     Object.assign(edit.document.global_adjustments.hdr, {exposure:1,highlight_section_enabled:true,
       highlight_compression_target_nits:1000});
+    // Per-pixel finishing only, so Grade's independently rendered native
+    // samples can be compared without substituting a crop's Peak Fit anchor.
+    if(gradeParity)edit.document.global_adjustments.hdr.highlight_compression_mode="fixed_cap";
     await api(base + `/edit-state?expected_revision=${edit.revision}`, edit.document, "PUT");
     for(const renderer of route){
       await api("/api/delivery/preferences", {force_cpu:renderer === "cpu"});
@@ -67,7 +124,7 @@ const fixtures = path.resolve("output/deep-clean-export");
         output_finishing:reduced?{resize_mode:"long_edge",long_edge:1200}:{resize_mode:"original"}};
       await page.evaluate(()=>{window.deepCleanMemory={peak:0,last:0,samples:0};});
       let start=performance.now();
-      const exported=await api(base+"/export",{...settings,output_path:file,path_grant:destination.grant});
+      const exported=await deliver(base+"/export",{...settings,output_path:file,path_grant:destination.grant});
       const row={photo,renderer,export_seconds:(performance.now()-start)/1000,exported,
         export_memory:await page.evaluate(()=>window.deepCleanMemory)};
       rows.push(row); console.log(JSON.stringify(row));
@@ -77,7 +134,7 @@ const fixtures = path.resolve("output/deep-clean-export");
       if(process.argv.includes("--export-only")) continue;
       await page.evaluate(()=>{window.deepCleanMemory={peak:0,last:0,samples:0};});
       start=performance.now();
-      const proof=await api(base+"/proof/artifact",{...settings,full_size:!reduced,long_edge:1200,force:true});
+      const proof=await deliver(base+"/proof/artifact",{...settings,full_size:!reduced,long_edge:1200,force:true});
       row.proof_seconds=(performance.now()-start)/1000; row.proof=proof;
       row.proof_memory=await page.evaluate(()=>window.deepCleanMemory);
       assert.equal(proof.renderer,renderer,JSON.stringify(proof));
@@ -92,6 +149,19 @@ const fixtures = path.resolve("output/deep-clean-export");
       assert.equal(row.exactFile,true,"Proof did not contain the same encoded image as Export.");
       assert.ok(row.decoded_peak<=1010 && row.decoded_peak>0,row.decoded_peak);
       assert.ok(row.proof_memory.peak <= 4_400_000_000 || process.platform !== "darwin", "Proof memory ceiling");
+      if(reduced){
+        const reconstructed=await api("/api/proof/reconstruction",{artifact_id:proof.artifact_id,target:{mode:"full"}});
+        assert.ok(reconstructed.tile.peak_nits>0);
+        const tile=await harness.fetch(reconstructed.tile.url);
+        assert.ok(tile.ok);
+        row.reconstructed_bytes=(await tile.arrayBuffer()).byteLength;
+        assert.ok(row.reconstructed_bytes>1024,"The reduced Proof did not reconstruct a picture.");
+      }
+    }
+    if(gradeParity){
+      const grade=await gradeSamples(page,root,session,edit);
+      rows.push({grade}); console.log(JSON.stringify({grade}));
+      assert.ok(Object.values(grade).every(x=>x.mean<=.5&&x.p999<=3),JSON.stringify(grade));
     }
     if(route.length===2){
       const {stdout}=await execute(pythonExecutable(),["tests/helpers/deep_clean_delivery_compare.py",
@@ -122,6 +192,7 @@ const fixtures = path.resolve("output/deep-clean-export");
     reusePhoto.cleanup();
     fs.rmSync(root,{recursive:true,force:true});
     fs.mkdirSync(fixtures,{recursive:true});
-    fs.writeFileSync(path.join(fixtures,`${photo}-${route.join("-")}${reduced?"-reduced":""}.json`),JSON.stringify(rows,null,2));
+    const variant=reduced?"-reduced":gradeParity?"-grade":"";
+    fs.writeFileSync(path.join(fixtures,`${photo}-${route.join("-")}${variant}.json`),JSON.stringify(rows,null,2));
   }
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>harness.close());

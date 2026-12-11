@@ -14663,7 +14663,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.",
+      "brief": "Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --grade-parity independently renders native Grade samples and compares their finished pixels to GPU delivery. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.",
       "expectedMinutes": {
         "win": null,
         "mac": null
