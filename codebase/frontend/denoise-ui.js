@@ -54,7 +54,7 @@ function highIsoUnavailable(lane) {
   const source = microGrainUnavailable(lane);
   if (source) return source.replace("Fine Grain", "Deep Clean");
   if (!geometryTransformIsNeutral()) return "Deep Clean is unavailable with a crop or geometry adjustment.";
-  if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "Deep Clean needs GPU rendering.";
+  if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "Deep Clean needs GPU rendering in Grade.";
   const refusal = state.highIsoRefusal;
   if (refusal && state.session && refusal.key === highIsoRefusalKey()) return refusal.reason;
   return "";

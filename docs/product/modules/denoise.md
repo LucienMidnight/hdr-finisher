@@ -366,6 +366,23 @@ Only the saved HDR grade of `DSC09738.ARW` had the old switch off.
 
 **November 23, 2026 export speed.** CPU AVIF Gain Map export with Clean Grain is faster and shows real progress; Clean Grain itself was under 10% of that wait, so GPU Grain delivery stays deferred. [Export and Proof](export-and-proof.md#november-23--faster-cpu-clean-grain-avif-export-real-progress-quiet-trims)
 
+## December 11 — Deep Clean delivery (Steve's decision)
+
+The Bayer-first method is named **Deep Clean · Experimental**. It still
+saves as `high_iso`, with the same controls and no migration. Fine Grain
+stays selectable. Export and Proof use native Bayer processing before the
+creative grade, with the same four sliders and both saved recipe switches.
+A smaller Proof resizes the delivered image after its native creative grade.
+Ordinary even-cell Bayer RAW and Lensfun are supported. The Grade exclusions
+for crop, geometry, retouch, Edge Colour and authored SDR still apply.
+
+Qualification targets set before measurement: finished SDR ΔE2000 and HDR
+ΔICtCp (ΔE ITP) mean ≤0.5 and p99.9 ≤3. The mean is below the just-noticeable
+level and the tail limits local differences. Compare CPU/GPU, Grade versus
+delivery and Export/Proof. The exact finished HDR ceiling, 1% encoded
+allowance and app memory budgets do not change. Delivery speed target is
+about 10 seconds per action.
+
 ## 1. Purpose and goals
 
 Remove sensor noise without harming structure or sharpness. Clean up brightness grain, colour specks and broad shadow blotches while keeping real texture, small lights, edges and highlight detail. The result must hold up in SDR and HDR, including lifted shadows. Steve judges the photos at normal viewing size and at 100%. [November 16 quality trial](../../technical/briefs/denoise-v1-quality-trial-2026-11-16.md#1-goal-steve-november-16-2026)
@@ -381,7 +398,7 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 **Deep Clean · Experimental (introduced as High ISO in Step 15b).** Grade prepares the Step 13 recipe on
 the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
 geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
-authored SDR base make the method unavailable. High ISO reuses Grade's exact
+authored SDR base make the method unavailable. Deep Clean reuses Grade's exact
 RAW noise fit and sparse pixel repairs when the sensor and settings match.
 Sony row offsets are still measured before those repairs. Fit uses the whole
 photo. Above Fit and below native zoom, Grade can reuse a prepared middle
@@ -1092,9 +1109,9 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 
 ## 6. Problems encountered and known limitations
 
-- High ISO is a GPU-only Grade experiment. Export and Proof refuse the
-  active method and explain how to bypass it or choose another method.
-  Library pictures can show the grade without High ISO.
+- Deep Clean is experimental. Grade still requires the GPU. Export and Proof
+  use the same native shader recipe with a CPU fallback. Library pictures
+  can still show the grade without Deep Clean.
 - Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when High ISO is active.
 - High ISO refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches. The file check uses device, inode, size and modified time, not ctime: macOS changes ctime when a dropped Desktop photo gets an access record (December 8). A refusal is shown once and the picture stays without High ISO until the photo is reopened or its RAW settings change; Grade does not retry it.
 - High ISO releases the Bayer preparation when the photo or sensor recipe changes, the method changes, or the active grade becomes ineligible. Bypass keeps the compatible preparation without drawing from it. Releasing a High ISO slider settles the picture with the released controls and updated highlights.
@@ -1159,7 +1176,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 | Grain size and colour | **Canon benchmark measured.** The next trial should preserve signed shadow brightness while reducing broad colour separately from fine brightness grain. Keep the fixed marks and visually check recognizable detail. Repeat the Sony and atrium checks before adopting the Canon targets. [Grain and colour tests](../../technical/research/denoise-v1-2026-11-16/grain-size-and-colour.md) · [DxO benchmark](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | High-ISO overnight candidates | **Bayer NLM line in progress (December 7).** Steps 1–7 were superseded by Bayer NLM before demosaic (Steps 8–10), which removes black/white clumps. Steve chose Step 11's `…search-30+pilot` as the base; Steps 12–13 added edge fringe and speck repair, a shadow colour gate and Sony row correction; Steve carries both shadow colour gates (full and gentle) forward and will choose after in-app tests on more photos. Still open: a faint rim on the blue S right bend, a faint magenta surround near the red T, railing softer than DxO, and speed. Nothing goes into 0.9.5 until Steve approves crops. Sheets in `codebase/output/review/high-iso-denoise/`. [Prototypes](../../../prototypes/high-iso-denoise/) |
 | High ISO halo pilot (Steps 36 and 36b) | Fix 1 selected as the default. Fix 2 is the saved **Stronger light-halo cleanup** option. Both keep the 61 × 61 search and live slider blending unchanged. The Gaussian pilot is kept in offline historical references only. [Step 36 comparison](../../technical/performance-table.md#december-9-2026--high-iso-halo-pilots-step-36-macbook-neo) |
-| High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. CPU fallback and delivery are separate work. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
+| High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. December 11 adds delivery without changing this Grade path. Grade's own CPU fallback remains open. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
 | Export reuse | **On hold.** Export and Proof can share their GPU delivery result when admitted. Matching HDR and generated SDR share the Grain fit; an authored SDR base is measured separately. The CPU still has its existing Fine-to-Clean and identical-rendition reuse. Keep the trial off by default until a shorter whole delivery wait is measured under 4 GB. [GPU delivery design](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | Library colour and experimental acceptance | **Open.** Isolate the mismatch with Off as a control. Compare exact saved thumbnails when a native render already exists. Review the fixed crop set and Steve's marks before accepting either Grain method for release. [Library trials](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) · [Clean Grain acceptance](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) |
 | Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection, Micro light guard and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [QUAL-1 results and switches](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |

@@ -136,7 +136,7 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
         return None
     controls = lane.controls
     if controls.method == "high_iso":
-        return None
+        return lane
     if controls.method == "micro_grain":
         return lane if controls.micro_luminance or controls.micro_color else None
     # The same short-circuit the reconstruction itself applies: zero amount, or
@@ -146,11 +146,15 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
     return lane
 
 
-def experimental_denoise_delivery_error(session: object) -> str | None:
-    document = getattr(session, "document", None)
-    denoise = getattr(session, "denoise", None) or getattr(document, "denoise", None)
-    if getattr(denoise, "enabled", False) and denoise.controls.method == "high_iso":
-        return "Deep Clean Denoise is available in Grade only. Bypass Denoise or choose another method to export or build Proof."
+def deep_clean_delivery(session):
+    lane = denoise_settings_for_export(session, PreviewKind.HDR)
+    return lane if lane is not None and lane.controls.method == "high_iso" else None
+
+
+def experimental_denoise_delivery_error(session: object, adjustments=None) -> str | None:
+    if deep_clean_delivery(session) is not None:
+        from .denoise_high_iso import delivery_refusal
+        return delivery_refusal(session, adjustments if adjustments is not None else session.adjustments)
     return None
 
 
@@ -183,6 +187,14 @@ def _denoised_export_source(session: object, kind: PreviewKind, *, render_grain=
     if lane is None:
         return image
     controls = lane.controls
+    if controls.method == "high_iso":
+        from .denoise_high_iso_cpu import resolve_source
+        try:
+            if render_grain is not None:
+                return render_grain(lambda allocate: resolve_source(session, controls, allocate_output=allocate))
+            return resolve_source(session, controls)
+        except MemoryError as error:
+            raise ValueError("Deep Clean CPU reconstruction does not fit the app memory ceiling.") from error
     if controls.method == "micro_grain":
         from .denoise_micro_grain import MicroGrainControls, resolve_source
         return resolve_source(session, MicroGrainControls.from_settings(controls))
@@ -201,7 +213,7 @@ def _delivery_source_filter(session, kind, adjustments, *, authored, render_grai
     lane = denoise_settings_for_export(session, kind)
     if lane is None:
         return None
-    if lane.controls.method == "micro_grain":
+    if lane.controls.method in {"micro_grain", "high_iso"}:
         return (lambda image, authored: image) if authored else None
     controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())
     if not authored and controls.method != "clean_grain":

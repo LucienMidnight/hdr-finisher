@@ -271,16 +271,19 @@
       // and six float scratch images used by sharpening. An unsharpened export
       // must not be refused for sharpening buffers it never allocates.
       const reserve=HDRGpuDeliveryFinishing.reservation(job);
-      const finishingMinimum=Math.ceil(reserve/.8), creativeMinimum=reserve+256*1024*1024;
+      const deepSourceBytes=job.deep_clean?width*height*8:0;
+      const finishingMinimum=Math.ceil(reserve/.8);
+      const creativeMinimum=reserve+deepSourceBytes+256*1024*1024;
       if(job.budget<finishingMinimum)throw deliveryBudgetError(job,"GPU delivery finishing exceeds the available memory budget.",finishingMinimum);
       if(job.budget<creativeMinimum)throw deliveryBudgetError(job,"Insufficient memory for the delivery graph.",creativeMinimum);
       await reserveDeliveryBudget(job,Math.max(finishingMinimum,creativeMinimum));
       const creativeBudget=job.budget-reserve;
       gpu.setMemoryBudget(creativeBudget/(1024**3));
       finishing=new HDRGpuDeliveryFinishing(gpu,permit);
-      if(!job.streamed)await finishing.initialize();
+      if(!job.streamed||job.full_finish)await finishing.initialize();
       gpu.device.pushErrorScope("out-of-memory");gpu.device.pushErrorScope("validation");
       stamp("setup_ms");
+      let deepSource, deepGuide;
       try{
         // Without an authored SDR base both lanes start from the same source
         // pixels (render_cache.geometry_source_proxy), so the SDR lane reuses the
@@ -288,6 +291,40 @@
         // alias carries no bytes of its own so memory is not counted twice.
         const sharedSource=!(job.authored_sdr&&job.adjustments.sdr?.use_authored_base&&!job.adjustments.sdr?.linked_to_hdr);let hdrSource=null;
         const edge=Math.max(256,width,height);
+        if(job.deep_clean){
+          const controller=new AbortController();
+          const controls=job.denoise.controls;
+          const picture=window.HDRHighIsoGrade.open(gpu,`/api/delivery/gpu/${job.id}/deep-clean-source`,controller.signal,{
+            width,height,cleanFringes:controls.clean_fringes,strongerHaloCleanup:controls.high_iso_stronger_halo_cleanup,
+            beforeDeliveryTile:async()=>{await permit();activity?.progress();},
+          });
+          const lease=await gpu.reserveDenoiseGpu("Deep Clean delivery scene",{highIso:deepSourceBytes},null,{reclaim:false});
+          let texture;
+          try{
+            texture=finishing.texture(width,height,"rgba16float");
+            deepSource={ texture,width,height,longEdge:edge,workingSpace:"acescg",pixelFormat:"rgba16float",
+              sessionId:job.id, sourceEpoch:0, nativeFrameSize:{width,height}, bindGroups:new Map(), byteSize:deepSourceBytes };
+            const sceneControls={
+              highIsoLuminance:controls.high_iso_luminance,highIsoColor:controls.high_iso_color,
+              highIsoGrain:controls.high_iso_grain,highIsoShadowColor:controls.high_iso_shadow_color,
+            };
+            await picture.writeDelivery(texture,sceneControls,()=>!stalled,(stage,ms)=>{const key="deep_clean_"+stage.replaceAll(" ","_")+"_ms";
+              timings[key]=(timings[key]||0)+ms;});
+            const guideEdge = gpu.deepCleanDeliveryGuideEdge(job.adjustments, job.lanes, job.white);
+            if (guideEdge && guideEdge < edge) {
+              deepGuide = await picture.fit(Math.max(1,Math.round(width*guideEdge/edge)),
+                Math.max(1,Math.round(height*guideEdge/edge)),sceneControls,()=>!stalled,null,true);
+            }
+          }finally{
+            controller.abort();
+            await picture.close();
+            // The preparation uses the same allocator as the graph. Keep
+            // charging its resolved scene until both lanes finish with it.
+            if(deepSource)deepSource.lease=lease;
+            else gpu.gpuAllocator.releaseReservation(lease);
+          }
+          stamp("deep_clean_scene_ms");
+        }
         for(const lane of job.lanes||["hdr","sdr"]){
           await permit();
           const signature=JSON.stringify(job.adjustments.shared.geometry);
@@ -297,12 +334,14 @@
             if(hdrSource.identity.startsWith(prefix)&&!gpu.proxies.has(identity))
               gpu.aliasSourceProxy(hdrSource,lane,identity);
           }
-          const proxy=await gpu.loadProxy(job.id,lane,edge,signature,0,sourceIdentity);
+          const proxy=deepSource?{ ...deepSource,lane,geometrySignature:signature,sourceIdentity,
+            identity:`${job.id}:${lane}:${edge}:${signature}:${sourceIdentity}` }
+            :await gpu.loadProxy(job.id,lane,edge,signature,0,sourceIdentity);
           if(lane==="hdr")hdrSource=proxy;
           stamp("source_ms",lane);
           const denoise=job.denoise;
           const controls=denoise?.controls;
-          if(denoise?.enabled&&controls.amount>0&&(controls.luminance>0||controls.color_noise>0)){
+          if(!deepSource&&denoise?.enabled&&controls.amount>0&&(controls.luminance>0||controls.color_noise>0)){
             const grain=job.grain_reconstruction&&controls.method==="clean_grain";
             if(!await gpu.analyzeDenoiseProxy(job.id,lane,job.adjustments,edge,0,sourceIdentity,controls,0,edge,
               grain?{deliveryGrainSource:proxy,beforeDeliverySubmit:permit}:{}))
@@ -312,20 +351,22 @@
           stamp("denoise_ms",lane);
           const capture=finishing.texture(proxy.width,proxy.height,"rgba16float"),delivery={texture:capture};
           const result=await gpu.renderTo(canvas,job.id,lane,job.adjustments,sampleCurvePoints,edge,job.locals,0,null,job.white,
-            {width:job.width,height:job.height},{identity:sourceIdentity,delivery,beforeDeliverySubmit:permit,measureOnly:true});
+            {width:job.width,height:job.height},{identity:sourceIdentity,delivery,beforeDeliverySubmit:permit,measureOnly:true,
+              deliverySource:deepSource?proxy:null,
+              deliveryGuide:deepGuide?{...proxy,...deepGuide,bindGroups:new Map()}:deepSource?proxy:null});
           if(!result?.rendered && result?.execution!=="direct")throw Error(`GPU delivery refused the grade: ${result?.reason||JSON.stringify(result?.refusals)}`);
           if(!delivery.params)throw Error("GPU delivery produced no finished image.");job.params=delivery.params;
           stamp("creative_ms",lane);
-          if(job.streamed){
+          if(job.streamed&&!job.full_finish){
             // Grain needs the creative allocations released before readback.
             // A plain streamed pair can reuse its source within the same
             // reservation, as the full-frame handoff already does.
-            if(!job.row_file_upload){gpu.resetSession(job.id);hdrSource=null;}
+            if(!job.row_file_upload&&!deepSource){gpu.resetSession(job.id);hdrSource=null;}
             await finishStreamedLane(job,lane,capture,finishing);
             stamp("finish_readback_and_handoff_ms",lane);
             continue;
           }
-          if(job.retire_before_finish){
+          if(job.retire_before_finish&&!deepSource){
             // On large sources, do not keep the native proxy and creative
             // graph resident through resize just to save the other lane's upload.
             await gpu.waitForSubmittedWork();
@@ -350,6 +391,11 @@
           stamp("handoff_ms",lane);
         }
       }finally{
+        deepGuide?.dispose();
+        if(deepSource){
+          finishing?.release(deepSource.texture);
+          gpu.gpuAllocator.releaseReservation(deepSource.lease);
+        }
         const validation=await gpu.device.popErrorScope(),oom=await gpu.device.popErrorScope();
         if(validation||oom)throw Error((validation||oom).message);
       }

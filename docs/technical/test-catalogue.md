@@ -10,17 +10,17 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core | 34 | 37.85 + 0.00 | 8 | 21.19 + 0.00 | 2 |
-| All areas | 133 | 125.69 + 0.00 | 25 | 68.20 + 2.87 | 10 |
-| export-proof | 57 | 71.87 + 0.00 | 13 | 36.52 + 0.00 | 5 |
-| film | 46 | 58.17 + 0.00 | 10 | 30.81 + 2.80 | 3 |
-| bloom | 38 | 43.72 + 0.00 | 8 | 22.52 + 0.00 | 4 |
-| library | 70 | 62.30 + 0.00 | 16 | 36.66 + 0.07 | 4 |
-| masks | 53 | 61.95 + 0.00 | 12 | 32.17 + 0.00 | 3 |
-| detail | 45 | 50.88 + 0.00 | 9 | 28.77 + 2.20 | 5 |
-| geometry | 38 | 39.34 + 0.00 | 8 | 21.71 + 0.00 | 3 |
-| preview | 66 | 75.69 + 0.00 | 13 | 43.19 + 2.87 | 4 |
-| ui | 69 | 57.99 + 0.00 | 12 | 30.00 + 0.00 | 3 |
+| Core | 35 | 37.85 + 0.00 | 9 | 21.19 + 0.00 | 3 |
+| All areas | 134 | 125.69 + 0.00 | 26 | 68.20 + 2.87 | 11 |
+| export-proof | 58 | 71.87 + 0.00 | 14 | 36.52 + 0.00 | 6 |
+| film | 47 | 58.17 + 0.00 | 11 | 30.81 + 2.80 | 4 |
+| bloom | 39 | 43.72 + 0.00 | 9 | 22.52 + 0.00 | 5 |
+| library | 71 | 62.30 + 0.00 | 17 | 36.66 + 0.07 | 5 |
+| masks | 54 | 61.95 + 0.00 | 13 | 32.17 + 0.00 | 4 |
+| detail | 46 | 50.88 + 0.00 | 10 | 28.77 + 2.20 | 6 |
+| geometry | 39 | 39.34 + 0.00 | 9 | 21.71 + 0.00 | 4 |
+| preview | 67 | 75.69 + 0.00 | 14 | 43.19 + 2.87 | 5 |
+| ui | 70 | 57.99 + 0.00 | 13 | 30.00 + 0.00 | 4 |
 
 ## Everyday tests
 
@@ -521,6 +521,15 @@ Batch preset versions, saved setting round trip, filename examples, Grid/Preview
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/deep-clean-delivery.js`
+
+Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Approved read-only P7310446.ORF and DSC05622.ARW from HDR Test Images.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/export-file-browser-interaction.js`
 

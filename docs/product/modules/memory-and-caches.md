@@ -1,3 +1,11 @@
+## December 11: Deep Clean delivery
+
+Delivery shares one resolved native scene between HDR and SDR. A temporary
+packed Bayer file feeds the GPU worker, then the job releases it with the
+rest of the delivery spool. The native finish hands the encoder strips.
+CPU reconstruction uses bounded tiles and job-owned scratch, including
+file-backed lens terms when needed. No cache share or memory cap changes.
+
 ## December 8: Exact High ISO Bayer reuse in Grade
 
 The active High ISO source can retain one GPU-resident copy of the untouched

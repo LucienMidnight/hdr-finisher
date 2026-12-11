@@ -40,7 +40,7 @@ def _recipe(raw_levels):
                                          "denoise_adaptive.py", "denoise_clean_split.py", "library_gpu_raw.py", "raw_pixel_cleanup.py",
                                          "raw_speck_cleanup.py", "raw_import.py")]
     files += [FRONTEND_DIR / name for name in ("high-iso-gpu.js", "high-iso-grade.js",
-                                              "library-gpu-raw.js", "micro-grain-gpu.js")]
+                                              "library-gpu-raw.js", "bayer-lens-grid.js")]
     files += sorted((FRONTEND_DIR / "high-iso").glob("*.wgsl"))
     identity = sha256(("high-iso-fit-v4:" + APP_VERSION + raw_levels).encode())
     for file in files:

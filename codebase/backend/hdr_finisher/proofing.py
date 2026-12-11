@@ -357,7 +357,7 @@ class ProofArtifactStore:
         request: ProofArtifactRequest,
         backend: ExportBackend,
     ) -> ProofArtifactResponse:
-        if reason := experimental_denoise_delivery_error(session):
+        if reason := experimental_denoise_delivery_error(session, request.adjustments):
             raise ValueError(reason)
         if request.format not in SUPPORTED_PROOF_FORMATS:
             raise ValueError(f"Unsupported proof format: {request.format}")
@@ -385,14 +385,26 @@ class ProofArtifactStore:
                             return self._response(cached, request.editing_measurements)
 
         render_cache = getattr(session, "render_cache")
-        if request.full_size:
+        from .exporters import deep_clean_delivery
+        deep_clean = deep_clean_delivery(session) is not None
+        if request.full_size or deep_clean:
             # The export grades ``session.image``. A full-size proof has to
             # grade that same array, not a level the cache answers for an edge.
             source = getattr(session, "image", render_cache.image)
             sdr_reference = getattr(session, "sdr_reference_image", render_cache.sdr_reference_image)
         else:
             source, sdr_reference = render_cache.source_pair(request.long_edge)
-        full_size = bool(request.full_size or source.shape[:2] == render_cache.image.shape[:2])
+        full_size = bool(request.full_size or (not deep_clean and source.shape[:2] == render_cache.image.shape[:2]))
+        if deep_clean and not request.full_size:
+            # Native Bayer terms must be blended before any reduction. Use
+            # delivery's finishing resize, not an ordinary pre-grade RGB mip.
+            from .finishing import resolve_output_dimensions
+            height, width = source.shape[:2]
+            finishing = request.output_finishing
+            if max(resolve_output_dimensions(width, height, finishing)) > request.long_edge:
+                finishing = finishing.model_copy(update={"resize_mode": "long_edge",
+                                                         "long_edge": request.long_edge})
+                request = request.model_copy(update={"output_finishing": finishing})
         proxy_session = SimpleNamespace(
             session_id=f"proof-{getattr(session, 'session_id', 'session')}",
             delivery_owner=session,

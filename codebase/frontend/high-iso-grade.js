@@ -115,7 +115,7 @@
     return programs.get(device);
   }
 
-  function open(renderer, url, signal, {width, height, cleanFringes = true, strongerHaloCleanup = false}) {
+  function open(renderer, url, signal, {width, height, cleanFringes = true, strongerHaloCleanup = false, beforeDeliveryTile}) {
     const {device,gpuAllocator} = renderer;
     const retained = [];
     let module;
@@ -201,7 +201,7 @@
           new DataView(prefix.buffer).setUint32(0,len,true);
           prefix.set(headerBytes,4);
           await input.read(prefix.subarray(4+len));
-          await installLens(window.HDRMicroGrainGpu.readPreparation(prefix.buffer).lens, action);
+          await installLens(window.HDRBayerLensGrid.readPreparation(prefix.buffer).lens, action);
         }
         const source = await texture("High ISO packed Bayer",[w,h],"rgba32float",w*h*16);
         retained.push(source);
@@ -388,6 +388,7 @@
     }
     const view = texture => texture.createView({dimension:"2d-array"});
     async function submit(encode) {
+      if (beforeDeliveryTile) await beforeDeliveryTile();
       device.pushErrorScope("validation");
       let parameters = [], fault;
       try {
@@ -407,7 +408,7 @@
     const outputFor = (area, action, probeSignal) => texture("High ISO preview blend",extent(area),"rgba16float",
       area.width*area.height*8,GPUTextureUsage.STORAGE_BINDING,action,probeReservation(probeSignal));
     function nativeInput(area) {
-      const needed = header.lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
+      const needed = header.lens ? window.HDRBayerLensGrid.lensSourceBounds(header, area) : area;
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
       return {needed, tiles:[...compiled.cores(frame,fields(sensor))]};
     }
@@ -826,10 +827,28 @@
         if (!filteredCache.coverage.covers(wholeSensor)) {
           for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
             check();
+            if (beforeDeliveryTile) await beforeDeliveryTile();
             await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal,timing});
           }
         }
       }
+    }
+    function writeDelivery(destination, controls, current, timing) {
+      return run(current, async check => {
+        await prepareReduction(check, null, null, timing);
+        const destinationView = destination.createView();
+        const frameArea = rect(0,0,width,height);
+        const scratch = module.createFitScratch();
+        try {
+          return await reduceNative(check,null,timing,() => [frameArea], async (area,source,bounds) => {
+            const part = intersect(area,bounds);
+            await submit((encoder,params) => params.push(dispatch(encoder,"native",part,
+              {0:view(source),2:destinationView},blendParams(bounds,part,frameArea,controls))));
+          },false,scratch);
+        } finally {
+          scratch.close();
+        }
+      });
     }
     async function reduceGrids(grids, check, action, timing, display) {
       const partsFor = native => grids.flatMap(({width:w,height:h,bands,compact}) => {
@@ -1026,7 +1045,7 @@
           const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
           if (!response.ok) throw Object.assign(Error((await response.json().catch(() => null))?.detail
             || "High ISO Lensfun setup failed."), {status: response.status});
-          const updated = window.HDRMicroGrainGpu.readPreparation(await response.arrayBuffer());
+          const updated = window.HDRBayerLensGrid.readPreparation(await response.arrayBuffer());
           if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
           check();
           clearRemaps();
@@ -1068,7 +1087,7 @@
       void pending.then(done,done);
       return pending;
     }
-    return {width,height,native,writeNativeLens,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,writeDelivery,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

@@ -705,6 +705,16 @@ materials live in `visual-tokens.css`, application rules in `visual-controls.css
 list wells in `control-panel.css`, and Library sections in `photo-library.css`.
 Graph-only paint is in the existing curve/equalizer/highlight/scope drawing files.
 
+## Deep Clean delivery
+
+`denoise_high_iso.py` owns eligibility and the shared signed Bayer wire
+format. `gpu_delivery.py` spools it for the hidden worker, which uses
+`high-iso-grade.js` to blend native Grade terms for both lanes before the
+existing GPU delivery graph. The CPU fallback is in `denoise_high_iso_cpu.py`,
+with Bayer and late RGB stages in `denoise_high_iso_bayer.py` and
+`denoise_high_iso_scene.py`. `tests/deep-clean-delivery.js` checks saved
+files, the decoded HDR ceiling and optional finished CPU/GPU parity.
+
 ## Tool hints and delivery
 
 `frontend/key-hints.js` supplies context-sensitive status-bar shortcuts.

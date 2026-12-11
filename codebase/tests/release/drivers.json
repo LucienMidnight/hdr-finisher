@@ -14654,6 +14654,43 @@
       }
     },
     {
+      "path": "tests/deep-clean-delivery.js",
+      "areas": [
+        "export-proof"
+      ],
+      "tier": "core",
+      "protects": "Deep Clean produces matching native Ultra HDR Export and Proof files without exceeding the decoded HDR ceiling.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Python virtual environment and pinned backend dependencies.",
+        "Approved read-only P7310446.ORF and DSC05622.ARW from HDR Test Images."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
       "path": "tests/gpu-delivery-ceiling.js",
       "areas": [
         "export-proof"

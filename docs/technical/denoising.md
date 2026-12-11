@@ -544,6 +544,16 @@ Evidence lands close to the predicted "about 4/3 of one full-resolution image" o
 
 ## 8. Export contract
 
+Deep Clean (saved method `high_iso`) develops native Bayer before grading
+either rendition. The delivery renderer uses Grade's source stream format,
+native tiles, lens grid, scene terms and blend shader. HDR and SDR borrow
+one resolved native source. Resized Proof shrinks after grading, as Export
+does. It cannot substitute a developed RGB proxy for the Bayer source.
+The CPU fallback ports the qualified offline reference into the backend's
+bounded delivery graph. A cached reduced Grade view is not suitable for a
+native export. The native renderer uses the exact HDR cap after finishing.
+
+
 Full-resolution export comes only after interactive isolation passes. It uses the same semantic analysis settings and live weights through a deterministic CPU reference or a proven equivalent implementation.
 
 - Process the full-resolution normalized source, never upscale the preview proxy.

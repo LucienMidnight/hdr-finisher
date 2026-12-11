@@ -38,7 +38,7 @@ If you open another photo while Denoise is preparing or updating, the old work i
   - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.
   - **Shadow Color** controls how much colour the cleaning keeps in deep shadows. At the default 0%, cleanup is strongest. Try 30% when a dim subject loses real colour.
 
-Deep Clean supports Lensfun. It needs a supported Bayer RAW and GPU rendering. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make it unavailable. Live Library pictures can show the grade without Deep Clean. Build Previews skips Deep Clean grades and reports **Denoise not applied**. Grade also shows that notice when the inactive HDR or SDR comparison uses an undenoised picture. Bypass Denoise or select Clean Grain or Fine Grain before building Proof or exporting.
+Deep Clean supports Lensfun. Grade needs GPU rendering. Export and Proof use the saved Deep Clean settings for both renditions and can fall back to the CPU when the GPU cannot finish. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make Deep Clean unavailable. Live Library pictures can show the grade without Deep Clean. Build Previews skips Deep Clean grades and reports **Denoise not applied**. Grade also shows that notice when an inactive HDR or SDR comparison uses an undenoised picture.
 
 While you zoom, Grade can show the denoised Fit picture enlarged until sharp detail is ready. If you turn on Deep Clean while zoomed in and there is no denoised Fit picture to use, Grade keeps the last covered view until it finishes the area you asked to see. When you change either Deep Clean checkbox, you can keep zooming with the previous Fit picture as cover while Grade prepares the new one.
 
@@ -112,7 +112,7 @@ The status line also shows **Recalculating**, or **Error** if the measurement fa
 
 A photo has one Denoise, used by both the HDR and the SDR version. Turning it on, choosing a method or moving a slider changes both, whichever grade tab is open, so the SDR picture can never be left noisy while HDR is clean. Proof and export use the same settings for both versions.
 
-The two versions share Denoise preparation when they come from the same pixels. An authored SDR base (an SDR picture that came with the file) is cleaned with the same settings but prepared from its own pixels, and cannot use Fine Grain because it has no sensor data.
+The two versions share Denoise preparation when they come from the same pixels. An authored SDR base (an SDR picture that came with the file) is cleaned with the same settings but prepared from its own pixels, and cannot use Fine Grain or Deep Clean because it has no sensor data.
 
 **Match entire HDR grade**, **Rematch** and **Revert** for one version leave Denoise as it is. Denoise presets and **Paste grade** treat Denoise as one setting for both versions.
 

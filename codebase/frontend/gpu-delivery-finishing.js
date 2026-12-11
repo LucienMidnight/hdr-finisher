@@ -14,7 +14,7 @@ window.HDRGpuDeliveryFinishing = class HDRGpuDeliveryFinishing {
     const {width,height}=job, native=width*height;
     const [pw,ph]=job.photo_output||job.output, photo=pw*ph;
     const canvas=job.output[0]*job.output[1];
-    if(job.streamed){
+    if(job.streamed&&!job.full_finish){
       const stride=Math.ceil(width*16/256)*256;
       return native*8+Math.min(height,this.streamRows(job))*(width*16+stride)+32*1024*1024;
     }
@@ -137,7 +137,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     // directly or through positive luma weights summing to one. Unpacking
     // two finite half floats and the resize range clamp bound each channel.
     let maximum=65504**2;
-    if(!job.streamed && job.finishing.sharpening!=="off"){
+    if((!job.streamed||job.full_finish) && job.finishing.sharpening!=="off"){
       // Sharpening limits the encoded signal to local high + allowance *
       // range. The encoded signal starts nonnegative. Decode that worst
       // case, then bound targetY/y using the same y > 1e-7 gate as the shader.

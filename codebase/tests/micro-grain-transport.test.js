@@ -7,7 +7,8 @@ const vm = require("node:vm");
 function loadGpu(response) {
   const context = vm.createContext({ window: {}, URLSearchParams, DOMException, TextDecoder,
     fetch: async () => response });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../frontend/micro-grain-gpu.js"), "utf8"), context);
+  for (const file of ["bayer-lens-grid.js", "micro-grain-gpu.js"])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../frontend", file), "utf8"), context);
   return context.window.HDRMicroGrainGpu;
 }
 
@@ -75,5 +76,5 @@ test("Micro Grain lens bounds cover interior grid nodes, all colours and the bic
   const corner = lensSourceBounds(grain, { x: 62, y: 62, width: 3, height: 3 });
   assert.deepEqual({ ...corner }, { x: 60, y: 58, width: 5, height: 7 });
   values[4] = NaN;
-  assert.throws(() => readPreparation(body), /Invalid Micro Grain lens grid/);
+  assert.throws(() => readPreparation(body), /Invalid Bayer lens grid/);
 });

@@ -1,3 +1,13 @@
+## December 11 — Deep Clean in Export and Proof
+
+Deep Clean renders from native signed Bayer on the existing delivery GPU
+worker. It blends the saved Grade terms before the creative look and uses
+one resolved scene for both renditions. A failed GPU attempt uses the
+bounded CPU version of the same recipe rather than silently delivering an
+undenoised image. Smaller Proof uses delivery's finishing resize. The
+existing pre-encode target and decoded +1% guard apply. The [Denoise
+module](denoise.md) owns eligibility and the new perceptual gates.
+
 ## December 10 — GPU Stronger fringe repair
 
 The delivery renderer loads the guarded Clean Grain shader before use, as

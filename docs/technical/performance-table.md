@@ -1,3 +1,14 @@
+## December 11, 2026 — Deep Clean delivery on the MacBook Neo
+
+Target: about 10 s per action, with ±5% run-to-run variation treated as
+timing noise. Each action starts from the open photo. Ultra HDR JPEG Q95,
+1000-nit guarantee, native size, Deep Clean L127/C133/Grain37/Shadow43,
+Stronger light-halo cleanup on and Clean edge fringes off.
+
+| Action | Conditions | MacBook Neo |
+| --- | --- | --- |
+| Deep Clean GPU Export | P7310446.ORF, 4640×3472, Lensfun off, initial delivery smoke on the 7ffd5562 feature branch | 29.0 s, no fallback |
+
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
 
 MacBook Neo (Mac17,5, A18 Pro, 8 GiB), `5d704454`, locked 1408 × 794

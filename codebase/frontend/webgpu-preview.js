@@ -7877,7 +7877,7 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = sourceOptions?.bloomSource ?? sourceOptions?.clarityTierSource ?? reductionFrame ?? highIsoFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
+      let proxy = sourceOptions?.deliverySource ?? sourceOptions?.bloomSource ?? sourceOptions?.clarityTierSource ?? reductionFrame ?? highIsoFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
         : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
@@ -10159,7 +10159,11 @@
       return count > 0;
     }
 
-    async reserveFineGrain(kind, allocations, context = null, { reclaim = true, signal } = {}) {
+    reserveFineGrain(...args) {
+      return this.reserveDenoiseGpu(...args);
+    }
+
+    async reserveDenoiseGpu(kind, allocations, context = null, { reclaim = true, signal } = {}) {
       signal?.throwIfAborted();
       const bytes = Object.values(allocations).reduce((total, value) => total + value, 0);
       if (this.observeGradeMemory && (!this.grainMemorySample
@@ -13610,6 +13614,17 @@
       return this.hslFrameMapSize(proxy, sourceSize, options) && channels.some(channel => channel.edge_feather > 0) ? channels : null;
     }
 
+    deepCleanDeliveryGuideEdge(adjustments, lanes, white) {
+      let edge = 0;
+      for (const lane of lanes) {
+        const params = buildParams(lane, adjustments, "acescg", lane === "hdr", white, 1);
+        if (this.hslSelectionChannels(params).some(channel => channel.edge_feather > 0))
+          edge = Math.max(edge, HSL_MAP_EDGE);
+        if (bloomActive(params)) edge = Math.max(edge, BLOOM_EDGE);
+      }
+      return edge;
+    }
+
     async prepareHslFrameMap({ proxy, lane, adjustments, params, editRevision, referenceWhiteNits,
       sourceSize, options, current }) {
       const channels = this.hslFrameMapChannels(proxy, params, sourceSize, options);
@@ -13666,7 +13681,7 @@
           if (!valid()) return null;
           // Use the bounded resize even without a geometry transform. A cold
           // ordinary proxy can hold three native-size float channel copies.
-          const source = reusable || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
+          const source = reusable || options?.deliveryGuide || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
             editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid,
               beforeSubmit: options?.beforeDeliverySubmit });
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
@@ -13856,7 +13871,7 @@
             [name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`), value])) : null;
           const geometryFixed = !window.HDRGeometryMath.geometryTransformIsNeutral(recipe.shared?.geometry);
           const compact = geometryFixed || denoise ? { controls: denoise } : undefined;
-          const source = await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
+          const source = options?.deliveryGuide || await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
             bloomFrameSource: compact, signal: options?.signal,
             isCurrent: current, beforeSubmit: options?.beforeDeliverySubmit,
           });

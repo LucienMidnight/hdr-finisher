@@ -94,7 +94,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 - [`docs/technical/local-adjustments.md`](local-adjustments.md): local adjustment data and edge
   controls.
 - [`docs/technical/sdr-match.md`](sdr-match.md): HDR-to-SDR Match.
-- [`docs/technical/denoising.md`](denoising.md): Denoise implementation contract, including
+- [`docs/technical/denoising.md`](denoising.md): Denoise implementation contract, including Deep Clean delivery and
   the Standard, Fine Grain and Clean Grain reconstruction and delivery paths.
 - [`docs/technical/denoise-accuracy-review-plan-2026-10-04.md`](denoise-accuracy-review-plan-2026-10-04.md),
   `denoise-followups-2026-10-04.md`: Denoise review history.

@@ -434,11 +434,10 @@ def create_router(store):
 
     @router.get("/api/session/{session_id}/denoise-high-iso")
     async def prepare_high_iso(request: Request, session_id: str):
-        from .denoise_high_iso import HighIsoBayerSource, current_raw_file
+        from .denoise_high_iso import HighIsoBayerSource, current_raw_file, preview_source_header
         from .denoise_micro_grain import MicroGrainUnavailable, unavailable_reason
         from .finishing import geometry_is_identity
-        from .import_defaults import RAW_CALIBRATION_EV
-        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
+        from .library_gpu_raw import NotEligible, frame as pack_frame
 
         def build(current):
             session = store.get(session_id)
@@ -454,22 +453,9 @@ def create_router(store):
             if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
                 raise StaleRender("A newer edit replaced Deep Clean preparation.")
             current_raw_file(session)
-            packed_width, packed_height = source.frame
-            width, height = 2 * packed_width, 2 * packed_height
-            if source.flip in (5, 6):
-                width, height = height, width
-            recorded_ev = session.metadata.get("raw_start_brightness", {}).get("recorded_brightness_ev", 0.)
-            header = {"width": width, "height": height, "frame": source.frame, "flip": source.flip,
-                      "calibration": source.sensor_calibration, "hasRows": source.has_rows,
-                      "gain": float(2 ** (RAW_CALIBRATION_EV + recorded_ev)),
-                      "cpuMs": {"decode": source.decode_ms}}
-            values = b""
-            if session.metadata.get("lens_correction", {}).get("applied"):
-                grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, settings.lens)
-                if grid is not None:
-                    header["lens"], values = grid
+            prefix = preview_source_header(source, session)
             current_raw_file(session)
-            return source, pack_frame(header, values), session
+            return source, prefix, session
 
         async def stream(source, prefix, session):
             stopped = Event()
