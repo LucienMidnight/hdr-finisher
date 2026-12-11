@@ -29,7 +29,7 @@ test("Library prepares every render and compute pipeline asynchronously when no 
   await gpu.prepareLibraryPipelines(format,null,async()=>{gates++;});
   const warmed=gpu.pipelineFor(format);
   assert.equal(warmed.scatter.kind,"compute");
-  assert.equal(warmed.structure.kind,"compute");
+  assert.equal(warmed.detailOctave1.kind,"fragment");
   assert.deepEqual(Object.keys(warmed),Object.keys(expected));
   assert.equal(compiled.length,Object.keys(expected).length);
   for(const [index,[name,descriptor]] of Object.entries(expected).entries()){

@@ -257,10 +257,6 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
                 if any(effects.values()) or grain or _film_stock_is_active(look) or look.halation_enabled and look.halation_amount > 0:
                     if not grain_map and not (look.halation_enabled and look.halation_view_map):
                         plan.add(lane, "look_strength", STAGE_COST["output_finishing"] * megapixels)
-        if staged:
-            from .adjustments import _structure_is_active
-            if _structure_is_active(branch):
-                plan.add(lane, "image_structure", STAGE_COST["detail"] * megapixels)
         if branch.bloom_section_enabled and branch.bloom.amount > 0.0:
             plan.add(lane, "bloom", STAGE_COST["bloom"] * megapixels)
         if branch.vignette_section_enabled:

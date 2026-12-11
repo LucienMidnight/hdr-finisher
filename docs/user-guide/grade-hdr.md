@@ -106,7 +106,7 @@ Highlights is a separate, independently bypassable output section. It runs after
 
 **Fixed cap** leaves values below Start unchanged, then smoothly compresses brighter colours toward Target Peak using one hue-preserving RGB multiplier. It does not measure the photo's peak and uses only Start and Target Peak (SDR Target is fixed at display white). Peak Fit, Soft Ceiling and Clip keep their controls and defaults.
 
-Use **Peak Fit** for most HDR work. It measures the full-resolution finished highlight peak, constructs a smooth curve in stops, and anchors that peak exactly at **Target Peak**. Unlike a nearly flat ceiling, its **Highlight Detail** control can retain a positive slope at the brightest end, which helps rounded reflections and emissive objects keep visible shape.
+Use **Peak Fit** for most HDR work. It measures the finished highlight peak with Texture and Clarity excluded, constructs a smooth curve in stops, and anchors that peak exactly at **Target Peak**. Unlike a nearly flat ceiling, its **Highlight Detail** control can retain a positive slope at the brightest end, which helps rounded reflections and emissive objects keep visible shape.
 
 - **Start** protects tones below the shoulder. When an extreme source peak, low target, and high detail cannot all fit above Start without reversing the curve, Peak Fit automatically widens the shoulder below the requested value. The transfer graph shows the actual curve and its caption reports the effective start.
 - **Target Peak** is the brightest intended luminance after the Highlights section and the upper anchor of Peak Fit.
@@ -217,7 +217,7 @@ Black & White runs straight after Color and before the highlight stage measures 
 
 ## Film Look
 
-Film Look follows local adjustments. Choose a stock, then develop, print and scan it. **Neutral** starts with a straight response. **Look Strength** mixes the completed look once; Detail's Softness and Microcontrast follow that mix independently.
+Film Look follows local adjustments. Choose a stock, then develop, print and scan it. **Neutral** starts with a straight response. **Look Strength** mixes the completed look once.
 
 - **Lens Filter** spreads light before the film: None, Black Pro-Mist, Pro-Mist, Glimmerglass or CineBloom. None bypasses the filter. **Strength** runs continuously from 1/8 to 2, with commercial grade marks. **Size** runs from 0.25 to 4 (1 is the filter's normal scale). Format changes its physical size. The filter moves light instead of adding it; bright cores soften and surrounding areas receive that light.
 - **Development** provides whole-stop Push/Pull from -2 to +2. Portra 800 has measured +1/+2 variants; other choices use an approximation.
@@ -240,7 +240,7 @@ The current HDR order is:
 5. HSL, Curves, color wheels and Detail
 6. Ordered local adjustments
 7. Film Look: lens diffusion, resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
-8. Detail structure and Vignette
+8. Vignette
 9. Output resize/sharpening, then Highlight Compression and the delivery-primary ceiling
 
 Order matters. A curve sees the result of every preceding enabled section.

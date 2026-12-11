@@ -203,31 +203,6 @@ for (const origin of ['scope', 'source']) {
   });
 }
 
-test('Clarity joins an independent render without letting a cancelled scope use its result', async () => {
-  const renderer = peakRenderer(), jobs = [];
-  renderer.highlightSourceToken = () => 'source';
-  renderer.renderTo = (canvas, ...args) => new Promise(resolve => jobs.push({ canvas, options: args.at(-1), resolve }));
-  const measure = (revision, options = {}) => renderer.measurementClaritySurround('session', 'hdr',
-    { hdr: {} }, () => {}, [], revision, 203, { width: 4000, height: 3000 }, options);
-  const scope = new AbortController();
-  const anchor = measure(1), cancelled = measure(1, { signal: scope.signal });
-  const alsoWaiting = measure(1, { signal: new AbortController().signal });
-  const nextEdit = measure(2);
-  assert.equal(jobs.length, 1);
-  scope.abort();
-  assert.equal(jobs[0].options.isCurrent(), true);
-  jobs[0].options.captureClarity.frameWidth = 4000;
-  jobs[0].resolve({ width: 1600 });
-  const retained = await anchor;
-  assert.equal(await cancelled, null);
-  assert.equal(await alsoWaiting, retained);
-  assert.equal(jobs.length, 2);
-  assert.equal(jobs[0].canvas, jobs[1].canvas);
-  jobs[1].options.captureClarity.frameWidth = 4000;
-  jobs[1].resolve({ width: 1600 });
-  assert.notEqual(await nextEdit, retained);
-});
-
 test('Concurrent peak requests share one bounded measurement, including forced requests', async () => {
   const f = fixture(), first = f.run(), second = f.run({ force: true });
   assert.equal(f.jobs.length, 1); assert.equal(f.jobs[0].options.isCurrent(), true);

@@ -65,7 +65,6 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
         Object.assign(state.adjustments.hdr.detail, {
           texture_amount: 0,
           clarity_amount: 0,
-          clarity_radius_percent: 0.75,
           sharpen_amount: 0,
           sharpen_radius_px: 0.8,
           sharpen_threshold: 10,
@@ -101,8 +100,8 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
       };
       const baseline = await renderDetail({});
       const texture = await renderDetail({ texture_amount: 25 });
-      const claritySmall = await renderDetail({ clarity_amount: 60, clarity_radius_percent: 0.2 });
-      const clarityLarge = await renderDetail({ clarity_amount: 60, clarity_radius_percent: 3.0 });
+      const clarityNegative = await renderDetail({ clarity_amount: -60 });
+      const clarityPositive = await renderDetail({ clarity_amount: 60, });
       const sharpenOne = await renderDetail({ sharpen_amount: 1, sharpen_radius_px: 0.8, sharpen_threshold: 10 });
       const sharpenTen = await renderDetail({ sharpen_amount: 10, sharpen_radius_px: 0.8, sharpen_threshold: 10 });
       const sharpenEighty = await renderDetail({ sharpen_amount: 80, sharpen_radius_px: 0.8, sharpen_threshold: 10 });
@@ -112,13 +111,13 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
       const sharpenSuppressed = await renderDetail({ sharpen_amount: 1, sharpen_radius_px: 0.8, sharpen_threshold: 100 });
       const sharpenActivation = await renderDetail({ sharpen_amount: 0.0002, sharpen_radius_px: 0.8, sharpen_threshold: 100 });
       const values = texture || [];
-      const variants = [baseline, texture, claritySmall, clarityLarge, sharpenOne, sharpenTen, sharpenEighty, sharpenSmall, sharpenLarge, sharpenThreshold, sharpenSuppressed, sharpenActivation];
+      const variants = [baseline, texture, clarityNegative, clarityPositive, sharpenOne, sharpenTen, sharpenEighty, sharpenSmall, sharpenLarge, sharpenThreshold, sharpenSuppressed, sharpenActivation];
       return {
-        rendered: Boolean(baseline && texture && claritySmall && clarityLarge && sharpenSmall && sharpenLarge && sharpenThreshold),
+        rendered: Boolean(baseline && texture && clarityNegative && clarityPositive && sharpenSmall && sharpenLarge && sharpenThreshold),
         finite: variants.every((variant) => variant?.every(Number.isFinite)),
         maximum: values.length ? Math.max(...values.map(Math.abs)) : 0,
         nonzero: values.filter((value) => Math.abs(value) > 0.000001).length,
-        clarityRadiusDifference: difference(claritySmall, clarityLarge),
+        clarityAmountDifference: difference(clarityNegative, clarityPositive),
         sharpenRadiusDifference: difference(sharpenSmall, sharpenLarge),
         sharpenThresholdDifference: difference(sharpenLarge, sharpenThreshold),
         suppressedDifference: difference(baseline, sharpenSuppressed),
@@ -133,7 +132,7 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
     if (!detailOutput.rendered || !detailOutput.finite || detailOutput.maximum <= 0.000001 || detailOutput.nonzero === 0) {
       throw new Error(`Active Detail produced an empty or invalid GPU frame: ${JSON.stringify(detailOutput)}`);
     }
-    if (detailOutput.clarityRadiusDifference <= 0.000001
+    if (detailOutput.clarityAmountDifference <= 0.000001
       || detailOutput.sharpenRadiusDifference <= 0.000001
       || detailOutput.sharpenThresholdDifference <= 0.000001) {
       throw new Error(`Detail radius or threshold controls did not change the GPU result: ${JSON.stringify(detailOutput)}`);
@@ -166,7 +165,6 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
       Object.assign(first.hdr_grade.detail, {
         texture_amount: 45,
         clarity_amount: 35,
-        clarity_radius_percent: 0.7,
         sharpen_amount: 55,
         sharpen_radius_px: 0.8,
         sharpen_threshold: 10,
@@ -179,7 +177,6 @@ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
       Object.assign(second.hdr_grade.detail, {
         texture_amount: -25,
         clarity_amount: 50,
-        clarity_radius_percent: 1.4,
         sharpen_amount: 30,
         sharpen_radius_px: 1.6,
         sharpen_threshold: 10,

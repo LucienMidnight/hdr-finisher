@@ -99,17 +99,9 @@
     const filmActive = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
     // Only Halation needs the per-tile spatial scratch pair.
     const spatialActive = filmActive && params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
-    // Softness/Microcontrast and film resolution blur the film texture
-    // directly, at full resolution. They allocate nothing, but they read past
-    // the pixel they are writing just as surely, so they need a halo. Softness
-    // and Microcontrast are Detail controls run in the film stage (NEXT-01
-    // #2), so they count whether or not Film Look is on.
-    const structureActive = params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
-      && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0.000001 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0.000001);
-    const filmBlurActive = structureActive || (filmActive && (params[GPU_PARAMS.FILM_RESOLUTION] < 1 || params[GPU_PARAMS.SCAN_SHARPENING] > 0));
     return {
       spatialActive,
-      filmNeighbourhoodActive: spatialActive || filmBlurActive,
+      filmNeighbourhoodActive: spatialActive || (filmActive && (params[GPU_PARAMS.FILM_RESOLUTION] < 1 || params[GPU_PARAMS.SCAN_SHARPENING] > 0)),
       detailActive: params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
         && (Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > 0.000001 || Math.abs(params[GPU_PARAMS.CLARITY_AMOUNT]) > 0.000001 || params[GPU_PARAMS.SHARPEN_AMOUNT] > 0.000001),
     };
@@ -133,101 +125,24 @@
   function globalDetailReadsPackedBands(params) {
     const threshold = Math.fround(0.000001);
     return params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
-      && (Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > threshold || params[GPU_PARAMS.SHARPEN_AMOUNT] > threshold);
+      && (Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > threshold || Math.abs(params[GPU_PARAMS.CLARITY_AMOUNT]) > threshold || params[GPU_PARAMS.SHARPEN_AMOUNT] > threshold);
   }
 
   function localDetailReadsPackedBands(params) {
     const threshold = Math.fround(0.000001);
     return Math.abs(params[MASK_PARAMS.LOCAL.TEXTURE_AMOUNT]) > threshold
-      || params[MASK_PARAMS.LOCAL.SHARPEN_AMOUNT] > threshold;
+      || Math.abs(params[MASK_PARAMS.LOCAL.CLARITY_AMOUNT]) > threshold || params[MASK_PARAMS.LOCAL.SHARPEN_AMOUNT] > threshold;
   }
 
-  /**
-   * Clarity and Sharpen radii in processing pixels. Texture has fixed
-   * support on the half grid and does not use either radius.
-   *
-   * The local sharpen radius converts through the *same* scale as the global
-   * one: the local shader reads its own parameter buffer, where slot 20 holds
-   * this identical source-pixel scale.
-   */
-  function detailRadii(width, height, params, localAdjustments = [], lane = "hdr") {
-    const diagonal = Math.hypot(Math.max(1, finiteNumber(width, 1)), Math.max(1, finiteNumber(height, 1)));
-    // `Number(params?.[155]) || 1` is the renderer's own fallback: an unset
-    // scale slot reads as native. The global radius uses it directly; the
-    // local radius applies the same 0.05 floor the local parameter build does.
+  // Sharpen is independent of the contrast-detail pyramid.
+  function detailRadii(width, height, params, locals = [], lane = "hdr") {
     const rawScale = finiteNumber(params?.[155], 0) || 1;
-    const localScale = Math.min(1, Math.max(0.05, rawScale));
-    const global = [
-      Math.max(0.50, diagonal * finiteNumber(params?.[151], 0) / 100),
-      Math.max(0.30, finiteNumber(params?.[153], 0) * rawScale),
-    ];
-    const locals = (Array.isArray(localAdjustments) ? localAdjustments : []).map((local) => {
-      const detail = localDetailGrade(local, lane);
-      return [
-        Math.max(0.50, diagonal * Math.min(3, Math.max(0.2, finiteNumber(detail.clarity_radius_percent, 1.2))) / 100),
-        Math.max(
-          0.30,
-          Math.min(3, Math.max(0.3, finiteNumber(detail.sharpen_radius_px, 0.8))) * localScale,
-        ),
-      ];
-    });
-    return { diagonal, sourcePixelScale: rawScale, global, locals };
-  }
-
-  // Clarity's blurred base is built on a brightness pyramid rather than by
-  // sampling the full-resolution picture. The log luminance is box-averaged
-  // down by 2^level until the blur is CLARITY_MAP_MIN_TEXELS to twice that
-  // wide, blurred densely there, and brought back with a cubic B-spline. The
-  // averaging happens in two steps -- to the frame's base block size (see
-  // `clarityBaseScale`), then from those blocks to the radius's -- repeating
-  // the frame's edge pixels, then its edge blocks, where a block runs off the
-  // picture. The
-  // box and the B-spline each blur a little themselves; the dense blur takes
-  // exactly the rest, so the total spread is the requested sigma. Sampling the
-  // full picture sparsely instead turns a smooth fade into a staircase.
-  const CLARITY_MAP_MIN_TEXELS = 3;
-  // The dense blur's kernel stops at this many of its own sigmas.
-  const CLARITY_MAP_TAP_REACH = 3;
-  // The Clarity Radius slider's lower bound, in percent of the diagonal.
-  const CLARITY_RADIUS_MIN_PERCENT = 0.2;
-
-  /**
-   * The brightness map for one clarity sigma, in processing pixels. `detail.py`
-   * `clarity_map_plan` is the same arithmetic in float64; the shader receives
-   * these numbers rather than deriving them, so a level can never be chosen
-   * differently on either side of a boundary.
-   *
-   * `reach` is how far from a pixel the map reads the picture: the B-spline
-   * spans two coarse texels either side, each blurred texel reads `taps`
-   * texels either side, and each texel averages its whole block.
-   */
-  function clarityMapPlan(sigma) {
-    const target = Math.max(0.5, finiteNumber(sigma, 0.5));
-    const level = target < 2 * CLARITY_MAP_MIN_TEXELS
-      ? 0
-      : Math.min(5, Math.floor(Math.log2(target / CLARITY_MAP_MIN_TEXELS)));
-    const scale = 2 ** level;
-    const inherent = level === 0 ? 0 : (1 - 4 ** -level) / 12 + 1 / 3;
-    const denseSigma = Math.sqrt(Math.max((target / scale) ** 2 - inherent, 0));
-    const taps = denseSigma > 0.000001 ? Math.ceil(CLARITY_MAP_TAP_REACH * denseSigma) : 0;
-    const reach = level === 0 ? taps : Math.ceil((taps + 2.5) * scale);
-    return { sigma: target, level, scale, denseSigma, taps, reach };
-  }
-
-  /** Clarity's sigma: a fraction of the processing frame's diagonal. */
-  function claritySigma(width, height, radiusPercent) {
-    const diagonal = Math.hypot(Math.max(1, finiteNumber(width, 1)), Math.max(1, finiteNumber(height, 1)));
-    return Math.max(0.50, diagonal * Math.min(3, Math.max(CLARITY_RADIUS_MIN_PERCENT, finiteNumber(radiusPercent, 0.75))) / 100);
-  }
-
-  /**
-   * The block size the picture is first averaged to, whatever the radius:
-   * the map level of the slider's smallest radius on this frame. Every other
-   * radius averages that base map further. Changing the radius therefore never
-   * re-reads the picture, and the base map a frame keeps serves every radius.
-   */
-  function clarityBaseScale(width, height) {
-    return Math.min(8, clarityMapPlan(claritySigma(width, height, CLARITY_RADIUS_MIN_PERCENT)).scale);
+    const radius = detail => Math.min(3, Math.max(0.3, finiteNumber(detail.sharpen_radius_px, 0.8)));
+    return {
+      sourcePixelScale: rawScale,
+      global: [0, Math.max(0.30, finiteNumber(params?.[153], 0) * rawScale)],
+      locals: locals.map(local => [0, Math.max(.3, radius(localDetailGrade(local, lane)) * rawScale)]),
+    };
   }
 
   /** Whether global Clarity runs, and so whether the frame map is needed. */
@@ -244,7 +159,8 @@
 
   function detailPyramidBytes(width, height, tiled = false) {
     const extra = Number(tiled);
-    return 12 * Math.ceil((width + extra) / 2) * Math.ceil((height + extra) / 2);
+    return 12 * Math.ceil((width + extra) / 2) * Math.ceil((height + extra) / 2)
+      + 16 * Math.ceil((width + 3 * extra) / 4) * Math.ceil((height + 3 * extra) / 4);
   }
 
   /** The local stages consume their predecessors, so their reaches add. */
@@ -257,12 +173,13 @@
     let result = globalDetailReadsPackedBands(params)
       ? packedReach(global, Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(0.000001),
         params[GPU_PARAMS.SHARPEN_AMOUNT] > Math.fround(0.000001)) : 0;
+    if (clarityActive(params)) result = Math.max(result, 68);
     locals.forEach((radii, index) => {
       const grade = localAdjustments[index]?.[`${lane}_grade`];
       const texture = Math.abs(finiteNumber(grade?.detail?.texture_amount, 0)) > 0.000001;
       const sharpen = finiteNumber(grade?.detail?.sharpen_amount, 0) > 0.000001;
       result += Math.max(packedReach(radii, texture, sharpen),
-        localClarityActive(grade) ? clarityMapPlan(radii[0]).reach + 2 : 0);
+        localClarityActive(grade) ? 68 : 0);
     });
     return result;
   }
@@ -272,16 +189,6 @@
     let width = Math.max(3, Math.round(Math.sqrt(4 * sigma * sigma + 1)));
     if (width % 2 === 0) width += 1;
     return 3 * Math.floor(width / 2);
-  }
-
-  /**
-   * The picture area around a tile the global Clarity map has to have seen
-   * before that tile can be composited. It is not part of the tile halo: only
-   * the map's own pre-pass reads it, and only the base grade runs there.
-   */
-  function clarityMapReach(width, height, params) {
-    if (!clarityActive(params)) return 0;
-    return clarityMapPlan(claritySigma(width, height, params?.[151])).reach;
   }
 
   /**
@@ -315,12 +222,11 @@
     }
 
     // Full-resolution reads: halation's edge source from `filmPhysicalOffset`,
-    // the image-structure blur from `outputRelativeOffset(0.06, 24)`, and the
+    // plus the
     // film-resolution blur from `filmPhysicalBlur(<= 0.12, 32)`. The separable
     // passes reach exactly +/- their radius on each axis.
     const frameWidth = Math.max(1, finiteNumber(width, 1));
     const frameHeight = Math.max(1, finiteNumber(height, 1));
-    const frameDiagonal = Math.hypot(frameWidth, frameHeight);
     const framePixelsPerMm = filmPixelsPerMm(frameWidth, frameHeight, params);
     const physicalOffset = (percent, maximum) => clamp(
       Math.round(framePixelsPerMm * 43.2666153 * Math.max(percent, 0) / 100), 1, maximum,
@@ -329,16 +235,16 @@
     if (halationActive) {
       direct += clamp(Math.floor(physicalOffset(finiteNumber(params[GPU_PARAMS.HALATION_RADIUS], 0), 256) / 4), 1, 16);
     }
-    const structureActive = params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
-      && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0);
-    if (structureActive) {
-      direct += clamp(Math.round(frameDiagonal * 0.06 / 100), 1, 24);
-    }
     if (params[GPU_PARAMS.FILM_RESOLUTION] < 1) {
       direct += physicalOffset(0.04 + 0.08 * (1 - params[GPU_PARAMS.FILM_RESOLUTION]), 32);
     }
 
-    if (params[GPU_PARAMS.SCAN_SHARPENING] > 0) direct += Math.floor(4 * 0.7 * clamp(finiteNumber(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 1), 0.05, 1) + 0.5);
+    if (params[GPU_PARAMS.SCAN_SHARPENING] > 0) {
+      direct += Math.floor(4 * 0.7 * clamp(finiteNumber(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 1), 0.05, 1) + 0.5);
+      // Scan can carry the last native pixel of its input into the next
+      // Halation texel. Keep that cell's full source block at radius jumps.
+      if (halationActive) direct += grid - 1;
+    }
     // Normalized sampling can round to either side of the center even at
     // grid 1. The Halation pass rectangles reserve that adjacent texel.
     const sampleTexels = halationActive ? 1 : 0;
@@ -447,8 +353,6 @@
     const scatter = active && params[GPU_PARAMS.FILM_RESOLUTION] < 1;
     const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
       || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
-    const structure = !map && params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
-      && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0.000001 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0.000001);
     const clamp = (value, lo, hi) => Math.min(hi, Math.max(value, lo));
     const scale = clamp(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 0.05, 1);
     const ppm = filmPixelsPerMm(width, height, params);
@@ -459,9 +363,8 @@
     const roundUp = (value) => Math.floor(value + 0.5001);
     const halationPercent = params[GPU_PARAMS.HALATION_RADIUS];
     return {
-      grid, halation, scatter, structure,
+      grid, halation, scatter,
       scanRadius: active && !map && params[GPU_PARAMS.SCAN_SHARPENING] > 0 ? roundUp(4 * 0.7 * scale) : 0,
-      structureRadius: structure ? clamp(roundUp(Math.hypot(width, height) * 0.06 / 100), 1, 24) : 0,
       scatterRadius: scatter ? clamp(roundUp(physical(0.04 + 0.08 * (1 - params[GPU_PARAMS.FILM_RESOLUTION]))), 1, 32) : 0,
       halationEdge: halation ? clamp(Math.floor(roundUp(physical(halationPercent)) / 4), 1, 16) : 0,
       halationRadius: halation ? Math.floor(clamp(spatialPpm * (43.2666153 * Math.max(halationPercent, 0) / 100)
@@ -480,7 +383,7 @@
   function filmTilePassRects(output, bounds, support) {
     const { grid } = support;
     const spatial = { x: 0, y: 0, width: Math.ceil(bounds.width / grid), height: Math.ceil(bounds.height / grid) };
-    const scan = expandPassRect(output, support.structureRadius, support.structureRadius, bounds);
+    const scan = output;
     const finish = expandPassRect(scan, support.scanRadius, support.scanRadius, bounds);
     let film = finish;
     let halation;
@@ -499,14 +402,16 @@
     const texture = Math.abs(params[keys.TEXTURE_AMOUNT]) > Math.fround(0.000001);
     const sharpen = params[keys.SHARPEN_AMOUNT] > Math.fround(0.000001);
     const sharp = Math.max(0.30, params[keys.SHARPEN_RADIUS] * params[keys.SOURCE_PIXEL_SCALE]);
-    return { textureReach: texture ? TEXTURE_COMPACT_REACH : 0,
+    return { textureReach: Math.abs(params[keys.CLARITY_AMOUNT]) > Math.fround(.000001) ? 68 : texture ? TEXTURE_COMPACT_REACH : 0,
+      texture,
       blur: sharpen ? sharpenBlurReach(sharp + .0001) : 0, sharpen };
   }
 
   function detailTilePassRects(composite, bounds, support, publishCore = null) {
     const packed = publishCore ? unionPassRect(composite, publishCore) : composite;
-    const horizontal = expandPassRect(packed, 0, support.blur, bounds);
-    const logLuma = expandPassRect(horizontal, support.blur, 0, bounds);
+    const blur = Math.max(support.blur, support.texture ? 7 : 0);
+    const horizontal = expandPassRect(packed, 0, blur, bounds);
+    const logLuma = expandPassRect(horizontal, blur, 0, bounds);
     const texture = expandPassRect(packed, support.textureReach, support.textureReach, bounds);
     const input = unionPassRect(unionPassRect(logLuma, texture),
       expandPassRect(composite, Number(support.sharpen), Number(support.sharpen), bounds));
@@ -526,41 +431,6 @@
     const horizontal = expandPassRect(vertical, 0, 4, bounds);
     const pool = expandPassRect(horizontal, 4, 0, bounds);
     return {origin, bounds, vertical, horizontal, pool};
-  }
-
-  // A local Clarity map is scratch, not the shared frame cache. Walk its
-  // B-spline, separable blur and two block levels back to candidate pixels.
-  // The map keeps its original origin, including partially covered blocks.
-  function localClarityTilePassRects(output, tile, plan) {
-    const { scale, baseScale, taps, width, height, baseWidth, baseHeight } = plan;
-    const mapBounds = { x: 0, y: 0, width, height };
-    const baseBounds = { x: 0, y: 0, width: baseWidth, height: baseHeight };
-    const origin = { x: Math.floor(tile.x / scale), y: Math.floor(tile.y / scale) };
-    const baseOrigin = { x: Math.floor(tile.x / baseScale), y: Math.floor(tile.y / baseScale) };
-    const fromPixel = (pixel, offset) => scale === 1 ? pixel : Math.floor((pixel + 0.5) / scale - 0.5) + offset;
-    const x = fromPixel(tile.x + output.x, -1) - origin.x;
-    const y = fromPixel(tile.y + output.y, -1) - origin.y;
-    const vertical = intersectPassRect({
-      x, y,
-      width: fromPixel(tile.x + output.x + output.width - 1, 2) - origin.x + 1 - x,
-      height: fromPixel(tile.y + output.y + output.height - 1, 2) - origin.y + 1 - y,
-    }, mapBounds);
-    const horizontal = expandPassRect(vertical, 0, taps, mapBounds);
-    const level = expandPassRect(horizontal, taps, 0, mapBounds);
-    const ratio = scale / baseScale;
-    const base = intersectPassRect({
-      x: (level.x + origin.x) * ratio - baseOrigin.x, y: (level.y + origin.y) * ratio - baseOrigin.y,
-      width: level.width * ratio, height: level.height * ratio,
-    }, baseBounds);
-    const frameBase = { ...base, x: base.x + baseOrigin.x, y: base.y + baseOrigin.y };
-    return { vertical, horizontal, level, base, input: clarityBasePassRect(frameBase, baseScale, tile) };
-  }
-
-  // Convert exactly the blocks written by Clarity reduction back to the
-  // grade pixels it loads. Padding for upstream selection stays on the input
-  // and reconstruction, not on the base grade's output.
-  function clarityBasePassRect(texels, scale, region) {
-    return tilePassRect(intersectPassRect(scalePassRect(texels, scale), region), region);
   }
 
   // BW-01: p[177] turns Black & White on, p[178..185] are its sliders; with
@@ -705,28 +575,21 @@
     Object.freeze({
       id: "detail",
       label: "Detail (global)",
-      unit: "frame-diagonal + source-pixels",
-      radius: "texture uses a fixed half-grid on the processing frame; clarity is a fraction of its diagonal; "
-        + "the sharpen radius converts from source pixels by the processing scale (p[155])",
-      halo: "texture and sharpen only; Clarity samples a fixed whole-frame source field",
+      unit: "source-pixels",
+      radius: "fixed Texture and Clarity bands, plus Sharpen's authored source-pixel radius",
+      halo: "the widest active band (68 processing pixels for Clarity)",
       coarse: "yes",
-      cache: "detail band tiles, keyed by upstream identity and the full parameter set; "
-        + "amounts, sharpen threshold and the clarity radius are excluded because they consume "
-        + "bands, not create them. The Clarity field depends only on the developed source, geometry, "
-        + "authored base and radius, not on the grade or current zoom",
-      cpuFallback: "apply_detail(..., source_pixel_scale, clarity_field)",
+      cache: "amount-independent packed bands keyed by the upstream Grade",
+      cpuFallback: "apply_detail",
     }),
     Object.freeze({
       id: "detail-local",
       label: "Detail (local)",
-      unit: "frame-diagonal + source-pixels",
-      radius: "same conversion as global Detail; the local shader reads its own copy of the "
-        + "source-pixel scale in slot 20",
-      halo: "detail, including the clarity map's reach: a local builds its clarity map inside "
-        + "the tile (PRD CLARITY-01 tracks moving it to a frame-level map)",
+      unit: "source-pixels",
+      radius: "same bands as global Detail, on each local candidate",
+      halo: "composed from earlier masked grades",
       coarse: "yes",
-      cache: "detail band tiles, keyed by the preceding local's identity plus this local's "
-        + "parameters and scale; the in-tile clarity map is rebuilt per tile",
+      cache: "packed bands keyed by the ordered preceding local adjustments and scale",
       cpuFallback: "apply_local_stack -> _apply_local_grade -> apply_detail",
     }),
     Object.freeze({
@@ -766,15 +629,14 @@
       cpuFallback: "_apply_film_look halation pass",
     }),
     Object.freeze({
-      id: "softness",
-      label: "Image structure (softness, microcontrast, film resolution)",
-      unit: "frame-diagonal + film-plane",
-      radius: "the structure blur is a fraction of the frame diagonal; the film-resolution blur "
-        + "is a film-plane distance; both read the film texture at full resolution",
+      id: "film-resolution",
+      label: "Film Resolution",
+      unit: "film-plane",
+      radius: "the film-resolution blur is a film-plane distance",
       halo: "spatial",
       coarse: "yes",
       cache: "none",
-      cpuFallback: "_apply_film_look structure pass",
+      cpuFallback: "_apply_film_resolution",
     }),
     Object.freeze({
       id: "masks",
@@ -841,14 +703,8 @@
     detailRadii,
     detailReach,
     sharpenBlurReach,
-    CLARITY_MAP_MIN_TEXELS,
-    CLARITY_MAP_TAP_REACH,
-    clarityMapPlan,
-    claritySigma,
-    clarityBaseScale,
     clarityActive,
     localClarityActive,
-    clarityMapReach,
     spatialReachDetail,
     intersectPassRect,
     unionPassRect,
@@ -862,8 +718,6 @@
     detailPyramidBytes,
     detailTilePassRects,
     detailPyramidPassRects,
-    clarityBasePassRect,
-    localClarityTilePassRects,
     spatialReach,
     blackAndWhiteGuideReach,
     composedReach,

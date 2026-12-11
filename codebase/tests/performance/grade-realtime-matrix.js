@@ -33,7 +33,7 @@ const RECIPE = {
     color_grading_section_enabled: true, vignette_section_enabled: true },
   hsl: { ranges: [{ center: 110, width: 155, feather: 24, subtract: false }],
     hue: 12, saturation: 40, luminance: .25, edge_feather: 48 },
-  detail: { texture_amount: 25, clarity_amount: 28, clarity_radius_percent: .75,
+  detail: { texture_amount: 25, clarity_amount: 28,
     sharpen_amount: 35, sharpen_radius_px: .8 },
   local: { exposure: .30, clarity: 18, fan: .18 },
   film: {

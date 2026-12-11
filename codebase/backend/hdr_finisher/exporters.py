@@ -33,7 +33,6 @@ from .color import acescg_to_linear_bt2020
 from .color_context import RenderColorContext, scene_linear_to_nits
 from . import denoise_adaptive, gainmap_filter
 from .delivery_frames import DeliveryFrame, row_bands
-from .global_clarity import global_clarity_field
 from .config import EXPORTS_DIR, SAMPLES_DIR
 from .finishing import apply_output_finishing
 from .peak_accuracy import measurement_warnings
@@ -405,9 +404,11 @@ def _render_branch_pixels(
         object.__setattr__(settings, "_last_cpu_strips", True)
         with TemporaryDirectory(prefix="stages-", dir=job.directory) as scratch:
             directory = Path(scratch)
+            measured = job.measure_detail_baseline(kind, adjustments, color_context, directory,
+                                                   settings, target_size)
             frame = job.grade(kind, adjustments, color_context, directory)
             return _finish_delivery_grade(delivery_path, frame, adjustments, kind, settings,
-                color_context, target_size, layout, session, finish, directory)
+                color_context, target_size, layout, session, finish, directory, measured_peak=measured)
     if bounded:
         if streamed_delivery_enabled(session, settings, adjustments):
             object.__setattr__(settings, "_bounded_cpu_delivery", True)
@@ -423,8 +424,6 @@ def _render_branch_pixels(
         measure_delivery = avif_denoise and kind.value in settings.editing_measurements
         image, report = render_in_strips(source, strip_adjustments, kind,
             sdr_reference_image=reference, color_context=color_context,
-            clarity_field=global_clarity_field(session.image, getattr(session, "sdr_reference_image", None),
-                                              adjustments, kind, geometry_fixed=False),
             allocate_output=allocate_output,
             parallel_sdr_output=True, measure_delivery=measure_delivery)
         if kind.value in settings.editing_measurements:
@@ -452,33 +451,34 @@ def _render_branch_pixels(
         finally:
             image.setflags(write=False)
     source, reference, source_filter = delivery_denoise_inputs(session, kind, adjustments)
-    image = apply_adjustments(
-        source,
-        adjustments,
-        kind,
-        sdr_reference_image=reference,
-        include_grain=True,
-        include_output_highlight_compression=False,
-        local_adjustments=adjustments.enabled_locals(getattr(session, "local_adjustments", None)),
-        color_context=color_context,
-        source_filter=source_filter,
-        clarity_field=global_clarity_field(session.image, getattr(session, "sdr_reference_image", None),
-                                          adjustments, kind, geometry_fixed=False),
-    )
-    del source, reference, source_filter
-    # Grain now develops inside the negative, before print and scan. Delivery
-    # resizing/sharpening therefore resamples the completed film, like a scan.
-    # Output finishing resamples and sharpens for the delivered size, neither of
-    # which the preview models. Running it before the limiter keeps its ringing
-    # underneath the ceiling instead of on top of it.
+    from .detail import highlight_detail_baseline
+    from .adjustments import measure_highlight_anchor
     from .photo_framing import delivery_layout, compose, layer_colors
+
     layout = delivery_layout(session, settings, adjustments)
-    image = apply_output_finishing(image, settings.output_finishing, kind,
-        **({"target_size": layout.photo[2:]} if layout else {}))
+    locals_ = adjustments.enabled_locals(getattr(session, "local_adjustments", None))
+
+    def graded(state, locals_for_lane):
+        pixels = apply_adjustments(
+            source, state, kind, sdr_reference_image=reference, include_grain=True,
+            include_output_highlight_compression=False, local_adjustments=locals_for_lane,
+            color_context=color_context, source_filter=source_filter,
+        )
+        # Resize and output sharpening belong before the final limiter.
+        return apply_output_finishing(pixels, settings.output_finishing, kind,
+            **({"target_size": layout.photo[2:]} if layout else {}))
+
+    baseline = highlight_detail_baseline(adjustments, kind, locals_)
+    anchor = None
+    if baseline is not None:
+        clean, clean_locals = baseline
+        anchor = measure_highlight_anchor(graded(clean, clean_locals), clean, kind, color_context)
+    image = graded(adjustments, locals_)
+    del source, reference, source_filter
     if kind == PreviewKind.HDR:
-        result = apply_hdr_output_highlight_compression(image, adjustments, color_context=color_context)
+        result = apply_hdr_output_highlight_compression(image, adjustments, color_context=color_context, anchor=anchor)
     else:
-        result = apply_sdr_output_highlight_compression(image, adjustments)
+        result = apply_sdr_output_highlight_compression(image, adjustments, anchor=anchor)
     lane = kind.value
     if lane not in settings.editing_measurements:
         del image
@@ -560,7 +560,7 @@ def _finish_bounded_delivery(path, source, reference, adjustments, kind, setting
 
 
 def _finish_delivery_grade(path, frame, adjustments, kind, settings, color_context,
-                           target_size, layout, session, watermark, directory):
+                           target_size, layout, session, watermark, directory, *, measured_peak=None):
     from .cpu_strips import finish_output_highlights
     from .finishing import finish_delivery_frame
     from .photo_framing import layer_colors, stream_compose
@@ -568,7 +568,7 @@ def _finish_delivery_grade(path, frame, adjustments, kind, settings, color_conte
     frame = finish_delivery_frame(frame, settings.output_finishing, kind, directory, target_size)
     measured = kind.value in settings.editing_measurements
     with frame.map("r+") as pixels:
-        anchor = finish_output_highlights(pixels, adjustments, kind, color_context, measure=measured)
+        anchor = finish_output_highlights(pixels, adjustments, kind, color_context, measure=measured, measured_peak=measured_peak)
     if layout is not None:
         ceiling = delivery_ceiling_nits(adjustments)
         colors = layer_colors(session.framing, kind.value, color_context.hdr_reference_white_nits, ceiling)
@@ -707,6 +707,24 @@ class _StagedDelivery:
         self.prepared[key] = result
         return result
 
+    def measure_detail_baseline(self, kind, adjustments, color_context, directory, settings, target_size):
+        from .cpu_strips import measure_output_highlight_peak, render_staged_grade
+        from .detail import highlight_detail_baseline
+        from .finishing import finish_delivery_frame
+
+        locals_ = adjustments.enabled_locals(getattr(self.session, "local_adjustments", None))
+        baseline = highlight_detail_baseline(adjustments, kind, locals_)
+        if baseline is None:
+            return None
+        clean, clean_locals = baseline
+        source, reference, _, masks = self._sources(kind, adjustments)
+        with TemporaryDirectory(prefix="shoulder-", dir=directory) as scratch:
+            frame = render_staged_grade(source, reference, clean, kind, Path(scratch),
+                local_adjustments=clean_locals, compiled_masks=masks, color_context=color_context)
+            frame = finish_delivery_frame(frame, settings.output_finishing, kind, Path(scratch), target_size)
+            with frame.map("r") as pixels:
+                return measure_output_highlight_peak(pixels, clean, kind)
+
     def grade(self, kind, adjustments, color_context, directory):
         from .cpu_strips import linked_sdr_to_frame, render_staged_grade
         from .delivery_frames import transform_bands
@@ -722,9 +740,7 @@ class _StagedDelivery:
         retain = kind == PreviewKind.HDR and self.share_hdr
         frame = render_staged_grade(source, reference, adjustments, kind, directory,
             local_adjustments=locals_, compiled_masks=masks, color_context=color_context,
-            apply_output_clamp=not retain, clarity_field=global_clarity_field(
-                self.session.image, getattr(self.session, "sdr_reference_image", None),
-                adjustments, kind, geometry_fixed=False))
+            apply_output_clamp=not retain)
         if not retain:
             return frame
         retained_path = self.directory / "hdr_scene.rgb"

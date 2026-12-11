@@ -88,7 +88,7 @@ async function idle(page) {
         state.previewScheduler?.cancel();
         window.__ceilingCase = { anchorFactor };
         state.adjustments.hdr.detail_section_enabled = true;
-        Object.assign(state.adjustments.hdr.detail, { clarity_amount: clarity ? 100 : 0, clarity_radius_percent: 3 });
+        Object.assign(state.adjustments.hdr.detail, { clarity_amount: clarity ? 100 : 0, });
         Object.assign(state.adjustments.hdr, {
           exposure: 2.5,
           highlight_section_enabled: compression,

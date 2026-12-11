@@ -310,11 +310,22 @@
           }
           else gpu.denoiseSourceSelector && (gpu.denoiseSourceSelector.selected="original");
           stamp("denoise_ms",lane);
-          const capture=finishing.texture(proxy.width,proxy.height,"rgba16float"),delivery={texture:capture};
-          const result=await gpu.renderTo(canvas,job.id,lane,job.adjustments,sampleCurvePoints,edge,job.locals,0,null,job.white,
-            {width:job.width,height:job.height},{identity:sourceIdentity,delivery,beforeDeliverySubmit:permit,measureOnly:true});
-          if(!result?.rendered && result?.execution!=="direct")throw Error(`GPU delivery refused the grade: ${result?.reason||JSON.stringify(result?.refusals)}`);
-          if(!delivery.params)throw Error("GPU delivery produced no finished image.");job.params=delivery.params;
+          const renderCreative=async(adjustments,locals)=>{
+            const texture=finishing.texture(proxy.width,proxy.height,"rgba16float"), delivery={texture};
+            const result=await gpu.renderTo(canvas,job.id,lane,adjustments,sampleCurvePoints,edge,locals,0,null,job.white,
+              {width:job.width,height:job.height},{identity:sourceIdentity,delivery,beforeDeliverySubmit:permit,measureOnly:true});
+            if(!result?.rendered && result?.execution!=="direct")throw Error(`GPU delivery refused the grade: ${result?.reason||JSON.stringify(result?.refusals)}`);
+            if(!delivery.params)throw Error("GPU delivery produced no finished image.");
+            job.params=delivery.params;
+            return texture;
+          };
+          const highlight=job.adjustments[lane];
+          const baseline=highlight?.highlight_section_enabled && highlight.highlight_compression_mode==="peak_fit"
+            && highlight.highlight_compression_peak_measurement!=="manual"
+            ? highlightDetailBaseline(lane,job.adjustments,job.locals) : null;
+          job.detailPeak=baseline
+            ? await finishing.measureDetailBaseline(await renderCreative(baseline.adjustments,baseline.locals),job,lane) : null;
+          const capture=await renderCreative(job.adjustments,job.locals);
           stamp("creative_ms",lane);
           if(job.streamed){
             // Grain needs the creative allocations released before readback.

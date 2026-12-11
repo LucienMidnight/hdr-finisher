@@ -508,7 +508,6 @@ function formatControlValue(path, value) {
     return `${numeric > 0 && path.endsWith("balance") ? "+" : ""}${Math.round(numeric)}${path.endsWith("balance") ? "" : "%"}`;
   }
   if (path.endsWith("white_balance_kelvin")) return `${Math.round(numeric)} K`;
-  if (path.endsWith("clarity_radius_percent")) return `${numeric.toFixed(2)}%`;
   if (path.endsWith("sharpen_radius_px")) return `${numeric.toFixed(2)} px`;
   if (path.includes(".black_and_white.")) return `${numeric > 0 ? "+" : ""}${Math.round(numeric)}`;
   if (path.includes(".detail.")) return `${numeric > 0 && !path.endsWith("sharpen_threshold") ? "+" : ""}${Math.round(numeric)}`;

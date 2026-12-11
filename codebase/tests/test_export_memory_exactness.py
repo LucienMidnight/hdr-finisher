@@ -44,9 +44,9 @@ def test_geometry_delivery_frame_is_exact(tmp_path, image, geometry):
 
 
 @pytest.mark.parametrize("kind", [PreviewKind.HDR, PreviewKind.SDR])
-@pytest.mark.parametrize("controls", [dict(texture_amount=68), dict(clarity_amount=-58, clarity_radius_percent=.2),
-    dict(clarity_amount=-58, clarity_radius_percent=3), dict(sharpen_amount=85, sharpen_radius_px=2.1),
-    dict(texture_amount=74, clarity_amount=63, clarity_radius_percent=3, sharpen_amount=83,
+@pytest.mark.parametrize("controls", [dict(texture_amount=68), dict(clarity_amount=-58),
+    dict(sharpen_amount=85, sharpen_radius_px=2.1),
+    dict(texture_amount=74, clarity_amount=63, sharpen_amount=83,
          sharpen_radius_px=2.7, sharpen_threshold=3)])
 def test_detail_delivery_frame_is_exact(tmp_path, image, kind, controls):
     pixels = np.resize(image, (213, 257, 3))
@@ -76,8 +76,6 @@ def test_film_delivery_frame_is_exact(tmp_path, image, kind, strength, halation_
         "halation_radius": halation_radius, "grain_enabled": True, "grain_amount": 37,
         "scan_sharpening": 25, "film_stock": "kodak_portra_400", "grain_film_format": "super8",
     })
-    branch.detail.softness = 31
-    branch.detail.microcontrast = 16
     branch.vignette.amount = -37
     with export_clock():
         expected = adjustments._apply_film_look(pixels, state, kind)
@@ -145,8 +143,8 @@ def _spatial_grade_state():
         branch.black_and_white_section_enabled = True
         branch.black_and_white.reds = 31
         branch.film_look_section_enabled = branch.detail_section_enabled = branch.vignette_section_enabled = True
-        branch.detail = type(branch.detail)(texture_amount=64, clarity_amount=23, clarity_radius_percent=3,
-                                          sharpen_amount=27, softness=17, microcontrast=7)
+        branch.detail = type(branch.detail)(texture_amount=64, clarity_amount=23,
+                                          sharpen_amount=27)
         branch.film_look = branch.film_look.model_copy(update={
             "film_stock": "kodak_portra_400", "film_resolution": 62, "grain_amount": 23, "look_strength": 77,
             "halation_amount": 43, "halation_radius": 4.3, "scan_sharpening": 37,
@@ -677,9 +675,11 @@ def test_staged_spatial_delivery_matches_whole_frame(tmp_path, image, monkeypatc
         progress = ExportProgress(clock, plan)
         frames = exporters._render_delivery_files(session, settings, state, tmp_path, lanes=lanes)
         assert progress.fraction() > 0
-    assert calls == ([PreviewKind.HDR] if linked else list(lanes))
+    # Automatic Peak Fit adds a Detail-off measurement per lane. The
+    # linked SDR picture still reuses the finished HDR creative frame.
+    assert calls == ([PreviewKind.HDR, PreviewKind.HDR, PreviewKind.SDR] if linked
+                     else [PreviewKind.HDR, PreviewKind.HDR, PreviewKind.SDR, PreviewKind.SDR])
     assert {"geometry", "masks", "detail", "local_stack", "halation", "film_grain"} <= clock.lanes["hdr"].keys()
-    assert "geometry" not in clock.lanes["sdr"] or not linked
     for frame, reference in zip(frames, references):
         with frame.map("r") as pixels:
             np.testing.assert_array_equal(pixels, reference)

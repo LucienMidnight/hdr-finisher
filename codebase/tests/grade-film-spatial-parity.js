@@ -78,7 +78,7 @@ const ready = page => page.waitForFunction(() => {
       const local = newLocalAdjustment("linear_gradient");
       local.mask = mask;
       if (mask.leaf?.type !== "linear_gradient") local.hdr_grade.exposure = 0.4;
-      Object.assign(local.hdr_grade.detail, { clarity_amount: 35, clarity_radius_percent: 0.25, sharpen_amount: 30, texture_amount: 18 });
+      Object.assign(local.hdr_grade.detail, { clarity_amount: 35, sharpen_amount: 30, texture_amount: 18 });
       document.local_adjustments = [local];
       if (!await queueEditCommand("replace_document", { document })) throw Error("Film parity grade was rejected");
       // Use native bounded Grade on both zooms, not the whole-frame 74% proxy.

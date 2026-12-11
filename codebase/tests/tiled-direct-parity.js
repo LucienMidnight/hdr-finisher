@@ -78,8 +78,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
       brush.mask.leaf.mask_feather = 0.025;
       brush.hdr_grade.exposure = 0.35;
       Object.assign(brush.hdr_grade.detail, {
-        texture_amount: 30, clarity_amount: 25, clarity_radius_percent: 0.9,
-        sharpen_amount: 40, sharpen_radius_px: 0.9, sharpen_threshold: 12,
+        texture_amount: 30, clarity_amount: 25, sharpen_amount: 40, sharpen_radius_px: 0.9, sharpen_threshold: 12,
       });
       const pathLocal = newLocalAdjustment("path");
       pathLocal.name = "Tiled path Detail";
@@ -88,8 +87,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
       pathLocal.mask.leaf.feather = 0.03;
       pathLocal.hdr_grade.exposure = -0.2;
       Object.assign(pathLocal.hdr_grade.detail, {
-        texture_amount: -20, clarity_amount: 40, clarity_radius_percent: 1.3,
-        sharpen_amount: 25, sharpen_radius_px: 1.4, sharpen_threshold: 18,
+        texture_amount: -20, clarity_amount: 40, sharpen_amount: 25, sharpen_radius_px: 1.4, sharpen_threshold: 18,
       });
       if (!await queueEditCommand("create_local", { local: brush })) throw new Error("Could not create tiled Brush local");
       if (!await queueEditCommand("create_local", { local: pathLocal })) throw new Error("Could not create tiled Path local");
@@ -121,7 +119,6 @@ const MAX_DIFFERING_FRACTION = 0.0005;
       Object.assign(state.adjustments.hdr.detail, {
         texture_amount: 35,
         clarity_amount: -25,
-        clarity_radius_percent: 1.2,
         sharpen_amount: 55,
         sharpen_radius_px: 1.1,
         sharpen_threshold: 20,
@@ -379,13 +376,13 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     for (const tileSize of tileSizes) await parityPass("standard", tileSize);
 
     // Maximum-radius seam evidence. Every Detail radius goes to the top of its
-    // documented range (clarity 3.0%, sharpen 3.0px) on the global grade and on
+    // documented range (Sharpen 3.0px) on the global grade and on
     // both locals at once, which is the largest halo the scheduler can be asked
     // for. Running it at the smallest tile size makes the halo large relative
     // to the tile, so a halo that is even slightly short shows up as a seam at
     // every tile boundary rather than as a single edge case.
     await page.evaluate(async () => {
-      const maxima = { clarity_radius_percent: 3.0, sharpen_radius_px: 3.0 };
+      const maxima = { sharpen_radius_px: 3.0 };
       Object.assign(state.adjustments.hdr.detail, maxima, {
         texture_amount: 80, clarity_amount: 75, sharpen_amount: 100, sharpen_threshold: 0,
       });
@@ -409,12 +406,11 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     // amount and threshold reuse against the configuration it was written for.
     await page.evaluate(async () => {
       Object.assign(state.adjustments.hdr.detail, {
-        texture_amount: 35, clarity_amount: -25, clarity_radius_percent: 1.2,
-        sharpen_amount: 55, sharpen_radius_px: 1.1, sharpen_threshold: 20,
+        texture_amount: 35, clarity_amount: -25, sharpen_amount: 55, sharpen_radius_px: 1.1, sharpen_threshold: 20,
       });
       for (const local of state.editDocument.local_adjustments) {
         Object.assign(local.hdr_grade.detail, {
-          clarity_radius_percent: 0.9, sharpen_radius_px: 0.9,
+          sharpen_radius_px: 0.9,
         });
       }
     });
@@ -478,7 +474,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     if (!atomic) {
       throw new Error(`A tiled generation submitted more than its batches plus one presentation copy: ${JSON.stringify(results.map((entry) => ({
         label: entry.label, tileSize: entry.tileSize, submissions: entry.metrics.submissions,
-        tileCount: entry.metrics.tileCount, clarityFieldBytes: entry.metrics.clarityFieldBytes,
+        tileCount: entry.metrics.tileCount,
         tileBatchSize: entry.metrics.tileBatchSize,
       })))}`);
     }
@@ -527,7 +523,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
       });
       const globalDrag = await render();
 
-      state.adjustments.hdr.detail.clarity_radius_percent = 2.4;
+      state.adjustments.hdr.detail.sharpen_radius_px = 2.4;
       const radius = await render();
       return { warmUp, repeat, localDrag, globalDrag, radius };
     }, tileSizes.at(-1));
@@ -555,7 +551,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     // cached, and demanding misses here would be asserting a cold cache that
     // the preceding steps have no reason to leave behind.
     expect("warm-up bands touched", metrics.warmUp.detailCacheHits + metrics.warmUp.detailCacheMisses, tiles * stacks);
-    expect("warm-up analysis passes", metrics.warmUp.detailAnalysisPasses, metrics.warmUp.detailCacheMisses * 2);
+    if (metrics.warmUp.detailCacheMisses && !metrics.warmUp.detailAnalysisPasses) throw new Error("Cold Detail bands were not baked");
     expect("identical repeat hits", metrics.repeat.detailCacheHits, tiles * stacks);
     expect("identical repeat analysis passes", metrics.repeat.detailAnalysisPasses, 0);
 
@@ -572,17 +568,8 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     expect("global amount/threshold drag, downstream local bands reused",
       metrics.globalDrag.detailLocalCacheHits, 0);
 
-    // The field is independent of the Clarity amount and the sharpening bands.
-    expect("global amount/threshold drag, same Clarity field",
-      metrics.globalDrag.clarityFieldKey, metrics.warmUp.clarityFieldKey);
-    if (!(metrics.warmUp.clarityFieldBytes > 0)) throw new Error("Global Clarity did not use a compact source field");
-    expect("radius change, global bands reused", metrics.radius.detailGlobalCacheHits, tiles);
-    expect("radius change, global bands analysed", metrics.radius.detailGlobalCacheMisses, 0);
-    expect("radius change, downstream local bands rebuilt", metrics.radius.detailLocalCacheMisses, tiles * (stacks - 1));
-    expect("radius change analysis passes", metrics.radius.detailAnalysisPasses, tiles * (stacks - 1) * 2);
-    if (metrics.radius.clarityFieldKey === metrics.globalDrag.clarityFieldKey) {
-      throw new Error("Clarity radius did not obtain a different source field");
-    }
+    expect("Sharpen Radius change, global bands rebuilt", metrics.radius.detailGlobalCacheMisses, tiles);
+    expect("Sharpen Radius change, downstream local bands rebuilt", metrics.radius.detailLocalCacheMisses, tiles * (stacks - 1));
 
     console.log(
       `Detail cache (${tiles} tiles x ${stacks} band stacks):

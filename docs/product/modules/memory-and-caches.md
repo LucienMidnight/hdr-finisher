@@ -1,3 +1,10 @@
+## December 12: Fixed-scale Detail
+The old separate, whole-frame Clarity field is no longer allocated. Texture
+uses the existing two half-grid working planes, and Clarity adds two quarter-grid
+working planes to the admitted Detail scratch set. The existing packed Detail
+tile cache holds the resulting bands for each active stage. Amount is not
+part of the band key. No app ceiling, GPU budget or cache cap changes.
+
 ## December 8: Exact High ISO Bayer reuse in Grade
 
 The active High ISO source can retain one GPU-resident copy of the untouched

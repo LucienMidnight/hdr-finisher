@@ -125,7 +125,7 @@ then stays per pixel). `p[199] HSL_SHARED_SELECTION` is set by `buildParams`
 when channels are active. Direct renders keep a per-canvas engine keyed by the
 source texture, the denoise state and every parameter slot above HSL; a range
 change reuses preparation; `commit()` after submit makes the cache valid.
-Tiles and Clarity chunks use a per-canvas tile engine with no cache;
+Local Detail bands follow the ordered input, then their amount changes reuse packed tiles.
 `composedReach` adds the selection reach to the tile halo and the planner
 charges `64 + 16*ceil(channels/4)` bytes per pixel. CPU `apply_stage(...,
 shared_selection=scale)` applies the same coverage; CPU strips refuse active

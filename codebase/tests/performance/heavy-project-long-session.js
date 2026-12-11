@@ -72,7 +72,7 @@ async function main(){
     if(freshWork) await operation(`${cycle} ${lane} fresh inputs`,()=>page.evaluate(({cycle,lane,originals})=>{
       const sequence=cycle*2+(lane==='sdr'?1:0);
       commitAdjustmentValue(`${lane}.exposure`,originals.exposure[lane]+Math.sin(sequence*1.731)*.12);
-      commitAdjustmentValue(`${lane}.detail.clarity_radius_percent`,.5+((sequence*.61803398875)%1)*1.2);
+      commitAdjustmentValue(`${lane}.detail.clarity_amount`,-50+((sequence*.61803398875)%1)*100);
     },{cycle,lane,originals}));
     for(const p of ['exposure','detail.clarity_amount'])await operation(`${cycle} ${lane} ${p} drag`,()=>c.drag(page,`current.${p}`,cycle%2?1:-1));
     await selectLocal(page,'brush');

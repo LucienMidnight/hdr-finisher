@@ -17,7 +17,7 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     # does not masquerade as a pipeline-order regression.
     # 160 and 161 carry the tile origin for tiled execution; Direct leaves
     # them at zero, so every index below keeps its meaning. 166 carries
-    # Denoise's Show noise view flag; 167-174 describe the Clarity map; 175 is
+    # Denoise's Show noise view flag; 167-174 are reserved; 175 is
     # the grain film type and 176 the grain seed's high half. 186-189 state
     # the frame rectangle a soft or whole-frame mask texture covers. 190-197
     # carry the Film stock slot and its seven settings.
@@ -39,8 +39,6 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     assert "rgb = peakAcescgToSrgb(peakBlackAndWhite(peakSrgbToAcescg(rgb), peakSrgbToAcescg(guide)));" in shader
     assert "const GRAIN_FILM_TYPE_INDEX = 175" in shader
     assert "const GRAIN_SEED_HIGH_INDEX = 176" in shader
-    assert "const CLARITY_MAP_SCALE_INDEX = 167" in shader
-    assert "const CLARITY_MAP_ORIGIN_Y_INDEX = 171" in shader
     assert "const NOISE_VIEW_INDEX = 166" in shader
     assert "const NOISE_VIEW_INDEX: u32 = 166u;" in shader
     assert "const TILE_ORIGIN_X_INDEX = 160" in shader
@@ -171,11 +169,11 @@ def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:
         "lab_levels", "grain_film_type",
     ]:
         assert f'data-path="current.film_look.{path}"' in html
-    # NEXT-01 #2: Softness and Microcontrast are Detail controls now.
+    # Retired image structure has no Film or Detail controls.
     for path in ("image_softness", "microcontrast", "image_structure_enabled"):
         assert f'data-path="current.film_look.{path}"' not in html
-    assert 'data-path="current.detail.softness"' in html
-    assert 'data-path="current.detail.microcontrast"' in html
+    assert 'data-path="current.detail.softness"' not in html
+    assert 'data-path="current.detail.microcontrast"' not in html
     assert "fn grainLayerNoise" in frontend_scripts()
     shader = frontend_scripts()
     assert "halationEdgeSource" in shader
@@ -198,7 +196,6 @@ def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:
     assert "let blurCap = 256.0 / spatialScale();" in shader
     assert "clamp(filmPixelsPerMm(frameSpatial) * halationRadiusMm, 0.25, blurCap)" in shader
     assert "length(frameSpatial) * max(p[88], 0.0) / 100.0" not in shader
-    assert "outputRelativeOffset(0.06, 24)" in shader
     assert "let canonicalTintSrgb = mix(vec3f(warmY), warm" in shader
     assert "select(canonicalTintSrgb, srgbToAcescg(canonicalTintSrgb), p[0] > 0.5)" in shader
     assert "let tint = mix(vec3f(warmY), warm" not in shader
@@ -318,7 +315,7 @@ def test_phase_one_local_influence_and_latest_generation_contract() -> None:
 def test_webgpu_local_detail_uses_ordered_gpu_chain_and_scaled_parameters() -> None:
     params = frontend_declaration("buildLocalParams")
     assert "values[14] = (Number(detail.texture_amount) || 0) / 100" in params
-    assert "values[15] = (Number(detail.clarity_amount) || 0) / 125" in params
+    assert "values[15] = (Number(detail.clarity_amount) || 0) / 100" in params
     assert "values[17] = Math.min(2, Math.max(0, (Number(detail.sharpen_amount) || 0) / 100))" in params
     assert "(Number(detail.sharpen_threshold) || 0) / 100" in params
     assert "values[20] = Math.min(1, Math.max(0.05, Number(sourcePixelScale) || 1))" in params

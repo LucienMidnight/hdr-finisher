@@ -59,7 +59,7 @@ def test_sharpen_limits_only_its_own_contrast_in_preview_and_delivery(tmp_path) 
                 for texture, clarity in ((-32, 61), (-32, 0), (0, 61), (0, 0)):
                     def grade(amount, threshold=10):
                         return DetailAdjustments(texture_amount=texture, clarity_amount=clarity,
-                                                 clarity_radius_percent=0.25, sharpen_amount=amount,
+                                                 sharpen_amount=amount,
                                                  sharpen_radius_px=0.8, sharpen_threshold=threshold)
 
                     def draw(amount, threshold=10):
@@ -117,21 +117,13 @@ def test_sharpen_preserves_flat_fields_exactly() -> None:
     np.testing.assert_array_equal(result, image)
 
 
-def test_texture_does_not_halo_thin_high_contrast_wires() -> None:
-    height, width = 32, 2048
-    center = width // 2
-
-    for background, wire in ((0.5, 0.02), (0.05, 1.0)):
-        image = np.full((height, width, 3), background, dtype=np.float32)
-        image[:, center, :] = wire
-        result = apply_detail(
-            image,
-            DetailAdjustments(texture_amount=100.0),
-            PreviewKind.HDR,
-        )
-
-        neighboring_change = np.abs(np.delete(result - image, center, axis=1))
-        assert float(np.max(neighboring_change)) < 0.005
+def test_ungated_positive_texture_stays_local_to_a_thin_wire():
+    image = np.full((33, 255, 3), .30, np.float32)
+    image[:, 127] = .03
+    adjusted = apply_detail(image, DetailAdjustments(texture_amount=100), PreviewKind.HDR)
+    assert adjusted[16, 127, 0] < image[16, 127, 0]
+    np.testing.assert_array_equal(adjusted[:, :120], image[:, :120])
+    np.testing.assert_array_equal(adjusted[:, 135:], image[:, 135:])
 
 
 def test_texture_edge_protection_retains_low_amplitude_surface_detail() -> None:
@@ -246,41 +238,19 @@ def test_sdr_local_detail_retains_headroom_through_mask_mix():
 
 def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(tmp_path):
     """Odd right/bottom cells, then three different unaligned delivery cuts."""
-    import math
-    from backend.hdr_finisher.detail import clarity_map_plan
-    from backend.hdr_finisher.global_clarity import build_clarity_structure
-    from tools.perf_prototypes.detail_multiscale import clarity_layer, resolve, tier_f
-
     y, x = np.mgrid[:517, :2591].astype(np.float32)
     luma = .34 * np.exp2(.3 * np.tanh((x - 1199 - y * .7) / 5) + .18 * np.sin(x / 3) * np.cos(y / 7))
     image = np.stack((luma, luma * 1.06, luma * .91), axis=-1).astype(np.float32)
-    height, width = luma.shape
-    diagonal = math.hypot(height, width)
     src = DeliveryFrame.spill(tmp_path / "source.rgb", image)
     dst = DeliveryFrame(tmp_path / "detail.rgb", image.shape)
-    percent = 1.9
-    assert clarity_map_plan(diagonal * percent / 100)["scale"] == 16
-    layer = clarity_layer(tier_f(image), diagonal, percent)
-    structure = build_clarity_structure(image, percent)
     for amount in (-50, 50):
-        grade = DetailAdjustments(texture_amount=amount, clarity_amount=50, clarity_radius_percent=percent,
+        grade = DetailAdjustments(texture_amount=amount, clarity_amount=50,
                                   sharpen_amount=80, sharpen_radius_px=.8)
         exact = apply_detail(image, grade, PreviewKind.HDR)
-        # The historical Phase 1 oracle is still a Clarity check, not an
-        # oracle for today's intentionally different Texture band.
-        no_texture = grade.model_copy(update={"texture_amount": 0})
-        prototype = resolve(image, (0, 0, width, height), (height, width), no_texture, layer)
-        np.testing.assert_array_equal(apply_detail(image, no_texture, PreviewKind.HDR), prototype)
         for rows in (65, 127, 211):
             apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=rows)
             with dst.map("r") as delivered:
                 np.testing.assert_array_equal(delivered, exact)
-        # Global Clarity interpolates one field in whole-frame coordinates,
-        # including the odd final row and a strip cut between map texels.
-        global_exact = apply_detail(image, grade, PreviewKind.HDR, clarity_field=structure)
-        apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=65, clarity_field=structure)
-        with dst.map("r") as delivered:
-            np.testing.assert_array_equal(delivered, global_exact)
 
 
 def test_local_tier_f_uses_the_ordered_unmasked_candidate(tmp_path):
@@ -297,7 +267,7 @@ def test_local_tier_f_uses_the_ordered_unmasked_candidate(tmp_path):
                                mask=MaskExpression(leaf=MaskLeaf(type="linear_gradient", start={"x": 0, "y": 0}, end={"x": 1, "y": 1})))
 
     first = local(.4, DetailAdjustments(texture_amount=20))
-    second = local(-.15, DetailAdjustments(clarity_amount=60, clarity_radius_percent=2.1))
+    second = local(-.15, DetailAdjustments(clarity_amount=60))
     mask_arrays = {first.id: (x % 248).astype(np.uint8), second.id: (y % 255).astype(np.uint8)}
     masks = {key: DeliveryFrame.spill(tmp_path / key, value)
              for key, value in mask_arrays.items()}

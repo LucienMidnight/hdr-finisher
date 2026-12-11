@@ -480,7 +480,6 @@ async function main() {
               const key=c.data.localGrade, changes=[];
               if(key==='contrast_pivot')changes.push(['contrast',.3]);
               if(key==='tint_hue')changes.push(['tint_purity',40]);
-              if(key==='detail.clarity_radius_percent')changes.push(['detail.clarity_amount',50]);
               if(key?.startsWith('detail.sharpen_') && key!=='detail.sharpen_amount')changes.push(['detail.sharpen_amount',key==='detail.sharpen_radius_px'?10:100]);
               if(key?.startsWith('color_grading.') && !key.endsWith('.saturation')) {
                 for(const zone of ['shadows','midtones','highlights'])changes.push([`color_grading.${zone}.saturation`,40]);
@@ -527,7 +526,6 @@ async function main() {
                 for (const [zone,hue] of [['shadows',220],['midtones',130],['highlights',30]]) dependencies.push([`current.color_grading.${zone}.hue`,hue]);
               }
             }
-            if (c.path?.endsWith('clarity_radius_percent')) dependencies.push(['current.detail.clarity_amount', 50]);
             if (c.path?.includes('sharpen_') && !c.path.endsWith('sharpen_amount')) dependencies.push(['current.detail.sharpen_amount', c.path.endsWith('sharpen_radius_px')?10:100]);
             if (c.path?.endsWith('.film_look.grain_capture_geometry')) dependencies.push(['current.film_look.grain_film_format','custom'],['current.film_look.grain_custom_width_mm',36],['current.film_look.grain_custom_height_mm',36]);
             if (c.path?.includes('.film_look.grain_') && !c.path.endsWith('grain_amount')) dependencies.push(['current.film_look.grain_amount',40]);

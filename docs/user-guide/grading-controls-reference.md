@@ -26,12 +26,17 @@ current picture. Applied settings affect both renditions and delivery.
 Only supported Bayer RAWs enable these checkboxes.
 See [Import](import.md#pixel-cleanup-bayer-raw-only).
 
-## Clarity Radius
+## Detail
 
-**Clarity Radius** starts at **1.20% of the photo diagonal** for new global
-and local grades. Smaller values emphasize finer details. Larger values
-shape broader midtone contrast. The range is 0.20–3.00%, and reopening a
-saved grade keeps its stored radius.
+**Texture** adds or softens fine detail such as pores, fabric, foliage and stone
+grain. **Clarity** changes contrast at a broader size, such as the shape of a
+face, a rock surface or a cloud. Move either slider left to smooth or right to
+enhance. The middle is off. Judge edges at 100% when using strong settings.
+
+**Sharpen** is separate and has its own **Radius** and **Threshold**. You can
+use all these controls on the whole photo or on a brush or mask. Automatic
+Highlight Compression keeps the same shoulder as you change Texture or Clarity.
+New bright pixels are still limited to the output ceiling.
 
 ## Checking Blacks and Whites clipping
 
@@ -218,13 +223,6 @@ Film stock data is derived from [spektrafilm](https://github.com/andreavolpato/s
 | Show grain map | Replaces the viewer with the grain field alone, painted on a neutral mid-grey card that still carries the tonal response the picture drives. It is suppressed during export; choosing either map switches off the other. | Off/On |
 
 The deterministic grain seed lives in shared adjustment state. HDR and SDR can use different response values but sample the same spatial field.
-
-Softness and Microcontrast moved to the Detail section:
-
-| Control | Purpose | Range |
-|---|---|---|
-| Softness | Softens digital edge hardness across the whole picture, in colour. Runs after the completed film scan; follows Detail's on/off, not Film Look's Look Strength. | 0–100 |
-| Microcontrast | Lowers or raises fine local contrast across the whole picture, in colour. Works differently from Texture. Same placement as Softness. | -100 to +100 |
 
 ## Bloom
 

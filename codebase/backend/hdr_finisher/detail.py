@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from .global_clarity import clarity_midtone_weight, sample_clarity_structure
+from .detail_size import (CLARITY_GAIN, CLARITY_SMOOTH, CLARITY_SMOOTH_OVERLAP, TEXTURE_GAIN,
+                          clarity_band, quarter_detail_guide, sample_clarity, texture_band)
 from .models import DetailAdjustments, PreviewKind
 from .pixel_rows import render_rows, sep_filter_frame_columns
 
@@ -38,6 +39,36 @@ def detail_is_neutral(detail: DetailAdjustments) -> bool:
     )
 
 
+def highlight_detail_baseline(adjustments, kind, locals_):
+    """Return the Peak Fit measurement recipe, if contrast Detail affects it."""
+    output = getattr(adjustments, kind.value)
+    if (not output.highlight_section_enabled or output.highlight_compression_mode != "peak_fit"
+            or output.highlight_compression_peak_measurement == "manual"):
+        return None
+    lane = "hdr" if kind == PreviewKind.HDR or output.linked_to_hdr else "sdr"
+    branch = getattr(adjustments, lane)
+
+    def neutral(detail):
+        if not (detail.texture_amount or detail.clarity_amount):
+            return detail
+        return detail.model_copy(update={"texture_amount": 0., "clarity_amount": 0.})
+
+    baseline = adjustments
+    if branch.detail_section_enabled and (value := neutral(branch.detail)) is not branch.detail:
+        baseline = adjustments.model_copy(update={lane: branch.model_copy(update={"detail": value})})
+    local_key = f"{lane}_grade"
+    locals_out = None
+    for index, local in enumerate(locals_ or ()):
+        recipe = getattr(local, local_key)
+        if local.enabled and local.opacity > 0 and recipe.enabled and (value := neutral(recipe.detail)) is not recipe.detail:
+            if locals_out is None:
+                locals_out = list(locals_)
+            locals_out[index] = local.model_copy(update={local_key: recipe.model_copy(update={"detail": value})})
+    if baseline is adjustments and locals_out is None:
+        return None
+    return baseline, locals_ if locals_out is None else locals_out
+
+
 @_timed_stage("detail")
 def apply_detail(
     image: np.ndarray,
@@ -45,26 +76,22 @@ def apply_detail(
     kind: PreviewKind,
     *,
     source_pixel_scale: float = 1.0,
-    clarity_field=None,
     frame_window=None,
 ) -> np.ndarray:
     """Apply band-limited luminance detail while preserving RGB hue ratios."""
     if detail_is_neutral(detail):
         return image
     log_luma = _detail_log_luma(image, kind)
-    diagonal = math.hypot(*image.shape[:2])
-    texture = (_texture_compact(log_luma, float(detail.texture_amount) > 0, frame_window=frame_window)
-               if detail.texture_amount else None)
+    texture = (_texture_compact(log_luma, False, frame_window=frame_window)
+               if detail.texture_amount < 0 else None)
     sharp_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
     sharpen = _gaussian_blur(log_luma, sharp_sigma) if detail.sharpen_amount else None
-    plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount and clarity_field is None else None
-    clarity = _clarity_field(log_luma, plan) if plan else None
+    clarity = _detail_clarity(log_luma, frame_window) if detail.clarity_amount else None
 
     result = np.empty_like(image, dtype=np.float32)
     for top in range(0, len(image), 128):
         bottom = min(len(image), top + 128)
-        result[top:bottom] = _detail_band(image, log_luma, detail, diagonal, source_pixel_scale,
-                                          texture, sharpen, clarity, plan, top, bottom, clarity_field, frame_window)
+        result[top:bottom] = _detail_band(image, log_luma, detail, texture, sharpen, clarity, top, bottom, frame_window)
     return result
 
 
@@ -79,26 +106,22 @@ def _detail_log_luma(image, kind):
     return np.log2(original_luma)
 
 
-def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_base, structure=None):
+def _finish_detail(image, log_luma, detail, texture, clarity, sharpen):
     adjusted = log_luma.copy()
 
-    if detail.texture_amount:
-        band = read_base("texture", 0)
-        adjusted += band * np.float32(float(detail.texture_amount) / 100.0)
+    if texture is not None:
+        gain = TEXTURE_GAIN if detail.texture_amount > 0 else np.float32(1)
+        adjusted += texture * (gain * np.float32(detail.texture_amount / 100.0))
 
-    if detail.clarity_amount:
-        if structure is None:
-            radius = max(0.5, diagonal * float(detail.clarity_radius_percent) / 100.0)
-            band = log_luma - read_base("clarity", radius)
-            band *= np.exp(-np.square(band / np.float32(.75)))
-        else:
-            band = structure * clarity_midtone_weight(log_luma)
-        adjusted += band * np.float32(float(detail.clarity_amount) / 125.0)
+    if clarity is not None:
+        # Leave a floor for fine detail in the overlap when both smooth.
+        texture_smoothing = np.float32(max(0., -detail.texture_amount / 100.))
+        gain = (CLARITY_GAIN if detail.clarity_amount > 0
+                else CLARITY_SMOOTH * (1 - CLARITY_SMOOTH_OVERLAP * texture_smoothing))
+        adjusted += clarity * (gain * np.float32(detail.clarity_amount / 100.0))
 
     if detail.sharpen_amount:
-        radius = max(0.3, float(detail.sharpen_radius_px) * max(0.05, float(source_pixel_scale)))
-        base = read_base("sharpen", radius)
-        edge = log_luma - base
+        edge = log_luma - sharpen
         threshold = np.float32(float(detail.sharpen_threshold) / 100.0 * 0.50)
         if threshold <= 1e-8:
             qualification = np.ones_like(edge, dtype=np.float32)
@@ -123,7 +146,7 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
         np.minimum(local_min, adjusted, out=local_min)
         np.maximum(local_max, adjusted, out=local_max)
         adjusted = np.clip(sharpened, local_min, local_max)
-        del base, edge, qualification, qualified, sharpened, local_min, local_max, allowance
+        del edge, qualification, qualified, sharpened, local_min, local_max, allowance
 
     def finish(part, rows):
         delta = np.clip(adjusted[rows] - log_luma[rows], -16.0, 16.0).astype(np.float32, copy=False)
@@ -135,7 +158,7 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
 
 
 @_timed_stage("detail")
-def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale=1.0, *, rows=128, finish_band=None, clarity_field=None):
+def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale=1.0, *, rows=128, finish_band=None):
     from .delivery_frames import DeliveryFrame, transform_lines
     from .export_timing import tick
 
@@ -144,16 +167,12 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
         return dst_frame
     height, width = src_frame.shape[:2]
     shape = (height, width)
-    diagonal = math.hypot(height, width)
     with TemporaryDirectory(prefix="detail-", dir=dst_frame.path.parent) as directory, ExitStack() as stack:
         def plane(name):
             return DeliveryFrame(Path(directory) / name, shape)
 
         sharpen_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
-        clarity_plan = clarity_map_plan(diagonal * float(detail.clarity_radius_percent) / 100.0) if detail.clarity_amount and clarity_field is None else None
-        total_steps = 2 + (6 if detail.sharpen_amount and sharpen_sigma >= .35 else 0) + (
-            0 if clarity_plan is None else 2 if clarity_plan["scale"] == 1 else 1
-        )
+        total_steps = 2 + 6 * int(bool(detail.sharpen_amount and sharpen_sigma >= .35)) + int(bool(detail.clarity_amount))
         completed_steps = 0
 
         def report_step(done, total=height):
@@ -183,30 +202,16 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
                 previous = base
             sharpen = stack.enter_context(base.map("r"))
 
-        texture = _texture_compact(log_luma, float(detail.texture_amount) > 0) if detail.texture_amount else None
-
-        clarity = None
-        if clarity_plan is not None:
-            scale = clarity_plan["scale"]
-            kernel = _clarity_kernel(clarity_plan["dense_sigma"], clarity_plan["taps"])
-            if scale == 1:
-                base = plane("clarity")
-                transform_lines(log_frame, scratch, 1, lambda part: _dense_blur_axis(part, kernel, 1), progress=report_step)
-                completed_steps += 1
-                transform_lines(scratch, base, 0, lambda part: _dense_blur_axis(part, kernel, 0), progress=report_step)
-                completed_steps += 1
-                clarity = stack.enter_context(base.map("r"))
-            else:
-                clarity = _clarity_field(log_luma, clarity_plan, report_step)
-                completed_steps += 1
+        texture = _texture_compact(log_luma, False) if detail.texture_amount < 0 else None
+        clarity = _detail_clarity(log_luma) if detail.clarity_amount else None
+        completed_steps += int(clarity is not None)
 
         source = stack.enter_context(src_frame.map("r"))
 
         def bands():
             for top in range(0, height, rows):
                 bottom = min(height, top + rows)
-                interior = _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
-                                        texture, sharpen, clarity, clarity_plan, top, bottom, clarity_field)
+                interior = _detail_band(source, log_luma, detail, texture, sharpen, clarity, top, bottom)
                 yield interior if finish_band is None else finish_band(interior, top)
                 report_step(bottom)
 
@@ -214,62 +219,30 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
     return dst_frame
 
 
-def _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
-                 texture, sharpen, clarity, clarity_plan, top, bottom, clarity_field=None, frame_window=None):
-    # The Texture mask was qualified on the compact plane already. Only
-    # Sharpen's native extrema need an extra source row in this stage.
+def _detail_clarity(log_luma, frame_window=None):
+    phase = (frame_window.left % 4, frame_window.top % 4) if frame_window else (0, 0)
+    if any(phase):
+        log_luma = np.pad(log_luma, ((phase[1], 0), (phase[0], 0)), mode="edge")
+    guide = quarter_detail_guide(log_luma)
+    return guide, clarity_band(guide), phase
+
+
+def _detail_band(source, log_luma, detail, texture, sharpen, clarity, top, bottom, frame_window=None):
     height, width = log_luma.shape
     halo = int(bool(detail.sharpen_amount))
-    halo_top, halo_end = max(0, top - halo), min(height, bottom + halo)
-    region = slice(halo_top, halo_end)
-
-    def read_base(name, radius):
-        if name == "sharpen":
-            return sharpen[region]
-        if name == "texture":
-            return _sample_texture(texture, 2, (halo_end - halo_top, width), top=halo_top)
-        scale = clarity_plan["scale"]
-        if scale == 1:
-            return clarity[region]
-        first = max(0, halo_top // scale - 2)
-        last = min(len(clarity), -(-halo_end // scale) + 3)
-        horizontal = _bspline_upsample_axis(clarity[first:last], scale, width, 1)
-        return _bspline_upsample_axis(horizontal, scale, halo_end - halo_top, 0,
-                                     start=halo_top - first * scale)
-
-    structure = (sample_clarity_structure(clarity_field, (halo_end - halo_top, width),
-        left=frame_window.left if frame_window else 0, top=halo_top + (frame_window.top if frame_window else 0),
-        width=frame_window.width if frame_window else width,
-        height=frame_window.height if frame_window else height) if clarity_field is not None else None)
-    result = _finish_detail(source[region], log_luma[region], detail, diagonal, source_pixel_scale, read_base, structure)
-    return result[top - halo_top:bottom - halo_top]
-
-
-# Clarity's base is built on a brightness pyramid: box-average the log
-# luminance down by 2**level until sigma is CLARITY_MAP_MIN_TEXELS to twice
-# that, blur densely there, and upsample with a cubic B-spline. The box and the
-# B-spline blur a little themselves and the dense blur takes exactly the rest.
-# Sampling the full-resolution picture sparsely instead turns a smooth fade
-# into a staircase. `clarityMapPlan` in graph-scale.js is the same arithmetic,
-# and the WebGPU preview runs the same three steps.
-CLARITY_MAP_MIN_TEXELS = 3.0
-CLARITY_MAP_TAP_REACH = 3.0
-# The Clarity Radius slider's lower bound, in percent of the diagonal. The
-# picture is first averaged to that radius's block size, then further for
-# wider radii, so a radius change never re-reads the picture in the preview.
-CLARITY_RADIUS_MIN_PERCENT = 0.2
-
-
-def clarity_map_plan(sigma: float) -> dict:
-    target = max(0.5, float(sigma))
-    level = 0 if target < 2.0 * CLARITY_MAP_MIN_TEXELS else int(math.floor(math.log2(target / CLARITY_MAP_MIN_TEXELS)))
-    level = min(5, level)  # Tier F starts at 1/8 and never blurs below 1/32.
-    scale = 2 ** level
-    inherent = 0.0 if level == 0 else (1.0 - 4.0 ** -level) / 12.0 + 1.0 / 3.0
-    dense_sigma = math.sqrt(max((target / scale) ** 2 - inherent, 0.0))
-    taps = int(math.ceil(CLARITY_MAP_TAP_REACH * dense_sigma)) if dense_sigma > 1e-6 else 0
-    reach = taps if level == 0 else int(math.ceil((taps + 2.5) * scale))
-    return {"sigma": target, "level": level, "scale": scale, "dense_sigma": dense_sigma, "taps": taps, "reach": reach}
+    start, stop = max(0, top - halo), min(height, bottom + halo)
+    region = slice(start, stop)
+    luma = log_luma[region]
+    if detail.texture_amount > 0:
+        texture = texture_band(log_luma, start, stop, frame_window=frame_window)
+    elif texture is not None:
+        texture = _sample_texture(texture, 2, luma.shape, top=start)
+    if clarity is not None:
+        guide, field, phase = clarity
+        clarity = sample_clarity(guide, field, luma, top=start, phase=phase)
+    result = _finish_detail(source[region], luma, detail, texture, clarity,
+                            sharpen[region] if sharpen is not None else None)
+    return result[top - start:bottom - start]
 
 
 def _pool_rows(values, scale, progress=None):
@@ -284,25 +257,6 @@ def _pool_rows(values, scale, progress=None):
         if progress is not None:
             progress(bottom)
     return result
-
-
-def _clarity_field(log_luma, plan, progress=None):
-    scale = plan["scale"]
-    base_scale = min(8, scale)
-    values = _pool_rows(log_luma, base_scale, progress)
-    values = _block_mean(values, scale // base_scale)
-    kernel = _clarity_kernel(plan["dense_sigma"], plan["taps"])
-    return _dense_blur_axis(_dense_blur_axis(values, kernel, 1), kernel, 0)
-
-
-def clarity_base(log_luma: np.ndarray, sigma: float) -> np.ndarray:
-    plan = clarity_map_plan(sigma)
-    scale = plan["scale"]
-    height, width = log_luma.shape
-    field = _clarity_field(log_luma.astype(np.float32, copy=False), plan)
-    if scale == 1:
-        return field
-    return _bspline_upsample_axis(_bspline_upsample_axis(field, scale, width, 1), scale, height, 0)
 
 
 # Half-texel kernel weights and derivative are mirrored by the two compact
@@ -373,50 +327,6 @@ def _block_mean(values: np.ndarray, block: int) -> np.ndarray:
     rows, columns = -(-height // block), -(-width // block)
     padded = np.pad(values, ((0, rows * block - height), (0, columns * block - width)), mode="edge")
     return padded.reshape(rows, block, columns, block).mean(axis=(1, 3), dtype=np.float32)
-
-
-def _clarity_kernel(sigma: float, taps: int) -> np.ndarray:
-    if taps <= 0:
-        return np.ones(1, dtype=np.float32)
-    offsets = np.arange(-taps, taps + 1, dtype=np.float32)
-    kernel = np.exp(np.float32(-0.5) * np.square(offsets / np.float32(sigma)))
-    return (kernel / kernel.sum(dtype=np.float32)).astype(np.float32)
-
-
-def _dense_blur_axis(values: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
-    taps = kernel.size // 2
-    if taps == 0:
-        return values
-    padding = [(0, 0), (0, 0)]
-    padding[axis] = (taps, taps)
-    padded = np.pad(values, padding, mode="edge")
-    size = values.shape[axis]
-    result = np.zeros_like(values, dtype=np.float32)
-    for tap, weight in enumerate(kernel):
-        window = [slice(None), slice(None)]
-        window[axis] = slice(tap, tap + size)
-        result += padded[tuple(window)] * weight
-    return result
-
-
-def _bspline_upsample_axis(coarse: np.ndarray, scale: int, size: int, axis: int, *, start=0) -> np.ndarray:
-    # Pixel centre x sits at (x + 0.5) / scale - 0.5 in coarse texel units.
-    position = (np.arange(start, start + size, dtype=np.float64) + 0.5) / scale - 0.5
-    base = np.floor(position).astype(np.int64)
-    t = (position - base).astype(np.float32)
-    weights = (
-        (1 - t) ** 3 / 6,
-        (3 * t ** 3 - 6 * t ** 2 + 4) / 6,
-        (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6,
-        t ** 3 / 6,
-    )
-    shape = [1, 1]
-    shape[axis] = -1
-    limit = coarse.shape[axis] - 1
-    result = np.zeros(coarse.shape[:axis] + (size,) + coarse.shape[axis + 1:], dtype=np.float32)
-    for offset, weight in enumerate(weights):
-        result += np.take(coarse, np.clip(base - 1 + offset, 0, limit), axis=axis) * weight.reshape(shape)
-    return result
 
 
 def _gaussian_blur(values: np.ndarray, sigma: float) -> np.ndarray:

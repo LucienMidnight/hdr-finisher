@@ -2938,11 +2938,11 @@
       "file": "tests/test_clarity_map.py",
       "suite": "python",
       "area": "clarity",
-      "purpose": "Clarity's blurred base: a smooth pyramid, not a staircase.",
-      "test_count": 10,
+      "purpose": "Fixed-scale Clarity, negative Detail and automatic highlight stability.",
+      "test_count": 17,
       "seconds": {
-        "windows": 0.4068,
-        "mac": 0.1805
+        "windows": null,
+        "mac": null
       },
       "markers": [
         "parametrize",
@@ -3489,22 +3489,6 @@
         "mac": 4.8612
       },
       "markers": [],
-      "requirements": [],
-      "platform_notes": []
-    },
-    {
-      "file": "tests/test_detail_softness_microcontrast.py",
-      "suite": "python",
-      "area": "detail",
-      "purpose": "Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2).",
-      "test_count": 6,
-      "seconds": {
-        "windows": 0.0252,
-        "mac": 0.0108
-      },
-      "markers": [
-        "parametrize"
-      ],
       "requirements": [],
       "platform_notes": []
     },

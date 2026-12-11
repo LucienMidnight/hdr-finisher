@@ -1,6 +1,6 @@
 ## December 11, 2026 — Detail sliders: one per detail size (Steve's decision)
 
-**Status: target agreed, not built.** Steve found Global Clarity far too
+**Status: Texture and Clarity built for review.** Steve found Global Clarity far too
 weak (+100 moves a typical pixel by about 0.017 stops). Six overlapping
 controls had also built up in Detail. The target replaces them with one
 slider per detail size, ordered fine to broad, in the model used by
@@ -28,14 +28,37 @@ Goals shared by Texture, Clarity and Dehaze:
   unless something technically blocks it (for example, a large
   performance cost), which must be reported to Steve.
 
-To retire: Microcontrast (duplicates Texture and the new Clarity), Clarity
-Radius (fixed detail size) and Softness (covered by negative Texture or
-Clarity). Grades using them change, with no migration before 1.0.
+**Build for Steve’s review.** Texture and Clarity are available in Global and
+Local Detail, including brush and mask grades. Sharpen retains its radius and
+threshold. The old Softness, Microcontrast and Clarity Radius are retired.
+Saved values for them are ignored without converting or rewriting projects.
+Dehaze is not built.
 
-Strength is tuned by eye: Steve reviews a few crops, then tests on real
-photos. darktable's local contrast is the reference, not DxO. The current
-768 px whole-frame Clarity map suits Dehaze's scale, not Clarity's; the new
-Clarity needs full-resolution work, like Texture.
+Both new controls use signed log-luminance bands and leave RGB ratios alone
+before finishing. Positive Texture uses the prototype’s five- and fifteen-tap
+filters at 0.865 strength. Negative Texture keeps Round 1’s compact filter.
+Clarity uses four quarter-grid octaves with a continuous fourth-power range
+weight at 0.87 stops. Its positive gain is 1.52 and its negative gain is 0.70.
+Negative Texture lowers that smoothing gain by up to 30% where the bands
+overlap. The tuning constants live in
+`backend/hdr_finisher/detail_size.py` and the corresponding Detail block of
+`frontend/webgpu-shaders.js`.
+
+Automatic Peak Fit measures the same grade with only Texture and Clarity set
+to zero. The actual pixels, including any brighter Detail, still go through
+the output shoulder and ceiling. Manual Peak Fit is unchanged.
+
+Tiled Grade holds amount-independent bands in the existing Detail tile cache.
+Changing an earlier local invalidates later bands, because later locals read
+the earlier mask result.
+
+**Open work.** Fit and some zooms below native still grade a reduced input
+without the same caching as Tiled Grade. An exact native-first match at those
+sizes is open. The natural-exposure eye crop gains 1.36× band contrast at
+Clarity +100 (target about 1.7×). Stone gains 1.35× and the distant sky median
+does not darken. Steve can compare the review crops before further strength
+tuning. The full-size RAW Proof check and separate HDR Grade-to-CPU-export
+comparison are not qualified. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md).
 
 ## December 5 — Windows exact CPU hue selection and Texture windows
 
@@ -3206,8 +3229,8 @@ No GPU processing check applies to this HTML/CSS layout correction.
 4. **V1 (Steve, October 27, 2026):** Tone's Blacks, Shadows, Midtones and
    Highlights replace Lift/Gamma/Gain and Shadow / Black in both lanes (see
    the tone note at the top). Built October 27; awaiting Steve's review.
-5. Reviews before 1.0: whole-pipeline order (PIPE-01), Texture against
-   Microcontrast (DETAIL-01), local Clarity cost (CLARITY-01).
+5. Reviews before 1.0: whole-pipeline order (PIPE-01) and native-to-Fit
+   Detail agreement.
 6. Local-grade transfer between lanes (its own piece of work).
 7. Remove unused legacy shader inputs, if confirmed unused.
 8. **Required for v1 (Steve, October 21, 2026):** healing brush in the

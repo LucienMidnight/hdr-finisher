@@ -373,13 +373,6 @@
     params[GPU_PARAMS.BLOOM_AMOUNT] = bloomEnabled && bloomAmount > 0 ? 0.75 * bloomAmount / 100 : 0;
     params[GPU_PARAMS.BLOOM_THRESHOLD] = bloomT <= 0 ? 0 : bloomWhite * (0.85 * bloomT + 5.15 * bloomT * bloomT * bloomT);
     params[GPU_PARAMS.BLOOM_RADIUS] = Math.max(0, Math.min(100, Number(bloom.radius ?? 40))) / 100;
-    // 97-99: Detail's Softness and Microcontrast, run in the film stage where
-    // Film Look's Image Structure ran (NEXT-01 #2). Detail's switch gates
-    // them; Look Strength and the Film Look switch do not.
-    const structureDetail = branch.detail || {};
-    params[GPU_PARAMS.STRUCTURE_ENABLED] = branch.detail_section_enabled !== false ? 1 : 0;
-    params[GPU_PARAMS.STRUCTURE_SOFTNESS] = (Number(structureDetail.softness) || 0) / 100;
-    params[GPU_PARAMS.STRUCTURE_MICROCONTRAST] = (Number(structureDetail.microcontrast) || 0) / 100;
     params[GPU_PARAMS.GRAIN_ENABLED] = film.grain_enabled !== false ? 1 : 0;
     params[GPU_PARAMS.GRAIN_AMOUNT] = (film.grain_amount || 0) / 100;
     params[GPU_PARAMS.GRAIN_SIZE] = (film.grain_size ?? 50) / 100;
@@ -443,8 +436,7 @@
     const detail = branch.detail || {};
     params[GPU_PARAMS.DETAIL_ENABLED] = branch.detail_section_enabled !== false ? 1 : 0;
     params[GPU_PARAMS.TEXTURE_AMOUNT] = (Number(detail.texture_amount) || 0) / 100;
-    params[GPU_PARAMS.CLARITY_AMOUNT] = (Number(detail.clarity_amount) || 0) / 125;
-    params[GPU_PARAMS.CLARITY_RADIUS] = Math.min(3, Math.max(0.2, Number(detail.clarity_radius_percent) || 1.2));
+    params[GPU_PARAMS.CLARITY_AMOUNT] = (Number(detail.clarity_amount) || 0) / 100;
     params[GPU_PARAMS.SHARPEN_AMOUNT] = Math.max(0, Number(detail.sharpen_amount) || 0) / 100;
     params[GPU_PARAMS.SHARPEN_RADIUS] = Math.min(3, Math.max(0.3, Number(detail.sharpen_radius_px) || 0.8));
     params[GPU_PARAMS.SHARPEN_THRESHOLD] = Math.min(1, Math.max(0, Number(detail.sharpen_threshold) || 0) / 100) * 0.50;
@@ -554,8 +546,7 @@
     values[MASK_PARAMS.LOCAL.VIBRANCE] = Number(grade.vibrance) || 0;
     values[MASK_PARAMS.LOCAL.MASK_OPACITY] = gpuMaskInfluenceOpacity(local.mask);
     values[MASK_PARAMS.LOCAL.TEXTURE_AMOUNT] = (Number(detail.texture_amount) || 0) / 100;
-    values[MASK_PARAMS.LOCAL.CLARITY_AMOUNT] = (Number(detail.clarity_amount) || 0) / 125;
-    values[MASK_PARAMS.LOCAL.CLARITY_RADIUS] = Math.min(3, Math.max(0.2, Number(detail.clarity_radius_percent) || 1.2));
+    values[MASK_PARAMS.LOCAL.CLARITY_AMOUNT] = (Number(detail.clarity_amount) || 0) / 100;
     values[MASK_PARAMS.LOCAL.SHARPEN_AMOUNT] = Math.min(2, Math.max(0, (Number(detail.sharpen_amount) || 0) / 100));
     values[MASK_PARAMS.LOCAL.SHARPEN_RADIUS] = Math.min(3, Math.max(0.3, Number(detail.sharpen_radius_px) || 0.8));
     values[MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD] = Math.min(1, Math.max(0, (Number(detail.sharpen_threshold) || 0) / 100)) * 0.5;

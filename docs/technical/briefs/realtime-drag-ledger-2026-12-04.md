@@ -1494,3 +1494,43 @@ source even though Grade was zoomed in. The first Fit size timeout,
 slow cold enable and slow cold Bloom did not recur. For the confirmed
 Size wait, check why the Fit prepare is on the visible path before
 adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).
+
+## December 12 — Fixed-size Texture and Clarity
+
+MacBook Neo A18 Pro, 8 GB, locked 1408 × 794 Electron, base `3ce94b75`
+plus the Detail review change. Focused 12-cell matrix on DSC05622.ARW with
+the heavy Clean Grain, HSL, local mask and Film recipe. All 12 finished
+on WebGPU at the requested processing level with no CPU fallback or
+processing-resolution change during a gesture. One replay per cell,
+scopes folded. [Matrix receipt](../../../codebase/output/detail-sliders-app/tuned-matrix/matrix.json).
+
+| Zoom | Texture first / final picture (ms) | Clarity first / final picture (ms) | Masked Clarity first / final picture (ms) |
+| --- | ---: | ---: | ---: |
+| Fit | 20 / 0 | 14 / 32 | 18 / 0 |
+| 74% | 117 / 59 | 77 / 107 | 70 / 174 |
+| 100% | 109 / 105 | 83 / 80 | 87 / 126 |
+| 124.1% | 110 / 33 | 67 / 16 | 71 / 106 |
+
+First means the first changed picture on entering a value. Final means
+release to the correct picture, and zero means the final picture was already
+on screen. The exact picture used the same route and processing size, but
+the trace does not prove that no provisional frame differed visibly.
+
+Ready, which includes background scopes and peak reporting, took 133–158 ms
+at Fit and 730–873 ms zoomed. That is later than the visible picture. Held
+cadence was 12.5–28.7 pictures/s. Tiled Grade reuses the amount-independent
+bands for the changed control, but can invalidate a later local's bands if
+it receives a different input. Fit is still processed at the display level
+and its Direct path does not reuse this tiled band cache. Native-then-reduce
+matching at Fit and other reduced processing levels remains open.
+
+The native SDR Detail/Film check passed its unchanged Delta E 2000 limits
+against CPU export for Portra 400 (mean 0.282, p99.9 0.758) and Velvia 100
+(mean 0.259, p99.9 0.764). Direct and Tiled were byte-exact at tile sizes
+255, 256 and 512. A separate 385 × 257 Delivery and Proof fixture with
+Detail in both lanes and an active local passed GPU/CPU pre-encode
+comparison (HDR Delta E ITP mean 0.074, p99.9 0.554, SDR Delta E 2000 mean
+0.021, p99.9 0.087). Proof was byte-identical to export on each route and
+the 1,000-nit ceiling held. The full-size IMG_0114.CR2 run hit the available
+memory guard at neutral GPU Proof before it reached Detail. That RAW case
+and a separate HDR Grade-to-CPU-export comparison are not qualified.

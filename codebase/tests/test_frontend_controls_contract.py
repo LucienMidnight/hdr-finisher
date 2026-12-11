@@ -204,7 +204,8 @@ def test_explanatory_copy_uses_title_hover_without_persistent_helper_rows() -> N
     targeting.feed(html)
     assert len(targeting.targeting) == 6
     assert all(targeting.targeting)
-    assert 'data-tooltip="Scale-selective detail:' in html
+    detail_header = html.split('data-group="detail"', 1)[1].split('data-section-path="current.detail_section_enabled"', 1)[0]
+    assert 'class="group-toggle"' in detail_header and 'data-tooltip=' in detail_header
     assert 'data-tooltip="Controls physical enlargement for halation, resolution, and grain.' in html
     assert 'data-tooltip="Strip modes anchor the cross-scan dimension' in html
     assert 'class="help-tip' not in html

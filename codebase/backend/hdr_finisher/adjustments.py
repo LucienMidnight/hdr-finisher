@@ -18,7 +18,6 @@ from .color_context import RenderColorContext, nits_to_scene_linear, scene_linea
 from .finishing import apply_geometry
 from .models import AdjustmentState, LocalAdjustment, PreviewKind
 from .detail import apply_detail
-from .global_clarity import global_clarity_field
 from . import film_grain
 from .film_stock import controlled_film_stock, measured_push_stock, render_film_stock, render_film_stock_with_grey, stock_parameters
 from .sdr_gamut import compress_to_srgb_gamut
@@ -121,6 +120,18 @@ class HighlightAnchor:
     sdr_peak: float | None = None
 
 
+def measure_highlight_anchor(pixels, adjustments, kind, color_context):
+    """Measure the finished Detail-off picture in the lane's Peak Fit domain."""
+    branch = getattr(adjustments, kind.value)
+    signal = (hdr_highlight_peak_signal if kind == PreviewKind.HDR else sdr_highlight_peak_signal)(pixels, branch)
+    if signal is None or not signal.size:
+        return None
+    peak = float(np.quantile(signal, .9999) if branch.highlight_compression_peak_measurement == "robust" else np.max(signal))
+    if kind == PreviewKind.HDR:
+        return HighlightAnchor(hdr_source_peak_nits=hdr_peak_nits_from_measured(peak, color_context))
+    return HighlightAnchor(sdr_peak=peak)
+
+
 def apply_adjustments(
     image: np.ndarray,
     adjustments: AdjustmentState,
@@ -138,12 +149,9 @@ def apply_adjustments(
     source_filter: Callable[[np.ndarray, bool], np.ndarray] | None = None,
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     geometry = adjustments.shared.geometry
-    if clarity_field is None:
-        clarity_field = global_clarity_field(image, sdr_reference_image, adjustments, kind, geometry_fixed=False)
     fixed_reference = (
         apply_geometry(sdr_reference_image, geometry)
         if kind == PreviewKind.SDR
@@ -188,7 +196,7 @@ def apply_adjustments(
         source_pixel_scale=source_pixel_scale,
         highlight_anchor=highlight_anchor,
         apply_output_clamp=apply_output_clamp,
-        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
+        bloom_map=bloom_map, hsl_map=hsl_map,
     )
 
 
@@ -211,7 +219,6 @@ def apply_fixed_source_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     """Grade an already geometry-fixed frame, or one bounded region of one.
 
@@ -228,8 +235,6 @@ def apply_fixed_source_adjustments(
         resolved_bloom = None
     else:
         from .hsl_selection import build_frame_maps
-        if clarity_field is None and frame_window is None:
-            clarity_field = global_clarity_field(fixed_source, fixed_sdr_reference, adjustments, kind)
         if hsl_map is None and frame_window is None:
             hsl_map = build_frame_maps(fixed_source, fixed_sdr_reference, adjustments, kind,
                                        color_context, source_pixel_scale)
@@ -237,6 +242,21 @@ def apply_fixed_source_adjustments(
             fixed_source, fixed_sdr_reference, adjustments, kind,
             local_adjustments, compiled_local_masks, color_context, source_pixel_scale, bloom_map, hsl_map,
         )
+    if include_output_highlight_compression and highlight_anchor is None:
+        from .detail import highlight_detail_baseline
+
+        baseline = highlight_detail_baseline(adjustments, kind, local_adjustments)
+        if baseline is not None:
+            clean, clean_locals = baseline
+            pixels = apply_fixed_source_adjustments(
+                fixed_source, clean, kind, fixed_sdr_reference=fixed_sdr_reference, include_grain=include_grain,
+                include_output_highlight_compression=False, local_adjustments=clean_locals,
+                compiled_local_masks=compiled_local_masks, color_context=color_context,
+                source_pixel_scale=source_pixel_scale, apply_output_clamp=False,
+                frame_window=frame_window, selection_origin=selection_origin, hsl_map=hsl_map,
+            )
+            highlight_anchor = measure_highlight_anchor(pixels, clean, kind, color_context)
+            del pixels
     if kind == PreviewKind.HDR:
         return _apply_hdr_adjustments(
             fixed_source,
@@ -252,7 +272,7 @@ def apply_fixed_source_adjustments(
             apply_output_clamp=apply_output_clamp,
             frame_window=frame_window,
             selection_origin=selection_origin,
-            bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
+            bloom_map=resolved_bloom, hsl_map=hsl_map,
         )
     if adjustments.sdr.linked_to_hdr:
         # HDR creatives, source-anchored locals and Film run once; never apply
@@ -263,7 +283,7 @@ def apply_fixed_source_adjustments(
             local_adjustments=local_adjustments, fixed_source=fixed_source,
             compiled_local_masks=compiled_local_masks, color_context=color_context,
             source_pixel_scale=source_pixel_scale, frame_window=frame_window,
-            selection_origin=selection_origin, bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
+            selection_origin=selection_origin, bloom_map=resolved_bloom, hsl_map=hsl_map,
         )
         result = acescg_to_linear_srgb(common) * SDR_SCENE_TO_DISPLAY_SCALE
         result = apply_sdr_output_exposure(result, adjustments.sdr.output_exposure, out=result)
@@ -283,7 +303,7 @@ def apply_fixed_source_adjustments(
             highlight_anchor=highlight_anchor,
             frame_window=frame_window,
             selection_origin=selection_origin,
-            bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
+            bloom_map=resolved_bloom, hsl_map=hsl_map,
         )
     return _apply_sdr_adjustments(
         fixed_source,
@@ -297,7 +317,7 @@ def apply_fixed_source_adjustments(
         highlight_anchor=highlight_anchor,
         frame_window=frame_window,
         selection_origin=selection_origin,
-        bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
+        bloom_map=resolved_bloom, hsl_map=hsl_map,
     )
 
 
@@ -376,7 +396,6 @@ def _apply_hdr_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     hdr = adjustments.hdr
@@ -405,7 +424,7 @@ def _apply_hdr_adjustments(
         result = _apply_color_grading(result, hdr.color_grading, PreviewKind.HDR)
     if hdr.detail_section_enabled:
         result = apply_detail(result, hdr.detail, PreviewKind.HDR, source_pixel_scale=source_pixel_scale,
-                              clarity_field=clarity_field, frame_window=frame_window)
+                              frame_window=frame_window)
     if local_adjustments:
         from .hue_mask import stage
         from .local_adjustments import apply_local_stack
@@ -422,7 +441,7 @@ def _apply_hdr_adjustments(
                 reference_white_nits=color_context.hdr_reference_white_nits,
                 target_peak_nits=hdr.highlight_compression_target_nits,
             )
-    if hdr.film_look_section_enabled or _structure_is_active(hdr):
+    if hdr.film_look_section_enabled:
         result = _apply_film_look(result, adjustments, PreviewKind.HDR, include_grain=include_grain, frame_window=frame_window, source_pixel_scale=source_pixel_scale)
     if bloom_map is not None and hdr.bloom_section_enabled and hdr.bloom.amount > 0.0 and not _film_diagnostic_map_active(hdr):
         from .bloom import apply_bloom
@@ -948,7 +967,6 @@ def _apply_sdr_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_pre_highlight(image, adjustments)
@@ -966,7 +984,7 @@ def _apply_sdr_adjustments(
         color_after_tone_controls=False,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
-        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
+        bloom_map=bloom_map, hsl_map=hsl_map,
     )
 
 
@@ -999,7 +1017,6 @@ def _apply_sdr_post_highlight_tail(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     """The shared display-linear SDR creative and final-output tail.
 
@@ -1033,7 +1050,7 @@ def _apply_sdr_post_highlight_tail(
         result = _apply_color_grading(result, sdr.color_grading, PreviewKind.SDR)
     if sdr.detail_section_enabled:
         result = apply_detail(result, sdr.detail, PreviewKind.SDR, source_pixel_scale=source_pixel_scale,
-                              clarity_field=clarity_field, frame_window=frame_window)
+                              frame_window=frame_window)
     if local_adjustments:
         from .hue_mask import stage
         from .local_adjustments import apply_local_stack
@@ -1048,7 +1065,7 @@ def _apply_sdr_post_highlight_tail(
                 compiled_masks=compiled_local_masks,
                 source_pixel_scale=source_pixel_scale,
             )
-    if sdr.film_look_section_enabled or _structure_is_active(sdr):
+    if sdr.film_look_section_enabled:
         result = _apply_film_look(result, adjustments, PreviewKind.SDR, include_grain=include_grain, frame_window=frame_window, source_pixel_scale=source_pixel_scale)
     if bloom_map is not None and sdr.bloom_section_enabled and sdr.bloom.amount > 0.0 and not _film_diagnostic_map_active(sdr):
         from .bloom import apply_bloom
@@ -1138,7 +1155,6 @@ def _apply_sdr_adjustments_to_reference(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_reference_pre_highlight(image, adjustments)
@@ -1156,7 +1172,7 @@ def _apply_sdr_adjustments_to_reference(
         color_after_tone_controls=True,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
-        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
+        bloom_map=bloom_map, hsl_map=hsl_map,
     )
 
 
@@ -1947,7 +1963,7 @@ def _apply_film_look(
         or look.film_resolution < 100.0
         or (include_grain and look.grain_enabled and (look.grain_amount > 0.0 or look.grain_view_map))
     )
-    if not module_active and not _structure_is_active(branch):
+    if not module_active:
         return image
     result = image.astype(np.float32, copy=False)
     if module_active:
@@ -1991,8 +2007,6 @@ def _apply_film_look(
                 part = result[top:top + PIXEL_ROWS]
                 source = image[top:top + PIXEL_ROWS]
                 part[:] = source + (part - source) * strength
-    if _structure_is_active(branch):
-        result = _apply_image_structure(result, branch.detail, kind)
     # Keep SDR headroom through the strength mix; output gamut mapping runs last.
     return result.astype(np.float32, copy=False)
 
@@ -2429,15 +2443,15 @@ FILM_DETAIL_SIGMA_SCALE = np.float32(0.7)
 def _film_detail_blur(image: np.ndarray, radius: int) -> np.ndarray:
     """Apply the detail low-pass used by WebGPU preview.
 
-    Image Softness, Microcontrast and Film Resolution all read this. It was a
+    Film Resolution uses this kernel. It was a
     nine-sample star -- a centre plus eight taps on the axes and diagonals --
     which left the space between the taps empty, so a bright point came back
     as itself plus eight separate copies at 8.3%: a faint cross rather than a
     blur. The kernel is now a Gaussian sampled at every pixel it spans.
 
-    Sigma is 0.7 of the radius, measured: at that width Image Softness,
-    Microcontrast and Film Resolution move a frame within 0.3% of what the
-    star moved it, so the presets keep their tuning. Matching the star's
+    Sigma is 0.7 of the radius, measured: at that width Film Resolution
+    moves a frame within 0.3% of what the star moved it, so the presets
+    keep their tuning. Matching the star's
     variance instead would mean a value that wobbles with the radius, because
     ``max(1, radius // 2)`` placed its diagonal taps differently for odd and
     even radii, and it would still not match the strength.
@@ -2559,33 +2573,6 @@ def _halation_map(edge_scatter, kind):
         map_signal = map_signal * (SDR_SCENE_MIDDLE_GRAY / SDR_DISPLAY_REFERENCE_WHITE)
     halation_map = np.repeat(map_signal[..., None], 3, axis=-1).astype(np.float32, copy=False)
     return halation_map
-
-
-def _structure_is_active(branch: object) -> bool:
-    """Whether Detail's Softness or Microcontrast has anything to do."""
-    detail = branch.detail
-    return bool(branch.detail_section_enabled) and (detail.softness != 0.0 or detail.microcontrast != 0.0)
-
-
-def _apply_image_structure(
-    image: np.ndarray,
-    detail: object,
-    kind: PreviewKind,
-    *,
-    spatial_source: np.ndarray | None = None,
-    radius: int | None = None,
-) -> np.ndarray:
-    softness = np.float32(detail.softness / 100.0)
-    microcontrast = np.float32(detail.microcontrast / 100.0)
-    if softness == 0.0 and microcontrast == 0.0:
-        return image
-    if radius is None:
-        radius = max(1, _radius_pixels(image, 0.06, maximum=24))
-    source = image if spatial_source is None else spatial_source
-    low_pass = _film_detail_blur(source, radius)
-    result = image + (low_pass - image) * softness * np.float32(0.65)
-    result += (image - low_pass) * microcontrast * np.float32(0.5)
-    return result.astype(np.float32)
 
 
 def _apply_film_resolution(

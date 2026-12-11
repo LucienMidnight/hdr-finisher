@@ -8,7 +8,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
-const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
+const detailFixture=process.argv.includes('--detail-fixture');
+const detail=process.argv.includes('--detail')||detailFixture,neutralOnly=process.argv.includes('--neutral-only');
 const wideFeather=process.argv.includes('--wide-feather');
 const bloom=process.argv.includes('--bloom');
 const bloomCases=bloom&&process.argv.includes('--crop-denoise');
@@ -28,6 +29,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
  let photo;
  if(bloomReview){
   photo=path.resolve(process.argv[process.argv.indexOf('--review')+1]);
+ }else if(detailFixture){
+  photo=path.join(root,'odd-detail.tiff');
+  execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',photo,'detail'],{env});
  }else if(filmSpatial){
   photo=path.join(root,'odd-film-spatial.tiff');
   execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',photo,bloomCases?'bloom':'film-spatial'],{env});
@@ -293,11 +297,14 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     const document=structuredClone(state.editDocument);
     document.global_adjustments.hdr.detail_section_enabled=true;
     Object.assign(document.global_adjustments.hdr.detail,{texture_amount:50,clarity_amount:42,
-      clarity_radius_percent:.75,sharpen_amount:80,sharpen_radius_px:.8,sharpen_threshold:10});
+      sharpen_amount:80,sharpen_radius_px:.8,sharpen_threshold:10});
+    document.global_adjustments.sdr.detail_section_enabled=true;
+    Object.assign(document.global_adjustments.sdr.detail,{texture_amount:65,clarity_amount:-38});
     const adjustment=newLocalAdjustment('linear_gradient');
     Object.assign(adjustment.mask.leaf,{start:{x:.15,y:.23},end:{x:.84,y:.71}});
     adjustment.hdr_grade.exposure=.15;
-    Object.assign(adjustment.hdr_grade.detail,{texture_amount:-50,clarity_amount:36,clarity_radius_percent:1.2});
+    Object.assign(adjustment.hdr_grade.detail,{texture_amount:-50,clarity_amount:36});
+    Object.assign(adjustment.sdr_grade.detail,{texture_amount:-40,clarity_amount:25});
     document.local_adjustments=[adjustment];
     if(!await queueEditCommand('replace_document',{document}))throw Error('Detail grade rejected');
     state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);

@@ -454,13 +454,11 @@ test("evicted textures stay charged through the active encoder and the owning qu
   assert.equal(destroys, 1);
 });
 
-test("committed bypass retires Detail, Clarity, Film and Global Feather but keeps accepted pixels and hue masks", () => {
+test("committed bypass retires Detail, Film and Global Feather but keeps accepted pixels and hue masks", () => {
   const { preview, ledger, Hsl } = createPreview();
   const canvas = {};
   const direct = preview.ensureIntermediate(canvas, 320, 160, true, true, true);
   const tiled = preview.ensureTileGraph(64, 64, "rgba16float", "rgba16float");
-  const maps = preview.clarityMapTextures("frame", 80, 40);
-  assert.equal(preview.gpuAllocator.snapshot().byKind["clarity-map"].bytes, maps.byteSize);
   const accepted = preview.lastPresentedFrame = { completion: "accepted" };
   preview.scopeSources.set(canvas, { spatialTexture: direct.finishTexture });
   preview.hslSelectionTemplate = new Hsl(preview.device);
@@ -482,13 +480,11 @@ test("committed bypass retires Detail, Clarity, Film and Global Feather but keep
   assert.equal(preview.hslMaskEngine, hueMask);
   assert.equal(preview.hslFrameMap, null);
   assert.ok(direct.detailATexture, "local Detail is still using the pair");
-  assert.equal(preview.clarityMaps.get("frame"), maps);
 
   preview.retireInactiveGradeScratch({ detail: true, clarity: true, spatial: true, hsl: true }, () => true);
   assert.equal(direct.detailATexture, null);
   assert.equal(direct.spatialATexture, null);
   assert.equal(tiled.detailScratchTexture, null);
-  assert.equal(preview.clarityMaps.size, 0);
   assert.equal(preview.lastPresentedFrame, accepted);
   assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, hueMask.engine.bytes());
   assert.equal(preview.resourceMemorySnapshot().resident.totalBytes, ledger.liveBytes);

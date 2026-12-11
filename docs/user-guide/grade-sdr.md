@@ -187,7 +187,7 @@ For a scene-linear source without an authored SDR reference:
 5. Five-control Tone
 6. HSL, Curves, color wheels, Detail and ordered locals
 7. Film Look: lens diffusion, resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
-8. Detail structure and Vignette
+8. Vignette
 
 For an authored SDR reference such as supported Apple HDR HEIC:
 
@@ -198,7 +198,7 @@ For an authored SDR reference such as supported Apple HDR HEIC:
 5. Five-control Tone
 6. HSL, Curves, color wheels, Detail and ordered locals
 7. Film Look and spatial finishing
-8. Detail structure and Vignette
+8. Vignette
 
 Both paths then apply SDR exposure comp and finish with output resize/sharpening, Highlight Compression (bypassed by default for authored SDR), then unconditional hue-preserving sRGB gamut mapping to [0,1].
 

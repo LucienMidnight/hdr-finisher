@@ -250,20 +250,6 @@ node tests/run-in-electron.js tests/editing-peak-bounded.js `
   --project <file.hdrfinisher> --reference-nits <exact-peak> --output <report.json>
 ```
 
-When Clarity's reach puts the measurement patches over that budget, the
-measurement reads Clarity's maps from one reduced render of the frame instead
-of each patch's own halo (P3-PEAK-01). `editing-peak-clarity-reference.js`
-checks that against the patches' own full-size maps, measured in groups that
-each fit the budget, patch by patch (limit 0.5%). The reference needs one patch
-to fit with its full halo, so above about 2% radius on a 42 MP frame the check
-is `preview-export-compare.js` against the export:
-
-```powershell
-node tests/run-in-electron.js tests/performance/editing-peak-clarity-reference.js `
-  --project <file.hdrfinisher> --set hdr.detail.clarity_amount=100,hdr.detail.clarity_radius_percent=1.5 `
-  --output <report.json>
-```
-
 Export/Proof warnings are checked by `tests/test_peak_accuracy.py` and
 `tests/test_proof_export_identity.py`, including cached Proof requests with
 different estimates. Full-size Proof keeps encoded export identity; reduced
@@ -347,7 +333,7 @@ mode checks Sharpen's half-float high/remainder packing. Native picture
 comparisons separately cover Texture's production half-float channels.
 
 `tests/performance/editing-peak-diagnostic.js --project <fixture> --set
-hdr.detail.clarity_amount=100,hdr.detail.clarity_radius_percent=3 --output
+hdr.detail.clarity_amount=100 --output
 <report>` forces the bounded Peak measurement on a disposable edit state and
 records candidate patches, source halo, processing bound and refusal. It also
 accepts `--without-locals` to isolate a global grade; `--set` paths must name
@@ -355,7 +341,7 @@ the actual document fields, such as `hdr.detail.sharpen_amount=200`. It does
 not render a CPU export or save the fixture. See
 [Texture/peak evidence](../../../docs/technical/archive/viewport-phase3-texture-peak-evidence-2026-10-02.md).
 
-`tests/detail-control-reference.js` checks 80 compact global/local Detail
+`tests/detail-control-reference.js` checks 72 compact global/local Detail
 control cases in HDR/SDR with production half-float intermediates against CPU
 `apply_detail`, before output colour conversion. `preview-export-compare.js
 --local-set detail.texture_amount=100,opacity=0.35` modifies the existing path

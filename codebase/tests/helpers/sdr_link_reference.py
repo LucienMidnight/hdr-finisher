@@ -27,7 +27,6 @@ for index, stock in enumerate(('none', 'kodak_portra_400', 'kodak_ektar_100', 'f
         if effects:
             a.hdr.film_look.grain_amount = 20
             a.hdr.film_look.halation_amount = 10
-            a.hdr.detail.softness = 10
             a.hdr.bloom.amount = 25
             one, two = LocalAdjustment(name='one'), LocalAdjustment(name='overlap')
             one.hdr_grade.exposure = .2; two.hdr_grade.exposure = -.1

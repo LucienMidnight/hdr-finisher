@@ -24,7 +24,7 @@ rgba=np.concatenate([rgb,np.ones((h,w,1),np.float32)],axis=-1)
 mask=(.5+.5*np.sin(x*.028)*np.cos(y*.039)).astype(np.float32)
 base=DetailAdjustments().model_dump()
 controls={'texture_amount':[-100,0,100],'clarity_amount':[-100,0,100],
- 'clarity_radius_percent':[.2,.75,3],'sharpen_amount':[0,0,200],
+'sharpen_amount':[0,0,200],
  'sharpen_radius_px':[.3,.8,3],'sharpen_threshold':[0,10,100]}
 cases=[]
 for lane in ['hdr','sdr']:
@@ -32,7 +32,6 @@ for lane in ['hdr','sdr']:
   for name,values in controls.items():
    for label,value in zip(['low','default','maximum'],values):
     detail=dict(base)
-    if name=='clarity_radius_percent': detail['clarity_amount']=65
     if name in ['sharpen_radius_px','sharpen_threshold']: detail['sharpen_amount']=100
     detail[name]=value
     candidate=apply_detail(rgb,DetailAdjustments(**detail),PreviewKind(lane))
@@ -44,7 +43,7 @@ for lane in ['hdr','sdr']:
   cases.append(dict(lane=lane,route=route,control='highlight-headroom',label='saved-settings',detail=detail,opacity=1,expected=encoded(expected)))
   if route=='local':
    for label,opacity in [('low',0),('default',1),('maximum',1),('partial',.35)]:
-    detail=dict(base,texture_amount=100,clarity_amount=100,clarity_radius_percent=3,sharpen_amount=200,sharpen_radius_px=3,sharpen_threshold=0)
+    detail=dict(base,texture_amount=100,clarity_amount=100,sharpen_amount=200,sharpen_radius_px=3,sharpen_threshold=0)
     candidate=apply_detail(rgb,DetailAdjustments(**detail),PreviewKind(lane))
     expected=rgb+(candidate-rgb)*(mask*opacity)[...,None]
     cases.append(dict(lane=lane,route=route,control='opacity',label=label,detail=detail,opacity=opacity,expected=encoded(expected)))
@@ -56,7 +55,9 @@ print(json.dumps(dict(width=w,height=h,source=encoded(rgba),mask=encoded(mask),c
   const page = await browser.newPage();
   try {
     await page.goto(process.env.HDR_FINISHER_URL || 'http://127.0.0.1:8799');
-    await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 30000 });
+    await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 30000 }).catch(async cause => {
+      throw Error(await page.evaluate(() => state.gpuPreview?.detail) || 'WebGPU did not initialize', {cause});
+    });
     const report = await page.evaluate(async fixtures => {
       const renderer = state.gpuPreview, device = renderer.device;
       renderer.ensureStorageBuffers(196 * 4, 4);
@@ -112,20 +113,11 @@ print(json.dumps(dict(width=w,height=h,source=encoded(rgba),mask=encoded(mask),c
           };
           const localRoute = fixture.route === 'local';
           renderer.encodePackedDetail(encoder, pipelines, {
-            source: source.createView(), scratch: a.createView(), packed: b.createView(), pyramid,
+            input: source, scratch: a.createView(), packed: b.createView(), pyramid,
             binding: { buffer }, region: { x: 0, y: 0, width, height }, local: localRoute,
-            texture: fixture.detail.texture_amount !== 0, sharpen: fixture.detail.sharpen_amount > 0,
+            texture: fixture.detail.texture_amount !== 0, clarity: fixture.detail.clarity_amount !== 0, sharpen: fixture.detail.sharpen_amount > 0,
           });
-          let clarity = b;
-          if (fixture.detail.clarity_amount) {
-            const plan = { scale: values[167], baseScale: values[172],
-              width: Math.ceil(width / values[167]), height: Math.ceil(height / values[167]),
-              baseWidth: Math.ceil(width / values[172]), baseHeight: Math.ceil(height / values[172]) };
-            const maps = renderer.clarityMapTextures('detail-reference', plan.baseWidth, plan.baseHeight);
-            clarity = renderer.encodeClarityMap(encoder, pipelines,
-              view => renderer.bindGraphResources(view, view, { buffer }, view), source.createView(), maps.textures, plan);
-          }
-          pass(localRoute ? pipelines.localDetailComposite : pipelines.detailComposite, candidate, bind(source, b, clarity));
+          pass(localRoute ? pipelines.localDetailComposite : pipelines.detailComposite, candidate, bind(source, b));
           if (localRoute) pass(pipelines.localDetailMix, mixed, bind(source, maskTexture, candidate));
           encoder.copyTextureToBuffer({ texture: localRoute ? mixed : candidate }, { buffer: read, bytesPerRow: stride }, [width, height]);
           device.queue.submit([encoder.finish()]);

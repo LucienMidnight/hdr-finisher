@@ -65,8 +65,7 @@ def test_sdr_finish_preserves_oklab_hue_and_respects_white_and_gamut():
             np.testing.assert_allclose(result[:, 2], 1)  # The bypassed shoulder leaves this above white.
 
 
-@pytest.mark.parametrize('structure', [False, True])
-def test_film_strength_mix_keeps_headroom_until_finish(structure):
+def test_film_strength_mix_keeps_headroom_until_finish():
     pixels = np.full((8, 8, 3), [.05, .2, 2.5], np.float32)
     state = AdjustmentState()
     # Physical neutral paper controls activate Film without changing its colour.
@@ -75,8 +74,6 @@ def test_film_strength_mix_keeps_headroom_until_finish(structure):
     look.grain_enabled = look.halation_enabled = False
     look.print_exposure = .5
     look.look_strength = 1e-5
-    if structure:
-        state.sdr.detail.microcontrast = 1
     result = a._apply_film_look(pixels, state, PreviewKind.SDR, include_grain=False)
     assert result.max() > 2
     np.testing.assert_allclose(result, pixels, rtol=3e-6, atol=1e-7)

@@ -37,70 +37,6 @@ function argument(name, fallback = null) {
 // Detail radii moves an edge line by whole levels; measured values are ~0.01.
 const MAX_SEAM_ELEVATION = 0.5;
 
-// The old Clarity-only route generated unused texture/sharpen bands. Force
-// that demand (without changing the shader recipe) as the before control.
-async function checkClarityBands(page, edge) {
-  await installFilmParityCapture(page);
-  await waitForFilmParityIdle(page);
-  await page.waitForFunction(() => !state.gpuScopeRequestInFlight && !state.scopeRequestInFlight
-    && state.gpuPreview.resourceRenderCount === 0 && state.gpuPreview.activeScopeCount === 0, null, { timeout: 60000 });
-  const result = await page.evaluate(async edge => {
-    const renderer = state.gpuPreview, scale = window.HDRGraphScale;
-    const oldOverride = renderer.executionOverride;
-    const canvas = els.previewCanvas;
-    const size = state.session.source;
-    const grade = structuredClone(state.adjustments);
-    grade.hdr.detail_section_enabled = true;
-    grade.hdr.highlight_section_enabled = false;
-    Object.assign(grade.hdr.detail, { texture_amount: 0, sharpen_amount: 0, clarity_amount: 30 });
-    const longEdge = edge || requiredProcessingLongEdge();
-    const elapsed = { direct: { before: [], after: [] }, tiled: { before: [], after: [] } };
-    try {
-      for (const route of ["direct", "tiled"]) {
-        const draw = async (before, clarity, exposure) => {
-          grade.hdr.detail.clarity_amount = clarity;
-          grade.hdr.exposure = exposure;
-          renderer.releaseGlobalClarityField();
-          renderer.executionOverride = route;
-          window.HDRGraphScale = before ? { ...scale, globalDetailReadsPackedBands: p => scale.graphActivity(p).detailActive } : scale;
-          const start = performance.now();
-          return window.__filmParity.capture(async onFrameSubmitted => {
-            const frame = await renderer.renderTo(canvas, state.session.session_id, "hdr", grade, sampleCurvePoints,
-              longEdge, [], state.editRevision, null, projectReferenceWhiteNits(), size,
-              { gradePreview: true, tier: "settled", tileSize: 512, onFrameSubmitted });
-            if (frame?.execution !== route) return { error: `Expected ${route}: ${JSON.stringify(renderer.lastRenderRefusal)}` };
-            await renderer.device.queue.onSubmittedWorkDone();
-            const scratch = route === "direct"
-              ? Boolean(renderer.intermediates.get(canvas)?.detailATexture) : Boolean(renderer.tileGraph?.detailScratch);
-            return { elapsed: performance.now() - start, scratch };
-          });
-        };
-        for (let i = -1; i < 5; i += 1) {
-          // Paired, alternating order. Rebuild the same field for both paths.
-          const first = i % 2 === 0;
-          const amount = 30 + i;
-          const exposure = .25 + i / 100;
-          const earlier = await draw(first, amount, exposure);
-          const later = await draw(!first, amount, exposure);
-          const difference = window.__filmParity.compare(earlier.id, later.id);
-          if (difference.maxDelta !== 0) throw new Error(`${route} Clarity changed its pixels: ${JSON.stringify(difference)}`);
-          const before = first ? earlier : later;
-          const after = first ? later : earlier;
-          if (!before.scratch || after.scratch) throw new Error(`${route} Clarity scratch did not match band demand`);
-          if (i >= 0) { elapsed[route].before.push(before.elapsed); elapsed[route].after.push(after.elapsed); }
-          window.__filmParity.drop(earlier.id);
-          window.__filmParity.drop(later.id);
-        }
-      }
-      return { longEdge, elapsed };
-    } finally {
-      window.HDRGraphScale = scale;
-      renderer.executionOverride = oldOverride;
-    }
-  }, edge);
-  console.log("Clarity-only GPU-fenced render pairs (ms), byte-exact", JSON.stringify(result));
-}
-
 (async () => {
   const url = argument("--url", process.env.HDR_FINISHER_URL || "http://127.0.0.1:8000");
   const input = argument("--input", null);
@@ -139,11 +75,6 @@ async function checkClarityBands(page, edge) {
       });
     };
 
-    if (process.argv.includes("--clarity-bands-only")) {
-      await checkClarityBands(page, Number(argument("--band-edge", 0)));
-      return;
-    }
-
     // A Brush local and a Path local, each carrying its own Detail, so the
     // comparison covers local Detail and mask transport as well as global.
     await page.evaluate(async () => {
@@ -156,8 +87,7 @@ async function checkClarityBands(page, edge) {
       brush.mask.leaf.mask_feather = 0.02;
       brush.hdr_grade.exposure = 0.3;
       Object.assign(brush.hdr_grade.detail, {
-        texture_amount: 40, clarity_amount: 30, clarity_radius_percent: 1.1,
-        sharpen_amount: 50, sharpen_radius_px: 1.2, sharpen_threshold: 10,
+        texture_amount: 40, clarity_amount: 30, sharpen_amount: 50, sharpen_radius_px: 1.2, sharpen_threshold: 10,
       });
       const pathLocal = newLocalAdjustment("path");
       pathLocal.name = "CPU parity path";
@@ -166,8 +96,7 @@ async function checkClarityBands(page, edge) {
       pathLocal.mask.leaf.feather = 0.03;
       pathLocal.hdr_grade.exposure = -0.25;
       Object.assign(pathLocal.hdr_grade.detail, {
-        texture_amount: -30, clarity_amount: 45, clarity_radius_percent: 1.4,
-        sharpen_amount: 35, sharpen_radius_px: 1.5, sharpen_threshold: 12,
+        texture_amount: -30, clarity_amount: 45, sharpen_amount: 35, sharpen_radius_px: 1.5, sharpen_threshold: 12,
       });
       if (!await queueEditCommand("create_local", { local: brush })) throw new Error("Could not create the Brush local");
       if (!await queueEditCommand("create_local", { local: pathLocal })) throw new Error("Could not create the Path local");
@@ -185,12 +114,10 @@ async function checkClarityBands(page, edge) {
       adjustments.hdr.contrast = 0.6;
       adjustments.hdr.saturation = 0.4;
       Object.assign(adjustments.hdr.detail, {
-        texture_amount: 45, clarity_amount: -20, clarity_radius_percent: 1.3,
-        sharpen_amount: 60, sharpen_radius_px: 1.2, sharpen_threshold: 15,
+        texture_amount: 45, clarity_amount: -20, sharpen_amount: 60, sharpen_radius_px: 1.2, sharpen_threshold: 15,
       });
       if (filmStructure) {
         Object.assign(adjustments.hdr.film_look, { film_resolution: 0, grain_film_format: "super8" });
-        Object.assign(adjustments.hdr.detail, { softness: 80, microcontrast: -50 });
       }
       if (!await queueEditCommand("set_global_adjustments", { adjustments })) throw new Error("Could not commit global Detail");
     }, filmStructure);
@@ -203,12 +130,12 @@ async function checkClarityBands(page, edge) {
         locals: document.local_adjustments.length,
         localDetail: document.local_adjustments.map((local) => local.hdr_grade.detail.sharpen_amount),
         globalSharpen: detail.sharpen_amount,
-        filmStructure: [document.global_adjustments.hdr.film_look.film_resolution, detail.softness, detail.microcontrast],
+        filmResolution: document.global_adjustments.hdr.film_look.film_resolution,
         revision: state.editRevision,
       };
     });
     if (committed.locals !== 2 || !committed.globalSharpen
-        || (filmStructure && committed.filmStructure.join(",") !== "0,80,-50")) {
+        || (filmStructure && committed.filmResolution !== 0)) {
       throw new Error(`The document the CPU will render is not the one under test: ${JSON.stringify(committed)}`);
     }
 

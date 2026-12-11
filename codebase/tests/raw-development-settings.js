@@ -27,7 +27,6 @@ async function main() {
     await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 60000 });
     await openPhoto(page, raw);
     assert.equal(await page.locator("#denoise-amount-value").textContent(), "60%");
-    assert.equal(await page.locator('[data-value-path="current.detail.clarity_radius_percent"]').textContent(), "1.20%");
     await page.locator("#raw-settings-toggle").click();
     const group = page.getByRole("group", { name: "Source re-development" });
     const develop = group.getByRole("button", { name: "Re-develop source" });

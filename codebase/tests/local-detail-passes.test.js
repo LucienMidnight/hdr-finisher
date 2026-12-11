@@ -18,33 +18,16 @@ function local(id, detail, { type = "brush", opacity = 1, maskOpacity = 1, enabl
     mask: { operator: "leaf", leaf: { type, mask_opacity: maskOpacity } } };
 }
 
-test("local Clarity starts at 1.20% but rendering honors a stored 0.75% radius", () => {
-  const defaults = vm.createContext({
-    HDRHSL: require("../frontend/hsl-engine.js"),
-    defaultCurvePoints: () => [],
-    defaultColorGrading: () => ({}),
-  });
-  vm.runInContext(declarations("defaultLocalGrade"), defaults);
-  assert.equal(defaults.defaultLocalGrade().detail.clarity_radius_percent, 1.2);
-  const radiusIndex = require("../frontend/gpu-param-layout.js").HDRGpuPassLayouts.indices.LOCAL.CLARITY_RADIUS;
-  for (const [radius, detail] of [
-    [1.2, { clarity_amount: 40 }],
-    [0.75, { clarity_amount: 40, clarity_radius_percent: 0.75 }],
-  ]) {
-    assert.equal(buildLocalParams(local("clarity", detail), "hdr")[radiusIndex], Math.fround(radius));
-  }
-});
-
-test("only shader-active Texture and Sharpen need the packed band pair", () => {
+test("only shader-active Detail needs packed bands", () => {
   const runs = HDRGraphScale.localDetailReadsPackedBands;
   const cases = [
     [{}, false],
-    [{ clarity_amount: -45, clarity_radius_percent: 2.75, sharpen_radius_px: 3, sharpen_threshold: 90 }, false],
+    [{ clarity_amount: -45, sharpen_radius_px: 3, sharpen_threshold: 90 }, true],
     [{ texture_amount: 20 }, true],
     [{ texture_amount: -20 }, true],
     [{ sharpen_amount: 20, sharpen_threshold: 100 }, true],
-    [{ sharpen_amount: -20, clarity_amount: 45 }, false],
-    [{ texture_amount: 0.0001, sharpen_amount: 0.0001, clarity_amount: 45 }, false],
+    [{ sharpen_amount: -20, clarity_amount: 45 }, true],
+    [{ texture_amount: 0.0001, sharpen_amount: 0.0001, clarity_amount: 45 }, true],
     [{ texture_amount: -0.00010000001 }, true],
     [{ sharpen_amount: 0.00010000001 }, true],
     [{ texture_amount: -20, clarity_amount: -45, sharpen_amount: 20 }, true],
@@ -77,7 +60,7 @@ test("mixed local stack keeps order and live bands regardless of mask kind or so
   const states = buildTiledLocalState("fixture", params, enabled, "hdr");
   assert.deepEqual(Array.from(enabled, layer => layer.id), ["paint", "gradient", "luma", "hue"]);
   assert.deepEqual(Array.from(enabled, layer => HDRGraphScale.localDetailActive(layer.hdr_grade)), [true, true, true, false]);
-  assert.deepEqual(Array.from(states, layer => HDRGraphScale.localDetailReadsPackedBands(layer.params)), [false, true, true, false]);
+  assert.deepEqual(Array.from(states, layer => HDRGraphScale.localDetailReadsPackedBands(layer.params)), [true, true, true, false]);
   const reversed = buildTiledLocalState("fixture", params, [...enabled].reverse(), "hdr");
   assert.notEqual(states[1].detailPrefix, reversed[2].detailPrefix);
   assert.notEqual(states[2].detailPrefix, reversed[1].detailPrefix);

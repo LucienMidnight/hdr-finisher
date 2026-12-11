@@ -229,8 +229,6 @@ def strip_execution_refusals(
         )
         if spatial:
             reasons.append("spatial film effects")
-    if branch.detail_section_enabled and (branch.detail.softness != 0.0 or branch.detail.microcontrast != 0.0):
-        reasons.append("detail softness or microcontrast")
     # Grain and vignette are placed against the frame through ``FrameWindow``,
     # so a strip draws its share of the frame's vignette and samples the
     # frame's grain field rather than starting its own. Neither needs a
@@ -399,10 +397,6 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
 
                     run("look_strength", blend)
 
-    if grade._structure_is_active(branch) and not (active and (halation and look.halation_view_map or grain_map)):
-        with source.map("r") as pixels:
-            radius = max(1, grade._radius_pixels(pixels, .06, maximum=24))
-        run("image_structure", lambda part, top: grade._apply_image_structure(part, branch.detail, kind, radius=radius), radius)
     if bloom_is_active(branch) and bloom_map is not None and not (active and (halation and look.halation_view_map or grain_map)):
         run("bloom", lambda part, top: apply_bloom(part, bloom_map, branch.bloom, kind,
             frame_window=FrameWindow(left=0, top=top, width=width, height=height)))
@@ -413,7 +407,7 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
 
 
 def render_staged_grade(source, reference, adjustments, kind, directory, *, local_adjustments=(),
-                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True, clarity_field=None):
+                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True):
     from .local_adjustments import apply_local_stack_to_frame, has_hue_mask
     from .models import GeometryAdjustments
     from .detail import apply_detail_to_frame
@@ -442,9 +436,6 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         pixels = stack.enter_context(source.map("r"))
         authored = None if reference is None or linked else stack.enter_context(reference.map("r"))
         hue_output = None if hue is None else stack.enter_context(hue.map("w+"))
-        if clarity_field is None:
-            from .global_clarity import global_clarity_field
-            clarity_field = global_clarity_field(pixels, authored, adjustments, kind)
         hsl_map = build_frame_maps(pixels, authored, prefix, lane, color_context, 1.0)
         render_in_strips(pixels, prefix, lane, sdr_reference_image=authored, color_context=color_context,
                          budget_bytes=budget, delivery_frame_path=stage_a.path, pre_hsl_output=hue_output,
@@ -454,7 +445,7 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
     if branch.detail_section_enabled and not detail_is_neutral(branch.detail):
         # Finish the full graded prefix before building Detail's frame-aligned
         # planes. They must never restart at the delivery strip boundaries.
-        result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows, clarity_field=clarity_field)
+        result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows)
     if local_adjustments:
         grade_options = (dict(reference_white_nits=color_context.hdr_reference_white_nits,
                               target_peak_nits=adjustments.hdr.highlight_compression_target_nits)
@@ -600,7 +591,6 @@ def render_in_strips(
     geometry_fixed: bool = False,
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
-    clarity_field: np.ndarray | None = None,
 ) -> tuple[np.ndarray | DeliveryFrame, StripReport]:
     """Render the selected lane strip by strip and return the whole frame.
 
@@ -667,10 +657,6 @@ def render_in_strips(
     if hsl_map is None:
         hsl_map = build_frame_maps(image, sdr_reference_image if authored_reference else None, adjustments, kind,
                                    color_context, source_pixel_scale, geometry_fixed=geometry_fixed)
-    if clarity_field is None:
-        from .global_clarity import global_clarity_field
-        clarity_field = global_clarity_field(image, sdr_reference_image, adjustments, kind,
-            geometry_fixed=geometry_fixed, is_current=is_current)
     # Scan Sharpening follows the B&W guide. Global HSL adds no strip reach.
     halo = _grade_halo(branch) + scan_halo
 
@@ -719,7 +705,7 @@ def render_in_strips(
                 frame_window=FrameWindow(left=0, top=first, width=output_width, height=output_height),
                 selection_origin=(0, first),
                 bloom_map=strip_bloom_map,
-                hsl_map=hsl_map, clarity_field=clarity_field,
+                hsl_map=hsl_map,
             )
         if delivery_frame_path is not None:
             from .export_timing import tick
@@ -920,8 +906,21 @@ def _finish_hdr_strips(output, adjustments, color_context, plan, anchor, check, 
     return anchor
 
 
+def measure_output_highlight_peak(pixels, adjustments, kind):
+    """Reduce a disk-backed finished frame without retaining its pixels."""
+    branch = getattr(adjustments, kind.value)
+    reducer = _PeakReducer(pixels.shape[0] * pixels.shape[1],
+                           robust=branch.highlight_compression_peak_measurement == "robust")
+    signal = hdr_highlight_peak_signal if kind == PreviewKind.HDR else sdr_highlight_peak_signal
+    for top in range(0, len(pixels), 128):
+        values = signal(pixels[top:top + 128], branch)
+        if values is not None:
+            reducer.observe(values)
+    return reducer.value()
+
+
 @_timed_stage("highlight_compression")
-def finish_output_highlights(pixels, adjustments, kind, color_context, *, measure=False):
+def finish_output_highlights(pixels, adjustments, kind, color_context, *, measure=False, measured_peak=None):
     """Limit a writable, finished photo using the full-frame peak in each domain."""
     from .export_timing import tick
 
@@ -945,13 +944,13 @@ def finish_output_highlights(pixels, adjustments, kind, color_context, *, measur
     for index, (top, bottom) in enumerate(plan.strips):
         check(index)
         band = pixels[top:bottom]
-        if enabled or measure:
+        if measured_peak is None and (enabled or measure):
             values = signal(band, branch)
             if values is not None:
                 reducer.observe(values)
         if clip:
             clip_reducer.observe(hdr_output_transport_signal(band))
-    measured = reducer.value()
+    measured = reducer.value() if measured_peak is None else measured_peak
     if hdr and enabled:
         anchor = HighlightAnchor(
             hdr_source_peak_nits=None if measured is None else hdr_peak_nits_from_measured(measured, color_context),

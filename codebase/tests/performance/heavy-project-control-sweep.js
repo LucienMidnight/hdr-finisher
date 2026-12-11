@@ -42,7 +42,7 @@ const representatives = [
   { batch: "pointwise", module: "Film Look: base/print", family: "pointwise scalar", path: "current.film_look.look_strength" },
   { batch: "pointwise", module: "Film Look: base/print", family: "parameter-dependent pointwise", path: "current.film_look.red_response" },
   { batch: "spatial", module: "Detail", family: "neighborhood/spatial", path: "current.detail.clarity_amount" },
-  { batch: "spatial", module: "Detail", family: "multiscale/band", path: "current.detail.microcontrast" },
+  { batch: "spatial", module: "Detail", family: "multiscale/band", path: "current.detail.texture_amount" },
   { batch: "spatial", module: "Film Look: halation", family: "optical blur/composite range", path: "current.film_look.halation_radius" },
   { batch: "spatial", module: "Film Look: halation", family: "optical blur/composite checkbox", path: "current.film_look.halation_enabled" },
   { batch: "spatial", module: "Film Look: bloom/diffusion", family: "optical blur/composite range", path: "current.film_look.bloom_radius" },

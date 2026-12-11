@@ -58,8 +58,6 @@ const FILM_LOOK_SETTINGS = [
   ["current.film_look.grain_size", 60],
   ["current.film_look.halation_amount", 35],
   ["current.film_look.bloom_amount", 25],
-  ["current.detail.softness", 15],
-  ["current.detail.microcontrast", 20],
 ];
 
 async function applyFilmLook(page) {
@@ -196,7 +194,6 @@ function assert(condition, message) {
         const document = JSON.parse(JSON.stringify(state.editDocument));
         document.global_adjustments.hdr.detail.texture_amount = 45;
         document.global_adjustments.hdr.detail.clarity_amount = 40;
-        document.global_adjustments.hdr.detail.clarity_radius_percent = 3;
         document.global_adjustments.hdr.detail.sharpen_amount = 55;
         document.global_adjustments.hdr.detail.sharpen_radius_px = 3;
         document.global_adjustments.shared.geometry.rotation = 90;

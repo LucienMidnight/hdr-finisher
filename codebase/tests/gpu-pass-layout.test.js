@@ -7,8 +7,8 @@ const names=['gpu-params.js','webgpu-shaders.js','gpu-brush-mask.js','gpu-mask-r
 const sources=names.map(name=>fs.readFileSync(path.join(__dirname,'../frontend',name),'utf8'));
 const audit=(input=sources)=>auditPassUses(input,passes.layouts);
 test('local and mask pass slots have one frozen position list',()=>{
- assert.equal(crypto.createHash('sha256').update(JSON.stringify(Object.entries(passes.layouts).map(([name,layout])=>[name,layout.fields.map(({hostOnly,...slot})=>slot)]))).digest('hex'),'40c5748bf465e025a28aef30222dba1262b3e4bc242972de49443e1299e22c10');
- assert.deepEqual(passes.layouts.LOCAL.fields.filter(f=>f.hostOnly).map(f=>f.name),['CLARITY_RADIUS']);
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(Object.entries(passes.layouts).map(([name,layout])=>[name,layout.fields.map(({hostOnly,...slot})=>slot)]))).digest('hex'),'408a9632c4c34b7c2d6a2e53b2c67ca64db1c3c937a035b98ca5dbcc023ae2ea');
+ assert.deepEqual(passes.layouts.LOCAL.fields.filter(f=>f.hostOnly).map(f=>f.name),[]);
  for(const layout of Object.values(passes.layouts)){
   assert.ok(Object.isFrozen(layout)&&Object.isFrozen(layout.fields)&&Object.isFrozen(layout.indices));
   assert.equal(new Set(layout.fields.map(f=>f.name)).size,layout.count);

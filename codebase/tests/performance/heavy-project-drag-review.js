@@ -11,7 +11,7 @@ const only = new RegExp(opt('--only', '.*'));
 const native = args.includes('--native');
 const paths = ['exposure', 'contrast_pivot', 'shadows', 'shadows_width', 'saturation', 'white_balance_kelvin',
   'color_grading.blending', 'black_and_white.reds', 'vignette.amount', 'vignette.feather',
-  'film_look.look_strength', 'film_look.red_response', 'detail.clarity_amount', 'detail.microcontrast',
+  'film_look.look_strength', 'film_look.red_response', 'detail.clarity_amount', 'detail.texture_amount',
   'film_look.halation_radius', 'film_look.bloom_radius', 'film_look.grain_amount',
   'highlight_compression_softness', 'highlight_compression_peak_detail'];
 const percentile = (v, q) => { const s = v.filter(Number.isFinite).sort((a,b) => a-b); return s[Math.max(0,Math.ceil(s.length*q)-1)] ?? null; };

@@ -36,17 +36,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   const NOISE_VIEW_INDEX = GPU_PARAMS.NOISE_VIEW;
   const GRAIN_FILM_TYPE_INDEX = GPU_PARAMS.GRAIN_FILM_TYPE;
   const GRAIN_SEED_HIGH_INDEX = GPU_PARAMS.GRAIN_SEED_HIGH;
-  const CLARITY_MAP_SCALE_INDEX = GPU_PARAMS.CLARITY_MAP_SCALE;
-  const CLARITY_MAP_SIGMA_INDEX = GPU_PARAMS.CLARITY_MAP_SIGMA;
-  const CLARITY_MAP_TAPS_INDEX = GPU_PARAMS.CLARITY_MAP_TAPS;
-  const CLARITY_MAP_ORIGIN_X_INDEX = GPU_PARAMS.CLARITY_MAP_ORIGIN_X;
-  const CLARITY_MAP_ORIGIN_Y_INDEX = GPU_PARAMS.CLARITY_MAP_ORIGIN_Y;
-  const CLARITY_BASE_SCALE_INDEX = GPU_PARAMS.CLARITY_BASE_SCALE;
-  const CLARITY_BASE_ORIGIN_X_INDEX = GPU_PARAMS.CLARITY_BASE_ORIGIN_X;
-  const CLARITY_BASE_ORIGIN_Y_INDEX = GPU_PARAMS.CLARITY_BASE_ORIGIN_Y;
   // The map stores each value as a half-float pair (value, remainder): the
   // pair keeps near-float precision in a format the filterable binding takes.
-  const CLARITY_MAP_FORMAT = "rg16float";
   const CURVE_SAMPLES = 1024;
   const PEAK_HISTOGRAM_BINS = 4096;
   // The tile peak reduction target. A maximum is decomposable, so this grid
@@ -67,6 +58,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   // Frame pixels per halation/bloom texel for a frame of this size. The rule
   // is HDRGraphScale.spatialGridScale; the memory models below also run where
   // that module is not loaded, so they fall back to the same rule.
+  const DETAIL_COMPACT_FORMAT = "rg16float";
   function spatialGridScale(width, height) {
     const contract = typeof window !== "undefined" ? window.HDRGraphScale : null;
     if (contract?.spatialGridScale) return contract.spatialGridScale(width, height);
@@ -380,9 +372,9 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       if (detailCandidates[index]) {
         const curveSignature = curveSignatures?.get(local.id);
         const candidateIdentity = curveSignature == null ? precedingIdentity : `${precedingIdentity}|${curveSignature}`;
-        const key = texture => `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local", texture)}`;
+        const key = (texture, clarity) => `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local", texture, clarity)}`;
         states[index].detailPrefix = key();
-        if (warmLocalIds.has(local.id)) states[index].warmDetailPrefix = key(true);
+        if (warmLocalIds.has(local.id)) states[index].warmDetailPrefixes = [key(true), key(undefined, true), key(true, true)];
       }
       if (index < lastDetail) {
         precedingIdentity += `|${JSON.stringify(gpuMaskRenderPayload(local.mask))}|${JSON.stringify(local[`${lane}_grade`])}|${local.opacity}`;
@@ -426,107 +418,46 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       BASE_GRADE_FIELDS.map(index => params.at(index)), hasFeatherMap, hsl]);
   }
 
+  // Preserve every other upstream control, including Sharpen and all masks.
+  // Callers use this same recipe both to measure and to identify the anchor.
+  function highlightDetailBaseline(lane, adjustments, locals = []) {
+    const creative = lane === "sdr" && adjustments.sdr?.linked_to_hdr ? "hdr" : lane;
+    const gradeKey = `${creative}_grade`;
+    const neutral = detail => detail && (Number(detail.texture_amount) || Number(detail.clarity_amount))
+      ? { ...detail, texture_amount: 0, clarity_amount: 0 } : detail;
+    const branch = adjustments[creative];
+    const detail = branch?.detail_section_enabled === false ? branch.detail : neutral(branch?.detail);
+    const state = detail === branch?.detail ? adjustments : { ...adjustments, [creative]: { ...branch, detail } };
+    let changed = state !== adjustments;
+    const cleanLocals = locals.map(local => {
+      const grade = local[gradeKey];
+      if (local.enabled === false || local.opacity === 0 || grade?.enabled === false) return local;
+      const localDetail = neutral(grade?.detail);
+      if (localDetail === grade?.detail) return local;
+      changed = true;
+      return { ...local, [gradeKey]: { ...grade, detail: localDetail } };
+    });
+    return changed ? { adjustments: state, locals: cleanLocals } : null;
+  }
+
   function globalPackedDetailIdentity(params, baseIdentity,
     texture = Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(.000001),
-    sharpen = params[GPU_PARAMS.SHARPEN_AMOUNT] > Math.fround(.000001)) {
+    sharpen = params[GPU_PARAMS.SHARPEN_AMOUNT] > Math.fround(.000001),
+    clarity = Math.abs(params[GPU_PARAMS.CLARITY_AMOUNT]) > Math.fround(.000001)) {
     // Zero Sharpen omits the native passes. A later nonzero amount must
     // never reuse the zeroed sharpen channels of a Texture-only tile.
-    return `${baseIdentity}|sharpen:${sharpen}:${params[GPU_PARAMS.SHARPEN_RADIUS]}|texture:${texture}`;
+    return `${baseIdentity}|sharpen:${sharpen}:${params[GPU_PARAMS.SHARPEN_RADIUS]}|texture:${texture}|clarity:${clarity}`;
   }
 
-  function detailBandIdentity(params, inputIdentity, scope = "global", texture) {
+  function detailBandIdentity(params, inputIdentity, scope = "global", texture, clarity) {
     if (scope === "global") return globalPackedDetailIdentity(params, baseGradeIdentity(params, inputIdentity));
     const values = Array.from(params || []);
-    // Non-zero amounts and sharpen threshold consume the same packed bands.
-    // Zero Texture omits both Texture bands, so keep its activity in the key. Clarity
-    // no longer has a packed band at all -- it reads its brightness map -- so
-    // its radius and map description are excluded too, and a Radius drag
-    // leaves every texture and sharpen band cached.
-    const clarityMap = [
-      CLARITY_MAP_SCALE_INDEX, CLARITY_MAP_SIGMA_INDEX, CLARITY_MAP_TAPS_INDEX,
-      CLARITY_MAP_ORIGIN_X_INDEX, CLARITY_MAP_ORIGIN_Y_INDEX,
-      CLARITY_BASE_SCALE_INDEX, CLARITY_BASE_ORIGIN_X_INDEX, CLARITY_BASE_ORIGIN_Y_INDEX,
-    ];
-    const ignored = [15, 16, 19];
+    // Keep band availability, but leave out each nonzero Amount.
+    if (values.length > 14) values[14] = Number(texture ?? Math.abs(values[14]) > Math.fround(.000001));
+    if (values.length > 15) values[15] = Number(clarity ?? Math.abs(values[15]) > Math.fround(.000001));
     if (values.length > 17) values[17] = Number(values[17] > Math.fround(.000001));
-    if (values.length > 14) values[14] = Number(texture ?? Math.abs(values[14]) > Math.fround(0.000001));
-    [...ignored, ...clarityMap].forEach((index) => { if (index < values.length) values[index] = 0; });
+    if (values.length > 19) values[19] = 0;
     return `${inputIdentity}|${JSON.stringify(values)}`;
-  }
-
-  /**
-   * The texel extents of a Clarity map built from the picture rectangle
-   * `x, y, width, height`: the base map's and the finished map's, each
-   * covering every block the rectangle touches.
-   */
-  function clarityMapExtents(plan, x, y, width, height) {
-    const extent = (scale, origin, size) => Math.ceil((origin + size) / scale) - Math.floor(origin / scale);
-    return {
-      scale: plan.scale,
-      baseScale: plan.baseScale,
-      width: extent(plan.scale, x, width),
-      height: extent(plan.scale, y, height),
-      baseWidth: extent(plan.baseScale, x, width),
-      baseHeight: extent(plan.baseScale, y, height),
-    };
-  }
-
-  /**
-   * Describe the Clarity map a parameter buffer's Clarity will read. The
-   * shader takes these numbers as given rather than deriving them, so the
-   * pyramid level is chosen once, here, with the same float64 arithmetic as
-   * `detail.py`. `originX`/`originY` is the picture pixel the maps are built
-   * from: zero for a whole-frame map, the halo rectangle's corner for a map
-   * built inside a tile.
-   */
-  function writeClarityPlan(values, width, height, radiusPercent, originX = 0, originY = 0) {
-    const contract = graphScaleContract();
-    const plan = contract.clarityMapPlan(contract.claritySigma(width, height, radiusPercent));
-    const baseScale = Math.min(plan.scale, 8);
-    values[CLARITY_MAP_SCALE_INDEX] = plan.scale;
-    values[CLARITY_MAP_SIGMA_INDEX] = plan.denseSigma;
-    values[CLARITY_MAP_TAPS_INDEX] = plan.taps;
-    values[CLARITY_MAP_ORIGIN_X_INDEX] = Math.floor(originX / plan.scale);
-    values[CLARITY_MAP_ORIGIN_Y_INDEX] = Math.floor(originY / plan.scale);
-    values[CLARITY_BASE_SCALE_INDEX] = baseScale;
-    values[CLARITY_BASE_ORIGIN_X_INDEX] = Math.floor(originX / baseScale);
-    values[CLARITY_BASE_ORIGIN_Y_INDEX] = Math.floor(originY / baseScale);
-    return { ...plan, baseScale };
-  }
-
-  // A measurement patch can read Clarity's map from a reduced render of the
-  // whole frame (`measurementClaritySurround`) instead of building it from
-  // its own halo. The map texture then covers the blocks the halo rectangle
-  // touches plus this margin, which is as far as the B-spline reads past the
-  // block a pixel is in.
-  const SURROUND_MAP_MARGIN = 2;
-
-  function surroundMapRect(haloRect, scale) {
-    const x = Math.floor(haloRect.x / scale) - SURROUND_MAP_MARGIN;
-    const y = Math.floor(haloRect.y / scale) - SURROUND_MAP_MARGIN;
-    return {
-      x, y,
-      width: Math.ceil((haloRect.x + haloRect.width) / scale) + SURROUND_MAP_MARGIN - x,
-      height: Math.ceil((haloRect.y + haloRect.height) / scale) + SURROUND_MAP_MARGIN - y,
-    };
-  }
-
-  // The grade as the halo sees it when those maps come from the surround:
-  // that Clarity reaches no further than the tile itself.
-  function surroundHaloParams(params, surround) {
-    if (!surround?.global) return params;
-    const values = params.slice();
-    values[GPU_PARAMS.CLARITY_AMOUNT] = 0;
-    return values;
-  }
-
-  function surroundHaloLocals(locals, lane, surround) {
-    if (!surround?.locals.size) return locals;
-    return locals.map((local) => {
-      const grade = local[`${lane}_grade`];
-      if (!surround.locals.has(local.id) || !grade?.detail) return local;
-      return { ...local, [`${lane}_grade`]: { ...grade, detail: { ...grade.detail, clarity_amount: 0 } } };
-    });
   }
 
   /**

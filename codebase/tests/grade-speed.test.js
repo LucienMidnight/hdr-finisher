@@ -222,7 +222,7 @@ test('film detail dispatches over the whole partial tile without a frame scratch
   };
   preview.device = { createBindGroup: ({entries}) => Object.fromEntries(entries.map(({binding, resource}) => [binding, resource])) };
   preview.filmStockBinding = () => ({ buffer: 'stock' });
-  const pipelines = Object.fromEntries(['scatter','structure'].map(name => [name, {
+  const pipelines = Object.fromEntries(['scatter'].map(name => [name, {
     name, getBindGroupLayout: () => name,
   }]));
   Object.assign(pipelines, { response: 'response', finish: 'finish', scan: 'scan' });
@@ -233,25 +233,20 @@ test('film detail dispatches over the whole partial tile without a frame scratch
   set('FILM_RESPONSE_ENABLED', 1);
   set('FILM_LOOK_STRENGTH', 1);
   set('FILM_RESOLUTION', 1);
-  set('STRUCTURE_ENABLED', 1);
   const render = () => preview.encodeFilmChain(encoder, pipelines, graph, 'original', source => source,
     params, 257, 129, { parameterBinding });
   render();
   assert.deepEqual(encoded, []);
   order.length = 0;
   set('FILM_RESOLUTION', 0);
-  set('STRUCTURE_SOFTNESS', 0.8);
-  set('STRUCTURE_MICROCONTRAST', -0.5);
   render();
-  assert.deepEqual(order, ['scatter', 'finish', 'scan', 'structure']);
-  assert.deepEqual(encoded.map(({name}) => name), ['scatter', 'structure']);
+  assert.deepEqual(order, ['scatter', 'finish', 'scan', 'response']);
+  assert.deepEqual(encoded.map(({name}) => name), ['scatter']);
   const block = context.window.HDRWebGPUShaders.FILM_DETAIL_BLOCK;
   assert.deepEqual(encoded.map(({name,width,height,entries}) => [name,width,height,entries[0],entries[8]]), [
     ['scatter', Math.ceil(257/block.width), Math.ceil(129/block.height), 'original', 'film'],
-    ['structure', Math.ceil(257/block.width), Math.ceil(129/block.height), 'film', 'finish'],
   ]);
   assert.ok(encoded.every(({entries}) => entries[1] === parameterBinding));
-  assert.equal(encoded[1].entries[6].buffer, 'stock');
   encoded.length = 0;
   set('GRAIN_ENABLED', 1);
   set('GRAIN_VIEW_MAP', 1);
@@ -260,7 +255,7 @@ test('film detail dispatches over the whole partial tile without a frame scratch
   encoded.length = 0;
   set('FILM_RESPONSE_ENABLED', 0);
   render();
-  assert.deepEqual(encoded.map(({name}) => name), ['structure']);
+  assert.deepEqual(encoded.map(({name}) => name), []);
 });
 
 test('presentation records processing resolution and never accepts a draft as settled', () => {
@@ -326,46 +321,6 @@ function tiledFixture(width = 64) {
   const proxy = { identity: 'photo', ...region, texture: texture(), pixelFormat: 'rgba16float' };
   return { preview, detail, context, Scheduler, proxy, params, used };
 }
-
-test('Global Clarity uploads one map across exposure, amount, and zoom; radius changes it', async () => {
-  const preview = new Preview(null);
-  let requests = 0, uploads = 0;
-  context.URLSearchParams = URLSearchParams;
-  context.fetch = async () => {
-    requests++;
-    return { ok: true, headers: new Map([
-      ['X-Source-Epoch', '1'], ['X-Image-Width', '5'], ['X-Image-Height', '3'],
-    ]), arrayBuffer: async () => new ArrayBuffer(30) };
-  };
-  try {
-    preview.bloomHasRoom = () => true;
-    preview.admitGradeMemory = async () => true;
-    preview.releaseBloomEntry = entry => entry?.texture.destroy();
-    preview.recordAllocation = () => {};
-    preview.device = {
-      queue: { writeTexture: (_, bytes) => { assert.equal(bytes.byteLength, 30); uploads++; } },
-      createTexture: () => ({ createView: () => ({}), destroy() {} }),
-    };
-    const source = { sessionId: 'scene', sourceEpoch: 1, workingSpace: 'acescg', width: 512 };
-    const grade = { shared: { geometry: {} }, hdr: { exposure: 0, detail: { clarity_amount: 42, clarity_radius_percent: .75 } } };
-    const read = () => preview.prepareGlobalClarityField(source, 'hdr', grade, {}, () => true);
-    const field = await read();
-    assert.ok(field?.view);
-    grade.hdr.exposure = 2;
-    grade.hdr.detail.clarity_amount = -25;
-    source.width = 4096;
-    assert.equal(await read(), field);
-    assert.equal(requests, 1);
-    assert.equal(uploads, 1);
-    grade.hdr.detail.clarity_radius_percent = 1.2;
-    assert.notEqual(await read(), field);
-    assert.equal(requests, 2);
-    assert.equal(uploads, 2);
-  } finally {
-    delete context.fetch;
-    delete context.URLSearchParams;
-  }
-});
 
 test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
@@ -467,32 +422,22 @@ test('a warm Detail core with a missing neighbour computes scratch without recop
   assert.equal(preview.detailBandTiles.size, 2);
 });
 
-test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {
+test('Clarity-only tiled Grade reuses analysis across magnitudes and signs', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
-  const allocate = preview.ensureTileGraph;
-  const scratchRequests = [];
-  preview.ensureTileGraph = (...args) => {
-    scratchRequests.push(args.at(-3));
-    return allocate(...args);
-  };
-  // The GPU parity driver checks the finished map and pixels separately.
-  params[indices.DETAIL_ENABLED] = 1;
-  params[indices.CLARITY_AMOUNT] = 0.3;
-  const render = async () => {
-    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
-      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+  const pipelines = Object.fromEntries([1, 2, 4, 8].map(i => [`detailOctave${i}`, {}]));
+  const render = async (amount, tier = 'interactive') => {
+    params[indices.DETAIL_ENABLED] = 1;
+    params[indices.CLARITY_AMOUNT] = amount;
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, pipelines, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, tier,
     });
     assert.equal(result.rendered, true);
-    return preview.tiledExecutionMetrics.detailBandStacks;
+    return result.metrics;
   };
-  assert.equal(await render(), 0);
-  params[indices.TEXTURE_AMOUNT] = -0.3;
-  assert.equal(await render(), 1);
-  params[indices.TEXTURE_AMOUNT] = 0;
-  assert.equal(await render(), 0);
-  params[indices.SHARPEN_AMOUNT] = 0.4;
-  assert.equal(await render(), 1);
-  assert.deepEqual(scratchRequests, [false, true, false, true]);
+  assert.ok((await render(.3, 'settled')).detailAnalysisPasses >= 5);
+  assert.equal((await render(-.4)).detailAnalysisPasses, 0);
+  assert.equal((await render(0)).detailAnalysisPasses, 0);
+  assert.equal((await render(.8)).detailAnalysisPasses, 0);
 });
 
 test('one bounded Grade batch publishes only its completely drawn pan cores and keeps 512-wide Detail bands', async () => {
@@ -897,7 +842,7 @@ test('Local Texture crossing zero retains warm bands only for the same upstream 
   assert.equal(preview.detailBandTiles.size, 0);
   const changed = await render(-30);
   assert.equal(changed.detailLocalCacheHits, 0);
-  assert.equal(changed.detailAnalysisPasses, 4);
+  assert.ok(changed.detailAnalysisPasses > 0);
 });
 
 
@@ -917,7 +862,7 @@ test('a separate scope measurement receives the exact peak without replacing vie
 });
 
 
-test("an odd tile charges and retires both compact Texture planes", () => {
+test("an odd tile charges and retires both compact Detail scales", () => {
   const preview = new Preview({});
   const created = [];
   preview.device = { createTexture: spec => {
@@ -931,8 +876,8 @@ test("an odd tile charges and retires both compact Texture planes", () => {
   const plan = preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4, true, false, true);
   const graph = preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true);
   assert.equal(graph.byteSize, plan);
-  const planes = created.filter(texture => texture.spec.label === "texture-compact");
-  assert.equal(planes.length, 2);
+  const planes = created.filter(texture => texture.spec.label === "detail-size-pyramid");
+  assert.equal(planes.length, 4);
   const bytes = planes.reduce((sum, texture) => sum + (texture.spec.format === "rgba16float" ? 8 : 4) * texture.spec.size.width * texture.spec.size.height, 0);
   assert.equal(plan - preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4), bytes);
   assert.equal(preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true), graph);

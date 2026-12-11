@@ -12976,3 +12976,14 @@ overlapped inputs, resampling and presentation and is not assigned to CPU
 work alone.
 [Timings](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-timings.json)
 · [GPU profiles](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-profile.json)
+
+## December 12, 2026 — Detail review build (MacBook Neo)
+
+| Action | Observation | Revision and conditions |
+| --- | --- | --- |
+| Texture drag | First changed picture at Fit / 74 / 100 / 124.1% in 20 / 117 / 109 / 110 ms. Final exact picture at 0 / 59 / 105 / 33 ms after release. | MacBook Neo A18 Pro, 8 GB, locked 1408 × 794 Electron. Detail review change on `3ce94b75`, DSC05622.ARW, heavy Clean Grain/HSL/local/Film drag recipe, scopes folded. |
+| Clarity drag | First in 14 / 77 / 83 / 67 ms. Final exact at 32 / 107 / 80 / 16 ms. | Same MacBook Neo run, one gesture per cell. Zero means already exact at release. |
+| Masked Clarity drag | First in 18 / 70 / 87 / 71 ms. Final exact at 0 / 174 / 126 / 106 ms. | Same MacBook Neo run, active linear-gradient local. |
+| Background Ready after Detail | 133–158 ms at Fit and 730–873 ms zoomed. The picture was already up by 174 ms in every zoomed cell. | Same MacBook Neo run. Includes separate scope/peak readback, not just picture presentation. |
+
+[Drag ledger with scope and caveats](briefs/realtime-drag-ledger-2026-12-04.md#december-12--fixed-size-texture-and-clarity).

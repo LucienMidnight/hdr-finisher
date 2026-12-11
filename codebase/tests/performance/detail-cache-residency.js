@@ -131,8 +131,7 @@ const MB = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
           brush.mask.leaf.mask_feather = 0.02;
           brush.hdr_grade.exposure = 0.3;
           Object.assign(brush.hdr_grade.detail, {
-            texture_amount: 35, clarity_amount: 30, clarity_radius_percent: 1.2,
-            sharpen_amount: 45, sharpen_radius_px: 1.3, sharpen_threshold: 12,
+            texture_amount: 35, clarity_amount: 30, sharpen_amount: 45, sharpen_radius_px: 1.3, sharpen_threshold: 12,
           });
           if (!await queueEditCommand("create_local", { local: brush })) throw new Error("Could not create the local");
           await syncGlobalEditState();
@@ -143,8 +142,7 @@ const MB = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
         await page.evaluate(() => {
           state.adjustments.hdr.exposure = 0.6;
           Object.assign(state.adjustments.hdr.detail, {
-            texture_amount: 40, clarity_amount: -25, clarity_radius_percent: 1.4,
-            sharpen_amount: 65, sharpen_radius_px: 1.3, sharpen_threshold: 15,
+            texture_amount: 40, clarity_amount: -25, sharpen_amount: 65, sharpen_radius_px: 1.3, sharpen_threshold: 15,
           });
         });
 

@@ -164,7 +164,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     validate(anchor,measurement==="robust"?Math.max(maximum,2**32):maximum);
     return anchor;
   }
-  async finish(capture,job,lane){
+  async preparePicture(capture,job,lane){
     this.device.queue.writeBuffer(this.ranges,0,new Uint32Array([0xffffffff,0xffffffff,0xffffffff,0,0,0]));
     const hdr=lane==="hdr";let image=this.texture(capture.width,capture.height);
     await this.run(0,capture,image);this.release(capture);
@@ -189,15 +189,21 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
       for(const texture of [image,signal,packed,residual])this.release(texture);image=sharp;
     }
     const clipped=this.texture(width,height);await this.run(7,image,clipped,{hdr});this.release(image);image=clipped;
-    const gpu=this.gpu,P=window.HDRGpuParamLayout.indices,params=new Float32Array(job.params);
-    params[P.TILE_VALID_WIDTH]=width;params[P.TILE_VALID_HEIGHT]=height;
-    params[P.TILE_ORIGIN_X]=0;params[P.TILE_ORIGIN_Y]=0;params[P.FRAME_WIDTH]=width;params[P.FRAME_HEIGHT]=height;
-    // Re-measure the delivered film, including resize and sharpening, before
-    // the shared limiter (Peak Fit must not use Grade's estimate).
+    return image;
+  }
+  peakParams(job,width,height){
+    const P=window.HDRGpuParamLayout.indices, params=new Float32Array(job.params);
+    params[P.TILE_VALID_WIDTH]=params[P.FRAME_WIDTH]=width;
+    params[P.TILE_VALID_HEIGHT]=params[P.FRAME_HEIGHT]=height;
+    params[P.TILE_ORIGIN_X]=params[P.TILE_ORIGIN_Y]=0;
+    return params;
+  }
+  async finish(capture,job,lane){
+    const image=await this.preparePicture(capture,job,lane);
+    const {width,height}=image;
+    const gpu=this.gpu,P=window.HDRGpuParamLayout.indices,params=this.peakParams(job,width,height);
     if(params[P.HIGHLIGHT_MODE]===1 && job.adjustments[lane].highlight_compression_peak_measurement!=="manual"){
-      const pipeline=await gpu.ensurePeakReductionPipeline("finishedPeakReductionMain");
-      params[P.HIGHLIGHT_ANCHOR]=await this.measurePeak(pipeline,image,job,lane,params,
-        job.adjustments[lane].highlight_compression_peak_measurement);
+      params[P.HIGHLIGHT_ANCHOR]=job.detailPeak ?? await this.reduceDeliveryPeak(image,job,lane,params);
     }
     const finished=this.texture(width,height);
     const buffer=this.own(gpu.createStorageBuffer(params));this.device.queue.writeBuffer(buffer,0,params);
@@ -247,27 +253,42 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     }finally{this.release(buffer);this.release(photo);}
     return canvas;
   }
-  async finishRows(capture,job,lane,sendRows){
+  async reduceDeliveryPeak(image,job,lane,params){
     const {gpu,device}=this,P=window.HDRGpuParamLayout.indices;
-    const {SHADER_SOURCE,PEAK_REDUCTION_SHADER_SOURCE}=window.HDRWebGPUShaders;
-    const width=capture.width,height=capture.height,rows=Math.min(HDRGpuDeliveryFinishing.streamRows(job),height);
-    const stride=Math.ceil(width*16/256)*256;
-    const params=new Float32Array(job.params);
-    params[P.TILE_VALID_WIDTH]=params[P.FRAME_WIDTH]=width;
-    params[P.TILE_VALID_HEIGHT]=params[P.FRAME_HEIGHT]=height;
-    params[P.TILE_ORIGIN_X]=params[P.TILE_ORIGIN_Y]=0;
-    const measurement=job.adjustments[lane].highlight_compression_peak_measurement;
-    if(params[P.HIGHLIGHT_MODE]===1 && measurement!=="manual"){
-      const module=device.createShaderModule({code:PEAK_REDUCTION_SHADER_SOURCE+`
+    let pipeline;
+    if(job.streamed){
+      this.streamPeakPipeline ??= device.createComputePipelineAsync({layout:"auto",compute:{
+        module:device.createShaderModule({code:window.HDRWebGPUShaders.PEAK_REDUCTION_SHADER_SOURCE+`
 @compute @workgroup_size(8,8) fn deliveryPeak(@builtin(global_invocation_id) id:vec3u){
   if(any(id.xy>=textureDimensions(peakSource))){return;}
   let stored=textureLoad(peakSource,vec2i(id.xy),0);
   let sdrV2=(peakParams[${P.HDR_LANE}]<0.5 || peakParams[${P.LINKED_SDR}]>0.5) && peakParams[${P.SDR_PEAK_LANE}]>0.5;
   recordPeak(peakSignalOf(stored.rgb*stored.a,sdrV2));
-}`});
-      const pipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"deliveryPeak"}});
-      await this.permit();
-      params[P.HIGHLIGHT_ANCHOR]=await this.measurePeak(pipeline,capture,job,lane,params,measurement);
+}`}),entryPoint:"deliveryPeak"}});
+      pipeline=await this.streamPeakPipeline;
+    }else{
+      pipeline=await gpu.ensurePeakReductionPipeline("finishedPeakReductionMain");
+    }
+    await this.permit();
+    return this.measurePeak(pipeline,image,job,lane,params,job.adjustments[lane].highlight_compression_peak_measurement);
+  }
+  async measureDetailBaseline(capture,job,lane){
+    const image=job.streamed ? capture : await this.preparePicture(capture,job,lane);
+    try{
+      return await this.reduceDeliveryPeak(image,job,lane,this.peakParams(job,image.width,image.height));
+    }finally{
+      // All baseline resources are retired before the actual picture starts.
+      this.release(image);
+    }
+  }
+  async finishRows(capture,job,lane,sendRows){
+    const {gpu,device}=this,P=window.HDRGpuParamLayout.indices;
+    const {SHADER_SOURCE}=window.HDRWebGPUShaders;
+    const width=capture.width,height=capture.height,rows=Math.min(HDRGpuDeliveryFinishing.streamRows(job),height);
+    const stride=Math.ceil(width*16/256)*256;
+    const params=this.peakParams(job,width,height);
+    if(params[P.HIGHLIGHT_MODE]===1 && job.adjustments[lane].highlight_compression_peak_measurement!=="manual"){
+      params[P.HIGHLIGHT_ANCHOR]=job.detailPeak ?? await this.reduceDeliveryPeak(capture,job,lane,params);
     }
     const module=device.createShaderModule({code:SHADER_SOURCE+`
 @fragment fn deliveryStrip(input:VertexOut)->@location(0) vec4f {

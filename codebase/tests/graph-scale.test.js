@@ -53,9 +53,6 @@ function activeParams(overrides = {}) {
   params[92] = 1;   // Bloom amount
   params[93] = 0.5;
   params[95] = 0.5; // Bloom radius
-  params[97] = 1;   // Detail enabled, for Softness/Microcontrast (NEXT-01 #2)
-  params[98] = 0.4; // softness
-  params[99] = 0.3; // microcontrast
   params[108] = 1;  // film resolution 100%
   params[140] = 36;
   params[141] = 24;
@@ -63,7 +60,6 @@ function activeParams(overrides = {}) {
   params[148] = 1;  // Detail enabled
   params[149] = 0.6;
   params[150] = 0.5;
-  params[151] = 0.75;
   params[152] = 0.4;
   params[153] = 0.8;
   params[155] = 1;
@@ -75,7 +71,7 @@ test("the declared contract names every module the sprint asks about", () => {
   const ids = Scale.MODULE_SCALE_CONTRACT.map((entry) => entry.id);
   for (const required of [
     "detail", "detail-local", "denoise", "grain", "bloom", "halation",
-    "softness", "masks", "geometry",
+    "film-resolution", "masks", "geometry",
   ]) {
     assert.ok(ids.includes(required), `missing scale contract for ${required}`);
   }
@@ -121,8 +117,6 @@ test("a radius authored in source pixels converts by the processing scale", () =
   // Sharpen: 3 source pixels is 3 processing pixels at native, 0.75 at 0.25.
   assert.equal(native.global[1], 3);
   assert.equal(display.global[1], 0.75);
-  // Clarity follows the frame diagonal, not the source-pixel scale.
-  assert.equal(native.global[0] / display.global[0], 4);
   // The local Detail radius converts through the same scale.
   const local = { id: "l1", enabled: true, opacity: 1, hdr_grade: { detail: { sharpen_radius_px: 3 } } };
   const localNative = Scale.detailRadii(NATIVE.width, NATIVE.height, activeParams(), [local], "hdr");
@@ -131,112 +125,25 @@ test("a radius authored in source pixels converts by the processing scale", () =
   assert.equal(localDisplay.locals[0][1], 0.75);
 });
 
-test("the Detail halo covers the shader's reach at maximum radii", () => {
-  const width = 7680;
-  const height = 4320;
-  const params = activeParams({ 151: 3, 153: 3, 155: 1 });
-  const local = {
-    id: "l1",
-    enabled: true,
-    opacity: 1,
-    hdr_grade: { detail: { clarity_amount: 40, clarity_radius_percent: 3, sharpen_radius_px: 3 } },
-  };
-
-  const diagonal = Math.hypot(width, height);
-  // The compact band reads four half-grid neighbors, including one
-  // interpolation cell and a 2x2 source pool. One conservative extra pixel
-  // covers odd alignment without an allocation cap.
-  const bandReach = 11;
-  // A local's Clarity map is built inside the tile: the B-spline spans two
-  // coarse texels either side, each blurred texel reads `taps` texels either
-  // side, and each texel averages a whole block.
-  const map = Scale.clarityMapPlan(Math.max(0.50, diagonal * 3 / 100));
-  const shaderReach = Math.ceil(Math.max(bandReach, (map.taps + 2.5) * map.scale) + 2);
-
-  const halo = Scale.detailReach(width, height, params, [local], "hdr");
-  const ownGlobalReach = bandReach;
-  const globalOff = Float32Array.from(params);
-  globalOff[148] = 0;
-  assert.equal(Scale.detailReach(width, height, globalOff, [local], "hdr"), shaderReach);
-  assert.equal(halo, ownGlobalReach + shaderReach);
-  assert.equal(Scale.detailReach(width, height, globalOff, [local, local], "hdr"), 2 * shaderReach);
-  assert.equal(halo, Preview.detailTileHalo(width, height, params, [local], "hdr"));
-  // Global Clarity reads a frame-level map, so however wide its radius it adds
-  // nothing to the halo: only texture and sharpen remain.
-  assert.equal(Scale.detailReach(width, height, params, [], "hdr"), bandReach);
-  assert.equal(
-    Scale.detailReach(width, height, activeParams({ 151: 0.2, 153: 3, 155: 1 }), [], "hdr"),
-    Scale.detailReach(width, height, params, [], "hdr"),
-  );
-  // A local whose Clarity is off builds no map and needs no map reach.
-  const clarityOff = { ...local, hdr_grade: { detail: { ...local.hdr_grade.detail, clarity_amount: 0 } } };
-  assert.equal(Scale.detailReach(width, height, params, [clarityOff], "hdr"), ownGlobalReach);
-  const localTexture = { ...clarityOff, hdr_grade: { detail: { texture_amount: -30, sharpen_radius_px: 3 } } };
-  assert.equal(Scale.detailReach(width, height, globalOff, [localTexture], "hdr"), ownGlobalReach);
-  assert.equal(Scale.detailReach(width, height, params, [localTexture], "hdr"), 2 * ownGlobalReach);
-  // The halo grows with the radius it covers rather than being a constant.
-  const smallLocal = {
-    id: "l1",
-    enabled: true,
-    opacity: 1,
-    hdr_grade: { detail: { clarity_amount: 40, clarity_radius_percent: 0.2, sharpen_radius_px: 0.3 } },
-  };
-  const smaller = Scale.detailReach(
-    width, height, activeParams({ 151: 0.2, 153: 0.3, 155: 0.25 }), [smallLocal], "hdr",
-  );
-  assert.ok(halo > smaller);
+test("the fixed Detail halo covers each ordered Clarity candidate", () => {
+  const params = activeParams();
+  const local = { id: "one", hdr_grade: { detail: { clarity_amount: 40 } } };
+  assert.equal(Scale.detailReach(7680, 4320, params), 68);
+  assert.equal(Scale.detailReach(1311, 749, params), 68);
+  assert.equal(Scale.detailReach(7680, 4320, params, [local, local]), 204);
+  assert.equal(Scale.detailReach(7680, 4320, activeParams({148: 0}), [local]), 68);
+  assert.equal(Scale.detailReach(7680, 4320, activeParams({150: 0})), 11);
 });
 
 test("a small frame reserves all three Sharpen box passes at radius jumps", () => {
   // On a small frame Texture's reach cannot hide an undersized Sharpen halo.
   for (const [sigma, reach] of [[0.3, 0], [0.349, 0], [0.35, 3], [0.8, 3], [1.7, 6], [3, 9]]) {
     assert.equal(Scale.sharpenBlurReach(sigma), reach);
-    const params = activeParams({ 149: 0, 153: sigma, 155: 1 });
+    const params = activeParams({ 149: 0, 150: 0, 153: sigma, 155: 1 });
     assert.equal(Scale.detailReach(64, 40, params, [], "hdr"), Math.max(1, reach));
     const local = { hdr_grade: { detail: { sharpen_radius_px: sigma, sharpen_amount: 30 } } };
     assert.equal(Scale.detailReach(64, 40, activeParams({ 148: 0 }), [local], "hdr"), Math.max(1, reach));
   }
-});
-
-test("the Clarity map spends exactly the requested blur, on a level a few texels wide", () => {
-  for (const sigma of [0.5, 2, 5.99, 6, 14.4, 54.1, 107.9, 216.3, 400]) {
-    const plan = Scale.clarityMapPlan(sigma);
-    assert.equal(plan.scale, 2 ** plan.level);
-    if (plan.level === 0) {
-      // Too narrow to shrink: the dense blur is the whole blur.
-      assert.ok(sigma < 2 * Scale.CLARITY_MAP_MIN_TEXELS);
-      assert.equal(plan.denseSigma, sigma);
-      assert.equal(plan.reach, plan.taps);
-    } else {
-      // The blur is between the minimum and twice it at the chosen level ...
-      const texels = sigma / plan.scale;
-      assert.ok(plan.scale <= 32 && texels >= Scale.CLARITY_MAP_MIN_TEXELS, `${sigma}: ${texels}`);
-      if (plan.scale < 32) assert.ok(texels < 2 * Scale.CLARITY_MAP_MIN_TEXELS);
-      if (sigma >= 192) assert.equal(plan.scale, 32);
-      // ... and the box average and the B-spline's own spread plus the dense
-      // blur's add up to it exactly, in variance.
-      const inherent = (1 - 4 ** -plan.level) / 12 + 1 / 3;
-      assert.ok(Math.abs(plan.denseSigma ** 2 + inherent - texels ** 2) < 1e-9);
-      assert.equal(plan.reach, Math.ceil((plan.taps + 2.5) * plan.scale));
-    }
-    assert.equal(plan.taps, Math.ceil(Scale.CLARITY_MAP_TAP_REACH * plan.denseSigma));
-  }
-  // The level follows the radius; the map shrinks as the blur widens, so its
-  // cost does not.
-  assert.equal(Scale.clarityMapPlan(54.1).scale, 16);
-  assert.equal(Scale.clarityMapPlan(216.3).scale, 32);
-  // Sigma is a fraction of the frame diagonal, clamped to the slider's range.
-  assert.equal(Scale.claritySigma(6000, 4000, 3), Math.hypot(6000, 4000) * 0.03);
-  assert.equal(Scale.claritySigma(6000, 4000, 9), Math.hypot(6000, 4000) * 0.03);
-  assert.equal(Scale.claritySigma(10, 10, 0.2), 0.5);
-});
-
-test("the Clarity frame map's reach is declared only while global Clarity runs", () => {
-  const on = activeParams({ 150: 0.3, 151: 3 });
-  const off = activeParams({ 150: 0, 151: 3 });
-  const plan = Scale.clarityMapPlan(Scale.claritySigma(6000, 4000, 3));
-  assert.equal(Scale.clarityMapReach(6000, 4000, on), plan.reach);
-  assert.equal(Scale.clarityMapReach(6000, 4000, off), 0);
 });
 
 test("the film-plane halation reach follows the processing scale", () => {
@@ -277,11 +184,6 @@ test("the spatial reach is anchored to the quarter-resolution grid and capped", 
   const maxed = activeParams({ 88: 100 });
   assert.equal(Scale.spatialReachDetail(NATIVE.width, NATIVE.height, maxed).blurTexels, 64);
   assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, maxed) % Scale.SPATIAL_SCALE, 0);
-  // The full-resolution reads are capped too: halation's edge source at 16,
-  // the structure blur at 24, the film-resolution blur at 32.
-  const structure = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams({ 92: 0, 85: 0, 95: 0 }));
-  assert.equal(structure.blurTexels, 0);
-  assert.ok(structure.direct >= Math.round(Math.hypot(NATIVE.width, NATIVE.height) * 0.06 / 100));
   assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, activeParams()), Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams()).total);
 });
 
@@ -307,12 +209,7 @@ test("the composed reach composes Detail and the film stage, and rounds to the g
   assert.equal(detailOnly.spatialHalo, 0);
   assert.equal(detailOnly.halo, detailOnly.detailHalo);
 
-  // Nothing active reserves nothing. Detail's switch drives both 148 and
-  // 97 (its Softness/Microcontrast, which run in the film stage).
-  const idle = Scale.composedReach(NATIVE.width, NATIVE.height, activeParams({ 78: 0, 79: 0, 148: 0, 97: 0 }), [], "hdr");
-  // Softness/Microcontrast reserve a film-stage reach with Film Look off.
-  const structureOnly = Scale.composedReach(NATIVE.width, NATIVE.height, activeParams({ 78: 0, 79: 0, 148: 0 }), [], "hdr");
-  assert.ok(structureOnly.spatialHalo > 0);
+  const idle = Scale.composedReach(NATIVE.width, NATIVE.height, activeParams({ 78: 0, 79: 0, 148: 0 }), [], "hdr");
   assert.deepEqual(idle, { halo: 0, detailHalo: 0, spatialHalo: 0 });
 });
 
@@ -388,7 +285,7 @@ test("stage-local Film partitions only the pending tiles' post-Local extent", ()
   assert.ok(pointwise.upstreamTiles[0].haloRect.width > pointwise.region.width);
 });
 
-test("stage-local Film gives Halation, Scatter, Structure and Scan the same input as the frame", () => {
+test("stage-local Film gives Halation, Scatter and Scan the same input as the frame", () => {
   const { indices: P } = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout;
   for (const frame of [{ x: 0, y: 0, width: 5321, height: 7966 }, { x: 0, y: 0, width: 2659, height: 3983 },
     { x: 0, y: 0, width: 1299, height: 1919 }]) {
@@ -400,7 +297,12 @@ test("stage-local Film gives Halation, Scatter, Structure and Scan the same inpu
       for (const x of [0, 512, Math.floor(frame.width / 512) * 512]) {
         for (const y of [0, 512, Math.floor(frame.height / 512) * 512]) {
           const rect = Scale.intersectPassRect({ x, y, width: 512, height: 512 }, frame);
-          const { haloRect } = Scale.filmSpatialTilePlan(frame, [{ rect }], 512, halo, 0).filmTiles[0];
+          const plan = Scale.filmSpatialTilePlan(frame, [{ rect }], 512, halo, 0);
+          if (!plan) {
+            assert.deepEqual(Scale.filmTilePassRects(rect, frame, support).input, rect);
+            continue;
+          }
+          const { haloRect } = plan.filmTiles[0];
           const bounds = { x: 0, y: 0, width: haloRect.width, height: haloRect.height };
           const { input } = Scale.filmTilePassRects(Scale.tilePassRect(rect, haloRect), bounds, support);
           assert.ok(Request.covers(bounds, input));
@@ -554,7 +456,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
   for (const slot of [
     ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|BLOOM_|VIGNETTE_)/.test(name)).map(([, index]) => index),
     P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
-    P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_THRESHOLD,
+ P.SHARPEN_THRESHOLD,
     P.RESERVED_HSL_2025, P.RESERVED_HSL_2026, hsl + 6, hsl + 136, hsl + 137,
   ]) assert.deepEqual(changing([slot]), baseline, `not a base/band input: slot ${slot}`);
   const sharpen = changing([P.SHARPEN_AMOUNT]);
@@ -695,13 +597,13 @@ test("Grade batches split across the shared allocation cap and never fill holes"
   assert.equal(sized.tiles.flatMap(Scale.gradeTileMembers).length, 15);
 });
 
-test("Sharpen and Clarity without Texture do not reserve Texture's halo", () => {
+test("Sharpen alone does not reserve the contrast Detail halo", () => {
   const { HDRGpuParamLayout: { indices: P } } = require("../frontend/gpu-param-layout.js");
   const width = 7968, height = 5320;
-  const params = activeParams({ [P.TEXTURE_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 });
+  const params = activeParams({ [P.TEXTURE_AMOUNT]: 0, [P.CLARITY_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 });
   assert.equal(Scale.detailReach(width, height, params), 9);
-  assert.deepEqual(Scale.detailPassSupport(params), { textureReach: 0, blur: 9, sharpen: true });
-  assert.equal(Scale.detailReach(width, height, activeParams({ [P.SHARPEN_RADIUS]: 3 })), 11);
+  assert.deepEqual(Scale.detailPassSupport(params), { textureReach: 0, texture: false, blur: 9, sharpen: true });
+  assert.equal(Scale.detailReach(width, height, activeParams({ [P.CLARITY_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 })), 11);
   params[P.SHARPEN_AMOUNT] = 0;
   assert.equal(Scale.detailReach(width, height, params), 0);
 });
@@ -711,17 +613,17 @@ test("tiled film only writes the support actually read by the next pass", () => 
   const area = (x, y, width, height) => ({ x, y, width, height });
   const output = area(36, 20, 8, 6);
   const writes = Scale.filmTilePassRects(output, bounds, {
-    grid: 4, structureRadius: 2, scanRadius: 3, scatterRadius: 4,
+    grid: 4, scanRadius: 3, scatterRadius: 4,
     halation: true, halationRadius: 2, halationEdge: 1,
   });
   assert.deepEqual(writes.output, output);
-  assert.deepEqual(writes.scan, area(34, 18, 12, 10));
-  assert.deepEqual(writes.finish, area(31, 15, 18, 16));
+  assert.deepEqual(writes.scan, output);
+  assert.deepEqual(writes.finish, area(33, 17, 14, 12));
   assert.deepEqual(writes.halation, {
-    output: area(7, 3, 6, 6), across: [area(7, 1, 6, 10)], extract: area(5, 1, 10, 10),
+    output: area(7, 3, 6, 5), across: [area(7, 1, 6, 9)], extract: area(5, 1, 10, 9),
   });
-  assert.deepEqual(writes.scatter, area(19, 3, 42, 42));
-  assert.deepEqual(writes.input, area(15, 0, 50, 49));
+  assert.deepEqual(writes.scatter, area(19, 3, 42, 38));
+  assert.deepEqual(writes.input, area(15, 0, 50, 45));
 });
 
 test("Detail packs only requested pixels and pads Texture and Sharpen inputs independently", () => {
@@ -734,17 +636,6 @@ test("Detail packs only requested pixels and pads Texture and Sharpen inputs ind
   });
   assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support, area(0, 0, 32, 32)), {
     composite, vertical: area(0, 0, 32, 32), horizontal: area(0, 0, 32, 41), logLuma: area(0, 0, 41, 41), input: area(0, 0, 43, 43),
-  });
-});
-
-test("Clarity reduction keeps the base block phase and clips only to stored pixels", () => {
-  const area = (x, y, width, height) => ({ x, y, width, height });
-  assert.deepEqual(Scale.clarityBasePassRect(area(2, 3, 4, 3), 8, area(9, 14, 54, 29)), area(7, 10, 32, 19));
-  const tile = area(13, 7, 90, 123);
-  const plan = { scale: 4, baseScale: 2, taps: 2, width: 23, height: 32, baseWidth: 46, baseHeight: 62 };
-  assert.deepEqual(Scale.localClarityTilePassRects(area(39, 49, 12, 12), tile, plan), {
-    vertical: area(8, 11, 7, 7), horizontal: area(8, 9, 7, 11), level: area(6, 9, 11, 11),
-    base: area(12, 17, 22, 22), input: area(23, 33, 44, 44),
   });
 });
 

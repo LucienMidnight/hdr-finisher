@@ -37,10 +37,15 @@ if sys.argv[1] == "make":
     import tifffile
     denoise = len(sys.argv) > 3 and sys.argv[3] == "denoise"
     film = len(sys.argv) > 3 and sys.argv[3] == "film-spatial"
-    height, width = (1025, 4097) if film else (128, 192) if denoise else (64, 96)
+    detail = len(sys.argv) > 3 and sys.argv[3] == "detail"
+    height, width = (1025, 4097) if film else (128, 192) if denoise else (257, 385) if detail else (64, 96)
     rows, columns = np.mgrid[:height, :width].astype(np.float32)
     values = .015 + .55 * (columns / (width - 1)) ** 2 + .04 * np.sin(rows / 5) ** 2
     image = np.stack([values, values * .87, values * .65], axis=-1)
+    if detail:
+        modulation = .25 * np.sin(columns * .77) + .42 * np.cos(rows * .14)
+        start = 112 + rows * .42
+        image *= np.exp2(modulation + 2.2 * (columns > start))[..., None]
     if denoise:
         image += np.random.default_rng(904).normal(0, .005, image.shape).astype(np.float32)
         image[:, :48] = 1.25

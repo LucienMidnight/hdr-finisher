@@ -29,7 +29,7 @@ const REPRESENTATIVES = ['current.exposure', 'current.contrast_pivot', 'current.
   'current.saturation', 'current.white_balance_kelvin', 'current.color_grading.highlights.hue',
   'current.color_grading.blending', 'current.black_and_white.reds', 'current.vignette.amount',
   'current.vignette.feather', 'current.film_look.look_strength', 'current.film_look.red_response',
-  'current.detail.clarity_amount', 'current.detail.microcontrast', 'current.film_look.halation_radius',
+  'current.detail.clarity_amount', 'current.detail.texture_amount', 'current.film_look.halation_radius',
   'current.film_look.halation_enabled', 'current.film_look.bloom_radius', 'current.film_look.bloom_enabled',
   'current.film_look.grain_amount', 'current.film_look.grain_enabled', 'current.film_look.grain_film_type',
   'hdr.tone_equalizer_smoothing', 'current.highlight_compression_softness',

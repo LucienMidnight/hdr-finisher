@@ -72,7 +72,6 @@ highlights to a picture that does not contain them.
 | --- | --- | --- | --- |
 | Start | 100 to 4,000 nit | **1 to 9,999 nit** |  |
 | Peak | 225 to 10,000 nit | 225 to 10,000 nit | HDR delivery headroom; both project whites. |
-| Softness | 0 to 100 | 0 to 100 |  |
 | Highlight Detail | 0 to 100 % | 0 to 100 % |  |
 | Manual Source Peak | 100 to 100,000 nit | **1 to 1,000,000 nit** |  |
 | Compression Bias | -100 to 100 | -100 to 100 |  |
@@ -122,7 +121,6 @@ See the five-control Tone strength, Center and Width limits above.
 | Control | Slider | Typed value | Notes |
 | --- | --- | --- | --- |
 | Start | 1 to 99 % | 1 to 99 % |  |
-| Softness | 0 to 100 | 0 to 100 |  |
 | Highlight Detail | 0 to 100 % | 0 to 100 % |  |
 | Manual Source Peak | 100 to 10,000 % | **1 to 1,000,000 %** |  |
 | Compression Bias | -100 to 100 | -100 to 100 |  |
@@ -184,9 +182,6 @@ See the five-control Tone strength, Center and Width limits above.
 | --- | --- | --- | --- |
 | Texture | -100 to 100 | -100 to 100 |  |
 | Clarity | -100 to 100 | -100 to 100 |  |
-| Clarity Radius | 0.2 to 3 % | 0.2 to 3 % |  |
-| Softness | 0 to 100 | 0 to 100 |  |
-| Microcontrast | -100 to 100 | -100 to 100 |  |
 | Sharpen | 0 to 200 | 0 to 200 |  |
 | Radius | 0.3 to 3 px | 0.3 to 3 px |  |
 | Threshold | 0 to 100 | 0 to 100 |  |
@@ -289,7 +284,6 @@ or newer; older versions do not understand the new Midpoint scale.
 | Vibrance | -1 to 3 | Same as slider |  |
 | Texture | -100 to 100 | Same as slider |  |
 | Clarity | -100 to 100 | Same as slider |  |
-| Clarity Radius | 0.2 to 3 % | Same as slider |  |
 | Sharpen | 0 to 200 | Same as slider |  |
 | Radius | 0.3 to 3 px | Same as slider |  |
 | Threshold | 0 to 100 | Same as slider |  |

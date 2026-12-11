@@ -232,7 +232,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.208 | 0.0477 |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0004 | 0.0001 | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
 | tests/test_capability_gates.py | Checks capability gates behavior and regression contracts. | 1 | 0.0011 | 0.0002 |  |
-| tests/test_clarity_map.py | Clarity's blurred base: a smooth pyramid, not a staircase. | 10 | 0.4068 | 0.1805 | pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed") |
+| tests/test_clarity_map.py | Fixed-scale Clarity, negative Detail and automatic highlight stability. | 17 | unknown | unknown | pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed") |
 | tests/test_color_desaturation.py | Checks color desaturation behavior and regression contracts. | 2 | 0.0068 | 0.0042 |  |
 | tests/test_color_wheels_headroom.py | W3: grading ranges are edits, never an implicit output limiter. | 15 | 0.1266 | 0.0534 |  |
 | tests/test_coordinate_map_bounded.py | Checks coordinate map bounded behavior and regression contracts. | 24 | 0.3132 | 0.1584 |  |
@@ -266,7 +266,6 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_speck_cleanup.py | Result-based research tests; no photographs or network weights needed. | 12 | 1.1099 | 0.6351 |  |
 | tests/test_desktop_security.py | Checks desktop security behavior and regression contracts. | 6 | 0.2318 | 0.012 |  |
 | tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 13 | 7.702 | 4.8612 |  |
-| tests/test_detail_softness_microcontrast.py | Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2). | 6 | 0.0252 | 0.0108 |  |
 | tests/test_diagnostics.py | Checks diagnostics behavior and regression contracts. | 2 | 0.0402 | 0.0049 |  |
 | tests/test_dng_color.py | Checks dng color behavior and regression contracts. | 16 | 0.0216 | 0.0085 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_dng_gpu.py | Grade DNG correction hands bounded work to delivery without altering its source. | 12 | 0.1031 | 0.0216 |  |
@@ -2907,7 +2906,7 @@ Balanced Rock copy at 423%: non-default selection edges and a review page for bo
 
 #### `tests/clarity-map-parity.js`
 
-Checks that WebGPU and CPU agree on the Global Clarity source field and its interpolation at narrow, default and wide radii, plus the existing Detail finishing controls.
+Compares the change in a hard-edge fixture at Clarity −100, +50 and +100 against CPU Grade.
 
 - Expected minutes: Windows 2.001; Mac 1.666.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3152,7 +3151,7 @@ Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the fini
 
 #### `tests/tiled-cpu-detail-parity.js`
 
-Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Captures retire automatic Grade work first and must exercise both local masks. Optional --clarity-bands-only compares Clarity-only GPU-fenced renders and exact preview RGB bytes with and without packed Detail bands. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Captures retire automatic Grade work first and must exercise both local masks. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.112.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3224,15 +3223,6 @@ Exact Library Denoise setup reuse, identical redraw pixels and control-only reco
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
-#### `tests/performance/clarity-radius-load.js`
-
-Times a tiled Exposure edit that reuses the Global Clarity source field and a Radius edit that replaces it. Reports the field size and tile overdraw. This is a diagnostic, not a release gate.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
 #### `tests/performance/denoise-accuracy-stages.py`
 
 Isolate denoise order and grade amplification on a saved project; read only. Runs the Python recipe in the configured virtual environment and checks numerical or file results. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -3286,15 +3276,6 @@ Compare pre-Detail rounding and early clipping on a native patch; never saves in
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Read the script usage and provide its explicit input/corpus arguments; this diagnostic is never automatic.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
-
-#### `tests/performance/editing-peak-clarity-reference.js`
-
-Editing Peak with Clarity: the reduced-surround map against the patch's own. Measurement only; disposable session, never saves a project. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate.
 
 #### `tests/performance/generate-denoise-proxy-fixtures.py`
 

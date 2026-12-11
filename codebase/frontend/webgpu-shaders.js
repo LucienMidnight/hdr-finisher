@@ -3498,16 +3498,15 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let radiusMm = 43.2666153 * max(percent35mmDiagonal, 0.0) / 100.0;
       return clamp(i32(round(filmPixelsPerMm(dimensions) * radiusMm)), 1, maximumRadius);
     }
-    // The detail low-pass behind Image Softness, Microcontrast and Film
-    // Resolution. It used to be a nine-sample star: a centre and eight taps on
+    // The Film Resolution low-pass used to be a nine-sample star: a centre and eight taps on
     // the axes and diagonals, each carrying a twelfth of the weight. Nothing
     // filled the space between them, so a bright point came back as itself
     // plus eight separate copies at 8.3% -- a faint cross rather than a blur.
     // It is the same defect the spatial kernel had, at a tenth of the radius.
     //
-    // Sigma is 0.7 of the radius, measured: at that width Image Softness,
-    // Microcontrast and Film Resolution move a frame within 0.3% of what the
-    // star moved it, so the presets keep their tuning. Truncation stays on the
+    // At a sigma of 0.7 times the radius, Film Resolution moves a frame
+    // within 0.3% of what the star moved it, so presets keep their tuning.
+    // Truncation stays on the
     // same +/- radius square the halo already reserves, which leaves about a
     // third of the peak weight at the boundary -- the cost of holding the
     // star's width on the star's support, since the star carried its width by
@@ -4087,12 +4086,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(rgb, 1.0);
     }
 
-    fn finishStructure(rgb: vec3f, blur: vec3f, coordinate: vec2i) -> vec3f {
-      let adjusted = rgb
-        + (blur - rgb) * p[${GPU_PARAMS.STRUCTURE_SOFTNESS}] * 0.65
-        + (rgb - blur) * p[${GPU_PARAMS.STRUCTURE_MICROCONTRAST}] * 0.5;
-      return applyVignette(applyBloom(adjusted, coordinate), coordinate);
-    }
     // Alpha zero means Halation returned its diagnostic map. The entry
     // points share this and the stock stage, whether the atlas is resident
     // or the same knots are evaluated on demand for delivery or a miss.
@@ -4210,7 +4203,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         let original = textureLoad(overlayMaskTexture, boundedCoordinate(coordinate), 0).rgb;
         rgb = mix(original, rgb, p[${GPU_PARAMS.FILM_LOOK_STRENGTH}]);
       }
-      if (p[${GPU_PARAMS.STRUCTURE_ENABLED}] > 0.5 && (abs(p[${GPU_PARAMS.STRUCTURE_SOFTNESS}]) > 0.000001 || abs(p[${GPU_PARAMS.STRUCTURE_MICROCONTRAST}]) > 0.000001)) { return rgb; }
       return applyVignette(applyBloom(rgb, coordinate), coordinate);
     }
     fn applyVignette(rgb: vec3f, coordinate: vec2i) -> vec3f {
@@ -4406,175 +4398,9 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(fine, coarse, sharpen - high, high);
     }
 
-    // Clarity's brightness map. Log luminance is box-averaged over blocks of
-    // p[${GPU_PARAMS.CLARITY_BASE_SCALE}] pixels anchored to the frame (the base map), averaged again over
-    // blocks of base texels up to p[${GPU_PARAMS.CLARITY_MAP_SCALE}] pixels, blurred densely there (p[${GPU_PARAMS.CLARITY_MAP_SIGMA}]
-    // sigma, p[${GPU_PARAMS.CLARITY_MAP_TAPS}] taps) and read back with a cubic B-spline. clarity_base in
-    // detail.py is the same arithmetic. Each value is stored as a half-float
-    // pair, value then remainder, so the filterable map keeps float precision.
-    // p[${GPU_PARAMS.CLARITY_MAP_ORIGIN_X}], p[${GPU_PARAMS.CLARITY_MAP_ORIGIN_Y}] name the frame texel held at the bound map's origin, and
-    // p[${GPU_PARAMS.CLARITY_BASE_ORIGIN_X}], p[${GPU_PARAMS.CLARITY_BASE_ORIGIN_Y}] the same for the base map.
-    fn clarityScale() -> i32 {
-      return max(1, i32(p[${GPU_PARAMS.CLARITY_MAP_SCALE}]));
-    }
-    fn clarityMapOrigin() -> vec2i {
-      return vec2i(i32(p[${GPU_PARAMS.CLARITY_MAP_ORIGIN_X}]), i32(p[${GPU_PARAMS.CLARITY_MAP_ORIGIN_Y}]));
-    }
-    fn clarityBaseScale() -> i32 {
-      return max(1, i32(p[${GPU_PARAMS.CLARITY_BASE_SCALE}]));
-    }
-    fn clarityBaseOrigin() -> vec2i {
-      return vec2i(i32(p[${GPU_PARAMS.CLARITY_BASE_ORIGIN_X}]), i32(p[${GPU_PARAMS.CLARITY_BASE_ORIGIN_Y}]));
-    }
-    // The last texel of the whole frame's map at a block size. Every read
-    // clamps to the frame, never to the tile, so a tile reads what the
-    // whole-frame map holds.
-    fn clarityTexelLimit(scale: i32) -> vec2i {
-      let frame = vec2i(frameDimensions());
-      return (frame + vec2i(scale - 1)) / scale - vec2i(1);
-    }
-    fn clarityFrameTexelLimit() -> vec2i {
-      return clarityTexelLimit(clarityScale());
-    }
-    fn claritySplit(value: f32) -> vec4f {
-      let upper = quantizeToF16(value);
-      return vec4f(upper, value - upper, 0.0, 1.0);
-    }
-    fn clarityMapValue(stored: vec4f) -> f32 {
-      return stored.x + stored.y;
-    }
-
-    // One base-map texel: the mean log luminance of its block, repeating the
-    // frame's edge pixels where the block runs off the picture.
-    @fragment fn clarityReduceFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let scale = clarityBaseScale();
-      let texel = vec2i(input.position.xy) + clarityBaseOrigin();
-      let lastPixel = vec2i(frameDimensions()) - vec2i(1);
-      let tileOrigin = vec2i(i32(p[${GPU_PARAMS.TILE_ORIGIN_X}]), i32(p[${GPU_PARAMS.TILE_ORIGIN_Y}]));
-      let lastLocal = validTileDimensions() - vec2i(1);
-      var total = 0.0;
-      for (var y: i32 = 0; y < scale; y = y + 1) {
-        for (var x: i32 = 0; x < scale; x = x + 1) {
-          let framePixel = min(texel * scale + vec2i(x, y), lastPixel);
-          let localPixel = clamp(framePixel - tileOrigin, vec2i(0), lastLocal);
-          total += detailLogLuma(textureLoad(sourceTexture, localPixel, 0).rgb);
-        }
-      }
-      return claritySplit(total / f32(scale * scale));
-    }
-
-    // One map texel at the radius's block size: the mean of the base texels it
-    // covers, repeating the frame's edge texels where it runs off the picture.
-    @fragment fn clarityLevelFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let ratio = max(1, clarityScale() / clarityBaseScale());
-      let texel = vec2i(input.position.xy) + clarityMapOrigin();
-      let lastBase = clarityTexelLimit(clarityBaseScale());
-      let baseOrigin = clarityBaseOrigin();
-      let lastStored = vec2i(textureDimensions(sourceTexture)) - vec2i(1);
-      var total = 0.0;
-      for (var y: i32 = 0; y < ratio; y = y + 1) {
-        for (var x: i32 = 0; x < ratio; x = x + 1) {
-          let baseTexel = min(texel * ratio + vec2i(x, y), lastBase);
-          let stored = clamp(baseTexel - baseOrigin, vec2i(0), lastStored);
-          total += clarityMapValue(textureLoad(sourceTexture, stored, 0));
-        }
-      }
-      return claritySplit(total / f32(ratio * ratio));
-    }
-
-    fn clarityBlur(texel: vec2i, axis: vec2i) -> vec4f {
-      let taps = i32(p[${GPU_PARAMS.CLARITY_MAP_TAPS}]);
-      if (taps <= 0) { return textureLoad(sourceTexture, texel, 0); }
-      let sigma = p[${GPU_PARAMS.CLARITY_MAP_SIGMA}];
-      let origin = clarityMapOrigin();
-      let limit = clarityFrameTexelLimit();
-      let lastStored = vec2i(textureDimensions(sourceTexture)) - vec2i(1);
-      var total = 0.0;
-      var weights = 0.0;
-      for (var tap: i32 = -taps; tap <= taps; tap = tap + 1) {
-        let distance = f32(tap) / sigma;
-        let weight = exp(-0.5 * distance * distance);
-        let frameTexel = clamp(texel + origin + axis * tap, vec2i(0), limit);
-        let stored = clamp(frameTexel - origin, vec2i(0), lastStored);
-        total += clarityMapValue(textureLoad(sourceTexture, stored, 0)) * weight;
-        weights += weight;
-      }
-      return claritySplit(total / weights);
-    }
-
-    @fragment fn clarityBlurHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      return clarityBlur(vec2i(input.position.xy), vec2i(1, 0));
-    }
-
-    @fragment fn clarityBlurVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      return clarityBlur(vec2i(input.position.xy), vec2i(0, 1));
-    }
-
-    fn clarityMapAt(frameTexel: vec2i) -> f32 {
-      let limit = clarityFrameTexelLimit();
-      let lastStored = vec2i(textureDimensions(overlayMaskTexture)) - vec2i(1);
-      let stored = clamp(clamp(frameTexel, vec2i(0), limit) - clarityMapOrigin(), vec2i(0), lastStored);
-      return clarityMapValue(textureLoad(overlayMaskTexture, stored, 0));
-    }
-
-    fn clarityBsplineWeights(t: f32) -> vec4f {
-      let t2 = t * t;
-      let t3 = t2 * t;
-      let oneMinus = 1.0 - t;
-      return vec4f(
-        oneMinus * oneMinus * oneMinus / 6.0,
-        (3.0 * t3 - 6.0 * t2 + 4.0) / 6.0,
-        (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) / 6.0,
-        t3 / 6.0
-      );
-    }
-
-    // Clarity's blurred base at a tile pixel, read from the map bound in the
-    // overlay slot.
-    fn clarityBase(coordinate: vec2i) -> f32 {
-      let scale = clarityScale();
-      let pixel = frameCoordinate(coordinate);
-      if (scale == 1) { return clarityMapAt(pixel); }
-      let position = (vec2f(pixel) + vec2f(0.5)) / f32(scale) - vec2f(0.5);
-      let firstTexel = vec2i(floor(position)) - vec2i(1);
-      let fraction = position - floor(position);
-      let across = clarityBsplineWeights(fraction.x);
-      let down = clarityBsplineWeights(fraction.y);
-      var total = 0.0;
-      for (var row: i32 = 0; row < 4; row = row + 1) {
-        var rowTotal = 0.0;
-        for (var column: i32 = 0; column < 4; column = column + 1) {
-          rowTotal += clarityMapAt(firstTexel + vec2i(column, row)) * across[column];
-        }
-        total += rowTotal * down[row];
-      }
-      return total;
-    }
-
-    // One map texel for a measurement patch, read from the finished map of a
-    // reduced render of the whole frame (bound as the source). p[${GPU_PARAMS.TILE_ORIGIN_X}], p[${GPU_PARAMS.TILE_ORIGIN_Y}]
-    // are that render's frame size and p[${GPU_PARAMS.CLARITY_BASE_SCALE}] its map's block size. The patch
-    // then reads this texture exactly as it would a map built from its halo.
-    @fragment fn claritySurroundFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let texel = clamp(vec2i(input.position.xy) + clarityMapOrigin(), vec2i(0), clarityFrameTexelLimit());
-      let frame = frameDimensions();
-      let centre = min((vec2f(texel) + vec2f(0.5)) * f32(clarityScale()), frame);
-      let position = centre * vec2f(p[${GPU_PARAMS.TILE_ORIGIN_X}], p[${GPU_PARAMS.TILE_ORIGIN_Y}]) / frame / f32(clarityBaseScale()) - vec2f(0.5);
-      let firstTexel = vec2i(floor(position)) - vec2i(1);
-      let fraction = position - floor(position);
-      let across = clarityBsplineWeights(fraction.x);
-      let down = clarityBsplineWeights(fraction.y);
-      let lastStored = vec2i(textureDimensions(sourceTexture)) - vec2i(1);
-      var total = 0.0;
-      for (var row: i32 = 0; row < 4; row = row + 1) {
-        var rowTotal = 0.0;
-        for (var column: i32 = 0; column < 4; column = column + 1) {
-          let stored = clamp(firstTexel + vec2i(column, row), vec2i(0), lastStored);
-          rowTotal += clarityMapValue(textureLoad(sourceTexture, stored, 0)) * across[column];
-        }
-        total += rowTotal * down[row];
-      }
-      return claritySplit(total);
+    fn splitDetailLuma(value: f32) -> vec2f {
+      let high = quantizeToF16(value);
+      return vec2f(high, value - high);
     }
 
     override detailCompositeLog: bool = false;
@@ -4610,28 +4436,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return clamp(adjusted + correction, min(adjusted, extrema.x - allowance), max(adjusted, extrema.y + allowance));
     }
 
-    // A Fit source may be a different size from Tier F. Integrate its
-    // piecewise-constant pixels over the actual 8x8 native cell, including
-    // replicated partial cells at odd frame edges.
-    @fragment fn detailTierSourceFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let sourceSize = vec2i(textureDimensions(sourceTexture));
-      let stride = 8.0 * vec2f(sourceSize) / frameDimensions();
-      let a = vec2f(vec2i(input.position.xy)) * stride;
-      let b = a + stride;
-      let lo = vec2i(floor(a));
-      let hi = vec2i(ceil(b));
-      var result = vec3f(0);
-      for (var y = lo.y; y < hi.y; y++) {
-        let wy = min(f32(y + 1), b.y) - max(f32(y), a.y);
-        for (var x = lo.x; x < hi.x; x++) {
-          let wx = min(f32(x + 1), b.x) - max(f32(x), a.x);
-          result += (wx * wy) * textureLoad(sourceTexture,
-            clamp(vec2i(x, y), vec2i(0), sourceSize - vec2i(1)), 0).rgb;
-        }
-      }
-      return vec4f(result / (stride.x * stride.y), 1);
-    }
-
     // Fixed native half-grid. Edge cells replicate within the actual frame.
     fn detailPyramidOrigin() -> vec2i {
       return vec2i(i32(p[${GPU_PARAMS.TILE_ORIGIN_X}]), i32(p[${GPU_PARAMS.TILE_ORIGIN_Y}]));
@@ -4658,7 +4462,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
           total += detailLogLuma(textureLoad(sourceTexture, clamp(pixel + vec2i(x,y), vec2i(0), limit), 0).rgb);
         }
       }
-      return claritySplit(total * 0.25);
+      return vec4f(splitDetailLuma(total * 0.25), 0.0, 1.0);
     }
 
     // Two short separable filters. The fine kernel is [1,2,1]/4; the
@@ -4727,23 +4531,149 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     }
 
     override detailUsePyramid: bool = false;
+    const DETAIL_SIZE_TEXTURE_GAIN: f32 = 0.865;
+    const DETAIL_SIZE_CLARITY_GAIN: f32 = 1.52;
+    const DETAIL_SIZE_CLARITY_SMOOTH: f32 = 0.70;
+    const DETAIL_SIZE_SMOOTH_OVERLAP: f32 = 0.30;
+    const DETAIL_SIZE_CLARITY_RANGE: f32 = 0.87;
+    const DETAIL_SIZE_TEX_COARSE = array<f32,8>(0.1631685191, 0.1501274951, 0.1169315854, 0.0770994307, 0.0430346462, 0.0203344784, 0.0081338389, 0.0027542657);
+    const DETAIL_SIZE_TEX_FINE = array<f32,3>(0.375, 0.25, 0.0625);
 
-    fn detailPacked(coordinate: vec2i, sharpen: f32) -> vec4f {
-      if (!detailUsePyramid) { return packSharpenBand(0.0, 0.0, sharpen); }
-      let band = textureCompactSample(coordinate);
-      return packSharpenBand(band.x, band.y, sharpen);
+    fn detailSizeRangeWeight(diff: f32) -> f32 {
+      let d = diff / DETAIL_SIZE_CLARITY_RANGE;
+      let d2 = d * d;
+      return exp(-0.5 * d2 * d2);
+    }
+
+    fn detailClarityGain(amount: f32, textureAmount: f32) -> f32 {
+      let smoothingGain = DETAIL_SIZE_CLARITY_SMOOTH * (1.0 - DETAIL_SIZE_SMOOTH_OVERLAP * max(0.0, -textureAmount));
+      return select(smoothingGain, DETAIL_SIZE_CLARITY_GAIN, amount > 0.0);
+    }
+
+    fn detailQuarterLimit() -> vec2i {
+      let xy = detailPyramidOrigin();
+      return (xy + detailNativeDimensions() + vec2i(3)) / 4 - xy / 4 - vec2i(1);
+    }
+
+    @fragment fn detailQuarterPool(input: VertexOut) -> @location(0) vec4f {
+      let xy = detailPyramidOrigin();
+      let pixel = (vec2i(input.position.xy) + xy / 4) * 4 - xy;
+      let limit = detailNativeDimensions() - vec2i(1);
+      let center = detailLogLuma(textureLoad(sourceTexture, clamp(pixel + vec2i(1), vec2i(0), limit), 0).rgb);
+      var total = 0.0;
+      var weightSum = 0.0;
+      for (var y = 0; y < 4; y++) {
+        for (var x = 0; x < 4; x++) {
+          let d = detailLogLuma(textureLoad(sourceTexture, clamp(pixel + vec2i(x,y), vec2i(0), limit), 0).rgb) - center;
+          let w = detailSizeRangeWeight(d);
+          total += w * d;
+          weightSum += w;
+        }
+      }
+      return vec4f(splitDetailLuma(center + total / weightSum), 0.0, 0.0);
+    }
+
+    override detailOctaveStride: i32 = 1;
+    @fragment fn detailQuarterOctave(input: VertexOut) -> @location(0) vec4f {
+      let q = vec2i(input.position.xy);
+      let middle = textureLoad(sourceTexture, q, 0);
+      let limit = detailQuarterLimit();
+      var total = 0.0;
+      var weightSum = 0.25;
+      for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+          if (x == 0 && y == 0) { continue; }
+          let n = textureLoad(sourceTexture, clamp(q + detailOctaveStride * vec2i(x,y), vec2i(0), limit), 0);
+          let d = (n.x - middle.x) + (n.y - middle.y);
+          let w = select(0.125, 0.0625, x != 0 && y != 0) * detailSizeRangeWeight(d);
+          total += w * (d + (n.z - middle.z));
+          weightSum += w;
+        }
+      }
+      return vec4f(middle.xy, middle.z + total / weightSum, 0.0);
+    }
+
+    fn detailSizeClarity(coordinate: vec2i, logY: f32) -> f32 {
+      let grid = (vec2f(coordinate + detailPyramidOrigin() % 4) + 0.5) * 0.25 - 0.5;
+      let low = vec2i(floor(grid));
+      let f = fract(grid);
+      let limit = detailQuarterLimit();
+      var total = 0.0;
+      var weightSum = 0.0;
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+          let v = textureLoad(overlayMaskTexture, clamp(low + vec2i(x,y), vec2i(0), limit), 0);
+          let w = select(1.0-f.x, f.x, x == 1) * select(1.0-f.y, f.y, y == 1)
+            * detailSizeRangeWeight(1.25 * ((v.x - logY) + v.y));
+          total -= w * v.z;
+          weightSum += w;
+        }
+      }
+      return total / max(0.001, weightSum);
+    }
+
+    fn detailTextureX(coordinate: vec2i) -> vec2f {
+      let limit = detailNativeDimensions() - vec2i(1);
+      let center = detailBoxSample(coordinate, false, 3u);
+      var fine = 0.0;
+      var coarse = 0.0;
+      for (var i = 1; i <= 7; i++) {
+        let d = vec2i(i, 0);
+        let a = detailBoxSample(max(coordinate-d, vec2i(0)), false, 3u) - center;
+        let b = detailBoxSample(min(coordinate+d, limit), false, 3u) - center;
+        if (i <= 2) { fine += (a+b) * DETAIL_SIZE_TEX_FINE[i]; }
+        coarse += (a+b) * DETAIL_SIZE_TEX_COARSE[i];
+      }
+      return vec2f(center + fine, coarse - fine);
+    }
+
+    fn detailTextureY(coordinate: vec2i) -> f32 {
+      let limit = detailNativeDimensions() - vec2i(1);
+      let center = textureLoad(sourceTexture, coordinate, 0).xy;
+      var fine = 0.0;
+      var coarse = center.y * DETAIL_SIZE_TEX_COARSE[0];
+      for (var i = 1; i <= 7; i++) {
+        let d = vec2i(0, i);
+        let a = textureLoad(sourceTexture, max(coordinate-d, vec2i(0)), 0).xy;
+        let b = textureLoad(sourceTexture, min(coordinate+d, limit), 0).xy;
+        let pair = (a.x-center.x) + (b.x-center.x);
+        if (i <= 2) { fine += pair * DETAIL_SIZE_TEX_FINE[i]; }
+        coarse += (pair + a.y + b.y) * DETAIL_SIZE_TEX_COARSE[i];
+      }
+      return fine - coarse;
+    }
+
+    fn detailHorizontalPacked(coordinate: vec2i, sharpen: f32, texture: bool) -> vec4f {
+      let s = packSharpenBand(0.0, 0.0, sharpen);
+      if (!texture) { return s; }
+      return vec4f(detailTextureX(coordinate), s.zw);
+    }
+
+    fn detailPacked(coordinate: vec2i, sharpen: f32, texture: bool, clarity: bool) -> vec4f {
+      var bands = vec2f(0.0);
+      if (detailUsePyramid && texture) {
+        bands = vec2f(detailTextureY(coordinate), textureCompactSample(coordinate).y);
+      }
+      if (clarity) {
+        let logY = detailLogLuma(textureLoad(hslSelection, coordinate, 0, 0).rgb);
+        return vec4f(bands, detailSizeClarity(coordinate, logY), sharpen);
+      }
+      return packSharpenBand(bands.x, bands.y, sharpen);
     }
 
     @fragment fn detailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, detailSharpenRadius(), false));
+      var sharpen = 0.0;
+      if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailSharpenRadius(), false); }
+      return detailHorizontalPacked(coordinate, sharpen, abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001);
     }
 
     @fragment fn detailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
       if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailSharpenRadius(), true); }
-      return detailPacked(coordinate, sharpen);
+      return detailPacked(coordinate, sharpen, abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001,
+        abs(p[${GPU_PARAMS.CLARITY_AMOUNT}]) > 0.000001);
     }
 
     @fragment fn detailCompositeFragmentMain(input: VertexOut) -> @location(0) vec4f {
@@ -4756,16 +4686,14 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       var adjusted = logY;
       if (abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001) {
         let amount = p[${GPU_PARAMS.TEXTURE_AMOUNT}];
-        adjusted += select(blurred.y, blurred.x, amount > 0.0) * amount;
+        adjusted += select(blurred.y, blurred.x * DETAIL_SIZE_TEXTURE_GAIN, amount > 0.0) * amount;
       }
       if (abs(p[${GPU_PARAMS.CLARITY_AMOUNT}]) > 0.000001) {
-        let uv = (vec2f(frameCoordinate(coordinate)) + vec2f(0.5)) / frameDimensions();
-        let band = textureSampleLevel(overlayMaskTexture, spatialSampler, uv, 0.0).r;
-        let midtone = smoothstep(-9.0, -4.5, logY) * (1.0 - smoothstep(-1.5, 2.0, logY));
-        adjusted += band * midtone * p[${GPU_PARAMS.CLARITY_AMOUNT}];
+        let amount = p[${GPU_PARAMS.CLARITY_AMOUNT}];
+        adjusted += blurred.z * amount * detailClarityGain(amount, p[${GPU_PARAMS.TEXTURE_AMOUNT}]);
       }
       if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) {
-        let edge = logY - (blurred.w + blurred.z);
+        let edge = logY - (blurred.w + select(blurred.z, 0.0, abs(p[${GPU_PARAMS.CLARITY_AMOUNT}]) > 0.000001));
         adjusted = applyDetailSharpen(coordinate, adjusted, edge, p[${GPU_PARAMS.SHARPEN_AMOUNT}], p[${GPU_PARAMS.SHARPEN_THRESHOLD}]);
       }
       let delta = clamp(adjusted - logY, -16.0, 16.0);
@@ -4781,14 +4709,17 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
 
     @fragment fn localDetailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, localSharpenRadius(), false));
+      var sharpen = 0.0;
+      if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localSharpenRadius(), false); }
+      return detailHorizontalPacked(coordinate, sharpen, abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001);
     }
 
     @fragment fn localDetailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
       if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localSharpenRadius(), true); }
-      return detailPacked(coordinate, sharpen);
+      return detailPacked(coordinate, sharpen, abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001,
+        abs(p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}]) > 0.000001);
     }
 
     @fragment fn localDetailCompositeFragmentMain(input: VertexOut) -> @location(0) vec4f {
@@ -4801,15 +4732,14 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       var adjusted = logY;
       if (abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001) {
         let amount = p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}];
-        adjusted += select(blurred.y, blurred.x, amount > 0.0) * amount;
+        adjusted += select(blurred.y, blurred.x * DETAIL_SIZE_TEXTURE_GAIN, amount > 0.0) * amount;
       }
       if (abs(p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}]) > 0.000001) {
-        let band = logY - clarityBase(coordinate);
-        let edgeWeight = exp(-(band / 0.75) * (band / 0.75));
-        adjusted += band * edgeWeight * p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}];
+        let amount = p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}];
+        adjusted += blurred.z * amount * detailClarityGain(amount, p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]);
       }
       if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) {
-        let edge = logY - (blurred.w + blurred.z);
+        let edge = logY - (blurred.w + select(blurred.z, 0.0, abs(p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}]) > 0.000001));
         adjusted = applyDetailSharpen(coordinate, adjusted, edge, p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}], p[${MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD}]);
       }
       let delta = clamp(adjusted - logY, -16.0, 16.0);
@@ -5069,19 +4999,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       textureStore(filmDetailOutput, coordinate, vec4f(resolutionScatter(rgb, blur, loss), 1.0));
     }
 
-    @compute @workgroup_size(${FILM_DETAIL_BLOCK.width}, ${FILM_DETAIL_BLOCK.height})
-    fn structureComputeMain(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) local: vec3u) {
-      let region = filmDetailRegion(4u);
-      let coordinate = vec2i(id.xy) + (region.xy / filmDetailBlock) * filmDetailBlock;
-      let bound = validTileDimensions() - vec2i(1);
-      let radius = outputRelativeOffset(0.06, 24);
-      let blur = filmDetailBlur(coordinate, vec2i(local.xy), bound, radius, true);
-      if (any(coordinate < region.xy) || any(coordinate >= region.xy + region.zw)) { return; }
-      let rgb = filmStoredRgb(textureLoad(sourceTexture, coordinate, 0));
-      textureStore(filmDetailOutput, coordinate, storeFilm(applyOutputExposure(finishStructure(rgb, blur, coordinate))));
-    }
-
-
     @fragment fn spatialExtractFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let center = input.position.xy * spatialScale();
       let offset = vec2f(spatialScale() * 0.25);
@@ -5107,9 +5024,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     @fragment fn scanFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), validTileDimensions() - vec2i(1));
       let rgb = scanFilm(coordinate);
-      let structure = p[${GPU_PARAMS.STRUCTURE_ENABLED}] > 0.5
-        && (abs(p[${GPU_PARAMS.STRUCTURE_SOFTNESS}]) > 0.000001 || abs(p[${GPU_PARAMS.STRUCTURE_MICROCONTRAST}]) > 0.000001);
-      if (structure && !filmDiagnosticMap()) { return storeFilm(rgb); }
       return storeFilm(applyOutputExposure(rgb));
     }
 

@@ -367,11 +367,10 @@ class OutputFinishingSettings(BaseModel):
 class DetailAdjustments(BaseModel):
     """Neutral-by-default detail controls for global and local grades."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     texture_amount: float = Field(default=0.0, ge=-100.0, le=100.0)
     clarity_amount: float = Field(default=0.0, ge=-100.0, le=100.0)
-    clarity_radius_percent: float = Field(default=1.20, ge=0.2, le=3.0)
     sharpen_amount: float = Field(default=0.0, ge=0.0, le=200.0)
     sharpen_radius_px: float = Field(default=0.8, ge=0.3, le=3.0)
     sharpen_threshold: float = Field(default=1.0, ge=0.0, le=100.0)
@@ -397,19 +396,6 @@ class BlackAndWhiteAdjustments(BaseModel):
     magentas: float = Field(default=0.0, ge=-100.0, le=100.0)
 
 
-class BranchDetailAdjustments(DetailAdjustments):
-    """Global Detail for one rendition: the local-grade controls plus two more.
-
-    Softness and Microcontrast are global controls. They run after the local
-    adjustments, on the film response frame, so a picture looks the same as it
-    did when Film Look owned them. They are global only, which is why local
-    grades keep the plain ``DetailAdjustments``.
-    """
-
-    softness: float = Field(default=0.0, ge=0.0, le=100.0)
-    microcontrast: float = Field(default=0.0, ge=-100.0, le=100.0)
-
-
 class _BranchAdjustments(BaseModel):
     model_config = ConfigDict(extra="forbid")
     _serialized_field_order: ClassVar[tuple[str, ...]]
@@ -431,7 +417,7 @@ class _BranchAdjustments(BaseModel):
     color_grading: ColorGradingAdjustments = Field(default_factory=ColorGradingAdjustments)
     bloom: BloomAdjustments = Field(default_factory=BloomAdjustments)
     vignette: VignetteAdjustments = Field(default_factory=VignetteAdjustments)
-    detail: BranchDetailAdjustments = Field(default_factory=BranchDetailAdjustments)
+    detail: DetailAdjustments = Field(default_factory=DetailAdjustments)
     black_and_white: BlackAndWhiteAdjustments = Field(default_factory=BlackAndWhiteAdjustments)
     exposure: float = Field(default=0.0, ge=-8.0, le=8.0)
     highlight_compression_softness: float = Field(default=0.0, ge=0.0, le=100.0)

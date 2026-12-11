@@ -3469,11 +3469,11 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Clarity's brightness map: the WebGPU preview matches the CPU export.",
+      "protects": "Fixed-scale Clarity agreement between the native WebGPU and CPU Grade.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Checks that WebGPU and CPU agree on the Global Clarity source field and its interpolation at narrow, default and wide radii, plus the existing Detail finishing controls.",
+      "brief": "Compares the change in a hard-edge fixture at Clarity −100, +50 and +100 against CPU Grade.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -7750,46 +7750,6 @@
       }
     },
     {
-      "path": "tests/performance/clarity-radius-load.js",
-      "areas": [
-        "detail"
-      ],
-      "tier": "diagnostic",
-      "protects": "How much work a Clarity Radius costs the tiled preview.",
-      "launch": {
-        "method": "electron",
-        "args": [
-          "--output",
-          "{output}/clarity-radius-load.js.json"
-        ]
-      },
-      "brief": "Times a tiled Exposure edit that reuses the Global Clarity source field and a Radius edit that replaces it. Reports the field size and tile overdraw. This is a diagnostic, not a release gate.",
-      "expectedMinutes": {
-        "win": null,
-        "mac": null
-      },
-      "deadlineMinutes": 15,
-      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
-      "requirements": [
-        "Repository setup completed; Node/npm dependencies installed.",
-        "Electron/Playwright and backend virtual environment with native tools from setup.",
-        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap.",
-        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal."
-      ],
-      "platforms": {
-        "os": [
-          "win",
-          "mac",
-          "linux"
-        ],
-        "notes": [
-          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
-        ]
-      }
-    },
-    {
       "path": "tests/performance/control-inventory.js",
       "areas": [
         "preview"
@@ -8167,52 +8127,6 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
           "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
-        ]
-      }
-    },
-    {
-      "path": "tests/performance/editing-peak-clarity-reference.js",
-      "areas": [
-        "detail"
-      ],
-      "tier": "diagnostic",
-      "protects": "editing peak clarity reference",
-      "launch": {
-        "method": "electron",
-        "args": [
-          "--project",
-          "D:\\AI\\AI Projects\\HDR Finisher Tool\\ai\\codebase\\local-test-media\\viewport\\DSC00264-four-masks.hdrfinisher",
-          "--set",
-          "hdr.detail.clarity_amount=100,hdr.detail.clarity_radius_percent=1.5",
-          "--output",
-          "{output}/editing-peak-clarity-reference.js.json"
-        ]
-      },
-      "note": "Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate.",
-      "brief": "Editing Peak with Clarity: the reduced-surround map against the patch's own. Measurement only; disposable session, never saves a project. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
-      "expectedMinutes": {
-        "win": null,
-        "mac": null
-      },
-      "deadlineMinutes": 15,
-      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
-      "requirements": [
-        "Repository setup completed; Node/npm dependencies installed.",
-        "Electron/Playwright and backend virtual environment with native tools from setup.",
-        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap.",
-        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal."
-      ],
-      "platforms": {
-        "os": [
-          "win",
-          "mac",
-          "linux"
-        ],
-        "notes": [
-          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate."
         ]
       }
     },
@@ -12554,7 +12468,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Captures retire automatic Grade work first and must exercise both local masks. Optional --clarity-bands-only compares Clarity-only GPU-fenced renders and exact preview RGB bytes with and without packed Detail bands. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Captures retire automatic Grade work first and must exercise both local masks. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": 0.112

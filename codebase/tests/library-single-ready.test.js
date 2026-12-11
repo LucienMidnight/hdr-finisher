@@ -148,7 +148,7 @@ test('Library compiles only demanded passes and uses the unchanged Grade descrip
  const base=grade.slice(grade.indexOf('    pipelineFor(format, factory = null)'),grade.indexOf('    async warmPipelines'));
  const methods=library.slice(library.indexOf('  pipelineFor(format, factory = null)'),library.indexOf('  async loadProxy'));
  const context={HDRLibraryStopwatch(){},window:{HDRWebGPUShaders:require('../frontend/webgpu-shaders.js').HDRWebGPUShaders},
-  performance,GPUShaderStage:{FRAGMENT:2},CLARITY_MAP_FORMAT:'rgba16float'};
+  performance,GPUShaderStage:{FRAGMENT:2},DETAIL_COMPACT_FORMAT:'rgba16float'};
  vm.runInNewContext('class Grade {'+base+'};class Library extends Grade {'+methods+'};this.Grade=Grade;this.Library=Library;',context);
  const created=[],gpu=new context.Library();gpu.pipelines=new Map();gpu.module={shader:'unchanged'};
  gpu.bindGroupLayout={group:0};gpu.pipelineLayout={layout:'unchanged'};

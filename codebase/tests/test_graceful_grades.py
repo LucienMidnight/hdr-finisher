@@ -46,33 +46,31 @@ def test_live_edits_remain_strict():
         AdjustmentState.model_validate({"hdr":{"exposure":999}})
 
 
-def test_new_and_saved_denoise_and_clarity_defaults():
+def test_new_and_saved_denoise_and_detail_defaults():
     from hdr_finisher.models import DenoiseDocumentSettings, LocalAdjustment
 
     base = payload({"grade": {}})
     new_grade = EditDocument.model_validate(base)
     assert new_grade.denoise.controls.amount == 0.60
-    assert new_grade.global_adjustments.hdr.detail.clarity_radius_percent == 1.20
-    assert new_grade.global_adjustments.sdr.detail.clarity_radius_percent == 1.20
-    assert LocalAdjustment().hdr_grade.detail.clarity_radius_percent == 1.20
 
     saved = new_grade.model_dump(mode="json")
     saved["denoise"]["controls"]["amount"] = 0.75
-    saved["global_adjustments"]["hdr"]["detail"]["clarity_radius_percent"] = 0.75
+    saved["global_adjustments"]["hdr"]["detail"].update(clarity_radius_percent=.75, softness=80, microcontrast=25, clarity_amount=41)
     saved["local_adjustments"] = [LocalAdjustment(hdr_grade={"detail": {"clarity_radius_percent": 0.9}}).model_dump(mode="json")]
     reopened = validate_saved(EditDocument, saved)
+    assert reopened.global_adjustments.hdr.detail.clarity_amount == 41
+    assert set(reopened.global_adjustments.hdr.detail.model_dump()) == {
+        "texture_amount", "clarity_amount", "sharpen_amount", "sharpen_radius_px", "sharpen_threshold",
+    }
     assert not notice(reopened)
     assert reopened.denoise.controls.amount == 0.75
-    assert reopened.global_adjustments.hdr.detail.clarity_radius_percent == 0.75
-    assert reopened.local_adjustments[0].hdr_grade.detail.clarity_radius_percent == 0.9
     assert validate_saved(DenoiseDocumentSettings, saved["denoise"]).controls.amount == 0.75
-    assert validate_saved(AdjustmentState, saved["global_adjustments"]).hdr.detail.clarity_radius_percent == 0.75
 
 
 @pytest.mark.parametrize("lane", ["hdr","sdr"])
 def test_each_panel_defaults_independently(lane):
     for field, broken in (("exposure",999),("hsl",{"channels":"broken"}),("film_look",{"amount":999}),
-                          ("detail",{"sharpening":999}),("vignette",{"amount":999}),
+                          ("detail",{"sharpen_amount":999}),("vignette",{"amount":999}),
                           ("luma_curve","broken"),("highlight_compression_softness",999)):
         raw = payload({"grade":{"global_adjustments":{lane:{field:broken,"saturation":1.25}}}})
         doc = validate_saved(EditDocument,raw)

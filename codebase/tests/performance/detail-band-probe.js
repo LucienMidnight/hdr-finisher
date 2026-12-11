@@ -14,7 +14,7 @@ const c=require('./heavy-project-review-common'),args=process.argv.slice(2),opt=
   }else await c.open(page,path.resolve(opt('--project','')),false);
   await page.evaluate(async filmStructure=>{
    for(const [key,value] of Object.entries({texture_amount:0,clarity_amount:0,sharpen_amount:200,sharpen_radius_px:3,sharpen_threshold:0}))commitAdjustmentValue('hdr.detail.'+key,value,{manual:true});
-   if(filmStructure)for(const [key,value] of Object.entries({'detail.softness':80,'detail.microcontrast':-50,'film_look.film_resolution':0,'film_look.grain_film_format':'super8'}))commitAdjustmentValue('hdr.'+key,value,{manual:true});
+   if(filmStructure)for(const [key,value] of Object.entries({'film_look.film_resolution':0,'film_look.grain_film_format':'super8'}))commitAdjustmentValue('hdr.'+key,value,{manual:true});
    await settlePreview('hdr',{});setCustomZoom(100);
   },args.includes('--film-structure'));
   await page.waitForFunction(()=>!state.zoomRefinementTimer&&!state.renderCoordinator.state('hdr').panTimerPending);

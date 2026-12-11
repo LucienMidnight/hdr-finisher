@@ -332,7 +332,7 @@ def test_optical_blur_falls_off_without_echoing_the_source(radius: int) -> None:
 
 @pytest.mark.parametrize("radius", [1, 3, 4, 6, 9, 12, 24, 32])
 def test_detail_low_pass_has_no_isolated_taps(radius: int) -> None:
-    """Image Softness, Microcontrast and Film Resolution share this kernel.
+    """Film Resolution uses this kernel.
 
     It used to be a nine-sample star, so a bright point came back as itself
     plus eight separate copies at 8.3% -- a faint cross rather than a blur.
@@ -366,7 +366,6 @@ def test_cpu_film_stages_follow_light_and_mix_the_completed_module(monkeypatch) 
     look.grain_enabled = False
     look.look_strength = 50
     look.scan_sharpening = 70
-    state.hdr.detail.softness = 10
     calls = []
 
     def stage(name, increment):
@@ -380,13 +379,12 @@ def test_cpu_film_stages_follow_light_and_mix_the_completed_module(monkeypatch) 
         ("scatter", "_apply_film_resolution", .02),
         ("halation", "_apply_halation", .03),
         ("scan", "_apply_scan_sharpening", .04),
-        ("detail", "_apply_image_structure", .05),
     ):
         monkeypatch.setattr(adjustments_module, function, stage(name, increment))
     output = adjustments_module._apply_film_look(image, state, PreviewKind.HDR)
-    assert [name for name, _ in calls] == ["scatter", "halation", "scan", "detail"]
-    np.testing.assert_allclose([value for _, value in calls], [.18, .20, .23, .225], atol=1e-7)
-    np.testing.assert_allclose(output, .275, atol=1e-7)
+    assert [name for name, _ in calls] == ["scatter", "halation", "scan"]
+    np.testing.assert_allclose([value for _, value in calls], [.18, .20, .23], atol=1e-7)
+    np.testing.assert_allclose(output, .225, atol=1e-7)
     np.testing.assert_array_equal(image, np.full_like(image, .18))
 
 
@@ -521,8 +519,6 @@ def test_inactive_film_spatial_stages_do_not_blur(monkeypatch: pytest.MonkeyPatc
     look = getattr(state, kind.value).film_look
     look.halation_enabled = True
     look.halation_amount = 0
-    getattr(state, kind.value).detail.softness = 0
-    getattr(state, kind.value).detail.microcontrast = 0
     look.film_resolution = 100
 
     def unexpected_blur(*_args: object, **_kwargs: object) -> np.ndarray:

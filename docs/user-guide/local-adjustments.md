@@ -54,7 +54,7 @@ Each adjustment has its own grade. Everything here affects only the masked area.
 
 - **Light · Local:** **Exposure**, **Contrast**, then **Blacks**, **Shadows**, **Midtones**, **Highlights** and **Whites**. The five Tone strengths use −100…+100, just like global Tone. Shadows/Midtones/Highlights each have **Center** and **Width** in EV.
 - **Color · Local:** **Temperature**, **Tint**, **Saturation**, **Vibrance**.
-- **Detail · Local:** **Texture**, **Clarity**, **Clarity Radius**, **Sharpen**, **Radius**, **Threshold**. Detail runs last inside the local grade.
+- **Detail · Local:** **Texture**, **Clarity**, **Sharpen**, **Radius**, **Threshold**. Detail runs last inside the local grade.
 - **Adjustment opacity** fades the completed adjustment in or out, together with its mask.
 
 The five Tone controls read the same frozen input after that layer’s Exposure

@@ -144,15 +144,12 @@ def test_opposed_reconstruction_leaves_below_black_samples_untouched():
 
 
 @pytest.mark.parametrize("kind", [PreviewKind.HDR, PreviewKind.SDR])
-def test_active_detail_structure_and_vignette_preserve_negative_channels(kind):
+def test_active_detail_and_vignette_preserve_negative_channels(kind):
     levels = np.random.default_rng(15).uniform(.02, .1, (40, 48)).astype(np.float32)
     image = np.stack([-levels, levels, levels], axis=-1)
     detail = apply_detail(image, DetailAdjustments(clarity_amount=50), kind)
     assert np.all(detail[..., 0] < 0)
     np.testing.assert_allclose(detail[..., 0], -detail[..., 1], rtol=0, atol=0)
-    structure = adjustments._apply_image_structure(image, SimpleNamespace(softness=20, microcontrast=30), kind)
-    assert np.all(structure[..., 0] < 0)
-    np.testing.assert_allclose(structure[..., 0], -structure[..., 1], rtol=0, atol=0)
     vignette = adjustments._apply_vignette(image, VignetteAdjustments(amount=-50), kind)
     assert np.all(vignette[..., 0] < 0)
     np.testing.assert_array_equal(vignette[..., 0], -vignette[..., 1])

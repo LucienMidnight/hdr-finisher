@@ -26,7 +26,7 @@ function defaultLocalGrade(lane = "hdr") {
     hsl_section_enabled: true,
     hsl: HDRHSL.newRecipe(),
     color_grading: defaultColorGrading(),
-    detail: { texture_amount: 0, clarity_amount: 0, clarity_radius_percent: 1.2, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 1 },
+    detail: { texture_amount: 0, clarity_amount: 0, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 1 },
   };
 }
 
@@ -890,7 +890,6 @@ function updateLocalGradeOutput(name, value) {
   else if (name.endsWith("_center") || name.endsWith("_width")) output.textContent = `${value.toFixed(2)} EV`;
   else if (["blacks", "whites", "shadows", "midtones", "highlights"].includes(name)) output.textContent = `${Math.round(value)}`;
   else if (name === "white_balance_kelvin") output.textContent = `${Math.round(value)} K`;
-  else if (name.endsWith("clarity_radius_percent")) output.textContent = `${value.toFixed(2)}%`;
   else if (name.endsWith("sharpen_radius_px")) output.textContent = `${value.toFixed(2)} px`;
   else output.textContent = Math.abs(value) < 0.005 ? "0" : value.toFixed(2);
   updateLocalGradeFoldoutSummaries();

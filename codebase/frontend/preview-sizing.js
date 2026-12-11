@@ -463,7 +463,6 @@ function previewGraphTimingKey(lane = state.currentView) {
     localAdjustments().filter((item) => item.enabled !== false).length,
     Number(film.grain_amount) > 0, branch?.bloom_section_enabled !== false && Number(branch?.bloom?.amount) > 0,
     Number(film.halation_amount) > 0, (film.film_stock || "none") !== "none",
-    Number(state.adjustments?.[lane]?.detail?.softness) > 0 || (Number(state.adjustments?.[lane]?.detail?.microcontrast) || 0) !== 0,
     state.zoomMode === "custom" ? "zoom" : "fit"].join(":");
 }
 
