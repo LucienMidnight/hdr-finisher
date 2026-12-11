@@ -21,7 +21,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.2382,
-        "mac": 0.1047
+        "mac": 0.1356
       },
       "markers": [],
       "requirements": [],
@@ -35,7 +35,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0051,
-        "mac": 0.0029
+        "mac": 0.0032
       },
       "markers": [],
       "requirements": [],
@@ -49,7 +49,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0345,
-        "mac": 0.0158
+        "mac": 0.0183
       },
       "markers": [],
       "requirements": [],
@@ -63,7 +63,7 @@
       "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.0106
+        "mac": 0.0113
       },
       "markers": [],
       "requirements": [],
@@ -77,7 +77,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0623
+        "mac": 0.0746
       },
       "markers": [],
       "requirements": [],
@@ -91,7 +91,7 @@
       "test_count": 5,
       "seconds": {
         "windows": null,
-        "mac": 0.0198
+        "mac": 0.0187
       },
       "markers": [],
       "requirements": [],
@@ -105,7 +105,7 @@
       "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.0102
+        "mac": 0.013
       },
       "markers": [],
       "requirements": [],
@@ -119,7 +119,7 @@
       "test_count": 3,
       "seconds": {
         "windows": null,
-        "mac": 0.0377
+        "mac": 0.0582
       },
       "markers": [],
       "requirements": [],
@@ -133,7 +133,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0111
+        "mac": 0.0141
       },
       "markers": [],
       "requirements": [],
@@ -147,7 +147,7 @@
       "test_count": 3,
       "seconds": {
         "windows": null,
-        "mac": 0.0095
+        "mac": 0.0129
       },
       "markers": [],
       "requirements": [],
@@ -161,7 +161,7 @@
       "test_count": 3,
       "seconds": {
         "windows": null,
-        "mac": 0.2863
+        "mac": 0.354
       },
       "markers": [],
       "requirements": [],
@@ -175,7 +175,7 @@
       "test_count": 8,
       "seconds": {
         "windows": null,
-        "mac": 0.2943
+        "mac": 0.3717
       },
       "markers": [],
       "requirements": [],
@@ -189,7 +189,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.684,
-        "mac": 0.2779
+        "mac": 0.3427
       },
       "markers": [],
       "requirements": [],
@@ -203,7 +203,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0199,
-        "mac": 0.0078
+        "mac": 0.0095
       },
       "markers": [],
       "requirements": [],
@@ -217,7 +217,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 13.0249,
-        "mac": 6.5353
+        "mac": 6.5957
       },
       "markers": [],
       "requirements": [],
@@ -231,7 +231,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0123,
-        "mac": 0.0046
+        "mac": 0.0049
       },
       "markers": [],
       "requirements": [],
@@ -245,7 +245,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.216,
-        "mac": 0.0785
+        "mac": 0.0916
       },
       "markers": [],
       "requirements": [],
@@ -259,7 +259,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.8947,
-        "mac": 0.4325
+        "mac": 0.5207
       },
       "markers": [],
       "requirements": [],
@@ -273,7 +273,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.3995,
-        "mac": 0.1798
+        "mac": 0.2431
       },
       "markers": [],
       "requirements": [],
@@ -287,7 +287,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.253,
-        "mac": 0.1088
+        "mac": 0.1411
       },
       "markers": [],
       "requirements": [],
@@ -301,7 +301,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0143,
-        "mac": 0.0065
+        "mac": 0.0078
       },
       "markers": [],
       "requirements": [],
@@ -315,7 +315,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.0334,
-        "mac": 0.024
+        "mac": 0.0252
       },
       "markers": [],
       "requirements": [],
@@ -329,7 +329,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.1858,
-        "mac": 0.1244
+        "mac": 0.169
       },
       "markers": [],
       "requirements": [],
@@ -343,7 +343,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.079,
-        "mac": 0.0203
+        "mac": 0.021
       },
       "markers": [],
       "requirements": [],
@@ -357,7 +357,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0115,
-        "mac": 0.0039
+        "mac": 0.0055
       },
       "markers": [],
       "requirements": [],
@@ -371,7 +371,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0025,
-        "mac": 0.0014
+        "mac": 0.0019
       },
       "markers": [],
       "requirements": [],
@@ -385,7 +385,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0031,
-        "mac": 0.003
+        "mac": 0.0026
       },
       "markers": [],
       "requirements": [],
@@ -399,7 +399,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 1.1427,
-        "mac": 1.4388
+        "mac": 1.6891
       },
       "markers": [],
       "requirements": [],
@@ -413,7 +413,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.8824,
-        "mac": 1.3372
+        "mac": 1.7051
       },
       "markers": [],
       "requirements": [],
@@ -427,7 +427,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0106,
-        "mac": 0.008
+        "mac": 0.0079
       },
       "markers": [],
       "requirements": [],
@@ -441,7 +441,7 @@
       "test_count": 37,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.2367
+        "mac": 1.3093
       },
       "markers": [],
       "requirements": [],
@@ -455,7 +455,7 @@
       "test_count": 57,
       "seconds": {
         "windows": 3.2857,
-        "mac": 3.7029
+        "mac": 4.2865
       },
       "markers": [],
       "requirements": [],
@@ -469,7 +469,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0014,
-        "mac": 0.0005
+        "mac": 0.0009
       },
       "markers": [],
       "requirements": [],
@@ -483,7 +483,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.0773,
-        "mac": 0.0521
+        "mac": 0.0514
       },
       "markers": [],
       "requirements": [],
@@ -497,7 +497,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0018,
-        "mac": 0.001
+        "mac": 0.0016
       },
       "markers": [],
       "requirements": [],
@@ -511,7 +511,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0307,
-        "mac": 0.0205
+        "mac": 0.0208
       },
       "markers": [],
       "requirements": [],
@@ -525,7 +525,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0742,
-        "mac": 0.0228
+        "mac": 0.0221
       },
       "markers": [],
       "requirements": [],
@@ -539,7 +539,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 2.5244,
-        "mac": 4.8926
+        "mac": 5.7375
       },
       "markers": [],
       "requirements": [],
@@ -553,7 +553,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0101,
-        "mac": 0.0017
+        "mac": 0.0033
       },
       "markers": [],
       "requirements": [],
@@ -567,7 +567,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.7235,
-        "mac": 0.7855
+        "mac": 0.93
       },
       "markers": [],
       "requirements": [],
@@ -581,7 +581,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0043,
-        "mac": 0.0026
+        "mac": 0.0035
       },
       "markers": [],
       "requirements": [],
@@ -595,7 +595,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.2046,
-        "mac": 0.1904
+        "mac": 0.1921
       },
       "markers": [],
       "requirements": [],
@@ -609,7 +609,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 0.5699,
-        "mac": 1.0401
+        "mac": 1.198
       },
       "markers": [],
       "requirements": [],
@@ -637,7 +637,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0104,
-        "mac": 0.003
+        "mac": 0.0033
       },
       "markers": [],
       "requirements": [],
@@ -651,7 +651,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0063,
-        "mac": 0.0033
+        "mac": 0.0035
       },
       "markers": [],
       "requirements": [],
@@ -665,7 +665,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 1.6459,
-        "mac": 0.2847
+        "mac": 0.3105
       },
       "markers": [],
       "requirements": [],
@@ -679,7 +679,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0391,
-        "mac": 0.0192
+        "mac": 0.0197
       },
       "markers": [],
       "requirements": [],
@@ -693,7 +693,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.0036,
-        "mac": 0.0035
+        "mac": 0.0027
       },
       "markers": [],
       "requirements": [],
@@ -707,7 +707,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 0.0215,
-        "mac": 0.0062
+        "mac": 0.0063
       },
       "markers": [],
       "requirements": [],
@@ -721,7 +721,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.1347,
-        "mac": 0.0771
+        "mac": 0.0839
       },
       "markers": [],
       "requirements": [],
@@ -735,7 +735,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0747,
-        "mac": 0.0539
+        "mac": 0.0542
       },
       "markers": [],
       "requirements": [],
@@ -749,7 +749,7 @@
       "test_count": 39,
       "seconds": {
         "windows": 9.1337,
-        "mac": 14.658
+        "mac": 16.2183
       },
       "markers": [],
       "requirements": [],
@@ -763,7 +763,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.8544,
-        "mac": 0.2095
+        "mac": 0.2348
       },
       "markers": [],
       "requirements": [],
@@ -777,7 +777,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.0106,
-        "mac": 0.0076
+        "mac": 0.0078
       },
       "markers": [],
       "requirements": [],
@@ -791,7 +791,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.4434,
-        "mac": 0.2325
+        "mac": 0.2589
       },
       "markers": [],
       "requirements": [],
@@ -805,7 +805,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0196,
-        "mac": 0.0118
+        "mac": 0.0144
       },
       "markers": [],
       "requirements": [],
@@ -819,7 +819,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.787,
-        "mac": 0.2486
+        "mac": 0.3146
       },
       "markers": [],
       "requirements": [],
@@ -833,7 +833,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 4.1722,
-        "mac": 3.649
+        "mac": 3.6632
       },
       "markers": [],
       "requirements": [],
@@ -847,7 +847,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.3078,
-        "mac": 0.2154
+        "mac": 0.2324
       },
       "markers": [],
       "requirements": [],
@@ -861,7 +861,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.2027,
-        "mac": 0.1695
+        "mac": 0.1802
       },
       "markers": [],
       "requirements": [],
@@ -875,7 +875,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0096,
-        "mac": 0.0043
+        "mac": 0.0055
       },
       "markers": [],
       "requirements": [],
@@ -889,7 +889,7 @@
       "test_count": 30,
       "seconds": {
         "windows": 0.0315,
-        "mac": 0.2199
+        "mac": 0.2356
       },
       "markers": [],
       "requirements": [],
@@ -903,7 +903,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 0.0402,
-        "mac": 0.0325
+        "mac": 0.0311
       },
       "markers": [],
       "requirements": [],
@@ -917,7 +917,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0024,
-        "mac": 0.0022
+        "mac": 0.002
       },
       "markers": [],
       "requirements": [],
@@ -931,7 +931,7 @@
       "test_count": 24,
       "seconds": {
         "windows": null,
-        "mac": 2.8257
+        "mac": 3.0515
       },
       "markers": [],
       "requirements": [],
@@ -945,7 +945,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0106,
-        "mac": 0.0116
+        "mac": 0.0094
       },
       "markers": [],
       "requirements": [],
@@ -959,7 +959,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0109,
-        "mac": 0.0099
+        "mac": 0.0103
       },
       "markers": [],
       "requirements": [],
@@ -973,7 +973,7 @@
       "test_count": 19,
       "seconds": {
         "windows": 0.0501,
-        "mac": 0.0344
+        "mac": 0.0333
       },
       "markers": [],
       "requirements": [],
@@ -987,7 +987,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 4.7423,
-        "mac": 6.1856
+        "mac": 6.7604
       },
       "markers": [],
       "requirements": [],
@@ -1001,7 +1001,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0014,
-        "mac": 0.0008
+        "mac": 0.001
       },
       "markers": [],
       "requirements": [],
@@ -1015,7 +1015,7 @@
       "test_count": 29,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2291
+        "mac": 0.2547
       },
       "markers": [],
       "requirements": [],
@@ -1029,7 +1029,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.1038,
-        "mac": 0.0668
+        "mac": 0.0719
       },
       "markers": [],
       "requirements": [],
@@ -1043,7 +1043,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0692,
-        "mac": 0.0175
+        "mac": 0.0168
       },
       "markers": [],
       "requirements": [],
@@ -1057,7 +1057,7 @@
       "test_count": 35,
       "seconds": {
         "windows": 0.6387,
-        "mac": 0.4931
+        "mac": 0.5111
       },
       "markers": [],
       "requirements": [],
@@ -1071,7 +1071,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0222,
-        "mac": 0.0122
+        "mac": 0.0125
       },
       "markers": [],
       "requirements": [],
@@ -1085,7 +1085,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 0.1427,
-        "mac": 0.0895
+        "mac": 0.0963
       },
       "markers": [],
       "requirements": [],
@@ -1099,7 +1099,7 @@
       "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.0556
+        "mac": 0.0515
       },
       "markers": [],
       "requirements": [],
@@ -1113,7 +1113,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.0235,
-        "mac": 0.0149
+        "mac": 0.0146
       },
       "markers": [],
       "requirements": [],
@@ -1127,7 +1127,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0044,
-        "mac": 0.0041
+        "mac": 0.0042
       },
       "markers": [],
       "requirements": [],
@@ -1141,7 +1141,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.009,
-        "mac": 0.0063
+        "mac": 0.0062
       },
       "markers": [],
       "requirements": [],
@@ -1155,7 +1155,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 0.0503,
-        "mac": 0.0371
+        "mac": 0.0369
       },
       "markers": [],
       "requirements": [],
@@ -1169,7 +1169,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.2006,
-        "mac": 0.2186
+        "mac": 0.2296
       },
       "markers": [],
       "requirements": [],
@@ -1183,7 +1183,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0114,
-        "mac": 0.0078
+        "mac": 0.0089
       },
       "markers": [],
       "requirements": [],
@@ -1197,7 +1197,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.1831,
-        "mac": 0.1244
+        "mac": 0.1265
       },
       "markers": [],
       "requirements": [],
@@ -1211,7 +1211,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.5757,
-        "mac": 0.1365
+        "mac": 0.1459
       },
       "markers": [],
       "requirements": [],
@@ -1225,7 +1225,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.3211,
-        "mac": 0.3751
+        "mac": 0.404
       },
       "markers": [],
       "requirements": [],
@@ -1239,7 +1239,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0095,
-        "mac": 0.0052
+        "mac": 0.0064
       },
       "markers": [],
       "requirements": [],
@@ -1253,7 +1253,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0036,
-        "mac": 0.0024
+        "mac": 0.0023
       },
       "markers": [],
       "requirements": [],
@@ -1267,7 +1267,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 0.022,
-        "mac": 0.0223
+        "mac": 0.0227
       },
       "markers": [],
       "requirements": [],
@@ -1281,7 +1281,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0008,
-        "mac": 0.0006
+        "mac": 0.001
       },
       "markers": [],
       "requirements": [],
@@ -1295,7 +1295,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0066,
-        "mac": 0.0043
+        "mac": 0.005
       },
       "markers": [],
       "requirements": [],
@@ -1309,7 +1309,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 0.1456,
-        "mac": 0.0537
+        "mac": 0.0565
       },
       "markers": [],
       "requirements": [],
@@ -1323,7 +1323,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0309,
-        "mac": 0.0194
+        "mac": 0.0183
       },
       "markers": [],
       "requirements": [],
@@ -1337,7 +1337,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0233,
-        "mac": 0.0069
+        "mac": 0.0057
       },
       "markers": [],
       "requirements": [],
@@ -1351,7 +1351,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.1265,
-        "mac": 0.095
+        "mac": 0.0935
       },
       "markers": [],
       "requirements": [],
@@ -1365,7 +1365,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.011,
-        "mac": 0.0074
+        "mac": 0.0061
       },
       "markers": [],
       "requirements": [],
@@ -1379,7 +1379,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0252,
-        "mac": 0.0112
+        "mac": 0.011
       },
       "markers": [],
       "requirements": [],
@@ -1393,7 +1393,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0751,
-        "mac": 0.031
+        "mac": 0.0325
       },
       "markers": [],
       "requirements": [],
@@ -1407,7 +1407,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0173,
-        "mac": 0.0095
+        "mac": 0.0125
       },
       "markers": [],
       "requirements": [],
@@ -1421,7 +1421,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0383,
-        "mac": 0.0076
+        "mac": 0.0104
       },
       "markers": [],
       "requirements": [],
@@ -1435,7 +1435,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 0.323,
-        "mac": 0.1152
+        "mac": 0.1104
       },
       "markers": [],
       "requirements": [],
@@ -1449,7 +1449,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.1847,
-        "mac": 0.1173
+        "mac": 0.1185
       },
       "markers": [],
       "requirements": [],
@@ -1463,7 +1463,7 @@
       "test_count": 27,
       "seconds": {
         "windows": 0.076,
-        "mac": 0.0372
+        "mac": 0.0416
       },
       "markers": [],
       "requirements": [],
@@ -1477,7 +1477,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.502,
-        "mac": 0.0899
+        "mac": 0.0919
       },
       "markers": [],
       "requirements": [],
@@ -1491,7 +1491,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.2543,
-        "mac": 0.0263
+        "mac": 0.0251
       },
       "markers": [],
       "requirements": [],
@@ -1505,7 +1505,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0015,
-        "mac": 0.0016
+        "mac": 0.0017
       },
       "markers": [],
       "requirements": [],
@@ -1519,7 +1519,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0035,
-        "mac": 0.0023
+        "mac": 0.0037
       },
       "markers": [],
       "requirements": [],
@@ -1547,7 +1547,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0023,
-        "mac": 0.0008
+        "mac": 0.0012
       },
       "markers": [],
       "requirements": [],
@@ -1561,7 +1561,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0021,
-        "mac": 0.002
+        "mac": 0.0021
       },
       "markers": [],
       "requirements": [],
@@ -1575,7 +1575,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0028,
-        "mac": 0.0018
+        "mac": 0.0029
       },
       "markers": [],
       "requirements": [],
@@ -1589,7 +1589,7 @@
       "test_count": 28,
       "seconds": {
         "windows": 0.1647,
-        "mac": 0.0685
+        "mac": 0.0818
       },
       "markers": [],
       "requirements": [],
@@ -1603,7 +1603,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0241,
-        "mac": 0.0082
+        "mac": 0.008
       },
       "markers": [],
       "requirements": [],
@@ -1617,7 +1617,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0165,
-        "mac": 0.008
+        "mac": 0.0107
       },
       "markers": [],
       "requirements": [],
@@ -1631,7 +1631,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0273,
-        "mac": 0.0179
+        "mac": 0.019
       },
       "markers": [],
       "requirements": [],
@@ -1645,7 +1645,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.008,
-        "mac": 0.0047
+        "mac": 0.0044
       },
       "markers": [],
       "requirements": [],
@@ -1659,7 +1659,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0301,
-        "mac": 0.0129
+        "mac": 0.0112
       },
       "markers": [],
       "requirements": [],
@@ -1673,7 +1673,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0171,
-        "mac": 0.0091
+        "mac": 0.0093
       },
       "markers": [],
       "requirements": [],
@@ -1701,7 +1701,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0199,
-        "mac": 0.0143
+        "mac": 0.0111
       },
       "markers": [],
       "requirements": [],
@@ -1715,7 +1715,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0209,
-        "mac": 0.0072
+        "mac": 0.0077
       },
       "markers": [],
       "requirements": [],
@@ -1729,7 +1729,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0014,
-        "mac": 0.0013
+        "mac": 0.0009
       },
       "markers": [],
       "requirements": [],
@@ -1743,7 +1743,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0214,
-        "mac": 0.0138
+        "mac": 0.0134
       },
       "markers": [],
       "requirements": [],
@@ -1757,7 +1757,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.1737,
-        "mac": 0.1292
+        "mac": 0.1332
       },
       "markers": [],
       "requirements": [],
@@ -1771,7 +1771,7 @@
       "test_count": 64,
       "seconds": {
         "windows": 2.7552,
-        "mac": 2.1362
+        "mac": 2.1339
       },
       "markers": [],
       "requirements": [],
@@ -1785,7 +1785,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0032,
-        "mac": 0.0042
+        "mac": 0.0045
       },
       "markers": [],
       "requirements": [],
@@ -1799,7 +1799,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.1155,
-        "mac": 0.0472
+        "mac": 0.0538
       },
       "markers": [],
       "requirements": [],
@@ -1813,7 +1813,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0935,
-        "mac": 0.0309
+        "mac": 0.03
       },
       "markers": [],
       "requirements": [],
@@ -1827,7 +1827,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0049,
-        "mac": 0.0021
+        "mac": 0.0026
       },
       "markers": [],
       "requirements": [],
@@ -1841,7 +1841,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0267,
-        "mac": 0.0169
+        "mac": 0.0179
       },
       "markers": [],
       "requirements": [],
@@ -1855,7 +1855,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0017,
-        "mac": 0.0017
+        "mac": 0.0013
       },
       "markers": [],
       "requirements": [],
@@ -1869,7 +1869,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.1051,
-        "mac": 0.0338
+        "mac": 0.0361
       },
       "markers": [],
       "requirements": [],
@@ -1883,7 +1883,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0024,
-        "mac": 0.0013
+        "mac": 0.0015
       },
       "markers": [],
       "requirements": [],
@@ -1897,7 +1897,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0366,
-        "mac": 0.0084
+        "mac": 0.0086
       },
       "markers": [],
       "requirements": [],
@@ -1911,7 +1911,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0663,
-        "mac": 0.0291
+        "mac": 0.0274
       },
       "markers": [],
       "requirements": [],
@@ -1925,7 +1925,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0118,
-        "mac": 0.0068
+        "mac": 0.0067
       },
       "markers": [],
       "requirements": [],
@@ -1939,7 +1939,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.5094,
-        "mac": 0.1924
+        "mac": 0.2
       },
       "markers": [],
       "requirements": [],
@@ -1953,7 +1953,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0044,
-        "mac": 0.0014
+        "mac": 0.0016
       },
       "markers": [],
       "requirements": [],
@@ -1967,7 +1967,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0094,
-        "mac": 0.0065
+        "mac": 0.0079
       },
       "markers": [],
       "requirements": [],
@@ -1995,7 +1995,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.0394,
-        "mac": 0.013
+        "mac": 0.0123
       },
       "markers": [],
       "requirements": [],
@@ -2009,7 +2009,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 1.0853,
-        "mac": 0.4281
+        "mac": 0.4518
       },
       "markers": [],
       "requirements": [],
@@ -2023,7 +2023,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1098,
-        "mac": 0.0224
+        "mac": 0.0236
       },
       "markers": [],
       "requirements": [],
@@ -2037,7 +2037,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.4151,
-        "mac": 0.4547
+        "mac": 0.4784
       },
       "markers": [],
       "requirements": [],
@@ -2051,7 +2051,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0643,
-        "mac": 0.0077
+        "mac": 0.0085
       },
       "markers": [],
       "requirements": [],
@@ -2065,7 +2065,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 1.25,
-        "mac": 1.5361
+        "mac": 1.6297
       },
       "markers": [],
       "requirements": [],
@@ -2079,7 +2079,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.5456,
-        "mac": 1.7323
+        "mac": 1.8422
       },
       "markers": [],
       "requirements": [],
@@ -2093,7 +2093,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 2.9456,
-        "mac": 2.3037
+        "mac": 2.4271
       },
       "markers": [],
       "requirements": [],
@@ -2107,7 +2107,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.1207,
-        "mac": 0.0731
+        "mac": 0.0751
       },
       "markers": [],
       "requirements": [],
@@ -2121,7 +2121,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0164,
-        "mac": 0.0051
+        "mac": 0.0056
       },
       "markers": [],
       "requirements": [],
@@ -2135,7 +2135,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0038,
-        "mac": 0.0028
+        "mac": 0.0025
       },
       "markers": [],
       "requirements": [],
@@ -2149,7 +2149,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0048,
-        "mac": 0.0027
+        "mac": 0.0022
       },
       "markers": [],
       "requirements": [],
@@ -2163,7 +2163,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0074,
-        "mac": 0.002
+        "mac": 0.0027
       },
       "markers": [],
       "requirements": [],
@@ -2177,7 +2177,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0068,
-        "mac": 0.0022
+        "mac": 0.0017
       },
       "markers": [],
       "requirements": [],
@@ -2191,7 +2191,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0174,
-        "mac": 0.0072
+        "mac": 0.0087
       },
       "markers": [],
       "requirements": [],
@@ -2205,7 +2205,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0015,
-        "mac": 0.0007
+        "mac": 0.0005
       },
       "markers": [],
       "requirements": [],
@@ -2219,7 +2219,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0023,
-        "mac": 0.0024
+        "mac": 0.0023
       },
       "markers": [],
       "requirements": [],
@@ -2233,7 +2233,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.0478,
-        "mac": 0.0575
+        "mac": 0.0557
       },
       "markers": [],
       "requirements": [],
@@ -2247,7 +2247,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.0995,
-        "mac": 0.0417
+        "mac": 0.0434
       },
       "markers": [],
       "requirements": [],
@@ -2261,7 +2261,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.2233,
-        "mac": 0.1222
+        "mac": 0.13
       },
       "markers": [],
       "requirements": [],
@@ -2275,7 +2275,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0939,
-        "mac": 0.0919
+        "mac": 0.0907
       },
       "markers": [],
       "requirements": [],
@@ -2289,7 +2289,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.9445,
-        "mac": 0.0904
+        "mac": 0.0994
       },
       "markers": [],
       "requirements": [],
@@ -2305,7 +2305,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0371,
-        "mac": 0.0153
+        "mac": 0.0173
       },
       "markers": [],
       "requirements": [],
@@ -2319,7 +2319,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.1016,
-        "mac": 0.0245
+        "mac": 0.0287
       },
       "markers": [],
       "requirements": [],
@@ -2333,7 +2333,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0407,
-        "mac": 0.0135
+        "mac": 0.0121
       },
       "markers": [],
       "requirements": [],
@@ -2347,7 +2347,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.1288,
-        "mac": 0.0102
+        "mac": 0.0109
       },
       "markers": [],
       "requirements": [],
@@ -2361,7 +2361,7 @@
       "test_count": 33,
       "seconds": {
         "windows": 31.0523,
-        "mac": 7.543
+        "mac": 8.1055
       },
       "markers": [],
       "requirements": [],
@@ -2377,7 +2377,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.0365,
-        "mac": 0.0142
+        "mac": 0.0117
       },
       "markers": [],
       "requirements": [],
@@ -2391,7 +2391,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.004,
-        "mac": 0.0035
+        "mac": 0.0031
       },
       "markers": [],
       "requirements": [],
@@ -2405,7 +2405,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 0.0724,
-        "mac": 0.0089
+        "mac": 0.01
       },
       "markers": [],
       "requirements": [],
@@ -2419,7 +2419,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.528,
-        "mac": 0.0863
+        "mac": 0.0832
       },
       "markers": [],
       "requirements": [],
@@ -2433,7 +2433,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.5098,
-        "mac": 0.0125
+        "mac": 0.0178
       },
       "markers": [],
       "requirements": [],
@@ -2447,7 +2447,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0538,
-        "mac": 0.0432
+        "mac": 0.0444
       },
       "markers": [],
       "requirements": [],
@@ -2461,7 +2461,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.1703,
-        "mac": 0.1055
+        "mac": 0.112
       },
       "markers": [],
       "requirements": [],
@@ -2475,7 +2475,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.3919,
-        "mac": 0.1582
+        "mac": 0.1567
       },
       "markers": [],
       "requirements": [],
@@ -2489,7 +2489,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.1881,
-        "mac": 0.1932
+        "mac": 0.2058
       },
       "markers": [],
       "requirements": [],
@@ -2517,7 +2517,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.2292,
-        "mac": 0.0498
+        "mac": 0.0563
       },
       "markers": [],
       "requirements": [],
@@ -2531,7 +2531,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0024,
-        "mac": 0.0017
+        "mac": 0.0024
       },
       "markers": [],
       "requirements": [],
@@ -2545,7 +2545,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0228,
-        "mac": 0.0108
+        "mac": 0.0095
       },
       "markers": [],
       "requirements": [],
@@ -2559,7 +2559,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0189,
-        "mac": 0.0089
+        "mac": 0.0092
       },
       "markers": [],
       "requirements": [],
@@ -2573,7 +2573,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.075,
-        "mac": 0.005
+        "mac": 0.0051
       },
       "markers": [],
       "requirements": [],
@@ -2601,7 +2601,7 @@
       "test_count": 69,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.7051
+        "mac": 0.8903
       },
       "markers": [],
       "requirements": [],
@@ -2615,7 +2615,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0039
+        "mac": 0.0032
       },
       "markers": [],
       "requirements": [],
@@ -2629,7 +2629,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.1425,
-        "mac": 0.0325
+        "mac": 0.035
       },
       "markers": [],
       "requirements": [],
@@ -2643,7 +2643,7 @@
       "test_count": 244,
       "seconds": {
         "windows": 2.1982,
-        "mac": 0.7887
+        "mac": 0.7452
       },
       "markers": [
         "parametrize"
@@ -2659,7 +2659,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.7072,
-        "mac": 0.2838
+        "mac": 0.2864
       },
       "markers": [
         "parametrize"
@@ -2675,7 +2675,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.7532,
-        "mac": 0.1263
+        "mac": 0.125
       },
       "markers": [
         "parametrize"
@@ -2688,10 +2688,10 @@
       "suite": "python",
       "area": "api",
       "purpose": "Checks api behavior and regression contracts.",
-      "test_count": 71,
+      "test_count": 70,
       "seconds": {
         "windows": 10.7709,
-        "mac": 4.5137
+        "mac": 4.5759
       },
       "markers": [
         "parametrize"
@@ -2707,7 +2707,7 @@
       "test_count": 36,
       "seconds": {
         "windows": 4.3279,
-        "mac": 3.4761
+        "mac": 3.5509
       },
       "markers": [
         "parametrize",
@@ -2730,7 +2730,7 @@
       "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 2.0273
+        "mac": 2.0932
       },
       "markers": [
         "parametrize"
@@ -2746,7 +2746,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0629
+        "mac": 0.0595
       },
       "markers": [
         "parametrize"
@@ -2762,7 +2762,7 @@
       "test_count": 6,
       "seconds": {
         "windows": null,
-        "mac": 0.1858
+        "mac": 0.187
       },
       "markers": [
         "parametrize"
@@ -2778,7 +2778,7 @@
       "test_count": 9,
       "seconds": {
         "windows": null,
-        "mac": 0.0529
+        "mac": 0.05
       },
       "markers": [
         "parametrize"
@@ -2794,7 +2794,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.244,
-        "mac": 0.0387
+        "mac": 0.0385
       },
       "markers": [
         "needs_native_helper",
@@ -2816,7 +2816,7 @@
       "test_count": 34,
       "seconds": {
         "windows": 77.6426,
-        "mac": 13.2368
+        "mac": 13.3615
       },
       "markers": [
         "needs_native_helper",
@@ -2843,7 +2843,7 @@
       "test_count": 19,
       "seconds": {
         "windows": 0.105,
-        "mac": 0.0524
+        "mac": 0.0532
       },
       "markers": [
         "parametrize"
@@ -2859,7 +2859,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 3.1721,
-        "mac": 1.3613
+        "mac": 1.4233
       },
       "markers": [
         "parametrize"
@@ -2889,7 +2889,7 @@
       "test_count": 41,
       "seconds": {
         "windows": 0.208,
-        "mac": 0.0477
+        "mac": 0.049
       },
       "markers": [
         "parametrize"
@@ -2942,7 +2942,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.4068,
-        "mac": 0.1805
+        "mac": 0.1848
       },
       "markers": [
         "parametrize",
@@ -2961,7 +2961,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0068,
-        "mac": 0.0042
+        "mac": 0.0043
       },
       "markers": [],
       "requirements": [],
@@ -2991,7 +2991,7 @@
       "test_count": 24,
       "seconds": {
         "windows": 0.3132,
-        "mac": 0.1584
+        "mac": 0.1593
       },
       "markers": [
         "parametrize"
@@ -3007,7 +3007,7 @@
       "test_count": 74,
       "seconds": {
         "windows": 0.4446,
-        "mac": 0.204
+        "mac": 0.2079
       },
       "markers": [
         "parametrize"
@@ -3023,7 +3023,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.003,
-        "mac": 0.0011
+        "mac": 0.001
       },
       "markers": [],
       "requirements": [],
@@ -3037,7 +3037,7 @@
       "test_count": 189,
       "seconds": {
         "windows": 9.2183,
-        "mac": 4.3919
+        "mac": 4.3988
       },
       "markers": [
         "parametrize",
@@ -3054,7 +3054,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 2.5543,
-        "mac": 0.9534
+        "mac": 0.9442
       },
       "markers": [
         "parametrize"
@@ -3070,7 +3070,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0298,
-        "mac": 0.0137
+        "mac": 0.013
       },
       "markers": [
         "parametrize"
@@ -3086,7 +3086,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 1.4389,
-        "mac": 0.0707
+        "mac": 0.0753
       },
       "markers": [],
       "requirements": [],
@@ -3100,7 +3100,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.7899,
-        "mac": 0.2118
+        "mac": 0.2125
       },
       "markers": [
         "parametrize",
@@ -3117,7 +3117,7 @@
       "test_count": 21,
       "seconds": {
         "windows": 2.3868,
-        "mac": 1.0935
+        "mac": 1.086
       },
       "markers": [
         "needs_native_helper",
@@ -3139,7 +3139,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.1315,
-        "mac": 0.0379
+        "mac": 0.028
       },
       "markers": [
         "parametrize"
@@ -3155,7 +3155,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.7198,
-        "mac": 0.4713
+        "mac": 0.4865
       },
       "markers": [
         "needs_native_helper",
@@ -3193,7 +3193,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.1355,
-        "mac": 0.0327
+        "mac": 0.0325
       },
       "markers": [
         "parametrize"
@@ -3209,7 +3209,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 0.2526,
-        "mac": 0.1248
+        "mac": 0.1237
       },
       "markers": [
         "parametrize"
@@ -3225,7 +3225,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.0737,
-        "mac": 0.0209
+        "mac": 0.0217
       },
       "markers": [
         "parametrize"
@@ -3241,7 +3241,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.3307,
-        "mac": 0.1718
+        "mac": 0.1824
       },
       "markers": [],
       "requirements": [],
@@ -3255,7 +3255,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 8.5325,
-        "mac": 14.7476
+        "mac": 14.9511
       },
       "markers": [
         "needs_native_helper",
@@ -3279,7 +3279,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0191,
-        "mac": 0.0081
+        "mac": 0.0083
       },
       "markers": [
         "parametrize"
@@ -3295,7 +3295,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1298,
-        "mac": 0.0827
+        "mac": 0.0786
       },
       "markers": [
         "parametrize"
@@ -3311,7 +3311,7 @@
       "test_count": 45,
       "seconds": {
         "windows": 0.4025,
-        "mac": 0.2188
+        "mac": 0.2224
       },
       "markers": [
         "parametrize"
@@ -3324,10 +3324,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 24,
+      "test_count": 23,
       "seconds": {
         "windows": 2.607,
-        "mac": 1.7548
+        "mac": 1.6624
       },
       "markers": [
         "parametrize"
@@ -3343,7 +3343,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 4.5804,
-        "mac": 1.8674
+        "mac": 1.9171
       },
       "markers": [
         "parametrize"
@@ -3359,7 +3359,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 3.6798,
-        "mac": 1.8432
+        "mac": 1.8512
       },
       "markers": [
         "parametrize"
@@ -3375,7 +3375,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0507,
-        "mac": 0.0264
+        "mac": 0.025
       },
       "markers": [],
       "requirements": [],
@@ -3389,7 +3389,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.2951,
-        "mac": 0.1672
+        "mac": 0.1668
       },
       "markers": [
         "parametrize"
@@ -3405,7 +3405,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.3062,
-        "mac": 0.0313
+        "mac": 0.0317
       },
       "markers": [],
       "requirements": [],
@@ -3419,7 +3419,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.3924,
-        "mac": 0.1209
+        "mac": 0.1196
       },
       "markers": [],
       "requirements": [],
@@ -3435,7 +3435,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.1976,
-        "mac": 0.0438
+        "mac": 0.0432
       },
       "markers": [
         "parametrize"
@@ -3458,7 +3458,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 1.1099,
-        "mac": 0.6351
+        "mac": 0.649
       },
       "markers": [],
       "requirements": [],
@@ -3472,7 +3472,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.2318,
-        "mac": 0.012
+        "mac": 0.0119
       },
       "markers": [],
       "requirements": [],
@@ -3486,7 +3486,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 7.702,
-        "mac": 4.8612
+        "mac": 5.4412
       },
       "markers": [],
       "requirements": [],
@@ -3500,7 +3500,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0252,
-        "mac": 0.0108
+        "mac": 0.0111
       },
       "markers": [
         "parametrize"
@@ -3516,7 +3516,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0402,
-        "mac": 0.0049
+        "mac": 0.0048
       },
       "markers": [],
       "requirements": [],
@@ -3549,7 +3549,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.1031,
-        "mac": 0.0216
+        "mac": 0.0213
       },
       "markers": [
         "parametrize"
@@ -3565,7 +3565,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.5292,
-        "mac": 0.3034
+        "mac": 0.2833
       },
       "markers": [
         "parametrize"
@@ -3581,7 +3581,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0288,
-        "mac": 0.0088
+        "mac": 0.008
       },
       "markers": [
         "parametrize"
@@ -3597,7 +3597,7 @@
       "test_count": 31,
       "seconds": {
         "windows": 0.0177,
-        "mac": 0.0068
+        "mac": 0.0065
       },
       "markers": [
         "parametrize",
@@ -3614,7 +3614,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0061,
-        "mac": 0.0015
+        "mac": 0.0016
       },
       "markers": [],
       "requirements": [],
@@ -3642,7 +3642,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0254,
-        "mac": 0.005
+        "mac": 0.0048
       },
       "markers": [],
       "requirements": [],
@@ -3656,7 +3656,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.1674,
-        "mac": 0.113
+        "mac": 0.1122
       },
       "markers": [],
       "requirements": [],
@@ -3670,7 +3670,7 @@
       "test_count": 177,
       "seconds": {
         "windows": 0.3361,
-        "mac": 0.1238
+        "mac": 0.1229
       },
       "markers": [
         "parametrize"
@@ -3683,10 +3683,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
-      "test_count": 48,
+      "test_count": 31,
       "seconds": {
         "windows": 49.8137,
-        "mac": 3.8661
+        "mac": 1.9016
       },
       "markers": [
         "needs_native_helper",
@@ -3710,7 +3710,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 0.0494,
-        "mac": 0.0143
+        "mac": 0.0153
       },
       "markers": [
         "parametrize",
@@ -3734,7 +3734,7 @@
       "test_count": 106,
       "seconds": {
         "windows": 74.5145,
-        "mac": 31.3465
+        "mac": 33.1861
       },
       "markers": [
         "needs_native_helper",
@@ -3757,7 +3757,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 7.6778,
-        "mac": 1.3716
+        "mac": 1.4258
       },
       "markers": [
         "needs_native_helper",
@@ -3779,7 +3779,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 1.8806,
-        "mac": 0.9815
+        "mac": 0.9072
       },
       "markers": [
         "parametrize"
@@ -3795,7 +3795,7 @@
       "test_count": 21,
       "seconds": {
         "windows": 0.5234,
-        "mac": 0.1066
+        "mac": 0.1138
       },
       "markers": [
         "needs_native_helper",
@@ -3832,7 +3832,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 5.0894,
-        "mac": 2.9023
+        "mac": 2.8906
       },
       "markers": [
         "needs_native_helper",
@@ -3856,7 +3856,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0428,
-        "mac": 0.0254
+        "mac": 0.0253
       },
       "markers": [],
       "requirements": [],
@@ -3870,7 +3870,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 8.8068,
-        "mac": 4.7309
+        "mac": 4.718
       },
       "markers": [
         "parametrize",
@@ -3887,7 +3887,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.0794,
-        "mac": 0.0735
+        "mac": 0.1684
       },
       "markers": [
         "parametrize"
@@ -3903,7 +3903,7 @@
       "test_count": 28,
       "seconds": {
         "windows": 0.6703,
-        "mac": 0.0774
+        "mac": 0.0807
       },
       "markers": [
         "parametrize"
@@ -3919,7 +3919,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0862,
-        "mac": 0.0094
+        "mac": 0.0096
       },
       "markers": [
         "parametrize"
@@ -3935,7 +3935,7 @@
       "test_count": 98,
       "seconds": {
         "windows": 11.2908,
-        "mac": 3.6286
+        "mac": 3.6529
       },
       "markers": [
         "needs_native_helper",
@@ -3960,7 +3960,7 @@
       "test_count": 38,
       "seconds": {
         "windows": 1.0569,
-        "mac": 0.2284
+        "mac": 0.2369
       },
       "markers": [
         "parametrize",
@@ -3983,7 +3983,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 0.0655,
-        "mac": 0.0256
+        "mac": 0.0255
       },
       "markers": [
         "parametrize"
@@ -3999,7 +3999,7 @@
       "test_count": 31,
       "seconds": {
         "windows": 3.3465,
-        "mac": 1.9186
+        "mac": 2.0038
       },
       "markers": [
         "parametrize"
@@ -4015,7 +4015,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 9.819,
-        "mac": 5.5271
+        "mac": 5.4866
       },
       "markers": [
         "parametrize"
@@ -4031,7 +4031,7 @@
       "test_count": 242,
       "seconds": {
         "windows": 4.3143,
-        "mac": 1.0489
+        "mac": 0.9663
       },
       "markers": [
         "parametrize"
@@ -4050,7 +4050,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.7558,
-        "mac": 0.1072
+        "mac": 0.1125
       },
       "markers": [],
       "requirements": [],
@@ -4064,7 +4064,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.493,
-        "mac": 0.1416
+        "mac": 0.1452
       },
       "markers": [],
       "requirements": [],
@@ -4078,7 +4078,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.7182,
-        "mac": 0.3236
+        "mac": 0.3183
       },
       "markers": [
         "parametrize"
@@ -4094,7 +4094,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 1.3488,
-        "mac": 0.6565
+        "mac": 0.6155
       },
       "markers": [
         "parametrize"
@@ -4110,7 +4110,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1835,
-        "mac": 0.0258
+        "mac": 0.0245
       },
       "markers": [
         "parametrize"
@@ -4126,7 +4126,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.0097,
-        "mac": 0.0033
+        "mac": 0.003
       },
       "markers": [],
       "requirements": [],
@@ -4140,7 +4140,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 1.0393,
-        "mac": 0.2135
+        "mac": 0.2331
       },
       "markers": [],
       "requirements": [],
@@ -4154,7 +4154,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.5782,
-        "mac": 0.0326
+        "mac": 0.0327
       },
       "markers": [],
       "requirements": [],
@@ -4168,7 +4168,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.191,
-        "mac": 0.0078
+        "mac": 0.0074
       },
       "markers": [],
       "requirements": [],
@@ -4182,7 +4182,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.036,
-        "mac": 0.0258
+        "mac": 0.0257
       },
       "markers": [],
       "requirements": [],
@@ -4196,7 +4196,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 1.0737,
-        "mac": 0.3691
+        "mac": 0.3835
       },
       "markers": [],
       "requirements": [],
@@ -4207,10 +4207,10 @@
       "suite": "python",
       "area": "frontend",
       "purpose": "Checks frontend render pipeline contract behavior and regression contracts.",
-      "test_count": 15,
+      "test_count": 14,
       "seconds": {
         "windows": null,
-        "mac": 0.3087
+        "mac": 0.1601
       },
       "markers": [],
       "requirements": [],
@@ -4221,10 +4221,10 @@
       "suite": "python",
       "area": "frontend",
       "purpose": "Checks frontend source workflow contract behavior and regression contracts.",
-      "test_count": 17,
+      "test_count": 16,
       "seconds": {
         "windows": 0.4283,
-        "mac": 0.0953
+        "mac": 0.1016
       },
       "markers": [],
       "requirements": [],
@@ -4238,7 +4238,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.003,
-        "mac": 0.0021
+        "mac": 0.0022
       },
       "markers": [],
       "requirements": [],
@@ -4252,7 +4252,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 7.7812,
-        "mac": 0.815
+        "mac": 0.8653
       },
       "markers": [
         "needs_native_helper",
@@ -4280,7 +4280,7 @@
       "test_count": 94,
       "seconds": {
         "windows": 1.0383,
-        "mac": 0.4774
+        "mac": 0.463
       },
       "markers": [
         "parametrize"
@@ -4296,7 +4296,7 @@
       "test_count": 51,
       "seconds": {
         "windows": 0.2987,
-        "mac": 0.1367
+        "mac": 0.1375
       },
       "markers": [
         "parametrize"
@@ -4312,7 +4312,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.4645,
-        "mac": 0.2565
+        "mac": 0.2559
       },
       "markers": [],
       "requirements": [],
@@ -4323,10 +4323,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 72,
+      "test_count": 70,
       "seconds": {
         "windows": 11.2226,
-        "mac": 4.7761
+        "mac": 4.9134
       },
       "markers": [
         "parametrize",
@@ -4346,7 +4346,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.1067,
-        "mac": 0.0243
+        "mac": 0.0233
       },
       "markers": [],
       "requirements": [],
@@ -4357,10 +4357,10 @@
       "suite": "python",
       "area": "graceful",
       "purpose": "Result checks for damaged and future saved grades. All files are disposable.",
-      "test_count": 48,
+      "test_count": 47,
       "seconds": {
         "windows": 4.4021,
-        "mac": 1.2654
+        "mac": 1.3659
       },
       "markers": [
         "parametrize"
@@ -4376,7 +4376,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 2.3266,
-        "mac": 0.8314
+        "mac": 0.8252
       },
       "markers": [
         "parametrize"
@@ -4392,7 +4392,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.103,
-        "mac": 0.0378
+        "mac": 0.0419
       },
       "markers": [
         "skipif"
@@ -4424,7 +4424,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 9.2027,
-        "mac": 5.9886
+        "mac": 5.961
       },
       "markers": [
         "slow"
@@ -4443,7 +4443,7 @@
       "test_count": 97,
       "seconds": {
         "windows": 306.5033,
-        "mac": 7.1187
+        "mac": 7.3564
       },
       "markers": [
         "needs_native_helper",
@@ -4468,7 +4468,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 19.7969,
-        "mac": 0.194
+        "mac": 0.1998
       },
       "markers": [
         "needs_native_helper",
@@ -4491,7 +4491,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 0.5379,
-        "mac": 0.2368
+        "mac": 0.2333
       },
       "markers": [
         "parametrize"
@@ -4504,10 +4504,10 @@
       "suite": "python",
       "area": "high",
       "purpose": "Whole-sensor row fitting and signed packed views for the Step 15 source.",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": null,
-        "mac": 0.0415
+        "mac": 0.2524
       },
       "markers": [],
       "requirements": [],
@@ -4521,7 +4521,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.0136,
-        "mac": 0.0057
+        "mac": 0.0065
       },
       "markers": [],
       "requirements": [],
@@ -4535,7 +4535,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 14.717,
-        "mac": 1.014
+        "mac": 1.0946
       },
       "markers": [
         "needs_native_helper",
@@ -4558,7 +4558,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 1.3659,
-        "mac": 0.5056
+        "mac": 0.5099
       },
       "markers": [],
       "requirements": [],
@@ -4572,7 +4572,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 1.0578,
-        "mac": 0.5837
+        "mac": 0.4826
       },
       "markers": [
         "parametrize"
@@ -4588,7 +4588,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.1296,
-        "mac": 0.0637
+        "mac": 0.0673
       },
       "markers": [],
       "requirements": [],
@@ -4602,7 +4602,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0247,
-        "mac": 0.0035
+        "mac": 0.0038
       },
       "markers": [],
       "requirements": [],
@@ -4616,7 +4616,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.068,
-        "mac": 0.0389
+        "mac": 0.0408
       },
       "markers": [],
       "requirements": [],
@@ -4630,7 +4630,7 @@
       "test_count": 53,
       "seconds": {
         "windows": 2.215,
-        "mac": 1.0894
+        "mac": 1.1323
       },
       "markers": [
         "parametrize"
@@ -4646,7 +4646,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 9.4708,
-        "mac": 5.3614
+        "mac": 5.6643
       },
       "markers": [
         "parametrize"
@@ -4662,7 +4662,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.196,
-        "mac": 0.1262
+        "mac": 0.104
       },
       "markers": [],
       "requirements": [],
@@ -4676,7 +4676,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.5152,
-        "mac": 0.3046
+        "mac": 0.2825
       },
       "markers": [
         "parametrize"
@@ -4692,7 +4692,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.0402,
-        "mac": 0.0139
+        "mac": 0.0143
       },
       "markers": [
         "parametrize"
@@ -4708,7 +4708,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.1867,
-        "mac": 0.1805
+        "mac": 0.1849
       },
       "markers": [],
       "requirements": [],
@@ -4722,7 +4722,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 1.7039,
-        "mac": 0.4561
+        "mac": 0.4517
       },
       "markers": [
         "parametrize"
@@ -4738,7 +4738,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0392,
-        "mac": 0.0058
+        "mac": 0.0053
       },
       "markers": [
         "parametrize"
@@ -4775,7 +4775,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.4021,
-        "mac": 0.247
+        "mac": 0.2477
       },
       "markers": [],
       "requirements": [],
@@ -4789,7 +4789,7 @@
       "test_count": 39,
       "seconds": {
         "windows": 2.7824,
-        "mac": 0.9433
+        "mac": 0.9409
       },
       "markers": [
         "parametrize"
@@ -4805,7 +4805,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.9223,
-        "mac": 0.1732
+        "mac": 0.1725
       },
       "markers": [],
       "requirements": [],
@@ -4819,7 +4819,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 33.3529,
-        "mac": 22.0823
+        "mac": 21.2313
       },
       "markers": [
         "parametrize",
@@ -4836,7 +4836,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 4.878,
-        "mac": 1.2755
+        "mac": 1.2791
       },
       "markers": [
         "serial"
@@ -4852,7 +4852,7 @@
       "test_count": 21,
       "seconds": {
         "windows": 17.1742,
-        "mac": 6.5601
+        "mac": 6.5958
       },
       "markers": [
         "parametrize"
@@ -4868,7 +4868,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.0781,
-        "mac": 0.0319
+        "mac": 0.0317
       },
       "markers": [
         "parametrize"
@@ -4884,7 +4884,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0061,
-        "mac": 0.0035
+        "mac": 0.0033
       },
       "markers": [],
       "requirements": [],
@@ -4898,7 +4898,7 @@
       "test_count": 33,
       "seconds": {
         "windows": 0.2205,
-        "mac": 0.067
+        "mac": 0.0647
       },
       "markers": [
         "parametrize",
@@ -4935,7 +4935,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.0402,
-        "mac": 0.0768
+        "mac": 0.0862
       },
       "markers": [
         "needs_test_photos",
@@ -4957,7 +4957,7 @@
       "test_count": 74,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.1605
+        "mac": 0.1702
       },
       "markers": [
         "parametrize"
@@ -4973,7 +4973,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 1.1291,
-        "mac": 0.2651
+        "mac": 0.2755
       },
       "markers": [
         "parametrize"
@@ -4989,7 +4989,7 @@
       "test_count": 43,
       "seconds": {
         "windows": 7.5071,
-        "mac": 1.1551
+        "mac": 1.1517
       },
       "markers": [
         "parametrize",
@@ -5013,7 +5013,7 @@
       "test_count": 52,
       "seconds": {
         "windows": 18.7519,
-        "mac": 1.3948
+        "mac": 1.4175
       },
       "markers": [
         "mac_only",
@@ -5046,7 +5046,7 @@
       "test_count": 43,
       "seconds": {
         "windows": 55.3042,
-        "mac": 0.3176
+        "mac": 0.3217
       },
       "markers": [
         "parametrize",
@@ -5066,7 +5066,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 7.0205,
-        "mac": 0.7044
+        "mac": 0.7156
       },
       "markers": [
         "parametrize",
@@ -5085,7 +5085,7 @@
       "test_count": 38,
       "seconds": {
         "windows": 0.011,
-        "mac": 0.0736
+        "mac": 0.0716
       },
       "markers": [
         "mac_only",
@@ -5109,7 +5109,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0784,
-        "mac": 0.0094
+        "mac": 0.009
       },
       "markers": [],
       "requirements": [],
@@ -5120,10 +5120,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 18,
+      "test_count": 17,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.3786
+        "mac": 0.3687
       },
       "markers": [
         "parametrize"
@@ -5139,7 +5139,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 13.0815,
-        "mac": 4.2139
+        "mac": 4.3122
       },
       "markers": [
         "serial",
@@ -5162,7 +5162,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.1133,
-        "mac": 0.0151
+        "mac": 0.015
       },
       "markers": [
         "parametrize"
@@ -5178,7 +5178,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 4.6059,
-        "mac": 0.4568
+        "mac": 0.5245
       },
       "markers": [],
       "requirements": [],
@@ -5192,7 +5192,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 1.3945,
-        "mac": 0.2457
+        "mac": 0.2445
       },
       "markers": [
         "parametrize"
@@ -5211,7 +5211,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 8.6765,
-        "mac": 2.9625
+        "mac": 2.9715
       },
       "markers": [
         "parametrize"
@@ -5227,7 +5227,7 @@
       "test_count": 54,
       "seconds": {
         "windows": 48.0886,
-        "mac": 16.0175
+        "mac": 16.8599
       },
       "markers": [
         "needs_native_helper",
@@ -5253,7 +5253,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.0268
+        "mac": 0.0272
       },
       "markers": [],
       "requirements": [],
@@ -5267,7 +5267,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 25.5456,
-        "mac": 5.6063
+        "mac": 5.6696
       },
       "markers": [
         "parametrize",
@@ -5285,7 +5285,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 5.3916,
-        "mac": 4.7031
+        "mac": 4.7135
       },
       "markers": [
         "parametrize"
@@ -5301,7 +5301,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0636,
-        "mac": 0.1127
+        "mac": 0.033
       },
       "markers": [],
       "requirements": [],
@@ -5315,7 +5315,7 @@
       "test_count": 45,
       "seconds": {
         "windows": 21.2979,
-        "mac": 7.7772
+        "mac": 7.7006
       },
       "markers": [
         "parametrize",
@@ -5335,7 +5335,7 @@
       "test_count": 90,
       "seconds": {
         "windows": 79.8624,
-        "mac": 35.7977
+        "mac": 35.9663
       },
       "markers": [
         "parametrize"
@@ -5351,7 +5351,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 1.5851,
-        "mac": 0.2079
+        "mac": 0.1953
       },
       "markers": [
         "parametrize"
@@ -5367,7 +5367,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.8697,
-        "mac": 0.3289
+        "mac": 0.3342
       },
       "markers": [],
       "requirements": [],
@@ -5381,7 +5381,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 5.1649,
-        "mac": 1.2551
+        "mac": 1.2375
       },
       "markers": [
         "parametrize"
@@ -5397,7 +5397,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.4971,
-        "mac": 0.0931
+        "mac": 0.0926
       },
       "markers": [
         "parametrize",
@@ -5414,7 +5414,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.4935,
-        "mac": 0.1223
+        "mac": 0.121
       },
       "markers": [
         "serial"
@@ -5430,7 +5430,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.1449,
-        "mac": 0.0121
+        "mac": 0.0118
       },
       "markers": [],
       "requirements": [],
@@ -5444,7 +5444,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.9571,
-        "mac": 0.3315
+        "mac": 0.33
       },
       "markers": [],
       "requirements": [],
@@ -5458,7 +5458,7 @@
       "test_count": 54,
       "seconds": {
         "windows": 1.6643,
-        "mac": 0.6103
+        "mac": 0.6064
       },
       "markers": [
         "parametrize"
@@ -5471,10 +5471,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Selective bulk paste exercises saved documents, virtual items and durable work.",
-      "test_count": 34,
+      "test_count": 32,
       "seconds": {
         "windows": 14.7613,
-        "mac": 7.5366
+        "mac": 6.7538
       },
       "markers": [
         "parametrize"
@@ -5490,7 +5490,7 @@
       "test_count": 42,
       "seconds": {
         "windows": 17.1539,
-        "mac": 2.9632
+        "mac": 2.9369
       },
       "markers": [
         "parametrize",
@@ -5507,7 +5507,7 @@
       "test_count": 24,
       "seconds": {
         "windows": 3.1299,
-        "mac": 0.837
+        "mac": 0.8169
       },
       "markers": [
         "parametrize",
@@ -5524,7 +5524,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 12.3324,
-        "mac": 10.9969
+        "mac": 11.0089
       },
       "markers": [
         "slow"
@@ -5540,7 +5540,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 1.503,
-        "mac": 0.7116
+        "mac": 0.7195
       },
       "markers": [
         "parametrize"
@@ -5556,7 +5556,7 @@
       "test_count": 39,
       "seconds": {
         "windows": 1.9204,
-        "mac": 1.2525
+        "mac": 1.2681
       },
       "markers": [
         "parametrize"
@@ -5572,7 +5572,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.7859,
-        "mac": 0.1779
+        "mac": 0.1782
       },
       "markers": [],
       "requirements": [],
@@ -5586,7 +5586,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 2.0693,
-        "mac": 0.7734
+        "mac": 0.6319
       },
       "markers": [],
       "requirements": [],
@@ -5600,7 +5600,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0015,
-        "mac": 0.0006
+        "mac": 0.0005
       },
       "markers": [],
       "requirements": [],
@@ -5614,7 +5614,7 @@
       "test_count": 70,
       "seconds": {
         "windows": 23.3658,
-        "mac": 5.8542
+        "mac": 6.3865
       },
       "markers": [
         "needs_test_photos",
@@ -5634,7 +5634,7 @@
       "test_count": 59,
       "seconds": {
         "windows": 0.1277,
-        "mac": 0.0218
+        "mac": 0.0213
       },
       "markers": [],
       "requirements": [],
@@ -5648,7 +5648,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 1.624,
-        "mac": 0.0952
+        "mac": 0.0953
       },
       "markers": [],
       "requirements": [],
@@ -5662,7 +5662,7 @@
       "test_count": 36,
       "seconds": {
         "windows": 8.5532,
-        "mac": 1.8105
+        "mac": 1.8924
       },
       "markers": [
         "parametrize",
@@ -5679,7 +5679,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 2.9634,
-        "mac": 0.891
+        "mac": 0.8547
       },
       "markers": [],
       "requirements": [],
@@ -5693,7 +5693,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 11.4443,
-        "mac": 1.5932
+        "mac": 1.5871
       },
       "markers": [
         "serial",
@@ -5713,7 +5713,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 5.6739,
-        "mac": 1.6059
+        "mac": 1.6639
       },
       "markers": [
         "parametrize",
@@ -5736,7 +5736,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.1048,
-        "mac": 0.9957
+        "mac": 0.9988
       },
       "markers": [
         "posix_only",
@@ -5758,7 +5758,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.1831,
-        "mac": 0.0736
+        "mac": 0.0731
       },
       "markers": [
         "serial"
@@ -5774,7 +5774,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 1.5874,
-        "mac": 0.6704
+        "mac": 0.658
       },
       "markers": [],
       "requirements": [],
@@ -5802,7 +5802,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 38.4441,
-        "mac": 21.7318
+        "mac": 21.6466
       },
       "markers": [
         "parametrize",
@@ -5820,7 +5820,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.7191,
-        "mac": 0.3203
+        "mac": 0.2352
       },
       "markers": [
         "needs_native_helper",
@@ -5848,7 +5848,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.0071,
-        "mac": 0.0021
+        "mac": 0.002
       },
       "markers": [],
       "requirements": [],
@@ -5899,7 +5899,7 @@
       "test_count": 61,
       "seconds": {
         "windows": 0.8659,
-        "mac": 0.1961
+        "mac": 0.1828
       },
       "markers": [
         "needs_test_photos",
@@ -5918,7 +5918,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.2479,
-        "mac": 0.021
+        "mac": 0.0189
       },
       "markers": [
         "needs_native_helper",
@@ -5940,7 +5940,7 @@
       "test_count": 117,
       "seconds": {
         "windows": 4.5107,
-        "mac": 1.7391
+        "mac": 1.8693
       },
       "markers": [
         "parametrize"
@@ -5970,7 +5970,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.5373,
-        "mac": 0.0494
+        "mac": 0.052
       },
       "markers": [],
       "requirements": [],
@@ -5984,7 +5984,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 5.4806,
-        "mac": 4.9994
+        "mac": 4.9697
       },
       "markers": [
         "mac_only",
@@ -6009,7 +6009,7 @@
       "test_count": 48,
       "seconds": {
         "windows": 0.3108,
-        "mac": 0.1133
+        "mac": 0.1109
       },
       "markers": [
         "parametrize"
@@ -6025,7 +6025,7 @@
       "test_count": 62,
       "seconds": {
         "windows": 9.8908,
-        "mac": 4.8635
+        "mac": 5.1372
       },
       "markers": [
         "parametrize"
@@ -6041,7 +6041,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 10.6514,
-        "mac": 4.0626
+        "mac": 3.9452
       },
       "markers": [
         "slow"
@@ -6057,7 +6057,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 1.4786,
-        "mac": 1.1804
+        "mac": 1.2711
       },
       "markers": [],
       "requirements": [],
@@ -6071,7 +6071,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0909,
-        "mac": 0.0098
+        "mac": 0.0101
       },
       "markers": [],
       "requirements": [],
@@ -6085,7 +6085,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.3384,
-        "mac": 0.05
+        "mac": 0.0514
       },
       "markers": [],
       "requirements": [],
@@ -6099,7 +6099,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 0.0162,
-        "mac": 0.0069
+        "mac": 0.0073
       },
       "markers": [
         "parametrize"
@@ -6115,7 +6115,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.2047,
-        "mac": 0.1291
+        "mac": 0.1217
       },
       "markers": [],
       "requirements": [],
@@ -6129,7 +6129,7 @@
       "test_count": 55,
       "seconds": {
         "windows": 5.1657,
-        "mac": 3.6747
+        "mac": 3.6262
       },
       "markers": [
         "parametrize"
@@ -6145,7 +6145,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0092,
-        "mac": 0.0042
+        "mac": 0.0043
       },
       "markers": [],
       "requirements": [],
@@ -6159,7 +6159,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 0.1964,
-        "mac": 0.1018
+        "mac": 0.0881
       },
       "markers": [
         "parametrize"
@@ -6191,7 +6191,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.3109,
-        "mac": 0.1447
+        "mac": 0.1461
       },
       "markers": [
         "parametrize"
@@ -6207,7 +6207,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.2275,
-        "mac": 0.1302
+        "mac": 0.1131
       },
       "markers": [
         "parametrize"
@@ -6223,7 +6223,7 @@
       "test_count": 39,
       "seconds": {
         "windows": 1.0635,
-        "mac": 0.4445
+        "mac": 0.422
       },
       "markers": [
         "needs_native_helper",
@@ -6246,7 +6246,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 0.1875,
-        "mac": 0.0316
+        "mac": 0.0318
       },
       "markers": [
         "parametrize"
@@ -6262,7 +6262,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.4238,
-        "mac": 0.0948
+        "mac": 0.0917
       },
       "markers": [
         "needs_native_helper",
@@ -6284,7 +6284,7 @@
       "test_count": 19,
       "seconds": {
         "windows": 0.0352,
-        "mac": 0.0172
+        "mac": 0.0173
       },
       "markers": [
         "parametrize"
@@ -6300,7 +6300,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 0.6085,
-        "mac": 0.2776
+        "mac": 0.2803
       },
       "markers": [
         "parametrize"
@@ -6316,7 +6316,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 3.2077,
-        "mac": 1.6441
+        "mac": 1.6345
       },
       "markers": [
         "parametrize"
@@ -6332,7 +6332,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.6752,
-        "mac": 0.0775
+        "mac": 0.0765
       },
       "markers": [],
       "requirements": [],
@@ -6346,7 +6346,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0491,
-        "mac": 0.0121
+        "mac": 0.01
       },
       "markers": [
         "parametrize"
@@ -6362,7 +6362,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0107,
-        "mac": 0.0046
+        "mac": 0.0044
       },
       "markers": [],
       "requirements": [],
@@ -6376,7 +6376,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0945,
-        "mac": 0.0291
+        "mac": 0.0283
       },
       "markers": [
         "parametrize"
@@ -6389,10 +6389,10 @@
       "suite": "python",
       "area": "proof",
       "purpose": "A full-size Proof is the export, byte for byte.",
-      "test_count": 22,
+      "test_count": 21,
       "seconds": {
         "windows": 181.4832,
-        "mac": 62.1274
+        "mac": 66.443
       },
       "markers": [
         "needs_native_helper",
@@ -6419,10 +6419,10 @@
       "suite": "python",
       "area": "proofing",
       "purpose": "Checks proofing behavior and regression contracts.",
-      "test_count": 56,
+      "test_count": 54,
       "seconds": {
         "windows": 26.3371,
-        "mac": 4.3327
+        "mac": 4.111
       },
       "markers": [
         "needs_native_helper",
@@ -6453,7 +6453,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 8.424,
-        "mac": 1.1519
+        "mac": 2.0238
       },
       "markers": [
         "slow"
@@ -6469,7 +6469,7 @@
       "test_count": 19,
       "seconds": {
         "windows": 0.2835,
-        "mac": 0.0482
+        "mac": 0.0498
       },
       "markers": [
         "parametrize"
@@ -6499,7 +6499,7 @@
       "test_count": 24,
       "seconds": {
         "windows": 0.1792,
-        "mac": 0.0729
+        "mac": 0.0702
       },
       "markers": [
         "parametrize"
@@ -6515,7 +6515,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 2.8089,
-        "mac": 0.921
+        "mac": 0.9092
       },
       "markers": [
         "parametrize"
@@ -6531,7 +6531,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.0992,
-        "mac": 0.038
+        "mac": 0.0367
       },
       "markers": [
         "parametrize"
@@ -6547,7 +6547,7 @@
       "test_count": 63,
       "seconds": {
         "windows": 9.2426,
-        "mac": 3.8907
+        "mac": 3.9302
       },
       "markers": [
         "parametrize"
@@ -6563,7 +6563,7 @@
       "test_count": 27,
       "seconds": {
         "windows": 4.4045,
-        "mac": 1.9949
+        "mac": 2.0048
       },
       "markers": [
         "parametrize"
@@ -6582,7 +6582,7 @@
       "test_count": 37,
       "seconds": {
         "windows": 20.7767,
-        "mac": 8.0008
+        "mac": 7.8514
       },
       "markers": [
         "needs_native_helper",
@@ -6605,7 +6605,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 1.0761,
-        "mac": 0.4875
+        "mac": 0.4835
       },
       "markers": [
         "parametrize"
@@ -6621,7 +6621,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0086,
-        "mac": 0.0053
+        "mac": 0.0044
       },
       "markers": [
         "parametrize"
@@ -6637,7 +6637,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 2.9501,
-        "mac": 1.5163
+        "mac": 1.4838
       },
       "markers": [
         "parametrize"
@@ -6653,7 +6653,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 2.7898,
-        "mac": 0.9684
+        "mac": 1.01
       },
       "markers": [
         "parametrize"
@@ -6669,7 +6669,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.1083,
-        "mac": 0.0427
+        "mac": 0.0436
       },
       "markers": [
         "parametrize"
@@ -6685,7 +6685,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.1847,
-        "mac": 0.0773
+        "mac": 0.0778
       },
       "markers": [
         "parametrize"
@@ -6701,7 +6701,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.168,
-        "mac": 0.0833
+        "mac": 0.0772
       },
       "markers": [
         "needs_test_photos"
@@ -6719,7 +6719,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 0.6177,
-        "mac": 0.3838
+        "mac": 0.4068
       },
       "markers": [
         "parametrize"
@@ -6735,7 +6735,7 @@
       "test_count": 34,
       "seconds": {
         "windows": 0.0556,
-        "mac": 0.0238
+        "mac": 0.0232
       },
       "markers": [
         "parametrize"
@@ -6748,10 +6748,10 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Checks sdr link behavior and regression contracts.",
-      "test_count": 15,
+      "test_count": 14,
       "seconds": {
         "windows": 1.7091,
-        "mac": 0.6937
+        "mac": 0.6197
       },
       "markers": [
         "parametrize"
@@ -6767,7 +6767,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 3.9658,
-        "mac": 1.735
+        "mac": 1.706
       },
       "markers": [
         "parametrize"
@@ -6783,7 +6783,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 3.0405,
-        "mac": 1.5752
+        "mac": 1.6178
       },
       "markers": [],
       "requirements": [],
@@ -6797,7 +6797,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.2418,
-        "mac": 0.1074
+        "mac": 0.108
       },
       "markers": [
         "parametrize"
@@ -6813,7 +6813,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 11.5699,
-        "mac": 6.3676
+        "mac": 6.3689
       },
       "markers": [],
       "requirements": [],
@@ -6827,7 +6827,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 17.8412,
-        "mac": 9.8306
+        "mac": 9.6664
       },
       "markers": [
         "parametrize"
@@ -6840,10 +6840,10 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Checks sdr match state behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 15,
       "seconds": {
         "windows": 1.6216,
-        "mac": 0.9027
+        "mac": 0.8318
       },
       "markers": [
         "parametrize"
@@ -6875,7 +6875,7 @@
       "test_count": 37,
       "seconds": {
         "windows": 0.1336,
-        "mac": 0.0497
+        "mac": 0.0471
       },
       "markers": [
         "parametrize"
@@ -6891,7 +6891,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.0601,
-        "mac": 0.0196
+        "mac": 0.0206
       },
       "markers": [
         "parametrize"
@@ -6907,7 +6907,7 @@
       "test_count": 37,
       "seconds": {
         "windows": 0.208,
-        "mac": 0.0897
+        "mac": 0.092
       },
       "markers": [
         "parametrize"
@@ -6923,7 +6923,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.8683,
-        "mac": 0.4289
+        "mac": 0.4339
       },
       "markers": [
         "parametrize"
@@ -6939,7 +6939,7 @@
       "test_count": 16,
       "seconds": {
         "windows": 7.2548,
-        "mac": 2.1032
+        "mac": 2.1096
       },
       "markers": [
         "parametrize"
@@ -6972,7 +6972,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0553,
-        "mac": 0.0158
+        "mac": 0.0171
       },
       "markers": [],
       "requirements": [],
@@ -6986,7 +6986,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0576,
-        "mac": 0.0128
+        "mac": 0.0138
       },
       "markers": [
         "parametrize"
@@ -7002,7 +7002,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 0.2783,
-        "mac": 0.1425
+        "mac": 0.1517
       },
       "markers": [
         "parametrize"
@@ -7018,7 +7018,7 @@
       "test_count": 33,
       "seconds": {
         "windows": 0.4265,
-        "mac": 0.2174
+        "mac": 0.2129
       },
       "markers": [
         "parametrize"
@@ -7034,7 +7034,7 @@
       "test_count": 47,
       "seconds": {
         "windows": 9.479,
-        "mac": 1.5952
+        "mac": 1.5793
       },
       "markers": [
         "needs_native_helper",
@@ -7064,7 +7064,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.0504,
-        "mac": 0.0222
+        "mac": 0.0227
       },
       "markers": [
         "parametrize"
@@ -7080,7 +7080,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 26.9277,
-        "mac": 1.7509
+        "mac": 2.0445
       },
       "markers": [
         "needs_native_helper",
@@ -7119,7 +7119,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 1.7129,
-        "mac": 3.0275
+        "mac": 3.5292
       },
       "markers": [],
       "requirements": [],
@@ -7133,7 +7133,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 0.273,
-        "mac": 0.0984
+        "mac": 0.1227
       },
       "markers": [],
       "requirements": [],
@@ -7147,7 +7147,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.1596,
-        "mac": 0.1915
+        "mac": 0.282
       },
       "markers": [],
       "requirements": [],
@@ -7161,7 +7161,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.1993,
-        "mac": 0.129
+        "mac": 0.144
       },
       "markers": [],
       "requirements": [],
@@ -7175,7 +7175,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0631,
-        "mac": 0.0425
+        "mac": 0.0407
       },
       "markers": [],
       "requirements": [],
@@ -7189,7 +7189,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1543,
-        "mac": 0.0528
+        "mac": 0.0573
       },
       "markers": [],
       "requirements": [],
@@ -7203,7 +7203,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 3.4948,
-        "mac": 1.1514
+        "mac": 1.213
       },
       "markers": [],
       "requirements": [],
@@ -7217,7 +7217,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 1.5022,
-        "mac": 0.8172
+        "mac": 0.9139
       },
       "markers": [],
       "requirements": [],
@@ -7231,7 +7231,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0075,
-        "mac": 0.0051
+        "mac": 0.0069
       },
       "markers": [],
       "requirements": [],
@@ -7245,7 +7245,7 @@
       "test_count": 17,
       "seconds": {
         "windows": 0.0046,
-        "mac": 0.0023
+        "mac": 0.0028
       },
       "markers": [],
       "requirements": [],
@@ -7259,7 +7259,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.0137,
-        "mac": 0.0048
+        "mac": 0.0069
       },
       "markers": [],
       "requirements": [],
@@ -7273,7 +7273,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0079,
-        "mac": 0.0046
+        "mac": 0.0052
       },
       "markers": [],
       "requirements": [],
@@ -7287,7 +7287,7 @@
       "test_count": 25,
       "seconds": {
         "windows": 0.8755,
-        "mac": 0.3328
+        "mac": 0.3591
       },
       "markers": [],
       "requirements": [],
@@ -7301,7 +7301,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.0385,
-        "mac": 0.0217
+        "mac": 0.021
       },
       "markers": [],
       "requirements": [],
@@ -7315,7 +7315,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0233,
-        "mac": 0.012
+        "mac": 0.0122
       },
       "markers": [],
       "requirements": [],
@@ -7329,7 +7329,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 0.0015,
-        "mac": 0.0014
+        "mac": 0.0016
       },
       "markers": [],
       "requirements": [],
@@ -7343,7 +7343,7 @@
       "test_count": 97,
       "seconds": {
         "windows": 27.3861,
-        "mac": 33.369
+        "mac": 34.3897
       },
       "markers": [],
       "requirements": [],
