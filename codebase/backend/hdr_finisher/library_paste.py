@@ -122,8 +122,8 @@ SETTING_LABELS = {
     'color_splotches':'Color Splotches',
     'splotch_size':'Splotch Size',
     'micro_luminance':'Luminance', 'micro_color':'Color', 'micro_detail':'Detail',
-    'high_iso_luminance':'High ISO Luminance', 'high_iso_color':'High ISO Color',
-    'high_iso_grain':'High ISO Grain', 'high_iso_shadow_color':'High ISO Shadow Color',
+    'high_iso_luminance':'Deep Clean Luminance', 'high_iso_color':'Deep Clean Color',
+    'high_iso_grain':'Deep Clean Grain', 'high_iso_shadow_color':'Deep Clean Shadow Color',
     'high_iso_stronger_halo_cleanup':'Stronger light-halo cleanup',
 }
 

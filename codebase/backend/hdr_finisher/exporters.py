@@ -150,7 +150,7 @@ def experimental_denoise_delivery_error(session: object) -> str | None:
     document = getattr(session, "document", None)
     denoise = getattr(session, "denoise", None) or getattr(document, "denoise", None)
     if getattr(denoise, "enabled", False) and denoise.controls.method == "high_iso":
-        return "High ISO Denoise is available in Grade only. Bypass Denoise or choose another method to export or build Proof."
+        return "Deep Clean Denoise is available in Grade only. Bypass Denoise or choose another method to export or build Proof."
     return None
 
 

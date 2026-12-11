@@ -378,7 +378,7 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 
 ### Methods and controls
 
-**High ISO · Experimental (Step 15b).** Grade prepares the Step 13 recipe on
+**Deep Clean · Experimental (introduced as High ISO in Step 15b).** Grade prepares the Step 13 recipe on
 the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
 geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
 authored SDR base make the method unavailable. High ISO reuses Grade's exact

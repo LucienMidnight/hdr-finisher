@@ -713,10 +713,10 @@
           <div class="control-row">
             <label for="denoise-method" class="visually-hidden">Method</label>
             <select id="denoise-method"
-              data-tooltip="Clean Grain evens out brightness grain and reduces colour splotches. Fine Grain and High ISO are experimental methods for supported Bayer RAWs.">
+              data-tooltip="Clean Grain evens out grain and reduces colour splotches. Deep Clean cleans noise in the RAW sensor data before colour is built. Ordinary Bayer RAWs only.">
               <option value="clean_grain">Clean Grain</option>
               <option value="micro_grain">Fine Grain · Experimental</option>
-              <option value="high_iso">High ISO · Experimental</option>
+              <option value="high_iso">Deep Clean · Experimental</option>
             </select>
           </div>
           <p id="denoise-status" class="helper" aria-live="polite" hidden></p>

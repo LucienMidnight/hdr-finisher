@@ -24,10 +24,10 @@ def current_raw_file(session):
     path = Path(session.source_path)
     stamp = source_stamp(path)
     if stamp is None:
-        raise MicroSourceUnavailable("The High ISO RAW source is unavailable.")
+        raise MicroSourceUnavailable("The Deep Clean RAW source is unavailable.")
     decoded = session.source_decode
     if decoded is None or stamp != decoded.stat_key:
-        raise MicroSourceUnavailable("The source photo has changed. Reopen the original photo before using High ISO.")
+        raise MicroSourceUnavailable("The source photo has changed. Reopen the original photo before using Deep Clean.")
     return path, stamp
 
 

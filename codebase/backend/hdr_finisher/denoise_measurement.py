@@ -445,14 +445,14 @@ def create_router(store):
             epoch = session.render_cache.source_epoch
             settings = session.raw_import_settings
             if reason := unavailable_reason(session, check_source=False):
-                raise MicroGrainUnavailable(reason.replace("Micro Grain", "High ISO"))
+                raise MicroGrainUnavailable(reason.replace("Micro Grain", "Deep Clean"))
             if not geometry_is_identity(session.adjustments.shared.geometry):
-                raise MicroGrainUnavailable("High ISO is unavailable with a crop or geometry adjustment.")
+                raise MicroGrainUnavailable("Deep Clean is unavailable with a crop or geometry adjustment.")
             path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
                                         raw_exif=session.metadata.get("raw_exif"), defer_rows=True)
             if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
-                raise StaleRender("A newer edit replaced High ISO preparation.")
+                raise StaleRender("A newer edit replaced Deep Clean preparation.")
             current_raw_file(session)
             packed_width, packed_height = source.frame
             width, height = 2 * packed_width, 2 * packed_height
@@ -478,7 +478,7 @@ def create_router(store):
             async def fit(work):
                 async with high_iso_fits:
                     if cancelled():
-                        raise InterruptedError("Superseded High ISO source.")
+                        raise InterruptedError("Superseded Deep Clean source.")
                     return await run_in_threadpool(work, cancelled)
 
             rows = asyncio.create_task(fit(source.finish_rows)) if source.has_rows else None

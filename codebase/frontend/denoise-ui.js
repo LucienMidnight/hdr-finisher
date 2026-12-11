@@ -52,9 +52,9 @@ function microGrainControlsMatch(lane, controls) {
 
 function highIsoUnavailable(lane) {
   const source = microGrainUnavailable(lane);
-  if (source) return source.replace("Fine Grain", "High ISO");
-  if (!geometryTransformIsNeutral()) return "High ISO is unavailable with a crop or geometry adjustment.";
-  if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "High ISO needs GPU rendering.";
+  if (source) return source.replace("Fine Grain", "Deep Clean");
+  if (!geometryTransformIsNeutral()) return "Deep Clean is unavailable with a crop or geometry adjustment.";
+  if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "Deep Clean needs GPU rendering.";
   const refusal = state.highIsoRefusal;
   if (refusal && state.session && refusal.key === highIsoRefusalKey()) return refusal.reason;
   return "";
@@ -68,10 +68,10 @@ function highIsoRefusalKey() {
 // The backend refuses (422) a photo it cannot prepare, e.g. a RAW changed
 // since Grade decoded it. Retrying cannot help, so remember the reason for
 // this source until the photo or its RAW settings change. Grade then shows
-// the picture without High ISO and one steady message, instead of re-asking.
+// the picture without Deep Clean and one steady message, instead of re-asking.
 function latchHighIsoUnavailable(error) {
   if (error?.status !== 422 || state.denoise?.controls?.method !== "high_iso" || !state.session) return false;
-  state.highIsoRefusal = { key: highIsoRefusalKey(), reason: error.message || "High ISO is unavailable for this photo." };
+  state.highIsoRefusal = { key: highIsoRefusalKey(), reason: error.message || "Deep Clean is unavailable for this photo." };
   state.gpuPreview?.releaseHighIsoSource();
   renderDenoiseControls();
   return true;
@@ -211,7 +211,7 @@ function renderDenoiseControls() {
     const reason = highIsoUnavailable(lane);
     highIsoOption.disabled = Boolean(reason);
     highIsoOption.title = reason;
-    highIsoOption.textContent = reason ? "High ISO · Unavailable" : "High ISO · Experimental";
+    highIsoOption.textContent = reason ? "Deep Clean · Unavailable" : "Deep Clean · Experimental";
   }
   if (els.denoiseMethod.value !== settings.controls.method) els.denoiseMethod.value = settings.controls.method;
   els.denoiseGrainControls.classList.toggle("hidden", experimental);
@@ -614,7 +614,7 @@ function queueHighIsoRecipeFit(lane) {
       // Foreground work takes precedence. A newer recipe or source simply
       // retires this request. An actual GPU refusal is not retried.
       if (error?.name === "AbortError" && current()) retry();
-      else if (current()) console.warn("Could not prepare the High ISO zoom base in the background.", error);
+      else if (current()) console.warn("Could not prepare the Deep Clean zoom base in the background.", error);
     }
   };
   retry();

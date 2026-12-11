@@ -187,7 +187,7 @@ async function exportCurrentSession() {
   if (!state.session) return;
   if (state.denoise?.enabled && state.denoise.controls.method === "high_iso") {
     status.post({ id: "export", severity: "error",
-      message: "Bypass High ISO Denoise or choose another method before exporting." });
+      message: "Bypass Deep Clean Denoise or choose another method before exporting." });
     return;
   }
   const diagnostics = globalThis.HDRDiagnostics;

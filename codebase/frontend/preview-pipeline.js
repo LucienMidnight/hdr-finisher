@@ -1523,7 +1523,7 @@ async function renderGpuDraftForView(lane, request) {
       || (canvas.hdrFrameRegion && canvas.hdrWholeFrame) || navigationPatch)
       && (showingPicture || navigationPatch || coveringHighIsoDisplay) && accepted?.lane === lane
       && accepted.geometrySignature === requestedGeometrySignature;
-    // A High ISO display draw supplies its own exact viewport. Do not build
+    // A Deep Clean display draw supplies its own exact viewport. Do not build
     // Fit merely to fill an underlayer, including when a slider invalidates
     // the old frame's exact flag while the frame is still mounted.
     if (!reusable && !retainedUnderlayer && !displayHighIsoViewport()) {
@@ -2026,9 +2026,9 @@ async function renderGpuDraftForView(lane, request) {
     }
     if (error?.status === 507) return sourceCapacityRefusal(error);
     if (highIsoActive) {
-      // A permanent refusal shows the picture without High ISO, once.
+      // A permanent refusal shows the picture without Deep Clean, once.
       if (latchHighIsoUnavailable(error)) return renderGpuDraftForView(lane, request);
-      denoiseRetryError(lane, error?.message || "High ISO could not draw the GPU preview.");
+      denoiseRetryError(lane, error?.message || "Deep Clean could not draw the GPU preview.");
       return refuse("high-iso-unavailable", error?.message);
     }
     if (reducedCleanGrainZoom && error?.grainReason === "app_memory_ceiling") {
