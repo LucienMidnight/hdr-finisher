@@ -11,6 +11,7 @@ Stronger light-halo cleanup on and Clean edge fringes off.
 | Deep Clean GPU Export | P7310446.ORF, 4640×3472, Lensfun off, smoke and finished-parity capture on 6ad6ed7e | 24.7–29.0 s, no fallback |
 | Deep Clean CPU Export | Same native ORF, forced CPU with finished-parity capture on 6ad6ed7e | 266.3 s, 1.62 GB peak |
 | Deep Clean GPU Export / Proof | Same ORF, 1200×898 finishing, d1e5ac24 | 10.0 / 9.8 s, byte-identical, 1.68 / 1.79 GB peak |
+| Deep Clean CPU Export / Proof | Same ORF and 1200×898 finishing, forced CPU on efc49860 | 214.2 / 218.0 s, byte-identical, 1.40 / 1.43 GB peak |
 | Deep Clean GPU Export | DSC05622.ARW, 7968×5320, Lensfun Auto, 6ad6ed7e | 63.4 s, 3.87 GB peak |
 | Deep Clean GPU Proof | Same Sony grade and full-size settings, independent GPU turn | 60.7 s, 3.85 GB peak, byte-identical to Export |
 | Deep Clean CPU Export | Same native Sony grade, forced CPU with finished-parity capture on d1e5ac24 | 947.2 s, 2.67 GB peak |
@@ -34,7 +35,9 @@ Finished GPU/CPU HDR ΔE ITP was 0.0363 mean / 0.0737 p99.9, and SDR
 at HDR 0.000007 mean / 0.000026 p99.9 and SDR 0.00806 / 0.02595.
 The 1200 px Proof initially took 21.0 s on 6ad6ed7e because it prepared the
 scene twice. The retained endpoints remove the second turn, and reconstructed
-Proof still returns a picture. The decoded pair peaked at 278.7 nits.
+Proof still returns a picture. The decoded pairs peaked at 278.7 nits on GPU
+and 285.2 on CPU. Reducing the CPU delivery does not skip native Bayer
+development, which took 212.7 of the 214.2 s Export wait.
 
 
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)
