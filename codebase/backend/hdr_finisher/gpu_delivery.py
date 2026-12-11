@@ -38,6 +38,7 @@ GRAIN_TRIAL_ENV = "HDR_FINISHER_GPU_GRAIN_DELIVERY"
 STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
+DEEP_CLEAN_STREAM_ROWS = 64
 ROW_FILE_MAX_BYTES = 16 * 1024**2
 ROW_FILE_MAX_ROWS = 256
 VALIDATION_ROWS = 128
@@ -342,12 +343,12 @@ def _validate_delivery_rgb(rgb, lane, job, *, top=0, ceiling=None):
         raise InvalidDeliveryPixels(f"GPU delivery returned invalid {lane.upper()} pixels.")
 
 
-def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, offset=0):
+def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, offset=0, channels=4):
     from .adjustments import _enforce_exact_hdr_output_target
     from .hdr_ceiling import delivery_ceiling_nits
 
-    rgba = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, 4)
-    rgb = np.ascontiguousarray(rgba[..., :3])
+    pixels = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, channels)
+    rgb = pixels if channels == 3 else np.ascontiguousarray(pixels[..., :3])
     ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
     active_ceiling = ceiling if frame.adjustments.hdr.highlight_section_enabled else None
     _validate_delivery_rgb(rgb, lane, job, top=row, ceiling=active_ceiling)
@@ -1168,15 +1169,18 @@ def create_gpu_delivery_router():
             await socket.accept()
             width, height = value["output"]
             next_row = 0
+            deep_clean = value.get("deep_clean")
+            max_rows = DEEP_CLEAN_STREAM_ROWS if deep_clean else STREAMED_WRITE_ROWS
+            channels = 3 if deep_clean else 4
             with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
                 while next_row < height:
                     body = await asyncio.wait_for(socket.receive_bytes(), timeout=20)
-                    rows, remainder = divmod(len(body) - 4, width * 16)
+                    rows, remainder = divmod(len(body) - 4, width * channels * 4)
                     row = int.from_bytes(body[:4], "little")
                     if (identity not in active or remainder or row != next_row
-                            or not 1 <= rows <= STREAMED_WRITE_ROWS or row + rows > height):
+                            or not 1 <= rows <= max_rows or row + rows > height):
                         raise ValueError("Incorrect delivery pixel rows.")
-                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4)
+                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4, channels=channels)
                     next_row += rows
                     if next_row == height:
                         received.append(lane)

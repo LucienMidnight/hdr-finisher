@@ -44,7 +44,7 @@ development, which took 212.7 of the 214.2 s Export wait.
 
 MacBook Neo A18 Pro / 8 GB, 1408×794, same opened RAWs, Deep Clean
 L127/C133/Grain37/Shadow43 and Ultra HDR JPEG settings as above. One sample
-per action. Baseline `ce42f493`; after is this change. Other system work
+per action. The baseline is `ce42f493`. The after values are from this branch. Other system work
 caused critical pressure during the large GPU trial, so its wall times do
 not establish a regression or a speedup on an idle machine.
 
@@ -52,6 +52,8 @@ not establish a regression or a speedup on an idle machine.
 | --- | ---: | ---: | --- |
 | P7310446.ORF native CPU Export | 266.3–274.0 s | 193.9 s | 27–29% shorter, 1.94 GB app peak. |
 | Same native CPU Proof | Not timed | 177.5 s | Independent action, identical Export bytes, 1.75 GB app peak. |
+| P7310446.ORF native GPU Export / Proof | 24.7–29.0 s / not previously timed | 33.34 / 33.23 s | Both exact against the saved baseline, 2.08 / 2.04 GB peak. The later baseline capture with pre-encode instrumentation took 31.86 s to return, so this does not establish an end-to-end gain. |
+| DSC05622.ARW native GPU Export / Proof, Lensfun Auto | 63.42 / 60.74 s | 79.34 s / display time not observed | Export backend 47.11 s, 3.62 GB app peak. The Proof file was published before the test cutoff, and both files match the old SHA-256. |
 
 The new separate Bayer search took 87.5 s of native ORF CPU Export. Other
 RAW and scene reconstruction took 92.5 s. Finished HDR ΔE ITP against the
@@ -61,6 +63,23 @@ on both versions, below the 1000-nit ceiling. The new Export and Proof
 decoded to 742.61 nits. A synthetic per-channel Lensfun comparison also
 matched the former float32 sampler exactly. CPU Sony and reduced ORF were
 not repeated within the 30-minute slow-check allowance.
+
+Native GPU moves three float32 channels instead of four, with no additional
+renderer packet copy. Sony worker time fell from 45.41 / 42.14 to
+35.03 / 35.01 s. Finishing and handoff went from 20.04 / 17.88 to
+11.91 / 12.36 s, while native scene assembly still took 22.23 / 21.90 s
+and Bayer search alone took 12.41 / 12.60 s. The ORF finish-and-handoff
+stage took 4.54 / 4.12 s compared with 5.75 s in the fresh baseline Export.
+On the final Sony run, the driver received Export 32.23 s after the
+backend timing ended. It reached the 2.6-minute run cap without receiving
+Proof, but the backend logged the published Proof and a direct byte
+comparison of its file passed. The identical Sony and ORF files decode
+to the baseline peaks of 561.42 and 736.17 nits respectively.
+The reduced ORF GPU route kept byte identity and reconstructed its Proof
+during the strip trial (14.90 / 13.88 s during system pressure). The final
+RGB path does not change resized delivery, so these are not new target
+timings for that route. The unretained larger RGBA trial under critical
+system memory pressure is not evidence of a product speedup or regression.
 
 
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)

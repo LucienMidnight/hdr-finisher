@@ -1506,4 +1506,9 @@ work used 92.5 s. The native Lensfun sampler matched the old float32
 output in a focused check. Full-size Sony and reduced ORF CPU timings
 remain open. Native Grade terms are device-private, so this work did not
 pretend that a cached reduced Fit guide could replace the native picture.
+Native GPU handoff now sends exact RGB only and avoids a second renderer
+copy. Sony handoff went from 18–20 to 12 s and the worker from 42–45 to
+35 s. Export and the published Proof kept the old bytes. The app's
+whole-action wait did not improve in the test; rebuilding the native
+scene still takes about 22 s. No change to Grade's drag path.
 [Measurements and finished-pixel checks](../performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)

@@ -62,7 +62,7 @@
       activity?.progress();
       if(value.ready){permitted=performance.now();return;}await pause(30);}
   }
-  async function finishStreamedLane(job,lane,capture,finishing){
+  async function finishStreamedLane(job,lane,capture,finishing,timing){
     if(job.row_file_upload){
       const endpoint=`/api/delivery/gpu/${job.id}/pixels/${lane}`;
       return await finishing.finishRows(capture,job,lane,async(row,rows,pixels)=>{
@@ -70,7 +70,7 @@
           method:"POST",body:new Blob([pixels]),
         });
         if(!response.ok)throw Error("GPU encoder strip handoff failed.");
-      });
+      },timing);
     }
     let socket,packet,reply;
     try{
@@ -85,17 +85,19 @@
           });
           socket.onmessage=()=>reply?.resolve();
           socket.onclose=()=>reply?.reject(Error("GPU encoder strip handoff failed."));
-          packet=new Uint8Array(pixels.byteLength+4);
+          if(!job.deep_clean)packet=new Uint8Array(pixels.byteLength+4);
         }
         if(socket.readyState!==WebSocket.OPEN)throw Error("GPU encoder strip connection closed.");
-        new DataView(packet.buffer).setUint32(0,row,true);
-        packet.set(new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength),4);
+        if(!job.deep_clean){
+          new DataView(packet.buffer).setUint32(0,row,true);
+          packet.set(new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength),4);
+        }
         await new Promise((resolve,reject)=>{
           reply={resolve,reject};
-          socket.send(packet.subarray(0,pixels.byteLength+4));
+          socket.send(job.deep_clean?pixels:packet.subarray(0,pixels.byteLength+4));
         });
         reply=null;
-      });
+      },timing);
     }finally{socket?.close();}
   }
   // Finish this async frame before polling again: a suspended polling frame
@@ -362,7 +364,8 @@
             // A plain streamed pair can reuse its source within the same
             // reservation, as the full-frame handoff already does.
             if(!job.row_file_upload&&!deepSource){gpu.resetSession(job.id);hdrSource=null;}
-            await finishStreamedLane(job,lane,capture,finishing);
+            await finishStreamedLane(job,lane,capture,finishing,job.deep_clean
+              ? (stage,ms)=>{timings[`${lane}_strip_${stage}_ms`]=ms;} : undefined);
             stamp("finish_readback_and_handoff_ms",lane);
             continue;
           }

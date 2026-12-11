@@ -426,6 +426,42 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
             assert not output.exists()
 
 
+def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatch):
+    from hdr_finisher import config, denoise_high_iso
+
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path)
+    monkeypatch.setattr(denoise_high_iso, "write_delivery_source", lambda owner, path, cancelled: path.touch())
+    monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    monkeypatch.setattr(app_memory, "admit", lambda key, size, **kwargs: {"granted": True, "grantedBytes": size})
+    frame = _frame()
+    frame.image = np.full((60, 6, 3), .18, np.float32)
+    frame.render_cache = SimpleNamespace(source_identity=None, source_epoch=0)
+    frame.source_path = None
+    frame.source_decode = None
+    frame.metadata = {}
+    from hdr_finisher.models import RawImportSettings
+    frame.raw_import_settings = RawImportSettings()
+    frame.denoise.enabled = True
+    frame.denoise.controls.method = "high_iso"
+    expected = (np.arange(60*6*3, dtype=np.float32).reshape(60, 6, 3) % 64)/64
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(format="sdr_png"), frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        url = f"/api/delivery/gpu/{job['id']}"
+        with client.websocket_connect(f"{url}/rows/sdr") as socket:
+            for top, bottom in ((0, 48), (48, 60)):
+                socket.send_bytes(top.to_bytes(4, "little") + expected[top:bottom].tobytes())
+                assert socket.receive_text() == ""
+        assert client.post(f"{url}/complete", json={}).status_code == 200
+        np.testing.assert_array_equal(pending.result(timeout=5)["sdr"], expected)
+
+
 @pytest.mark.parametrize("transport,lane,bad_value,capped", [
     ("shared", "hdr", 1e38, False),
     ("shared", "sdr", 1.01, False),

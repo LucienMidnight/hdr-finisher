@@ -392,6 +392,14 @@ extra-cleanup map and baseline-only ringing guard. The same RAM admission
 limits still apply. This does not change Grade or share its private GPU
 textures. Native ORF Export was 27–29% shorter on the Neo. It still misses
 the 10-second target, and the Sony and 1200-pixel CPU times need a rerun.
+
+For native, unframed, unsharpened GPU delivery, the encoder now receives only
+the three original float32 channels, with no unused alpha or second renderer
+copy. The server still checks every finished pixel and the exact HDR limit.
+Sony finished-pixel handoff dropped from 18–20 to 12 s, and both GPU files
+remain byte-identical to the old picture. No end-to-end GPU speedup was
+established. The native scene rebuild and the wait to receive the finished
+result are still open. Reduced and sharpened finishing are unchanged.
 [Measurements](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
 
 ## 1. Purpose and goals
