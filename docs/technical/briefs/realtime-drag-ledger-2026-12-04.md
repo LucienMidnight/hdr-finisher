@@ -1518,3 +1518,14 @@ preparation (3.82–4.27 s of separate work, with the picture already
 visible), and Color Splotches paid additional GPU queue wait. Keep
 scope residency and the 100% reverse open before treating the fix as
 ready. No scope or picture pixels changed in the focused GPU comparison.
+
+
+The follow-up trace found that the inactive 1,285-edge Fit recipe stood
+between the current 960-edge scope and its slot at 74%. The foreground
+now retires that inactive Fit recipe before unused zoom prefetch whenever
+the viewport needs a slot. The three affected scope passes took 10–15 ms
+again, for 0.76–0.80 s to idle. The full matrix returned the visible Size
+result at 907/1,429 ms at 100% and 270/95 ms at 124.1%. It stays a partial
+speed pass because the 100% reverse still takes over a second, and the
+first 100% Exposure scope was cold on this run. Exact picture, scope
+and peak samples again matched byte for byte.
