@@ -1,3 +1,42 @@
+## December 11, 2026 — Detail sliders: one per detail size (Steve's decision)
+
+**Status: target agreed, not built.** Steve found Global Clarity far too
+weak (+100 moves a typical pixel by about 0.017 stops). Six overlapping
+controls had also built up in Detail. The target replaces them with one
+slider per detail size, ordered fine to broad, in the model used by
+Lightroom (Texture, Clarity, Dehaze) and darktable (local contrast).
+
+| Slider | Job | Detail size |
+| --- | --- | --- |
+| Texture | Pores, fabric, foliage, fine stone grain; leaves edges and smooth areas alone | ~2–10 px |
+| Clarity | Punch on surfaces and shapes: faces, rocks, clouds | ~10–100 px, fixed |
+| Dehaze (later) | Haze and depth across large areas | large share of the frame |
+| Sharpen (+ Radius, Threshold) | Edge crispness, in its own Sharpening subgroup | 1–3 px |
+
+Goals shared by Texture, Clarity and Dehaze:
+
+- **Visible strength.** +100 is obvious on a busy photo at Fit, roughly
+  doubling contrast at that detail size. −100 smooths it to about flat
+  without inverting contrast.
+- **Brightness may rise.** Highlight Compression must handle any brightness
+  the controls add, so the HDR ceiling rules still hold on every path.
+- **No visible halo** at strong edges at +100, judged at 100%.
+- **Noise:** not boosting noise is desirable but not a hard requirement.
+  Test each control with Denoise on and off to check they work well together.
+- **Realtime:** 100–200 ms drags, and preview matches export.
+- **Brushes and masks:** every slider is available as a local adjustment,
+  unless something technically blocks it (for example, a large
+  performance cost), which must be reported to Steve.
+
+To retire: Microcontrast (duplicates Texture and the new Clarity), Clarity
+Radius (fixed detail size) and Softness (covered by negative Texture or
+Clarity). Grades using them change, with no migration before 1.0.
+
+Strength is tuned by eye: Steve reviews a few crops, then tests on real
+photos. darktable's local contrast is the reference, not DxO. The current
+768 px whole-frame Clarity map suits Dehaze's scale, not Clarity's; the new
+Clarity needs full-resolution work, like Texture.
+
 ## December 5 — Windows exact CPU hue selection and Texture windows
 
 Local hue-mask regions and CPU Texture previews keep the original frame's
