@@ -971,10 +971,7 @@ class DenoiseLiveControls(BaseModel):
     fine_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     medium_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     coarse_noise: float = Field(default=0.5, ge=0.0, le=1.0)
-    method: Literal["clean_grain", "micro_grain", "high_iso"] = "clean_grain"
-    micro_luminance: float = Field(default=0.5, ge=0.0, le=1.0)
-    micro_color: float = Field(default=0.5, ge=0.0, le=1.0)
-    micro_detail: float = Field(default=0.5, ge=0.0, le=1.0)
+    method: Literal["clean_grain", "high_iso"] = "clean_grain"
     high_iso_luminance: float = Field(default=1.0, ge=0.0, le=2.0)
     high_iso_color: float = Field(default=1.0, ge=0.0, le=2.0)
     high_iso_grain: float = Field(default=0.15, ge=0.0, le=0.5)
@@ -1305,9 +1302,6 @@ class PreviewRequest(BaseModel):
     long_edge: int | None = Field(default=None, ge=256, le=16384)
     hdr_display: bool = True
     include_locals: bool = True
-    micro_grain_controls: DenoiseLiveControls | None = None
-    micro_grain_original: bool = False
-    micro_grain_viewport: ScopeRegion | None = None
     background_preview: bool = False
     local_adjustments: list[LocalAdjustment] | None = None
     scope_region: ScopeRegion | None = None
@@ -1489,7 +1483,6 @@ class ScopeResponse(BaseModel):
     generation: int | None = None
     normalization_peak: int = 1
     peak_value: float = 0.0
-    micro_source_long_edge: int | None = None
     clipped: bool = False
     x_axis: str = "normalized"
     bin_edges: list[float] = Field(default_factory=list)

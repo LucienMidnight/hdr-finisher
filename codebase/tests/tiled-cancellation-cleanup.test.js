@@ -6,7 +6,7 @@ const source = frontendSource('webgpu-preview.js');
 const begin = source.indexOf('      let encodeError = null;', source.indexOf('async encodeTiledGeneration'));
 const end = source.indexOf('      if (seedInput && isCurrent()', begin);
 
-function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false,
+function encoding({ cancelled = false, throws = false, patchCoversViewport = null,
   swap = false, keepMountedRegion = false, sharedPeak = false, beforeDeliverySubmit, deliveryTiles = 0, sharedDevice, tileFault } = {}) {
   let scopes = 0, released = 0, freed = 0, submissions = 0, current = true, releaseCopy;
   const dropped = [], display = [];
@@ -59,7 +59,6 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     localBuffers: [{ buffer: { destroy: () => freed++ } }],
     denoiseParamBuffers: [{ destroy: () => freed++ }],
     cleanGrainTransientTextures: cancelled || throws ? [{ destroy: () => freed++ }] : [],
-    microBandSources: new Map(microBand ? [[0, { texture: { destroy: () => freed++ } }]] : []),
     denoiseTilesUnsubmitted: ['unwritten'], denoiseTilesCreated: ['unwritten'], denoiseTilesUsed: [],
     denoiseTileKey: () => null, denoiseSource: null, denoiseControls: {}, noiseView: Boolean(deliveryTiles),
     mark: null, denoiseActive: false, highIso: null,
@@ -112,11 +111,11 @@ test('Success balances the scope and keeps the peak reserved for readback', asyn
 });
 
 test('A native patch left behind by a pan does not submit a replacement picture', async () => {
-  const f = encoding({ patchCoversViewport: false, microBand: true });
+  const f = encoding({ patchCoversViewport: false });
   assert.equal((await f.run).rendered, false);
   assert.equal(f.counts().submissions, 0);
   assert.equal(f.counts().scopes, 0);
-  assert.equal(f.counts().freed, 3);
+  assert.equal(f.counts().freed, 2);
   assert.equal(f.peakTarget.busy, false);
 });
 

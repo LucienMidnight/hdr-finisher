@@ -93,13 +93,10 @@ function presentationCoversView(lane, accepted) {
     }
     return !base || matchingBase();
   }
-  const layer = canvas.hdrCpuMicroRegion
-    ? (canvas.hdrCpuMicroUrls ? els.previewMicroHdrDetail : els.previewMicroDetail)
-    : (canvas.hdrSharpDetail?.element || els.previewDenoiseDetail);
+  const layer = (canvas.hdrSharpDetail?.element || els.previewDenoiseDetail);
   if (!layer || layer.hidden || (layer.naturalWidth ?? layer.width) <= 1) return matchingBase();
-  const match = canvas.hdrCpuMicroRegion ? canvas.hdrCpuMicroRegion === cpuMicroViewportKey(lane)
-    : region.lane === lane && region.gradeKey === currentWholeFrameKey(lane)
-      && region.processingEdge === accepted?.processedLongEdge;
+  const match = (region.lane === lane && region.gradeKey === currentWholeFrameKey(lane)
+      && region.processingEdge === accepted?.processedLongEdge);
   if (!match) return false;
   const visible = visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true, element: activePreviewElement() });
   return Boolean(visible && (window.HDRViewportRequest.covers(region, visible) || matchingBase()));

@@ -617,7 +617,6 @@ class SessionStore:
             _remove_owned_source(session.source_path)
         if session.render_cache is not None:
             session.render_cache.discard_grain_preparation()
-            session.render_cache.close_micro_preview()
         if session.retouch_worker is not None:
             session.retouch_worker.close()
 
@@ -815,7 +814,7 @@ class SessionStore:
             document.global_adjustments, local, LOCAL_MATCH_EDGE, spatial_only=True, lane=lane)
             for local in document.local_adjustments} for lane in (PreviewKind.HDR, PreviewKind.SDR)}
         sdr_source = source
-        if document.denoise.enabled and document.denoise.controls.method not in ("micro_grain", "high_iso"):
+        if document.denoise.enabled and document.denoise.controls.method != "high_iso":
             from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
             from .denoise_measurement import scene_noise_floor, with_noise_floor
             noise = with_noise_floor(estimate_adaptive_model(source), scene_noise_floor(session, edge=LOCAL_MATCH_EDGE))
@@ -888,14 +887,11 @@ class SessionStore:
             timing["source_proxy_ms"] = round((perf_counter() - source_started) * 1000.0, 3)
         source_filter = None
         if section == "whole" and current_denoise.enabled:
-            from .denoise_micro_grain import unavailable_reason
-
             controls = current_denoise.controls
-            if controls.method != "micro_grain" or not unavailable_reason(session, check_source=False):
-                source_filter = session.render_cache.proxy_denoise_filter(
-                    current_adjustments, MATCH_ANALYSIS_EDGE, controls, epoch=source_epoch, usage="SDR Match",
-                    is_current=lambda: session.edit_revision == expected_revision,
-                )
+            source_filter = session.render_cache.proxy_denoise_filter(
+                current_adjustments, MATCH_ANALYSIS_EDGE, controls, epoch=source_epoch, usage="SDR Match",
+                is_current=lambda: session.edit_revision == expected_revision,
+            )
         try:
             materialized = materialize_sdr_match(
                 source,

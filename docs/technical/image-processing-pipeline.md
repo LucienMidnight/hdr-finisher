@@ -448,7 +448,7 @@ The JPEG Ultra HDR exporter currently performs a bounded, SDR-guided filter on t
 **November 26 status:** the rollback below is history. Authored-image Denoise
 is implemented for preview and delivery. Simple uses `adaptive-atrous-v1`,
 Clean Grain adds brightness-grain fitting and colour cleanup, and experimental
-Micro Grain develops signed Bayer samples before its scene-light stage.
+Deep Clean filters signed Bayer samples before demosaic and its scene-light stage.
 `denoise_measurement.py` owns shared measurement identities; the source stage
 precedes ordinary creative grading. See the [Denoise module PRD](../product/modules/denoise.md)
 for current controls, defaults and supported routes. The old Haar-cache worktree

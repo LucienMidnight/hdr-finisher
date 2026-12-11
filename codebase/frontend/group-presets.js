@@ -452,7 +452,11 @@ async function applyGroupPreset(preset) {
   });
   if (isDenoise) {
     closeGroupPresetDialog();
-    await commitDenoiseControl("method");
+    if (state.denoise.enabled !== saved.value.enabled) {
+      await setDenoiseEnabled(saved.value.enabled);
+    } else {
+      await commitDenoiseControl("method");
+    }
     return;
   }
   syncControlsFromState();

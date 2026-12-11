@@ -366,110 +366,34 @@ def create_router(store):
     router = APIRouter()
     work = InstrumentWork(background=False)
     library_draws = {}
-    micro_work = InstrumentWork(background=False)
     high_iso_work = InstrumentWork(capacity=1, background=False)
     high_iso_fits = asyncio.Semaphore(1)
 
-    @router.get("/api/session/{session_id}/denoise-micro")
-    async def prepare_micro(request: Request, session_id: str):
-        from .denoise_adaptive import measurement_usage
-        from .denoise_micro_grain import MicroGrainUnavailable, prepare_source
-        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
-
-        def build(current):
-            frame = store.get(session_id)
-            with measurement_usage("Grade Micro Grain Bayer source"):
-                source = prepare_source(frame, cancelled=lambda: not current())
-            height, width = source.shape
-            header = {"width": width, "height": height, "gain": float(source.gain), "model": source.model.as_dict()}
-            if frame.metadata.get("lens_correction", {}).get("applied"):
-                # Micro RGB is already oriented. Evaluate Lensfun in that
-                # native picture's coordinates, not in the preview's size.
-                grid = _lens_grid(frame.metadata.get("raw_exif", {}), width, height, 0, frame.raw_import_settings.lens)
-                if grid is not None:
-                    header["lens"], values = grid
-                    return pack_frame(header, values)
-            return pack_frame(header)
-
-        try:
-            body = await micro_work.run(session_id, request, build)
-            return Response(body, media_type="application/octet-stream")
-        except KeyError as error:
-            raise HTTPException(404, str(error)) from error
-        except (StaleRender, InterruptedError) as error:
-            raise HTTPException(409, str(error)) from error
-        except MicroGrainUnavailable as error:
-            raise HTTPException(422, str(error)) from error
-        except NotEligible as error:
-            raise HTTPException(422, f"Micro Grain lens correction could not use the GPU: {error}") from error
-
-    @router.post("/api/session/{session_id}/denoise-micro/region")
-    async def micro_region(request: Request, session_id: str, controls: DenoiseLiveControls,
-                           x: int, y: int, width: int, height: int, revision: int, retain: bool = True):
-        from .denoise_micro_grain import MicroGrainControls, MicroGrainUnavailable, prepare_source
-
-        if min(x, y) < 0 or min(width, height) < 1 or width * height > 4 * 1024 * 1024:
-            raise HTTPException(400, "Invalid Micro Grain region size.")
-
-        def build(current):
-            frame = store.get(session_id)
-            if frame.edit_revision != revision:
-                raise StaleRender("A newer edit replaced Micro Grain.")
-            source = prepare_source(frame, cancelled=lambda: not current())
-            right, bottom = x+width, y+height
-            if bottom > source.shape[0] or right > source.shape[1]:
-                raise HTTPException(400, "Micro Grain region exceeds the Bayer source.")
-            with _lock:
-                return source.gpu_region((x, y, right, bottom), MicroGrainControls.from_settings(controls), retain=retain)
-
-        try:
-            body = await micro_work.run(session_id, request, build)
-            return Response(body, media_type="application/octet-stream")
-        except KeyError as error:
-            raise HTTPException(404, str(error)) from error
-        except (StaleRender, InterruptedError) as error:
-            raise HTTPException(409, str(error)) from error
-        except MicroGrainUnavailable as error:
-            raise HTTPException(422, str(error)) from error
 
     @router.get("/api/session/{session_id}/denoise-high-iso")
     async def prepare_high_iso(request: Request, session_id: str):
-        from .denoise_high_iso import HighIsoBayerSource, current_raw_file
-        from .denoise_micro_grain import MicroGrainUnavailable, unavailable_reason
+        from .denoise_high_iso import HighIsoBayerSource, current_raw_file, preview_source_header
+        from .denoise_bayer import BayerUnavailable, bayer_unavailable_reason
         from .finishing import geometry_is_identity
-        from .import_defaults import RAW_CALIBRATION_EV
-        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
+        from .library_gpu_raw import NotEligible, frame as pack_frame
 
         def build(current):
             session = store.get(session_id)
             epoch = session.render_cache.source_epoch
             settings = session.raw_import_settings
-            if reason := unavailable_reason(session, check_source=False):
-                raise MicroGrainUnavailable(reason.replace("Micro Grain", "High ISO"))
+            if reason := bayer_unavailable_reason(session):
+                raise BayerUnavailable(reason)
             if not geometry_is_identity(session.adjustments.shared.geometry):
-                raise MicroGrainUnavailable("High ISO is unavailable with a crop or geometry adjustment.")
+                raise BayerUnavailable("Deep Clean is unavailable with a crop or geometry adjustment.")
             path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
                                         raw_exif=session.metadata.get("raw_exif"), defer_rows=True)
             if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
-                raise StaleRender("A newer edit replaced High ISO preparation.")
+                raise StaleRender("A newer edit replaced Deep Clean preparation.")
             current_raw_file(session)
-            packed_width, packed_height = source.frame
-            width, height = 2 * packed_width, 2 * packed_height
-            if source.flip in (5, 6):
-                width, height = height, width
-            recorded_ev = session.metadata.get("raw_start_brightness", {}).get("recorded_brightness_ev", 0.)
-            header = {"width": width, "height": height, "frame": source.frame, "flip": source.flip,
-                      "calibration": source.sensor_calibration, "hasRows": source.has_rows,
-                      "gain": float(2 ** (RAW_CALIBRATION_EV + recorded_ev)),
-                      "cpuMs": {"decode": source.decode_ms}}
-            values = b""
-            if session.metadata.get("lens_correction", {}).get("applied"):
-                grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, settings.lens)
-                if grid is not None:
-                    header["lens"], values = grid
+            prefix = preview_source_header(source, session)
             current_raw_file(session)
-            return source, pack_frame(header, values), session
+            return source, prefix, session
 
         async def stream(source, prefix, session):
             stopped = Event()
@@ -478,7 +402,7 @@ def create_router(store):
             async def fit(work):
                 async with high_iso_fits:
                     if cancelled():
-                        raise InterruptedError("Superseded High ISO source.")
+                        raise InterruptedError("Superseded Deep Clean source.")
                     return await run_in_threadpool(work, cancelled)
 
             rows = asyncio.create_task(fit(source.finish_rows)) if source.has_rows else None
@@ -495,7 +419,7 @@ def create_router(store):
                 model = await fit(source.fit_scene)
                 current_raw_file(session)
                 yield pack_frame({"model": model, "modelMs": source.model_fit_ms})
-            except (InterruptedError, MicroGrainUnavailable):
+            except (InterruptedError, BayerUnavailable):
                 # No footer means the renderer must discard the preparation.
                 return
             finally:
@@ -513,7 +437,7 @@ def create_router(store):
             raise HTTPException(404, str(error)) from error
         except (StaleRender, InterruptedError) as error:
             raise HTTPException(409, str(error)) from error
-        except (MicroGrainUnavailable, NotEligible) as error:
+        except (BayerUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
     from .denoise_high_iso_cache import mount as mount_high_iso_fit_cache
@@ -522,7 +446,7 @@ def create_router(store):
     @router.get("/api/session/{session_id}/denoise-high-iso/lens")
     def high_iso_lens(session_id: str):
         from .denoise_high_iso import current_raw_file
-        from .denoise_micro_grain import MicroSourceUnavailable
+        from .denoise_bayer import BayerSourceUnavailable
         from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
 
         try:
@@ -538,7 +462,7 @@ def create_router(store):
             return Response(pack_frame(header), media_type="application/octet-stream")
         except KeyError as error:
             raise HTTPException(404, str(error)) from error
-        except (MicroSourceUnavailable, NotEligible) as error:
+        except (BayerSourceUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
     def release_draw(key, owner=None):
@@ -627,7 +551,7 @@ def create_router(store):
         def is_current():
             return current() and source_current()
 
-        options = controls.model_dump(exclude={"color_splotches", "micro_luminance", "micro_color", "micro_detail"})
+        options = controls.model_dump(exclude={"color_splotches"})
         if controls.method == "clean_grain":
             options.pop("grain_evenness")
         if not (controls.method == "clean_grain" and controls.clean_fringes and controls.stronger_fringe_repair):

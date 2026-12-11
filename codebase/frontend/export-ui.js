@@ -185,14 +185,9 @@ function splitOutputPath(path) {
 
 async function exportCurrentSession() {
   if (!state.session) return;
-  if (state.denoise?.enabled && state.denoise.controls.method === "high_iso") {
-    status.post({ id: "export", severity: "error",
-      message: "Bypass High ISO Denoise or choose another method before exporting." });
-    return;
-  }
   const diagnostics = globalThis.HDRDiagnostics;
   const action = diagnostics?.start("export", "export_photo", gradeDiagnosticPhoto(), { format: els.exportFormat.value });
-  const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
+  const grainDelivery = state.gpuPreview?.beginDenoiseGrainDelivery?.();
   try {
     if (grainDelivery?.ready) await grainDelivery.ready;
     await exportWithDiagnostics(action);

@@ -17,7 +17,8 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 - [`docs/product/modules/grade.md`](../product/modules/grade.md): the Grade editor (tools, tone, local
   adjustments, retouch, HSL).
 - Denoise work starts by reading [`docs/product/modules/denoise.md`](../product/modules/denoise.md). Add new
-  methods tried, problems found and Steve's decisions there. It also records the experimental High ISO slider maths and Grade-only limits.
+  methods tried, problems found and Steve's decisions there. It also records
+  Deep Clean's slider maths and eligibility for Grade, Export and Proof.
 - [`docs/product/modules/preview-and-gpu.md`](../product/modules/preview-and-gpu.md): GPU preview, render planning,
   VRAM budgets, tiles.
 - [`docs/product/modules/export-and-proof.md`](../product/modules/export-and-proof.md): export formats, metadata,
@@ -94,8 +95,8 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 - [`docs/technical/local-adjustments.md`](local-adjustments.md): local adjustment data and edge
   controls.
 - [`docs/technical/sdr-match.md`](sdr-match.md): HDR-to-SDR Match.
-- [`docs/technical/denoising.md`](denoising.md): Denoise implementation contract, including
-  the Standard, Fine Grain and Clean Grain reconstruction and delivery paths.
+- [`docs/technical/denoising.md`](denoising.md): Denoise implementation contract, including Deep Clean delivery and
+  the Deep Clean and Clean Grain reconstruction and delivery paths.
 - [`docs/technical/denoise-accuracy-review-plan-2026-10-04.md`](denoise-accuracy-review-plan-2026-10-04.md),
   `denoise-followups-2026-10-04.md`: Denoise review history.
 - [`docs/technical/denoising-technology-watch-2026.md`](denoising-technology-watch-2026.md): denoise research.
@@ -294,7 +295,7 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   luminance sweep, the native crops and the remaining hair and mark issues.
   Reproduction needs the untracked Round 3 trial sources and staged crops.
 - [`docs/technical/archive/briefs/denoise-experimental-grain-modes-2026-11-19.md`](archive/briefs/denoise-experimental-grain-modes-2026-11-19.md):
-  completed experimental Fine Grain and Clean Grain implementation beside
+  historical experimental Fine Grain and Clean Grain implementation beside
   Standard. MacBook timings and the open visual review are in the Grade and
   performance documents. The AI method stays deferred to v2.
 - [`docs/technical/briefs/denoise-clean-grain-fixes-2026-11-19.md`](briefs/denoise-clean-grain-fixes-2026-11-19.md): Clean Grain

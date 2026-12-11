@@ -207,8 +207,8 @@ function drawResidentGradeUnderlayer(lane, edge, generation, isCurrent) {
 function scheduleGradeUnderlayer(lane) {
   const canvas = els.previewCanvas;
   const accepted = state.acceptedPresentation;
-  if (state.activeWorkflow !== "grade" || lane !== state.currentView || state.zoomMode !== "custom"
-    || !canvas.hdrFrameRegion || regionCoversWholeFrame(canvas.hdrFrameRegion) || canvas.hdrCpuMicroRegion || hasValidWholeBase(canvas, lane)
+  if ((state.activeWorkflow !== "grade" || lane !== state.currentView || state.zoomMode !== "custom"
+    || !canvas.hdrFrameRegion || regionCoversWholeFrame(canvas.hdrFrameRegion)) || hasValidWholeBase(canvas, lane)
     || pendingCustomZoom() || state.previewScheduler?.interacting || denoiseNoiseViewActive(lane)
     || accepted?.lane !== lane || accepted?.generation !== state.previewGeneration[lane]) return;
   if (geometryUnderlayerTask?.key === currentWholeFrameKey(lane)) return;
@@ -482,12 +482,9 @@ async function renderPreviewForLane(
     };
   }
   const raw = options.raw ?? !state.gpuPreview?.available;
-  const viewport = !options.wholePicture && displayWhenReady && lane === state.currentView && !state.comparePeekActive
-    && cpuMicroPreviewSelected(lane, options.denoiseFallback)
-    ? cpuMicroViewport(lane) : null;
   const key = JSON.stringify([sessionId, state.editRevision, state.previewGeneration[lane],
     geometrySignature(), longEdge, displayWhenReady, raw, Boolean(options.denoiseFallback), memoryFallback, localsBypassed(),
-    state.localPreviewDirty && !localsBypassed() ? localAdjustments() : null, viewport]);
+    state.localPreviewDirty && !localsBypassed() ? localAdjustments() : null]);
   const inflight = state.cpuPreviewInflight ||= new Map();
   const previous = inflight.get(lane);
   // Scheduler settle, scopes and lane preparation can ask for the same CPU
@@ -497,10 +494,6 @@ async function renderPreviewForLane(
   const action = options.action ?? state.gradeOpen?.action;
   const record = { key, sessionId, generation: state.previewGeneration[lane], promise: null };
   const render = async () => {
-    if (viewport) {
-      const regional = await renderCpuMicroViewport(lane, viewport, action);
-      if (regional !== null) return regional;
-    }
     return renderPreviewForLaneInner(lane, displayWhenReady, longEdge, { ...options, raw, action });
   };
   const method = state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal && state.denoise.controls.method;
@@ -558,9 +551,7 @@ async function renderPreviewForLaneInner(
   const cached = state.previewCache[lane];
   const generation = state.previewGeneration[lane];
   const signature = geometrySignature();
-  const microKey = microGrainPreviewKey(lane);
   if (cached?.generation === generation && cached.geometrySignature === signature
-    && (cached.microKey ?? null) === microKey
     && (cached.requestedLongEdge || cached.longEdge || 0) >= longEdge) {
     if (displayWhenReady && state.currentView === lane && !state.comparePeekActive) {
       const shown = await showCachedPreview(lane, { skipGpu: denoiseFallback, isCurrent });
@@ -583,7 +574,6 @@ async function renderPreviewForLaneInner(
       edit_revision: state.editRevision,
       include_locals: !localsBypassed(),
       background_preview: !displayWhenReady,
-      ...microGrainPreviewRequest(lane),
       local_adjustments: state.localPreviewDirty && !localsBypassed()
         ? localAdjustments()
         : null,
@@ -605,7 +595,6 @@ async function renderPreviewForLaneInner(
     && !geometryDraftActive()
     && state.session?.session_id === sessionId && memoryFallbackCurrent?.() !== false && isCurrent()
     && generation === state.previewGeneration[lane]
-    && microKey === microGrainPreviewKey(lane)
     && signature === geometrySignature();
   if (response.status === 409) {
     const payload = await safeJson(response);
@@ -664,7 +653,7 @@ async function renderPreviewForLaneInner(
   }
   const previous = state.previewCache[lane];
   if (previous?.url) URL.revokeObjectURL(previous.url);
-  state.previewCache[lane] = { url, generation, longEdge: Math.max(width, height) || longEdge, requestedLongEdge: longEdge, reducedEdge, memoryNotice, grainRoute, width, height, microKey, geometrySignature: signature, scopePeak: Number.isFinite(responseScopePeak) ? responseScopePeak : null };
+  state.previewCache[lane] = { url, generation, longEdge: Math.max(width, height) || longEdge, requestedLongEdge: longEdge, reducedEdge, memoryNotice, grainRoute, width, height, geometrySignature: signature, scopePeak: Number.isFinite(responseScopePeak) ? responseScopePeak : null };
   if (displayWhenReady && state.currentView === lane && !state.comparePeekActive) {
     if (showProgress) setIndeterminatePreviewMessage(gradePreviewLoadingLabel() || "Presenting preview...");
     const keptGpuSurface = !denoiseFallback && !reducedEdge && shouldKeepHdrGpuSurface(lane)
@@ -697,175 +686,19 @@ function cpuPreviewExecution(longEdge, wholePicture = false) {
   return wholePicture || longEdge < previewTargetLongEdge("full") ? "whole" : previewExecutionForTier();
 }
 
-function cpuMicroPreviewSelected(lane, fallback = false) {
-  const settings = state.denoise;
-  const runtime = state.denoiseRuntime?.[lane];
-  return state.activeWorkflow === "grade"
-    && settings?.enabled && settings.controls.method === "micro_grain" && !runtime?.showOriginal
-    && (settings.controls.micro_luminance || settings.controls.micro_color)
-    && !microGrainUnavailable(lane)
-    && (runtime?.microBackup || fallback || !gpuPreviewEligible(lane));
-}
-
-function cpuMicroViewportKey(lane) {
-  return JSON.stringify([state.session?.session_id, state.previewGeneration[lane], geometrySignature(), microGrainPreviewKey(lane)]);
-}
-
-function cpuMicroViewport(lane) {
-  if (state.zoomMode !== "custom" || state.zoomPercent < 100
-    || state.cpuMicroViewportRefused === cpuMicroViewportKey(lane)) return null;
-  const edge = previewTargetLongEdge("full");
-  const { width, height } = gpuFrameSizeAt(edge) || approximateGpuFrameSizeAt(edge);
-  const rect = visibleOutputRect(width, height, { element: activePreviewElement() });
-  return rect ? { x: rect.x / width, y: rect.y / height, width: rect.width / width, height: rect.height / height } : null;
-}
-
-async function renderCpuMicroViewport(lane, viewport, action) {
-  const key = cpuMicroViewportKey(lane);
-  const generation = state.previewGeneration[lane];
-  const controller = new AbortController();
-  state.previewControllers[lane]?.abort();
-  state.previewControllers[lane] = controller;
-  const isCurrent = () => state.previewControllers[lane] === controller
-    && key === cpuMicroViewportKey(lane) && lane === state.currentView
-    && !geometryDraftActive() && !state.comparePeekActive
-    && state.zoomMode === "custom" && state.zoomPercent >= 100;
-  const response = await fetch(`/api/session/${state.session.session_id}/preview-raw/${lane}`, {
-    method: "POST",
-    headers: grainCpuPreviewHeaders(lane, action),
-    body: JSON.stringify({
-      ...microGrainPreviewRequest(lane),
-      micro_grain_viewport: viewport,
-      hdr_display: lane === "hdr" && mediaQueryMatch("(dynamic-range: high)"),
-      edit_revision: state.editRevision,
-      include_locals: !localsBypassed(),
-      local_adjustments: state.localPreviewDirty && !localsBypassed() ? localAdjustments() : null,
-      generation,
-    }),
-    signal: controller.signal,
-  }).catch(error => {
-    if (error.name !== "AbortError") console.error(error);
-    return null;
-  });
-  if (!response || !isCurrent()) return false;
-  if (response.status === 204) {
-    state.cpuMicroViewportRefused = key;
-    return null;
-  }
-  if (!response.ok) return false;
-  const width = Number(response.headers.get("X-Image-Width"));
-  const height = Number(response.headers.get("X-Image-Height"));
-  const [x, y, frameWidth, frameHeight] = response.headers.get("X-Micro-Region").split(",").map(Number);
-  const [baseWidth, baseHeight] = response.headers.get("X-Micro-Underlayer").split(",").map(Number);
-  const mediaType = response.headers.get("X-Micro-Media-Type");
-  const region = { x, y, width, height, frameWidth, frameHeight };
-  const stillCovers = () => isCurrent() && window.HDRViewportRequest.covers(region,
-    visibleOutputRect(frameWidth, frameHeight, { includeWhole: true, element: activePreviewElement() }));
-  const canvas = els.previewCanvas;
-  if (mediaType) {
-    const body = await response.blob();
-    const split = Number(response.headers.get("X-Micro-Detail-Bytes"));
-    const urls = [body.slice(0, split, mediaType), body.slice(split, body.size, mediaType)]
-      .map(blob => URL.createObjectURL(blob));
-    try {
-      await Promise.all(urls.map(decodePreviewImage));
-    } catch (error) {
-      urls.forEach(url => URL.revokeObjectURL(url));
-      if (isCurrent()) console.error(error);
-      return isCurrent() ? null : false;
-    }
-    if (!stillCovers()) {
-      urls.forEach(url => URL.revokeObjectURL(url));
-      return false;
-    }
-    // A newer request may have finished decoding while this one was waiting.
-    releaseMicroPreviewUrls();
-    canvas.hdrCpuMicroUrls = urls;
-    els.previewMicroHdrDetail.src = urls[0];
-    els.previewMicroHdrDetail.hidden = false;
-    els.previewMicroHdrUnderlayer.src = urls[1];
-  } else {
-    const data = new Uint8ClampedArray(await response.arrayBuffer());
-    if (!stillCovers()) return false;
-    releaseMicroPreviewUrls();
-    const detail = els.previewMicroDetail;
-    const base = els.previewMicroUnderlayer;
-    detail.width = width;
-    detail.height = height;
-    base.width = baseWidth;
-    base.height = baseHeight;
-    const split = width * height * 4;
-    detail.getContext("2d").putImageData(new ImageData(data.subarray(0, split), width, height), 0, 0);
-    base.getContext("2d").putImageData(new ImageData(data.subarray(split), baseWidth, baseHeight), 0, 0);
-    detail.hidden = false;
-  }
-  canvas.hdrFrameRegion = region;
-  canvas.hdrCpuMicroRegion = key;
-  canvas.hdrWholeFrame = null;
-  canvas.parentElement.setAttribute("data-micro-region", mediaType ? "hdr" : "rgba");
-  els.previewImage.style.display = "none";
-  canvas.style.display = "block";
-  els.emptyState.style.display = "none";
-  setGpuSurfaceHdr(lane, false);
-  state.previewInfo = state.previewInfoByLane[lane] = mediaType
-    ? previewInfoFromResponse({ headers: { get: () => mediaType } }, lane)
-    : { mediaType: "application/octet-stream", transport: "Raw RGBA8", colorSpace: "sRGB", transfer: "sRGB", bitDepth: "8-bit" };
-  hidePreviewMessage();
-  applyZoomGeometry();
-  acceptPresentation(lane, "refinement", frameWidth, frameHeight, state.previewInfo.transport, "CPU/backend",
-    null, generation, "cpu-viewport", previewTargetLongEdge("full"), null, false, false, "", backendGrainFrame(lane, null));
-  renderReadouts();
-  return true;
-}
-
-function releaseMicroPreviewUrls() {
-  const canvas = els.previewCanvas;
-  if (!canvas.hdrCpuMicroUrls) return;
-  canvas.hdrCpuMicroUrls.forEach(url => URL.revokeObjectURL(url));
-  canvas.hdrCpuMicroUrls = null;
-  els.previewMicroHdrDetail.removeAttribute("src");
-  els.previewMicroHdrUnderlayer.removeAttribute("src");
-}
-
-function microGrainPreviewRequest(lane) {
-  const controls = state.denoise?.controls;
-  return controls?.method === "micro_grain" ? {
-    micro_grain_original: Boolean(state.denoiseRuntime[lane]?.showOriginal),
-    micro_grain_controls: controls,
-  } : {};
-}
 
 function grainCpuPreviewHeaders(lane, requestAction = null) {
-  const runtime = state.denoiseRuntime?.[lane];
-  const action = state.denoise?.enabled && !runtime?.showOriginal && runtime?.microBackup
-    ? runtime.microBackup.action : null;
   const headers = { "Content-Type": "application/json" };
-  if (!action || action.photo?.id !== state.session?.session_id) {
-    return globalThis.HDRDiagnostics?.headers(requestAction, headers) ?? headers;
-  }
-  runtime.microBackup.action = null;
-  state.gpuPreview?.grainEvent?.("grain_cpu_prepare_started", "cpu", runtime.microBackup.reason, action,
-    { lane, method: "micro_grain" });
-  return HDRDiagnostics.headers(action, { ...headers, "X-HDR-Finisher-Grain-Fallback": "micro" });
+  return globalThis.HDRDiagnostics?.headers(requestAction, headers) ?? headers;
 }
 
-function microGrainPreviewKey(lane) {
-  const settings = state.denoise;
-  const controls = settings?.controls;
-  return controls?.method === "micro_grain" ? JSON.stringify([
-    settings.enabled, state.denoiseRuntime?.[lane]?.showOriginal,
-    controls.micro_luminance, controls.micro_color, controls.micro_detail,
-  ]) : null;
-}
 
 async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress = false, action = null, wholePicture = false } = {}) {
   if (!state.session || geometryDraftActive()) return false;
   const generation = state.previewGeneration[lane];
   const signature = geometrySignature();
   const cached = state.previewCache[lane];
-  const microKey = microGrainPreviewKey(lane);
   if (cached?.raw && cached.generation === generation && cached.geometrySignature === signature
-    && (cached.microKey ?? null) === microKey
     && (cached.requestedLongEdge || cached.longEdge) >= longEdge) {
     if (displayWhenReady && lane === state.currentView && !state.comparePeekActive) applyRawPreview(cached);
     return true;
@@ -881,7 +714,6 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
       edit_revision: state.editRevision,
       include_locals: !localsBypassed(),
       background_preview: !displayWhenReady,
-      ...microGrainPreviewRequest(lane),
       cpu_fallback_reason: cpuPreviewReason(lane),
       long_edge: Math.min(longEdge, CPU_PREVIEW_MAX_LONG_EDGE),
       generation,
@@ -894,7 +726,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
     if (error.name !== "AbortError") console.error(error);
     return null;
   });
-  if (!response || controller !== state.previewControllers[lane] || microKey !== microGrainPreviewKey(lane)) return false;
+  if (!response || controller !== state.previewControllers[lane]) return false;
   if (response.status === 409) {
     const payload = await safeJson(response);
     if (payload?.code === "strip_execution_refused" && displayWhenReady && lane === state.currentView) {
@@ -924,9 +756,8 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
   const responseScopePeak = scopePeakHeader === null ? null : Number(scopePeakHeader);
   const data = new Uint8ClampedArray(await response.arrayBuffer());
   if (geometryDraftActive() || controller !== state.previewControllers[lane]
-    || microKey !== microGrainPreviewKey(lane)
     || generation !== state.previewGeneration[lane] || rawGeneration !== generation || signature !== geometrySignature()) return false;
-  const frame = { raw: data, width, height, generation, longEdge: Math.max(width, height) || longEdge, requestedLongEdge: longEdge, reducedEdge, grainRoute, microKey, geometrySignature: signature, scopePeak: Number.isFinite(responseScopePeak) ? responseScopePeak : null };
+  const frame = { raw: data, width, height, generation, longEdge: Math.max(width, height) || longEdge, requestedLongEdge: longEdge, reducedEdge, grainRoute, geometrySignature: signature, scopePeak: Number.isFinite(responseScopePeak) ? responseScopePeak : null };
   state.previewCache[lane] = frame;
   state.previewInfoByLane[lane] = {
     mediaType: "application/octet-stream",
@@ -945,11 +776,10 @@ function backendGrainFrame(lane, reducedEdge) {
   const method = settings?.controls.method;
   const runtime = state.denoiseRuntime?.[lane];
   if (!settings?.enabled || runtime?.showOriginal || method === "standard") return null;
-  const backup = runtime?.microBackup;
   const reason = state.renderingMode === "cpu" ? "user_selected_cpu"
-    : backup?.reason ?? (!state.gpuPreview?.available ? "gpu_unavailable"
-      : previewDiagnosticReason(state.lastGpuDraftRefusal?.lane === lane ? state.lastGpuDraftRefusal.reason : null));
-  return { method, sessionId: state.session.session_id, route: "cpu", key: backup?.key,
+    : !state.gpuPreview?.available ? "gpu_unavailable"
+      : previewDiagnosticReason(state.lastGpuDraftRefusal?.lane === lane ? state.lastGpuDraftRefusal.reason : null);
+  return { method, sessionId: state.session.session_id, route: "cpu",
     reason, reduced: Boolean(reducedEdge), reducedEdge };
 }
 
@@ -1125,15 +955,7 @@ function clearDenoiseDetail() {
   canvas.parentElement.removeAttribute("data-grain-region");
   if (!canvas.hdrFrameRegion && !canvas.parentElement.hasAttribute("data-region")) return;
   canvas.hdrFrameRegion = null;
-  if (canvas.hdrCpuMicroRegion) {
-    canvas.hdrCpuMicroRegion = null;
-    canvas.parentElement.removeAttribute("data-micro-region");
-    releaseMicroPreviewUrls();
-    els.previewMicroDetail.width = 1;
-    els.previewMicroDetail.height = 1;
-    els.previewMicroUnderlayer.width = 1;
-    els.previewMicroUnderlayer.height = 1;
-  }
+
   canvas.parentElement.removeAttribute("data-region");
   // Release the old swap chain when only the whole picture is showing.
   els.previewDenoiseDetail.width = 1;
@@ -1166,7 +988,7 @@ function cacheCleanGrainLayer(base, layer, key) {
   // evictable cache entry, rather than charging it a second time on parking.
   const swap = renderer.gradeCanvasSwaps.get(layer.element);
   const snapshot = renderer.grainMemorySnapshot();
-  const spare = renderer.denoiseTileBudget() - renderer.fineGrainReducedBytes()
+  const spare = renderer.denoiseTileBudget() - renderer.denoiseGrainReducedBytes()
     - (snapshot.resident_by_kind?.denoiseTileBytes || 0);
   if (!swap || layer.key !== key || snapshot.pressure_level === "critical" || !renderer.gpuAllocator
       || spare < 0 || HDRGrainRoute.headroom(snapshot) <= 0) {
@@ -1275,7 +1097,7 @@ function adoptCachedCleanGrainPatch(lane) {
 function syncSharpPatchVisibility(lane) {
   const canvas = els.previewCanvas;
   const region = canvas.hdrFrameRegion;
-  if (!region || canvas.hdrCpuMicroRegion) return;
+  if ((!region)) return;
   const validBase = hasValidWholeBase(canvas, lane);
   const fitView = state.zoomMode === "fit" || (state.activeWorkflow === "grade"
     && state.previewResolutionOverride === false && state.zoomPercent <= state.fitZoomPercent + 0.001);
@@ -1398,9 +1220,7 @@ async function renderGpuDraftForView(lane, request) {
     : state.previewGeneration[lane];
   const requestedGeometrySignature = geometrySignature();
   const sourceIdentity = gradeSourceIdentity(lane);
-  if (state.denoise?.controls?.method === "micro_grain") {
-    clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
-  }
+
   const canvas = els.previewCanvas;
   const heldViewport = request.heldZoomViewport;
   const zoomPercent = heldViewport?.percent ?? state.zoomPercent;
@@ -1442,29 +1262,17 @@ async function renderGpuDraftForView(lane, request) {
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const denoiseActive = state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal;
   const denoiseMethod = state.denoise?.controls?.method;
-  const microSelected = denoiseMethod === "micro_grain";
-  const micro = denoiseActive && microSelected && state.activeWorkflow === "grade" && !microGrainUnavailable(lane);
+
+
   const highIso = denoiseActive && denoiseMethod === "high_iso";
   const highIsoActive = highIso && !highIsoUnavailable(lane);
   if ((heldViewport || request.residentHighIsoFit) && !highIsoActive) return refuse("high-iso-unavailable");
   if (highIsoActive && (request.backgroundUnderlayer || request.coarse)) return refuse("high-iso-exact-preview");
-  if (request.backgroundUnderlayer && denoiseActive && microSelected && !micro) return refuse("resident-micro-unavailable");
-  const microControls = micro ? denoiseRendererControls(state.denoise.controls) : null;
-  const microStillCurrent = () => !micro || microGrainControlsMatch(lane, microControls);
-  const microRuntime = state.denoiseRuntime[lane];
-  const retryMicro = micro && microRuntime.microBackup && tier !== "interactive" && microRuntime.microBackup.key
-    && state.gpuPreview.grainFailureCanRun(microRuntime.microBackup.key);
-  if (denoiseActive && microSelected && !micro) {
-    state.gpuPreview?.grainEvent?.("grain_gpu_skipped", "refused", "unsupported_grain_source", request.action, { lane });
-  }
-  if (micro && microRuntime.microBackup && !retryMicro) {
-    if (request.action) {
-      microRuntime.microBackup.action = request.action;
-      state.gpuPreview?.grainEvent?.("grain_gpu_skipped", "cpu", "prior_failure_latched", request.action,
-        { prior_reason: microRuntime.microBackup.reason, lane });
-    }
-    return refuse("micro-grain-cpu");
-  }
+
+
+  const activeDenoiseRuntime = state.denoiseRuntime[lane];
+
+
   const wholeFrameKey = currentWholeFrameKey(lane, generation);
   const viewportCurrent = () => request.isCurrent?.() !== false && state.session?.session_id === sessionId
     && (generation === state.previewGeneration[lane]
@@ -1519,11 +1327,11 @@ async function renderGpuDraftForView(lane, request) {
       && request.reason === "zoom-scale" && accepted.grainRoute?.method === "high_iso"
       && accepted.gradeKey === wholeFrameKey && accepted.processedLongEdge < longEdge
       && presentationCoversView(lane,accepted);
-    const retainedUnderlayer = !state.geometryPresentationPending && (micro || highIsoActive || request.preservePicture
+    const retainedUnderlayer = !state.geometryPresentationPending && ((highIsoActive) || request.preservePicture
       || (canvas.hdrFrameRegion && canvas.hdrWholeFrame) || navigationPatch)
       && (showingPicture || navigationPatch || coveringHighIsoDisplay) && accepted?.lane === lane
       && accepted.geometrySignature === requestedGeometrySignature;
-    // A High ISO display draw supplies its own exact viewport. Do not build
+    // A Deep Clean display draw supplies its own exact viewport. Do not build
     // Fit merely to fill an underlayer, including when a slider invalidates
     // the old frame's exact flag while the frame is still mounted.
     if (!reusable && !retainedUnderlayer && !displayHighIsoViewport()) {
@@ -1535,7 +1343,7 @@ async function renderGpuDraftForView(lane, request) {
       if (!viewportCurrent() || lane !== state.currentView || !liveDenoiseViewport()) return refuse("superseded-after-underlayer");
     }
   }
-  if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro) && (!highIso || highIsoActive)) {
+  if ((!request.backgroundUnderlayer && denoiseActive) && (!highIso || highIsoActive)) {
     if (!allowInactive) {
       const regionOnly = Boolean(!reducedCleanGrainZoom && (request.viewport || heldViewport) && liveDenoiseViewport()
         && (heldViewport || longEdge === requiredProcessingLongEdge()) && state.gpuPreview.executionOverride !== "direct");
@@ -1553,7 +1361,7 @@ async function renderGpuDraftForView(lane, request) {
       && await state.gpuPreview.grainFailureReadyForGrade(grainCache.grainFallbackKey,
         () => request.isCurrent?.() !== false && !state.previewScheduler?.interacting && !gradeZoomMoving());
     if (request.isCurrent?.() === false) return refuse("superseded-before-denoise-preparation");
-    if (retryGrain || retryMicro) runtime.dirty = true;
+    if (retryGrain) runtime.dirty = true;
     if (staleGrainRoute || runtime.analysisInFlight || runtime.dirty || !denoise?.cacheReady || denoise.identity !== expectedIdentity) {
       const retarget = () => !runtime.analysisInFlight && !runtime.dirty && state.gpuPreview.retargetPreparedDenoise?.(
         sessionId, lane, longEdge, requestedGeometrySignature, sourceIdentity);
@@ -1565,21 +1373,16 @@ async function renderGpuDraftForView(lane, request) {
         }
         const ready = await recalculateDenoise(lane, { longEdge, renderAfter: false, action: request.action, logAction: request.tier !== "interactive" });
         if (waiting && state.previewStatusEntry === waiting) hidePreviewMessage();
-        if (!ready || request.isCurrent?.() === false) return refuse(runtime.microBackup ? "micro-grain-cpu" : runtime.status === "error"
-          ? "denoise-scale-analysis-unavailable" : "superseded-denoise-preparation");
+        if (!ready || request.isCurrent?.() === false) return refuse((runtime.status === "error"
+          ? "denoise-scale-analysis-unavailable" : "superseded-denoise-preparation"));
         retarget();
       }
     }
   }
-  const fitSize = micro && !request.backgroundUnderlayer ? gpuFrameSizeAt(longEdge) : null;
-  if (micro && !request.backgroundUnderlayer && !allowInactive && state.zoomMode === "fit" && !request.preservePicture
-    && !request.microQuick && !request.skipMicroQuick && tier !== "interactive"
-    && !state.gpuPreview.hasReducedMicroGrain(fitSize?.width, fitSize?.height)) {
-    const quick = await renderGpuDraftInner(lane, { ...request, microQuick: true });
-    if (!quick || !microStillCurrent() || request.isCurrent?.() === false) return refuse("superseded-after-micro-quick");
-  }
+
+
   if (request.backgroundUnderlayer && denoiseActive
-    && (microRuntime?.dirty || microRuntime?.analysisInFlight)) return refuse("resident-denoise-unavailable");
+    && (activeDenoiseRuntime?.dirty || activeDenoiseRuntime?.analysisInFlight)) return refuse("resident-denoise-unavailable");
   const preparedGrain = denoiseActive ? state.gpuPreview.denoiseSourceSelector?.cache?.grain : null;
   const cpuGrainToken = !request.backgroundUnderlayer && preparedGrain?.token;
   if (cpuGrainToken && !allowInactive && state.zoomMode === "fit" && !request.preservePicture && !request.underlayerOnly
@@ -1646,8 +1449,8 @@ async function renderGpuDraftForView(lane, request) {
   // This intermediate whole image is not the replacement for the sharp
   // picture. The render that requested it will submit that replacement.
   const retainedDetail = request.underlayerOnly ? canvas.hdrFrameRegion : null;
-  const heldSharpDetail = request.reason === "zoom-whole-picture" && state.zoomMode === "custom"
-    && replacingDetail && !canvas.hdrCpuMicroRegion && !state.geometryPresentationPending;
+  const heldSharpDetail = (request.reason === "zoom-whole-picture" && state.zoomMode === "custom"
+    && replacingDetail) && !state.geometryPresentationPending;
   // The ordinary pause settle can run before the calibration timer. At Fit
   // it must not shrink a provisional reconstruction using the old fit.
   // This still draws the live picture. Release installs the exact fit.
@@ -1663,7 +1466,6 @@ async function renderGpuDraftForView(lane, request) {
     applicationGeneration: generation,
     viewport: viewport || null,
     displayViewport,
-    visibleMicroEdit: micro && request.reason === "grade-grain-control" && !panPass && !gradeZoomMoving(),
     // The frame this pass will produce, so that the first magnified pass can
     // fetch only the region it draws.
     frameSize,
@@ -1692,8 +1494,7 @@ async function renderGpuDraftForView(lane, request) {
     visibleOnly: stationaryEdit || (highIsoActive && boundedPresentation),
     reducedCleanGrainZoom,
     underlayerOnly: request.underlayerOnly,
-    fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
-    microQuick: Boolean(request.microQuick),
+    denoiseGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
     signal: request.token?.signal,
     cleanGrainZoomMoving: () => gradeZoomMoving(),
     reusePackedGrainOnly: request.reason === "grade-grain-evenness",
@@ -1708,11 +1509,10 @@ async function renderGpuDraftForView(lane, request) {
       && denoiseActive && grainZoomMethod(denoiseMethod)
       && (denoiseMethod === "clean_grain" || !viewport && longEdge === gradeFitProcessingEdge())
       && !request.residentHighIsoFit ? grainZoomLevels : null,
-    fineGrainGrade: liveGradeGrainSelected(lane),
+    denoiseGrainGrade: liveGradeGrainSelected(lane),
     action: request.action,
-    originalSource: !denoiseActive
-      || (highIso && !highIsoActive)
-      || (microSelected && (!micro || !(microControls.microLuminance || microControls.microColor))),
+    originalSource: (!denoiseActive
+      || (highIso && !highIsoActive)),
     deferSurface: request.underlayerOnly || (replacingDetail && !boundedPresentation && !viewport),
     keepMountedRegion: request.backgroundUnderlayer || Boolean(heldSharpDetail || retainedDetail),
     coversViewport: boundedPresentation ? (region, width, height) => {
@@ -1730,7 +1530,7 @@ async function renderGpuDraftForView(lane, request) {
         setGpuSurfaceHdr(lane, hdr);
         return;
       }
-      if (canvas.hdrCpuMicroRegion && !retainedDetail) clearDenoiseDetail();
+
       if (region) region = { ...region, requestedViewport: viewport, gradeKey: wholeFrameKey, processingEdge: longEdge, lane };
       if (sharpLayer && region) {
         sharpLayer.longEdge = longEdge;
@@ -1786,7 +1586,6 @@ async function renderGpuDraftForView(lane, request) {
     // coordinator's token covers generations and cancellation; these are the
     // app-domain facts it cannot know.
     isCurrent: () => (typeof request.isCurrent === "function" ? request.isCurrent() : true)
-      && microStillCurrent()
       && !geometryDraftActive()
       && state.session?.session_id === sessionId
       && gradeSourceIdentity(lane) === sourceIdentity
@@ -1810,8 +1609,8 @@ async function renderGpuDraftForView(lane, request) {
   const grainControls = gpuGrain ? renderer.denoiseSourceSelector.controls : null;
   const mismatchFit = denoiseMethod === "clean_grain" && Boolean(gpuGrain && grainControls) && !sourceOptions.originalSource
     && grainControls.grainEvenness > 0 && grainControls.luminance > 0
-    && (!gpuGrain.fit || gpuGrain.fitKey !== renderer.fineGrainFitKey({
-      ...gradeFineGrainFitRequest(lane), controls: grainControls, model: renderer.denoiseSourceSelector.cache.model,
+    && (!gpuGrain.fit || gpuGrain.fitKey !== renderer.denoiseGrainFitKey({
+      ...gradeDenoiseGrainFitRequest(lane), controls: grainControls, model: renderer.denoiseSourceSelector.cache.model,
     }));
   if (!sourceOptions.isCurrent()) return refuse("superseded-before-render");
   try {
@@ -1869,8 +1668,7 @@ async function renderGpuDraftForView(lane, request) {
         : highIsoActive ? grainControls : null);
     const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise.controls))
       .some(([key, value]) => fitDenoiseControls[key] !== value);
-    const approximate = Boolean(result.approximate || mismatchFit || fitDenoiseMismatch
-      || request.microQuick || (micro && tier === "interactive" && !boundedPresentation));
+    const approximate = Boolean(((result.approximate || mismatchFit || fitDenoiseMismatch)));
     if (!allowInactive && !boundedPresentation) {
       canvas.hdrWholeFrame = !viewport || result.execution === "direct" ? {
         key: wholeFrameKey, edge: longEdge, sessionId, lane, geometrySignature: requestedGeometrySignature,
@@ -1936,7 +1734,7 @@ async function renderGpuDraftForView(lane, request) {
       request.coarse,
       approximate,
       "",
-      denoiseActive && denoiseMethod !== "standard" && (!microSelected || micro) && (!highIso || highIsoActive) ? {
+      (denoiseActive && denoiseMethod !== "standard") && (!highIso || highIsoActive) ? {
         method: denoiseMethod, sessionId, route: cpuGrainToken ? "cpu" : "gpu",
         key: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackKey : null,
         reason: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackReason : null,
@@ -1963,8 +1761,8 @@ async function renderGpuDraftForView(lane, request) {
       exactEdge, visiblePixels: visibleEdge * visibleEdge, elapsedMs: performance.now() - renderStartedAt });
     applyZoomGeometry();
     renderReadouts();
-    if (micro || highIso) renderDenoiseControls();
-    if (denoiseActive && (!microSelected || micro) && !request.microQuick && !result.approximate && tier !== "interactive") {
+    if ((highIso)) renderDenoiseControls();
+    if (((denoiseActive)) && !result.approximate && tier !== "interactive") {
       const grain = renderer.denoiseSourceSelector?.cache?.grain;
       if (grain?.gpu) renderer.grainFailures.succeeded(grain.sourceKey);
       renderer?.grainEvent?.("grain_presented", grain && !grain.gpu ? "cpu" : "gpu",
@@ -2026,9 +1824,9 @@ async function renderGpuDraftForView(lane, request) {
     }
     if (error?.status === 507) return sourceCapacityRefusal(error);
     if (highIsoActive) {
-      // A permanent refusal shows the picture without High ISO, once.
+      // A permanent refusal shows the picture without Deep Clean, once.
       if (latchHighIsoUnavailable(error)) return renderGpuDraftForView(lane, request);
-      denoiseRetryError(lane, error?.message || "High ISO could not draw the GPU preview.");
+      denoiseRetryError(lane, error?.message || "Deep Clean could not draw the GPU preview.");
       return refuse("high-iso-unavailable", error?.message);
     }
     if (reducedCleanGrainZoom && error?.grainReason === "app_memory_ceiling") {
@@ -2037,7 +1835,7 @@ async function renderGpuDraftForView(lane, request) {
       // latching the native Grain source and developing it again on the CPU.
       return sourceCapacityRefusal(error);
     }
-    if (micro || (gpuGrain && renderer.denoiseSourceSelector?.cache?.grain === gpuGrain)) {
+    if ((gpuGrain && renderer.denoiseSourceSelector?.cache?.grain === gpuGrain)) {
       const current = () => sourceOptions.isCurrent() && state.gpuPreview === renderer;
       const key = gpuGrain?.sourceKey ?? renderer.grainSourceKey(sessionId, requestedGeometrySignature,
         sourceIdentity, repairSourceGeneration, denoiseMethod);
@@ -2045,18 +1843,11 @@ async function renderGpuDraftForView(lane, request) {
       if (!failure) return refuse("superseded-during-render");
       if (failure.reason === "javascript_runtime_error") return refuse("gpu-failed:unknown", error.message);
       if (await renderer.recoverGrainFailure(key, failure, current, request.action)) {
-        return renderGpuDraftForView(lane, { ...request, skipMicroQuick: true });
-      }
-      if (!current()) return refuse("superseded-during-render");
-      if (!micro) {
-        state.denoiseRuntime[lane].dirty = true;
         return renderGpuDraftForView(lane, request);
       }
-      renderer?.grainEvent?.("grain_route", "cpu", failure.reason, request.action, { lane, method: denoiseMethod });
-      useMicroGrainCpu(lane, Object.assign(new Error(error.message), {
-        grainSourceKey: key, grainReason: failure.reason,
-      }), request.action);
-      return refuse("micro-grain-cpu", error?.message);
+      if (!current()) return refuse("superseded-during-render");
+      state.denoiseRuntime[lane].dirty = true;
+      return renderGpuDraftForView(lane, request);
     }
     if (error?.grainPreparationReplaced) {
       invalidateDenoisePreparation(lane, { dirty: true });
@@ -2358,7 +2149,6 @@ function clearPreviewCache({ preservePicture = false } = {}) {
   state.pendingScopeRequest = null;
   state.pendingGpuScopeRequest = null;
   state.scopeAwaitingPresentation = null;
-  state.scopeUnavailable = null;
   state.scopeResultPresentation = null;
   state.acceptedPresentation = null;
   resetZoomNavigation();
@@ -2469,8 +2259,7 @@ function previewIdleNow() {
 }
 
 function canPreloadInactiveLane(lane, longEdge = settledProxyLongEdge()) {
-  return lane !== state.currentView && gpuPreviewEligible(lane)
-    && !cpuMicroPreviewSelected(lane) && longEdge < previewTargetLongEdge("full");
+  return (lane !== state.currentView && gpuPreviewEligible(lane)) && longEdge < previewTargetLongEdge("full");
 }
 
 function prepareInactivePreview({ immediate = false, allowCpu = false } = {}) {
@@ -2549,7 +2338,7 @@ async function preloadInactiveLane(lane, generation, { immediate = false, allowC
     && gradeSourceIdentity(lane) === sourceIdentity && geometrySignature() === signature
     && generation === state.previewGeneration[lane];
   try {
-    if (gpuPreviewEligible(lane) && !cpuMicroPreviewSelected(lane)) {
+    if ((gpuPreviewEligible(lane))) {
       try {
         await state.gpuPreview.loadProxy(session.session_id, lane, longEdge, signature, state.editRevision,
           sourceIdentity, { signal: controller.signal, isCurrent });

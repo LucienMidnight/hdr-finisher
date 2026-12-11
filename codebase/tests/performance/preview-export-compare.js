@@ -320,7 +320,6 @@ async function main() {
           if (!target?.valid || !target.texture) throw new Error('No retained presentation target to read back.');
           if (gpuLumaMaskOverlayOptions()) throw new Error('A mask overlay is drawn into the preview; the capture would not be the picture.');
           const base = els.previewCanvas, patch = base.hdrFrameRegion;
-          if (patch && base.hdrCpuMicroRegion) throw Error('The displayed detail is not a WebGPU canvas');
           const drawn = patch ? base.hdrSharpDetail?.element || els.previewDenoiseDetail : base;
           const { width, height } = previewCanvasFrameSize();
           const accepted = state.acceptedPresentation;

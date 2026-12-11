@@ -41,7 +41,7 @@ function harness() {
   for (const name of ['open-progress.js', 'session-import.js', 'project-documents.js', 'scope-requests.js', 'zoom-navigation.js']) {
     vm.runInContext(frontend(name), c);
   }
-  vm.runInContext(declarations('gradeSourceIdentity', 'microGrainPreviewKey', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasMountedWholeBase', 'hasValidWholeBase',
+  vm.runInContext(declarations('gradeSourceIdentity', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasMountedWholeBase', 'hasValidWholeBase',
     'syncViewerStatusEntry', 'setIndeterminatePreviewMessage', 'hidePreviewMessage'), c);
   const realRetirement = c.retireActiveSession;
   Object.assign(c, { retireActiveSession, showUploadError });
@@ -471,8 +471,7 @@ async function activateAtZoom({
   Object.assign(c.state, { zoomMode: 'custom', zoomPercent: 78, adjustments: { shared: { geometry: {} } },
     currentView: lane, denoise: { enabled: true } });
   c.els.dropzone = view;
-  c.els.previewCanvas = { style: { display: 'block' }, hdrFrameRegion: nativeDetail ? { x: 10 } : null,
-    hdrCpuMicroRegion: cpuDetail };
+  c.els.previewCanvas = { style: { display: 'block' }, hdrFrameRegion: nativeDetail ? { x: 10 } : null };
   c.els.chromeProofImage = { style: { display: 'none' } };
   const renders = [];
   const snapshot = () => [c.state.zoomMode, c.state.zoomPercent, view.scrollLeft, view.scrollTop];
@@ -560,12 +559,6 @@ test('same-photo RAW redevelopment falls back to Fit if the old coordinates no l
   }
 });
 
-test('RAW redevelopment at Fit keeps the CPU Micro underlayer while recomputing geometry', async () => {
-  assert.deepEqual(await activateAtZoom({ rotation: 180, nativeDetail: true, cpuDetail: true }), [
-    ['gpu', 1280, 'fit', 100, 0, 0],
-    ['fit', 'fit', 100, 0, 0],
-  ]);
-});
 
 test('a different photo starts at Fit even when it has the same dimensions', async () => {
   const renders = await activateAtZoom({ replace: false });

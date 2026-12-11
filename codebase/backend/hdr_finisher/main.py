@@ -104,7 +104,6 @@ from .preview import (
 )
 from .cpu_strips import DEFAULT_STRIP_BUDGET_BYTES, StripExecutionRefused, strip_execution_refusals
 from .render_cache import StaleRender, TileUnavailableError, downsample_target_dimensions, encode_rgba_proxy, encode_rgba_proxy_rows, rgba_proxy_pixel_format
-from .render_cache import MicroScopeSourceUnavailable
 from .finishing import geometry_is_identity, geometry_output_dimensions, perspective_guide_transform, solve_perspective_guides
 from .display_probe import probe_displays
 from .proofing import ProofArtifactStore
@@ -402,7 +401,7 @@ class DesktopRequestBoundary:
         session_pixels = len(route) >= 5 and route[1:3] == ["api", "session"] and route[4] in {
             "proxy", "proxy-stream", "source-tile", "source-luminance", "local-mask",
             "local-mask-tile", "local-mask-tiles", "denoise-grain", "denoise-measurement",
-            "denoise-micro", "denoise-high-iso", "preview", "preview-raw",
+            "denoise-high-iso", "preview", "preview-raw",
         }
 
         async def send_hardened(message) -> None:
@@ -1020,7 +1019,7 @@ def open_project_file(request: ProjectOpenRequest) -> SessionSummary:
 
 
 def _render_selected_execution(
-    session, request, kind, adjustments, preview_long_edge, is_current, *, navigation=False, require_strips=False,
+    session, request, kind, adjustments, preview_long_edge, is_current, *, require_strips=False,
 ):
     """Render one preview frame through the route the request asked for.
 
@@ -1040,15 +1039,11 @@ def _render_selected_execution(
         else []
     )
     denoise = denoise_settings_for_export(session, kind)
-    micro = _preview_micro_controls(session, kind, request, adjustments)
-    settings = session.denoise
-    if settings.enabled and settings.controls.method == "micro_grain":
-        denoise = None
-    if require_strips and (denoise is not None or micro is not None):
+    if require_strips and denoise is not None:
         # Denoise may have been enabled after the memory preflight. Do not
         # silently start a whole-frame render with the smaller strip estimate.
         raise StaleRender("Denoise changed after bounded preview admission.")
-    if request.execution == "strips" and denoise is None and micro is None:
+    if request.execution == "strips" and denoise is None:
         processed, report = session.render_cache.adjusted_frame_in_strips(
             adjustments,
             kind,
@@ -1058,15 +1053,6 @@ def _render_selected_execution(
         )
         return processed, report
     kwargs = {"denoise_controls": denoise.controls, "bloom_frame": session} if denoise is not None else {}
-    if micro is not None and navigation:
-        from .denoise_micro_grain import unavailable_reason
-
-        if not unavailable_reason(session, check_source=False):
-            cached_micro = session.render_cache.cached_micro_preview_source(session, micro, preview_long_edge)
-            preview_long_edge = min(preview_long_edge, cached_micro[1][-1])
-            kwargs.update(cached_micro=cached_micro, scope_source=True)
-    elif micro is not None:
-        kwargs.update(micro_preview=(session, micro), prioritize_micro=not request.background_preview)
     processed = session.render_cache.adjusted_frame(
         adjustments,
         kind,
@@ -1076,24 +1062,6 @@ def _render_selected_execution(
         **kwargs,
     )
     return processed, None
-
-
-def _preview_micro_controls(session, kind, request, adjustments):
-    if request.micro_grain_original:
-        return None
-    return _eligible_preview_micro_controls(session, kind, adjustments, request.micro_grain_controls)
-
-
-def _eligible_preview_micro_controls(session, kind, adjustments, controls):
-    settings = session.denoise
-    if not settings.enabled or settings.controls.method != "micro_grain":
-        return None
-    controls = controls or settings.controls
-    authored = (kind == PreviewKind.SDR and session.sdr_reference_image is not None
-                and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr)
-    if not authored and (controls.micro_luminance or controls.micro_color):
-        return controls
-    return None
 
 
 def _strip_report_headers(report) -> dict[str, str]:
@@ -1249,24 +1217,15 @@ def preview(session_id: str, kind: PreviewKind, request: PreviewRequest, purpose
             adjustments,
             preview_long_edge,
             is_current,
-            navigation=navigation,
         )
-        started = perf_counter()
         body, media_type = encode_processed_preview_bytes(
             processed,
             kind,
             hdr_display=request.hdr_display,
             reference_white_nits=session.hdr_reference_white_nits,
         )
-        if _preview_micro_controls(session, kind, request, adjustments) is not None:
-            from .diagnostics import log as diagnostic
-
-            diagnostic("grade", "micro_preview_encoded", lane=kind.value, edge_px=preview_long_edge,
-                       duration_ms=round((perf_counter() - started) * 1000, 2))
     except StripExecutionRefused as exc:
         return _strip_execution_conflict(exc)
-    except MicroScopeSourceUnavailable:
-        return JSONResponse(status_code=409, content={"detail": {"code": "micro_navigation_source_unavailable"}})
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale preview request dropped."})
     except RuntimeError as exc:
@@ -1304,12 +1263,6 @@ def preview_raw(session_id: str, kind: PreviewKind, request: PreviewRequest) -> 
         raise _revision_conflict(exc) from exc
 
     requested_edge = request.long_edge or (768 if kind == PreviewKind.SDR else 960)
-    if request.micro_grain_viewport is not None:
-        try:
-            region = _micro_preview_raw(session_id, session, kind, request, adjustments)
-        except StaleRender:
-            return JSONResponse(status_code=409, content={"detail": "Stale raw preview request dropped."})
-        return region if region is not None else Response(status_code=204)
 
     preview_long_edge = _cpu_preview_edge(session, kind, request, requested_edge)
     execution = _admit_native_raw_preview(session, kind, request, adjustments, preview_long_edge)
@@ -1355,64 +1308,6 @@ def preview_raw(session_id: str, kind: PreviewKind, request: PreviewRequest) -> 
     )
 
 
-def _micro_preview_raw(session_id, session, kind, request, adjustments):
-    from .denoise_micro_grain import MicroGrainControls, MicroRegionRefused
-    from .diagnostics import log
-
-    controls = _preview_micro_controls(session, kind, request, adjustments)
-    if controls is None:
-        return None
-    locals_for_preview = adjustments.enabled_locals(
-        (request.local_adjustments if request.local_adjustments is not None else session.local_adjustments)
-        if request.include_locals else []
-    )
-    token = store.next_preview_token(session_id, kind)
-    current = lambda: store.is_preview_current(session_id, kind, token)
-    try:
-        pixels, (left, top, frame_width, frame_height) = session.render_cache.micro_preview_region(
-            session, MicroGrainControls.from_settings(controls), adjustments, kind,
-            request.micro_grain_viewport, locals_for_preview, current,
-        )
-    except MicroRegionRefused as error:
-        source_path = str(getattr(session, "source_path", "") or "")
-        log("denoise", "micro_cpu_region", photo={"id": source_path, "name": Path(source_path).name},
-            route="cpu_reduced", reason=str(error))
-        return None
-    # Ordinary bounded whole-picture underlayer for offscreen pixels, panning
-    # and Fit. The native detail is returned separately and kept at its pitch.
-    underlayer = session.render_cache.adjusted_frame(
-        adjustments, kind, 960, is_current=current, local_adjustments=locals_for_preview,
-    )
-    encoded_headers = {}
-    if kind == PreviewKind.HDR and request.hdr_display:
-        def encode(image):
-            return encode_processed_preview_bytes(
-                image, kind, hdr_display=True, reference_white_nits=session.hdr_reference_white_nits
-            )
-        detail, media_type = encode(pixels)
-        if not current():
-            raise StaleRender("The CPU Micro Grain preview was replaced.")
-        base, _ = encode(underlayer)
-        encoded_headers = {"X-Micro-Media-Type": media_type, "X-Micro-Detail-Bytes": str(len(detail))}
-        body = detail + base
-    else:
-        body = encode_processed_rgba8(pixels, kind) + encode_processed_rgba8(underlayer, kind)
-    if not current():
-        raise StaleRender("The CPU Micro Grain preview was replaced.")
-    height, width = pixels.shape[:2]
-    return Response(
-        content=body, media_type="application/octet-stream",
-        headers={
-            "X-Image-Width": str(width),
-            "X-Image-Height": str(height),
-            "X-Generation": str(request.generation if request.generation is not None else token),
-            "X-Micro-Region": f"{left},{top},{frame_width},{frame_height}",
-            "X-Micro-Underlayer": f"{underlayer.shape[1]},{underlayer.shape[0]}",
-            **encoded_headers,
-        },
-    )
-
-
 @app.post("/api/session/{session_id}/overlay/{kind}")
 async def overlay(session_id: str, kind: PreviewKind, request: PreviewRequest, http_request: Request) -> Response:
     try:
@@ -1454,20 +1349,11 @@ async def overlay(session_id: str, kind: PreviewKind, request: PreviewRequest, h
     return Response(content=body, media_type=media_type)
 
 
-def _scope_render_options(session, kind, request, adjustments):
-    from .denoise_micro_grain import unavailable_reason
-
-    if request.micro_grain_original:
-        return {}
+def _scope_render_options(session, kind):
     denoise = denoise_settings_for_export(session, kind)
     if denoise is not None and denoise.controls.method == "clean_grain":
         return {"denoise_controls": denoise.controls, "bloom_frame": session}
-    controls = _preview_micro_controls(session, kind, request, adjustments)
-    return {"micro_preview": (session, controls)} if controls is not None and not unavailable_reason(session, check_source=False) else {}
-
-
-def _micro_scope_unavailable():
-    return JSONResponse(status_code=409, content={"detail": {"code": "micro_scope_source_unavailable"}})
+    return {}
 
 
 async def _run_scope_instrument(session, kind, http_request, render):
@@ -1528,14 +1414,12 @@ async def scopes(
             display_peak_nits=display_peak_nits,
             local_adjustments=session.adjustments.enabled_locals(session.local_adjustments),
             channel_names=("R", "G", "B") if channels == "rgb" else (("Y",) if channels == "luma" else None),
-            **_scope_render_options(session, kind, PreviewRequest(), session.adjustments),
+            **_scope_render_options(session, kind),
         )
     try:
         return await _run_scope_instrument(session, kind, http_request, render)
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale scope request dropped."})
-    except MicroScopeSourceUnavailable:
-        return _micro_scope_unavailable()
 
 
 @app.post("/api/session/{session_id}/scopes")
@@ -1582,14 +1466,12 @@ async def scopes_for_adjustments(
                 request.scope_region.width,
                 request.scope_region.height,
             ) if request.scope_region is not None else None,
-            **_scope_render_options(session, kind, request, adjustments),
+            **_scope_render_options(session, kind),
         )
     try:
         result = await _run_scope_instrument(session, kind, http_request, render)
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale scope request dropped."})
-    except MicroScopeSourceUnavailable:
-        return _micro_scope_unavailable()
     result.tier = request.tier
     result.generation = request.generation
     return result
@@ -1893,7 +1775,6 @@ def _adaptive_denoise_model(session_id, kind, long_edge, edit_revision, geometry
         return proxy_model(key, measure) if cached else measure()
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale source mip request dropped."})
-
 
 
 @app.get("/api/session/{session_id}/proxy-stream/{kind}")
@@ -2769,13 +2650,7 @@ def hsl_sample(session_id: str, request: HSLSampleRequest):
         raise _revision_conflict(exc) from exc
     _guard_preview_resources(session, request.long_edge)
     try:
-        micro = None
-        if request.denoise_controls is not None and request.denoise_controls.method == "micro_grain":
-            controls = _eligible_preview_micro_controls(session, request.lane, request.adjustments,
-                                                       request.denoise_controls)
-            if controls is not None:
-                micro = (session, controls)
-        return sample_stage(session.render_cache, request, micro_preview=micro)
+        return sample_stage(session.render_cache, request)
     except StaleRender as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:

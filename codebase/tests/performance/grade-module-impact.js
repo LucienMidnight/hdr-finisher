@@ -22,7 +22,6 @@ const CLEAN_GRAIN_CONTROLS = { amount: .90, luminance: .85, color_noise: .90, de
 const DENOISE = {
   clean_grain: { method: 'clean_grain', ...CLEAN_GRAIN_CONTROLS, grain_evenness: 1, color_splotches: 1,
     clean_splotches: true, clean_fringes: true, protect_color_edges: false, splotch_size: 'small' },
-  micro_grain: { method: 'micro_grain', micro_luminance: .85, micro_color: .85, micro_detail: .35 },
 };
 const DRIVE = 'tests/performance/grade-module-impact.js';
 const LIMIT = 120_000;
@@ -224,7 +223,7 @@ function installObserve() {
   const renderer = state.gpuPreview;
   const recordStage = renderer.recordStage;
   renderer.recordStage = function (stage, detail) {
-    if (['fine-grain-fit', 'fine-grain-reduced-miss'].includes(stage))
+    if (['denoise-grain-fit', 'denoise-grain-reduced-miss'].includes(stage))
       audit.denoiseEvents.push(stage);
     if (stage === 'denoise-analysis' && ['started', 'ready'].includes(detail?.state))
       audit.denoiseEvents.push(detail.state === 'started' ? 'selector-setup' : 'selector-miss');
@@ -243,7 +242,7 @@ function installObserve() {
     const ready = renderer.diagnosticsSnapshot().denoise?.cacheReady;
     return { expected, identity: selector?.identity ?? null, method,
       prepared: Boolean(!runtime?.dirty && ((ready && selector?.controls?.method === method)
-        || (method === 'micro_grain' && runtime?.microBackup))) };
+       )) };
   };
   audit.reduced = a => a?.transport !== 'WebGPU' && a?.reducedNotice && a.processedLongEdge > 0
     && a.processedLongEdge < requiredProcessingLongEdge() ? a.reducedNotice : null;
@@ -591,7 +590,7 @@ function measureWith(page, memory) {
           rawPhases: __moduleAudit.rawPhases.slice(r.rawPhaseIndex),
           preparationBefore: r.preparationBefore, preparationAfter: __moduleAudit.preparation(),
           denoisePreparation: { selectorSetups: countEvent('selector-setup'), selectorMisses: countEvent('selector-miss'),
-            fitMisses: countEvent('fine-grain-fit'), exactReducedMisses: countEvent('fine-grain-reduced-miss'),
+            fitMisses: countEvent('denoise-grain-fit'), exactReducedMisses: countEvent('denoise-grain-reduced-miss'),
             cpuPreparationMisses: countEvent('grain_cpu_prepare_started') },
           ended: performance.timeOrigin + drainedAt,
         };
@@ -605,7 +604,7 @@ function measureWith(page, memory) {
     }
     outcome.rawImports = rawImports;
     outcome.denoisePreparation.cpuPreparationMisses = Math.max(outcome.denoisePreparation.cpuPreparationMisses,
-      requests.filter(url => /denoise-(?:grain|micro|prepare)(?:\/|$)/i.test(url)).length);
+      requests.filter(url => /denoise-(?:grain|prepare)(?:\/|$)/i.test(url)).length);
     outcome.errors.push(...memory.errors.slice(errorAt).filter(Boolean));
     if (!baseline) outcome.errors.push('No idle process memory sample');
     if (outcome.first_feedback_ms === null) {
@@ -1134,10 +1133,6 @@ function timedStep(row, name, kind, state, skipped = null) {
   return target;
 }
 
-async function denoiseUnavailable(page, method) {
-  if (method !== 'micro_grain') return null;
-  return page.evaluate(() => microGrainUnavailable(state.currentView) || null);
-}
 
 async function highlightPeakNits(page) {
   // Read the same finished float pixels used by delivery, before display
@@ -1277,7 +1272,6 @@ async function auditModule(page, measure, row, cfg, defaults) {
   }
   const bypassed = id === 'sdr_match' ? await gradeSnapshot(page) : defaults;
   if (id === 'sdr_match') await openMatch(page);
-  if (id === 'retouch') row.microGrainSkipped = await denoiseUnavailable(page, 'micro_grain');
   const seeded = await gradeSnapshot(page);
   if (id === 'sdr_match') {
     if (recipeHash(bypassed.global_adjustments.hdr) !== recipeHash(seeded.global_adjustments.hdr)
@@ -1291,11 +1285,11 @@ async function auditModule(page, measure, row, cfg, defaults) {
     const methodFilter = cfg['denoise-method'];
     for (const [method, controls] of Object.entries(recipe.methods)) {
       if (methodFilter && method !== methodFilter) continue;
-      const reason = await denoiseUnavailable(page, method);
+      const reason = await null;
       const evidence = row.methods[method] = { recipeHash: recipeHash(controls), skipped: reason };
       const warmOn = timedStep(row, `own.denoise.${method}.toggle_on`, 'own', 'on', reason);
       const warmOff = timedStep(row, `own.denoise.${method}.toggle_off`, 'own', 'on', reason);
-      const dial = slider(method === 'micro_grain' ? '#denoise-micro-luminance' : '#denoise-amount');
+      const dial = slider(('#denoise-amount'));
       const range = timedStep(row, `own.denoise.${method}.amount.drag`, 'own', 'on', reason);
       if (reason) { await coldEnable(`cold.denoise.${method}.toggle_on`, 'on', reason); continue; }
       await restoreGrade(page, defaults, rendition, zoom);

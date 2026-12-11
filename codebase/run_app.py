@@ -30,7 +30,7 @@ if __name__ == "__main__":
         from hdr_finisher.backend_parent_watch import watch_desktop
         watch_desktop(int(sys.argv[sys.argv.index("--parent-pid") + 1]))
 
-    # Micro Grain distributes tiles on the shared CPU pool. OpenCV's process
+    # Denoise distributes tiles on the shared CPU pool. OpenCV's process
     # setting must be configured before any requests or worker calls start.
     import json
     import time

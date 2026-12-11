@@ -10,12 +10,10 @@ test('first GPU picture defers CPU scopes, while an accepted CPU picture retains
   const ctx = vm.createContext({ state, document: { hidden: false },
     window: { HDRWholeImagePreviewPipe: { edgeFor: (_, edge) => edge } },
     els: { previewCanvas: { style: { display: 'none' } } },
-    geometryDraftActive: () => false, scopePresentationMatches: () => true, scopeWaitingForWholePicture: () => false, localsBypassed: () => false, activeScopeRegion: () => null,
+    geometryDraftActive: () => false, scopePresentationMatches: () => true, localsBypassed: () => false, activeScopeRegion: () => null,
     gpuScopeEligible: () => false, gpuPreviewEligible: () => true, markScopeUpdating() {},
     enqueueScopeRequest: request => { cpu++; request.resolve(true); },
-    geometrySignature: () => '{}', gradeSourceIdentity: () => 'source', microGrainPreviewKey: () => null,
-    cancelGpuScopeRequests() {}, cpuMicroPreviewSelected: () => false, microGrainPreviewRequest: () => null,
-  });
+    geometrySignature: () => '{}', gradeSourceIdentity: () => 'source', cancelGpuScopeRequests() {}, });
   vm.runInContext(declarations('scopePresentationIdentity', 'scopePresentationMatches'), ctx);
   vm.runInContext(declarations('refreshScopes', 'cancelCpuScopeRequests'), ctx);
   assert.equal(await ctx.refreshScopes(), false);
@@ -76,7 +74,7 @@ test('a detached CPU scope cannot dispatch work queued behind its replacement', 
   const ctx = vm.createContext({ state, AbortController, document: { hidden: false },
     markScopeUpdating() {}, restoreScopeFreshnessIfIdle() {}, els: { scopeNote: {} },
     geometryDraftActive: () => false, scopePresentationMatches: () => true,
-    scopeWaitingForWholePicture: () => false, scopeDisplayPeakNits: () => 1000,
+    scopeDisplayPeakNits: () => 1000,
     fetch: (url, { signal, body }) => new Promise((resolve, reject) => {
       fetches.push({ signal, resolve, reject, generation: JSON.parse(body).generation });
     }),

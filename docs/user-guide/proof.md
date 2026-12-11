@@ -39,6 +39,8 @@ To check a hypothetical display, open **Simulate a display**, select the peak an
 | Reduced · 1,200 px | The export pipeline run on a downscaled copy of the source. Builds in seconds. | Checking tone, colour and gain-map behaviour while grading. |
 | Full size · export resolution | Uses the full source, the delivery pipeline, and the selected encoding and finishing settings. It builds a temporary file for review without saving a user export. | The final check before delivery, and whenever detail, sharpening, grain, mask edges or the measured peak matter. |
 
+With **Deep Clean**, the app cleans the native RAW before grading and makes the smaller Proof at the delivery resize step. The smaller file can still take time to build.
+
 A reduced proof is labelled **REDUCED PROOF** in the status line and the viewer note, and its watermark reads **PROOF · REDUCED**. It is not the export's pixels: fine detail, grain and small highlights are averaged by the downscale, so its measured peak and encoded headroom can be lower than the export's.
 
 Full-size Proof includes the export's **Resize** and **Output Sharpening** settings. Changing either makes the existing proof stale.

@@ -4,9 +4,9 @@
  */
 window.HDRGpuDeliveryFinishing = class HDRGpuDeliveryFinishing {
   static streamRows(job) {
-    // File-backed HTTP uploads wait for each band to finish. Keep the original
-    // 32-row WebSocket protocol for Grain.
-    if(!job.row_file_upload)return 32;
+    // Native Deep Clean sends exact RGB, so a 64-row readback fits within
+    // the existing bounded host transfer. Keep Grain's 32-row protocol.
+    if(!job.row_file_upload)return job.deep_clean ? 64 : 32;
     const stride=Math.ceil(job.output[0]*16/256)*256;
     return Math.max(32,Math.min(256,Math.floor((16*1024**2)/stride/32)*32));
   }
@@ -14,9 +14,10 @@ window.HDRGpuDeliveryFinishing = class HDRGpuDeliveryFinishing {
     const {width,height}=job, native=width*height;
     const [pw,ph]=job.photo_output||job.output, photo=pw*ph;
     const canvas=job.output[0]*job.output[1];
-    if(job.streamed){
+    if(job.streamed&&!job.full_finish){
       const stride=Math.ceil(width*16/256)*256;
-      return native*8+Math.min(height,this.streamRows(job))*(width*16+stride)+32*1024*1024;
+      const rgb=job.deep_clean&&!job.row_file_upload;
+      return native*8+Math.min(height,this.streamRows(job))*(width*16+(rgb?width*24:stride))+32*1024*1024;
     }
     const resize=(width!==pw||height!==ph)?16*(native+pw*height+photo):0;
     // Photo scratch retires before framing. Canvas storage is still charged
@@ -137,7 +138,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     // directly or through positive luma weights summing to one. Unpacking
     // two finite half floats and the resize range clamp bound each channel.
     let maximum=65504**2;
-    if(!job.streamed && job.finishing.sharpening!=="off"){
+    if((!job.streamed||job.full_finish) && job.finishing.sharpening!=="off"){
       // Sharpening limits the encoded signal to local high + allowance *
       // range. The encoded signal starts nonnegative. Decode that worst
       // case, then bound targetY/y using the same y > 1e-7 gate as the shader.
@@ -247,15 +248,17 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     }finally{this.release(buffer);this.release(photo);}
     return canvas;
   }
-  async finishRows(capture,job,lane,sendRows){
+  async finishRows(capture,job,lane,sendRows,timing){
     const {gpu,device}=this,P=window.HDRGpuParamLayout.indices;
     const {SHADER_SOURCE,PEAK_REDUCTION_SHADER_SOURCE}=window.HDRWebGPUShaders;
     const width=capture.width,height=capture.height,rows=Math.min(HDRGpuDeliveryFinishing.streamRows(job),height);
-    const stride=Math.ceil(width*16/256)*256;
+    const rgb=job.deep_clean&&!job.row_file_upload;
+    const stride=rgb?width*12:Math.ceil(width*16/256)*256;
     const params=new Float32Array(job.params);
     params[P.TILE_VALID_WIDTH]=params[P.FRAME_WIDTH]=width;
     params[P.TILE_VALID_HEIGHT]=params[P.FRAME_HEIGHT]=height;
     params[P.TILE_ORIGIN_X]=params[P.TILE_ORIGIN_Y]=0;
+    const start=timing?performance.now():0;
     const measurement=job.adjustments[lane].highlight_compression_peak_measurement;
     if(params[P.HIGHLIGHT_MODE]===1 && measurement!=="manual"){
       const module=device.createShaderModule({code:PEAK_REDUCTION_SHADER_SOURCE+`
@@ -269,6 +272,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
       await this.permit();
       params[P.HIGHLIGHT_ANCHOR]=await this.measurePeak(pipeline,capture,job,lane,params,measurement);
     }
+    timing?.("peak",performance.now()-start);
     const module=device.createShaderModule({code:SHADER_SOURCE+`
 @fragment fn deliveryStrip(input:VertexOut)->@location(0) vec4f {
   return vec4f(scopeOutputAt(frameCoordinate(vec2i(input.position.xy))),1.0);
@@ -277,29 +281,80 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
       fragment:{module,entryPoint:"deliveryStrip",targets:[{format:"rgba32float"}]},primitive:{topology:"triangle-list"}});
     const strip=this.texture(width,rows),dummy=this.texture(1,1,"rgba16float");
     const buffer=this.own(gpu.createStorageBuffer(params));
-    const readback=this.own(device.createBuffer({size:stride*rows,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}));
-    const output=new Float32Array(width*rows*4);
+    const readback=this.own(device.createBuffer({size:stride*rows+(rgb?4:0),
+      usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}));
+    const output=rgb?null:new Float32Array(width*rows*4);
+    const rowHeader=rgb?new DataView(new ArrayBuffer(4)):null;
     const bind=gpu.bindGraphResources(capture.createView(),dummy.createView(),{buffer},dummy.createView());
+    let mapMs=0,sendMs=0, packed, packPipeline, packGroup;
     try{
+      if(rgb){
+        // The fragment still computes the same RGBA32F output. Pack the
+        // unchanged RGB bits on the GPU instead of shipping unused alpha.
+        const module=device.createShaderModule({code:`
+@group(0) @binding(0) var source:texture_2d<f32>;
+@group(0) @binding(1) var<storage,read_write> packed:array<f32>;
+@compute @workgroup_size(8,8) fn pack(@builtin(global_invocation_id) id:vec3u){
+  let size=textureDimensions(source);
+  if(any(id.xy>=size)){return;}
+  let rgb=textureLoad(source,vec2i(id.xy),0).rgb;
+  let pixel=(id.y*size.x+id.x)*3u+1u;
+  packed[pixel]=rgb.r; packed[pixel+1u]=rgb.g; packed[pixel+2u]=rgb.b;
+}`});
+        const layout=device.createBindGroupLayout({entries:[
+          {binding:0,visibility:GPUShaderStage.COMPUTE,texture:{sampleType:"unfilterable-float"}},
+          {binding:1,visibility:GPUShaderStage.COMPUTE,buffer:{type:"storage"}},
+        ]});
+        packPipeline=await device.createComputePipelineAsync({layout:device.createPipelineLayout({bindGroupLayouts:[layout]}),
+          compute:{module,entryPoint:"pack"}});
+        packed=this.own(device.createBuffer({size:stride*rows+4,
+          usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST}));
+        packGroup=device.createBindGroup({layout,entries:[
+          {binding:0,resource:strip.createView()},{binding:1,resource:{buffer:packed}},
+        ]});
+      }
       for(let row=0;row<height;row+=rows){
         await this.permit();
         const count=Math.min(rows,height-row);
         params[P.TILE_ORIGIN_Y]=row;
         device.queue.writeBuffer(buffer,0,params);
+        const renderStart=timing?performance.now():0;
         const encoder=device.createCommandEncoder();
         const pass=encoder.beginRenderPass({colorAttachments:[{view:strip.createView(),loadOp:"clear",storeOp:"store"}]});
         pass.setScissorRect(0,0,width,count);pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.draw(3);pass.end();
-        encoder.copyTextureToBuffer({texture:strip},{buffer:readback,bytesPerRow:stride},[width,count]);
+        if(rgb){
+          rowHeader.setUint32(0,row,true);
+          device.queue.writeBuffer(packed,0,rowHeader);
+          const pack=encoder.beginComputePass();
+          pack.setPipeline(packPipeline);pack.setBindGroup(0,packGroup);
+          pack.dispatchWorkgroups(Math.ceil(width/8),Math.ceil(count/8));pack.end();
+          encoder.copyBufferToBuffer(packed,0,readback,0,stride*count+4);
+        }else{
+          encoder.copyTextureToBuffer({texture:strip},{buffer:readback,bytesPerRow:stride},[width,count]);
+        }
         device.queue.submit([encoder.finish()]);
         await readback.mapAsync(GPUMapMode.READ);
-        const mapped=new Float32Array(readback.getMappedRange());
-        for(let offset=0;offset<count;offset++)output.set(mapped.subarray(offset*stride/4,offset*stride/4+width*4),offset*width*4);
-        readback.unmap();
-        await sendRows(row,count,output.subarray(0,width*count*4));
+        let packet;
+        if(rgb){
+          packet=new Uint8Array(readback.getMappedRange(),0,stride*count+4);
+        }else{
+          const mapped=new Float32Array(readback.getMappedRange());
+          if(stride===width*16)output.set(mapped.subarray(0,width*count*4));
+          else for(let offset=0;offset<count;offset++)output.set(mapped.subarray(offset*stride/4,offset*stride/4+width*4),offset*width*4);
+          readback.unmap();
+          packet=output.subarray(0,width*count*4);
+        }
+        const sendStart=timing?performance.now():0;
+        mapMs+=sendStart-renderStart;
+        try{await sendRows(row,count,packet);}
+        finally{if(rgb)readback.unmap();}
+        if(timing)sendMs+=performance.now()-sendStart;
       }
     }finally{
-      this.release(buffer);this.release(readback);
+      this.release(buffer);this.release(readback);this.release(packed);
       for(const texture of [strip,dummy,capture])this.release(texture);
+      timing?.("render_and_map",mapMs);
+      timing?.("transfer",sendMs);
     }
   }
   async read(texture,sendRows){

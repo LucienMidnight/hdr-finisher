@@ -79,7 +79,7 @@ async function measureDisplayZoom(page, rows, resetPeak, peakMemory) {
     const renderer = state.gpuPreview;
     const record = renderer.recordStage;
     const present = renderer.recordPresentation;
-    const reserve = renderer.reserveFineGrain;
+    const reserve = renderer.reserveDenoiseGpu;
     const openStage = gradeOpenStage;
     const retryError = denoiseRetryError;
     const gpu = window.HDRHighIsoGpu;
@@ -112,7 +112,7 @@ async function measureDisplayZoom(page, rows, resetPeak, peakMemory) {
       add("denoise-error",{ ...window.highIsoDisplayTrace.picture(), error });
       return retryError(lane,error);
     };
-    renderer.reserveFineGrain = async function(kind, ...args) {
+    renderer.reserveDenoiseGpu = async function(kind, ...args) {
       try { return await reserve.call(this,kind,...args); }
       catch (error) {
         if (kind.startsWith("High ISO") && error.grainReason) {
@@ -373,13 +373,13 @@ async function main() {
     await page.evaluate(() => {
       const renderer = state.gpuPreview;
       const record = renderer.recordStage;
-      const reserve = renderer.reserveFineGrain;
+      const reserve = renderer.reserveDenoiseGpu;
       window.highIsoTiming = [];
       renderer.recordStage = function(stage, detail) {
         if (stage.startsWith("high-iso-")) window.highIsoTiming.push({stage,...detail});
         return record.call(this,stage,detail);
       };
-      renderer.reserveFineGrain = async function(kind, ...args) {
+      renderer.reserveDenoiseGpu = async function(kind, ...args) {
         try { return await reserve.call(this,kind,...args); }
         catch (error) {
           if (kind.startsWith("High ISO") && error.grainSnapshot) {

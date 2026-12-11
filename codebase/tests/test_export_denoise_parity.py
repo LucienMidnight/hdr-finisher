@@ -70,7 +70,7 @@ def test_both_shapes_that_carry_denoise_are_read() -> None:
     assert denoise_settings_for_export(on_document, PreviewKind.HDR) is not None
 
 
-def test_high_iso_grade_refuses_export_and_proof_before_creating_files(tmp_path):
+def test_deep_clean_rejects_rgb_export_and_proof_without_creating_files(tmp_path):
     from types import SimpleNamespace
 
     from hdr_finisher.exporters import SDRPNGExportBackend
@@ -78,15 +78,18 @@ def test_high_iso_grade_refuses_export_and_proof_before_creating_files(tmp_path)
     from hdr_finisher.proofing import ProofArtifactStore
 
     denoise = DenoiseDocumentSettings(enabled=True, controls={"method": "high_iso"})
-    session = SimpleNamespace(denoise=denoise)
+    session = SimpleNamespace(denoise=denoise, image=_noisy(), adjustments=AdjustmentState())
     backend = SDRPNGExportBackend(CapabilityInfo(name="sdr_png", status="available", detail=""))
-    destination = tmp_path / "high-iso.png"
+    destination = tmp_path / "deep-clean.png"
     response = backend.export(session, ExportSettings(format="sdr_png", output_path=str(destination)))
     assert not response.accepted
-    assert "High ISO" in response.message
+    assert "Bayer RAW" in response.message
     assert not destination.exists()
-    with pytest.raises(ValueError, match="High ISO"):
-        ProofArtifactStore().create(session, ProofArtifactRequest(format="avif_gain_map"), backend)
+    proof = ProofArtifactStore()
+    with pytest.raises(ValueError, match="Bayer RAW"):
+        proof.create(session, ProofArtifactRequest(format="avif_gain_map"), backend)
+    assert not list(proof.root.iterdir())
+    denoise.enabled = False
     assert denoise_settings_for_export(session, PreviewKind.HDR) is None
 
 

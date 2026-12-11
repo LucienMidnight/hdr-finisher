@@ -149,7 +149,7 @@ test('the tiled grade input follows Denoise refresh, fit and the live reconstruc
   const key = () => JSON.stringify(preview.denoiseInputKey(selector, controls, options));
   for (const edit of [() => { selector.cache.identity = 'model-2'; },
     () => { selector.cache.grain.fitKey = 'fit-2'; }, () => { controls.amount = 0.5; },
-    () => { options.microQuick = true; }, () => { options.quickCpuGrain = true; }]) {
+    () => { options.quickCpuGrain = true; }]) {
     const before = key();
     edit();
     assert.notEqual(key(), before);
@@ -273,7 +273,7 @@ test('presentation records processing resolution and never accepts a draft as se
     scheduleNavigationThumbnail() {}, finishPerspectivePresentation() {}, renderViewerStatus() {},
     refreshScopesAfterPresentation() {} });
   vm.runInContext(declarations('acceptPreviewGeometry', 'acceptPresentation', 'scopePresentationIdentity', 'gradeSourceIdentity',
-    'microGrainPreviewKey', 'renderDenoiseRoute', 'currentGrainFrame') + '\nglobalThis.accept = acceptPresentation;', ui);
+    'renderDenoiseRoute', 'currentGrainFrame') + '\nglobalThis.accept = acceptPresentation;', ui);
   ui.accept('sdr', 'interactive', 1200, 800, 'WebGPU', '', null, 1, 'direct', 1200, null, false, true);
   assert.equal(state.acceptedPresentation.exact, false);
   assert.equal(state.acceptedPresentation.approximate, true);
@@ -773,12 +773,11 @@ test('ordinary bounded Grade shares the cropped path across tiers without narrow
     }
     params[indices.HIGHLIGHT_MODE] = 0;
     for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback',
-      'requireTilePeak', 'roiCatchUp', 'noiseView', 'microQuick', 'hslOverlay', 'highlightAnchorOnly', 'scopeAnalysis',
+      'requireTilePeak', 'roiCatchUp', 'noiseView', 'hslOverlay', 'highlightAnchorOnly', 'scopeAnalysis',
       'auxiliaryFrame', 'underlayerOnly', 'backgroundUnderlayer']) {
       assert.equal(usesBoundedPath(params, { ...draw, [consumer]: true }), false, consumer);
     }
     assert.equal(usesBoundedPath(params, { ...draw, overlayIndex: 0 }), false, 'Local Show mask');
-    assert.equal(usesBoundedPath(params, draw, true), false, 'Micro Grain');
     assert.equal(usesBoundedPath(params, { ...draw, viewport: null }), false, 'no viewport');
     assert.equal(usesBoundedPath(params, { ...draw, boundedPresentation: false }), false, 'unbounded');
     assert.equal(usesBoundedPath(params, { ...draw, gradePreview: false }), false, 'other workflows');

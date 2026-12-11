@@ -1,3 +1,11 @@
+## December 11: Deep Clean delivery
+
+Delivery shares one resolved native scene between HDR and SDR. A temporary
+packed Bayer file feeds the GPU worker, then the job releases it with the
+rest of the delivery spool. The native finish hands the encoder strips.
+CPU reconstruction uses bounded tiles and job-owned scratch, including
+file-backed lens terms when needed. No cache share or memory cap changes.
+
 ## December 8: Exact High ISO Bayer reuse in Grade
 
 The active High ISO source can retain one GPU-resident copy of the untouched
@@ -64,7 +72,7 @@ It reuses the unchanged first blur for the same later consumer and writes the
 final disjoint stripes over its now-consumable input. The same arithmetic
 and guards apply.
 
-## December 5: CPU Micro Grain assembly
+## December 5: CPU Micro Grain assembly (retired December 11)
 
 Grade checks fresh app headroom before the full native RGB allocation and
 reserves the existing per-tile workspace for each admitted worker. A tight
@@ -273,7 +281,7 @@ also removes abandoned scratch once its owners have exited and the directory
 has aged past the cleanup grace period.
 [MacBook Neo measurements](../../technical/performance-table.md#november-22-2026--macbook-neo-proof-memory)
 
-## November 22: lens-corrected Micro Grain previews
+## November 22: lens-corrected Micro Grain previews (retired December 11)
 
 For reduced CPU Micro previews, Lensfun writes its remapped frame to a
 job-owned file in the desktop's per-launch scratch folder, which is swept
@@ -1641,7 +1649,7 @@ protected previews. See [photo-library](photo-library.md) for what each cache
 holds and [technical/photo-library.md](../../technical/photo-library.md)
 section 9 for file layout.
 
-Grade's temporary native Fine Grain and Clean Grain result uses the existing
+Grade's temporary native Clean Grain result uses the existing
 full-size scene allowance. If it is short, Grade removes the oldest
 disposable full-size previews until the reservation fits. It keeps protected
 pictures, the selected photo's detail scene and all active scratch files.

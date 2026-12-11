@@ -166,7 +166,6 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
       ? JSON.parse(JSON.stringify(localAdjustments()))
       : null,
     scopeRegion,
-    microGrain: microGrainPreviewRequest(lane),
     resolve: null,
     controller: null,
   };
@@ -175,8 +174,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   // canvas: defer its CPU scope instead of building one for a frame that
   // the GPU will replace (November 16).
   const currentPicture = useGpu || scopePresentationMatches(state.acceptedPresentation, lane);
-  if (!useGpu && ((gpuPreviewEligible(lane) && (!currentPicture || state.gpuDraftInFlight))
-    || (!currentPicture && (state.acceptedPresentation?.execution === "cpu-viewport" || cpuMicroPreviewSelected(lane))))
+  if (!useGpu && gpuPreviewEligible(lane) && (!currentPicture || state.gpuDraftInFlight)
     && !state.comparePeekActive
     && state.activeWorkflow !== "proof") {
     // The grading render owns source identity. Keep the last scope until the
@@ -210,7 +208,6 @@ function scopePresentationIdentity(lane) {
     denoiseOriginal: Boolean(settings?.enabled && state.denoiseRuntime?.[lane]?.showOriginal),
     grainPreparation: settings?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal
       ? state.gpuPreview?.highlightSourceToken?.(null) ?? null : null,
-    microKey: settings?.enabled ? microGrainPreviewKey(lane) : null,
     repairSourceGeneration: state.repairSourceGeneration || 0,
     rawSettingsKey: JSON.stringify(state.editDocument?.source?.raw_import_settings ?? null),
   };
@@ -223,14 +220,7 @@ function scopePresentationMatches(presentation, lane, live = false) {
 }
 
 function wholeScopePresentation(presentation) {
-  return Boolean(presentation && presentation.execution !== "cpu-viewport"
-    && !presentation.approximate && !presentation.coarse);
-}
-
-function scopeWaitingForWholePicture(lane) {
-  const accepted = state.acceptedPresentation;
-  return scopePresentationMatches(state.scopeUnavailable, lane) && wholeScopePresentation(accepted)
-    && accepted !== state.scopeUnavailable.accepted;
+  return Boolean(presentation && !presentation.approximate && !presentation.coarse);
 }
 
 function refreshScopesAfterPresentation(lane) {
@@ -254,8 +244,7 @@ function refreshScopesAfterPresentation(lane) {
   // the new threshold on acceptance until a matching scope is shown.
   const staleDisplayThreshold = lane === "hdr" && state.lastScope?.preview_kind === "hdr"
     && state.lastScope.stats.at(-1)?.label !== `% > ${scopeDisplayPeakNits()} nit`;
-  if (!recoveredGpu && !staleDisplayThreshold && !scopePresentationMatches(state.scopeAwaitingPresentation, lane)
-    && !scopeWaitingForWholePicture(lane)) return;
+  if (!recoveredGpu && !staleDisplayThreshold && !scopePresentationMatches(state.scopeAwaitingPresentation, lane)) return;
   void refreshScopes(scopeLongEdge("settled"), { tier: "settled", lane });
 }
 
@@ -343,9 +332,7 @@ async function runGpuScopeRequest(request) {
     const applied = await new Promise(resolve => enqueueScopeRequest({
       ...request, edit_revision: state.editRevision, signal, resolve, gpuFallback: true,
     }));
-    // Micro waits for a matching whole-picture source, not a timer. For
-    // other failures allow one quiet retry and then wait for the next input.
-    if (!applied && !scopePresentationMatches(state.scopeUnavailable, lane)) reschedule();
+    if (!applied) reschedule();
     return applied;
   };
   // The settled peak estimate needs neither the scope sample nor its bins.
@@ -633,13 +620,9 @@ function restoreScopeFreshnessIfIdle() {
     || state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) return;
   if (els.scopeFreshness.textContent !== "Updating") return;
   els.scopeFreshness.classList.remove("updating");
-  if (state.scopeUnavailable && scopePresentationMatches(state.scopeUnavailable, state.currentView)) {
-    els.scopeFreshness.textContent = "Unavailable";
-  } else {
-    const current = !state.scopeResultPresentation || scopePresentationMatches(state.scopeResultPresentation, state.currentView);
-    els.scopeFreshness.textContent = !state.lastScope || !current ? "Waiting"
-      : state.lastScope.peak_pending ? scopeFreshnessLabel("interactive") : scopeFreshnessLabel(state.lastScope.tier);
-  }
+  const current = !state.scopeResultPresentation || scopePresentationMatches(state.scopeResultPresentation, state.currentView);
+  els.scopeFreshness.textContent = !state.lastScope || !current ? "Waiting"
+    : state.lastScope.peak_pending ? scopeFreshnessLabel("interactive") : scopeFreshnessLabel(state.lastScope.tier);
 }
 
 async function runScopeRequest(request) {
@@ -686,7 +669,6 @@ async function runScopeRequest(request) {
         generation,
         tier,
         scope_region: scopeRegion,
-        ...request.microGrain,
       }),
       signal,
     });
@@ -698,7 +680,7 @@ async function runScopeRequest(request) {
       // optimistic slider value in the middle of a gesture and visibly flash
       // both the preview and the next scope back to an older state.
       if (conflict?.detail === "Stale scope request dropped.") return false;
-      if (showUnavailableMicroScope(conflict, request, isCurrent)) return false;
+
       await (state.editCommandQueue || Promise.resolve());
       if (!isCurrentPresentation()) return false;
       if (state.editRevision === edit_revision) {
@@ -710,17 +692,13 @@ async function runScopeRequest(request) {
     }
     if (!response.ok) {
       if (!isCurrent()) return false;
-      if (response.status === 409 && showUnavailableMicroScope(await safeJson(response), request, isCurrent)) return false;
-      if (!isCurrent()) return false;
       els.scopeNote.textContent = `The ${mode} could not be refreshed. It will retry with the next edit.`;
       return false;
     }
     const payload = await response.json();
     if (!isCurrent()) return false;
     if (payload.generation !== null && payload.generation !== generation) return false;
-    if (payload.micro_source_long_edge != null) {
-      applyEditingScopePeak(payload, null, lane);
-    } else if (tier === "settled" && !request.scopeRegion) {
+    if (tier === "settled" && !request.scopeRegion) {
       const measured = await measureExactScopePeak({lane, signal});
       if (!isCurrent()) return false;
       applyEditingScopePeak(payload, measured, lane);
@@ -746,24 +724,12 @@ async function runScopeRequest(request) {
         void runScopeRequest(next);
       } else if (!applied) {
         restoreScopeFreshnessIfIdle();
-        if (isCurrent() && scopeWaitingForWholePicture(request.lane)) refreshScopesAfterPresentation(request.lane);
       }
       globalThis.wakeNavigationThumbnail?.();
     }
   }
 }
 
-function showUnavailableMicroScope(error, request, isCurrent) {
-  if (error?.detail?.code !== "micro_scope_source_unavailable") return false;
-  if (!isCurrent()) return true;
-  state.scopeUnavailable = { ...request.presentation, accepted: request.acceptedAtStart };
-  state.lastScope = null;
-  els.scopeFreshness.textContent = "Unavailable";
-  els.scopeFreshness.classList.remove("updating");
-  drawHistogram(null);
-  updateExportAvailability();
-  return true;
-}
 
 function applyAcceptedCpuScopePeak(payload, request) {
   const accepted = state.acceptedPresentation;
@@ -866,7 +832,6 @@ function scopeQualityProfile() {
 }
 
 function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation, peakPending = false }) {
-  state.scopeUnavailable = null;
   state.scopeResultPresentation = presentation ?? scopePresentationIdentity(lane);
   state.lastScope = payload;
   els.scopeFreshness.textContent = scopeFreshnessLabel(tier);

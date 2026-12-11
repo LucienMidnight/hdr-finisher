@@ -1,3 +1,12 @@
+## Dec 11, 2026: Steve retired Fine Grain; Deep Clean + Clean Grain remain
+
+Clean Grain remains selected by default, with Denoise off. An unsupported
+saved method uses the default Denoise settings without a dialog. Opening
+the two curated grades that used Fine Grain, `IMG_0790.CR2.hdrf` and
+`_DSC7970.ARW.hdrf`, does not rewrite them. Deep Clean still uses the same
+signed Bayer development in Grade and native GPU/CPU delivery. The dated
+trials below remain as a record of earlier recipes and measurements.
+
 ### December 11 — Keep Clean Grain Size guides warm
 
 The settled histogram and Peak Fit use the same Clean Grain reconstruction
@@ -270,8 +279,7 @@ unchanged. [MacBook Neo measurements](../../technical/performance-table.md#decem
 ### December 1 - Simple is retired
 
 Clean Grain is the default in both HDR and SDR. Denoise still starts off.
-Fine Grain · Experimental remains available for supported Bayer RAWs under
-the existing `micro_grain` identifier.
+At that point, Fine Grain remained available for supported Bayer RAWs.
 
 Projects, Library sidecars, pasted grades and presets that used Simple
 (`standard`) or omitted the method now use Clean Grain. The two methods use the
@@ -378,6 +386,42 @@ Only the saved HDR grade of `DSC09738.ARW` had the old switch off.
 
 **November 23, 2026 export speed.** CPU AVIF Gain Map export with Clean Grain is faster and shows real progress; Clean Grain itself was under 10% of that wait, so GPU Grain delivery stays deferred. [Export and Proof](export-and-proof.md#november-23--faster-cpu-clean-grain-avif-export-real-progress-quiet-trims)
 
+## December 11 — Deep Clean delivery (Steve's decision)
+
+The Bayer-first method is named **Deep Clean · Experimental**. It still
+saves as `high_iso`, with the same controls and no migration. Export and
+Proof use native Bayer processing before the
+creative grade, with the same four sliders and both saved recipe switches.
+A smaller Proof resizes the delivered image after its native creative grade.
+Ordinary even-cell Bayer RAW and Lensfun are supported. The Grade exclusions
+for crop, geometry, retouch, Edge Colour and authored SDR still apply.
+
+Qualification targets set before measurement: finished SDR ΔE2000 and HDR
+ΔICtCp (ΔE ITP) mean ≤0.5 and p99.9 ≤3. The mean is below the just-noticeable
+level and the tail limits local differences. Compare CPU/GPU, Grade versus
+delivery and Export/Proof. The exact finished HDR ceiling, 1% encoded
+allowance and app memory budgets do not change. Delivery speed target is
+about 10 seconds per action.
+
+CPU delivery now searches each packed Bayer cell once, then lets the
+unchanged native scene tiles read the overlapping borders from a temporary
+file. ARM64 processes four cells at a time with the same search and ordered
+accumulation. On the Lensfun path the slider fields are blended once per
+source pixel and the native sampler keeps the same channel maps, green
+extra-cleanup map and baseline-only ringing guard. The same RAM admission
+limits still apply. This does not change Grade or share its private GPU
+textures. Native ORF Export was 27–29% shorter on the Neo. It still misses
+the 10-second target, and the Sony and 1200-pixel CPU times need a rerun.
+
+For native, unframed, unsharpened GPU delivery, the encoder now receives only
+the three original float32 channels, with no unused alpha or second renderer
+copy. The server still checks every finished pixel and the exact HDR limit.
+Sony finished-pixel handoff dropped from 18–20 to 12 s, and both GPU files
+remain byte-identical to the old picture. No end-to-end GPU speedup was
+established. The native scene rebuild and the wait to receive the finished
+result are still open. Reduced and sharpened finishing are unchanged.
+[Measurements](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
+
 ## 1. Purpose and goals
 
 Remove sensor noise without harming structure or sharpness. Clean up brightness grain, colour specks and broad shadow blotches while keeping real texture, small lights, edges and highlight detail. The result must hold up in SDR and HDR, including lifted shadows. Steve judges the photos at normal viewing size and at 100%. [November 16 quality trial](../../technical/briefs/denoise-v1-quality-trial-2026-11-16.md#1-goal-steve-november-16-2026)
@@ -390,10 +434,10 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 
 ### Methods and controls
 
-**High ISO · Experimental (Step 15b).** Grade prepares the Step 13 recipe on
+**Deep Clean · Experimental (introduced as High ISO in Step 15b).** Grade prepares the Step 13 recipe on
 the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
 geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
-authored SDR base make the method unavailable. High ISO reuses Grade's exact
+authored SDR base make the method unavailable. Deep Clean reuses Grade's exact
 RAW noise fit and sparse pixel repairs when the sensor and settings match.
 Sony row offsets are still measured before those repairs. Fit uses the whole
 photo. Above Fit and below native zoom, Grade can reuse a prepared middle
@@ -606,23 +650,10 @@ an unused colour mip. The mask's pixels and the admission limits are
 unchanged.
 [Compositor replay on MacBook Neo](../../technical/performance-table.md#december-9-2026--high-iso-picture-coverage-step-36d-macbook-neo)
 
-**December 9, Step 37 Fine Grain coverage and zoom.** Grade uses the same
-mounted-picture handoff for GPU Fine Grain. The last complete Fit can cover
-zoom motion after an edit without being marked current. Above Fit, Grade
-draws the destination viewport at its original processing resolution
-without rebuilding Fit first. Returning to a cold Fit keeps the previous
-layout mounted until that exact rebuild finishes. Opening another photo
-keeps the outgoing picture until the new one is ready. Superseded native
-Bayer requests can now stop with their Grade draw. The reduced middle-level
-trial and a separate trial of the bounded display canvas both missed the
-existing visible-colour limit. Fine Grain keeps its original display
-renderer. The saved recipe and delivery paths are unchanged.
-[MacBook Neo measurements](../../technical/performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo)
-
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
-| Method | Clean Grain | Evens out brightness grain and reduces colour splotches. Fine Grain · Experimental is also available for supported Bayer RAWs. |
+| Method | Clean Grain | Evens out brightness grain and reduces colour splotches. Deep Clean · Experimental is also available for supported Bayer RAWs. |
 | Amount | 60% | Overall cleaning. At 50% it uses the measured amount. At 0% it leaves the input alone. |
 | Detail Recovery | 50% | Returns fine detail that would otherwise be removed with noise. |
 | Luminance | 50% | Brightness noise removal. Sits directly under Amount, which scales it and Color Noise by the same factor (Steve, November 25). |
@@ -634,31 +665,28 @@ renderer. The saved recipe and delivery paths are unchanged.
 | Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. At 0% it does not even out the grain. |
 | Clean edge fringes | On | Clean Grain and High ISO share the fringe colour switch. High ISO keeps its brightness smoothing when this is off. |
 | Stronger fringe repair | Off | Clean Grain only, shown when Clean edge fringes is on. Changes colour without changing brightness. Grade, Export and Proof use the saved setting. |
-| Stronger light-halo cleanup | Off | High ISO only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
+| Stronger light-halo cleanup | Off | Deep Clean only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
-| Fine Grain: Luminance, Color, Detail | 50% each | Sets brightness cleaning, colour cleaning and texture protection in the round 3 recipe. These replace the common controls for this method. |
 | Advanced | Collapsed initially | Reveals the four noise sizes. |
 | Show noise | Off | Displays what Denoise removed. Scopes keep the normal picture and update when the noise view closes. |
 | Recalculate Denoise | On request | Refreshes the measurement and preparation. The last good picture stays visible while work runs. A failed attempt offers a retry. |
 | Reset and Default preset | Clean Grain and the values above | Restore the starting settings. Saved grades and presets carry the method and controls. |
 
-Clean Grain combines the adaptive wavelet filter with a brightness-grain fit, optional protection for colour boundaries and a separate bright-edge fringe pass. Fine Grain has three live sliders and works on eligible Bayer RAWs. The status line shows Off, Preparing, Ready, Dirty, Recalculating or Error. A view change can mark the measurement Dirty while the last good result stays visible. The sliders and Splotch Size stay editable while Denoise prepares and after a failure. Rapid committed edits prepare the latest settings together. Leaving Grade or changing the source discards obsolete work and clears its busy status. [Denoise guide](../../user-guide/denoise.md) · [Technical contract](../../technical/denoising.md#november-19-2026-experimental-grain-methods) · [Grade controls](../../../codebase/frontend/denoise-ui.js)
+Clean Grain combines the adaptive wavelet filter with a brightness-grain fit, optional protection for colour boundaries and a separate bright-edge fringe pass. The status line shows Off, Preparing, Ready, Dirty, Recalculating or Error. A view change can mark the measurement Dirty while the last good result stays visible. The sliders and Splotch Size stay editable while Denoise prepares and after a failure. Rapid committed edits prepare the latest settings together. Leaving Grade or changing the source discards obsolete work and clears its busy status. [Denoise guide](../../user-guide/denoise.md) · [Technical contract](../../technical/denoising.md#november-19-2026-experimental-grain-methods) · [Grade controls](../../../codebase/frontend/denoise-ui.js)
 
 ### HDR, SDR and rendering routes
 
-One Denoise applies to both renditions (Steve, December 5, 2026). HDR and generated SDR share preparation code. Grade and delivery share Grain preparation when the source pixels match, which is always the case for a generated SDR. Authored SDR uses its own source and preparation with the same settings, and cannot use Fine Grain. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
+One Denoise applies to both renditions (Steve, December 5, 2026). HDR and generated SDR share preparation code. Grade and delivery share Grain preparation when the source pixels match, which is always the case for a generated SDR. Authored SDR uses its own source and preparation with the same settings, and cannot use Deep Clean. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
 
 | Where | Work done |
 | --- | --- |
 | Grade, shared wavelet filter | WebGPU measures bounded windows when available. Large frames use up to sixteen 256 × 256 windows, with a small fit on the host. CPU measurement is the fallback. The model is reused while sliders move. When Clean Grain's extra passes are off, Fit draws the reduced picture and native zoom filters the padded visible region. The whole-photo underlayer stays visible. |
 | Grade, GPU Clean Grain | On by default when Clean Grain is selected and Denoise is active. Measures a whole-photo brightness fit in strips and applies Small or Large colour correction with the checkbox on. Fit downsamples the base picture and signed colour correction independently. The viewer blends the retained correction live as Color Splotches changes. At native zoom, Splotch Size computes the visible tiles with the selected reach and keeps the previous picture until they are ready. A horizontal pan can reuse overlapping source pixels. At Fit a quick view can appear while the exact native-strip result finishes. Denoise off, bypass and Show original skip GPU Grain. |
-| Grade, GPU Fine Grain | Reconstructs visible native tiles from corrected Bayer samples using signed WebGPU AHD, then applies the round 3 late filter. With Lensfun on, the corrected tiles read a larger sensor region and apply the Library's vignette and distortion/TCA grids before the RAW calibration gain. Fit reduces native strips after correction. A reduced scene-wavelet preview can precede the exact result. At display zoom the viewport reduces only the strips it needs with Lensfun on or off. With Lensfun off, the strip and core boundaries stay on the original whole-photo grid to preserve the finished pixels. Slider moves reuse the weighted Bayer noise fit, neighbouring native tiles share Bayer preparation and demosaic, and preparing the next band overlaps GPU work. GPU failure selects the CPU route. |
-| Delivery, CPU Fine Grain | Export and full-size Proof use the same bounded round 3 source before grade and finishing. |
 | Grade, CPU Grain | The CPU returns a preparation token after the fit and scratch reservation. The first sharp native draw fetches the visible cores in bounded pairs. Once the picture is sharp, pan requests use the usual padding. Overlapping requests share work already in flight, and other tiles fill at lower priority on the same CPU pool. Fit can show a quick wavelet preview while its exact read waits for and reduces native tiles. The cache reserves 16 bytes per pixel up front. The temporary file grows one contiguous tile at a time. A matching Fine-to-Clean switch reuses the fit and neighbouring RGB before adding colour correction. |
 | Grade fallback | A permanent GPU failure gets one attempt, then a CPU denoised picture. A Full request that needs the bounded whole-preview fallback can be reduced to the existing 4096-pixel edge and is labelled reduced. Show noise uses the GPU. |
-| Library | A saved developed grade can supply its Denoise settings and cached noise model. Quick GPU draws can read Grain corrections and hold them through presentation. Small Fine Grain pictures use reduced scene-wavelet Denoise on GPU and CPU rather than reading native Bayer strips. Expiry on a current draw falls back to the CPU once. Cancelled draws stop. HDR draws use the saved highlight target. The small-picture colour mismatch is open. |
+| Library | A saved developed grade can supply its Denoise settings and cached noise model. Quick GPU draws can read Grain corrections and hold them through presentation. Library reports that Deep Clean was not applied rather than substituting another recipe. Expiry on a current draw falls back to the CPU once. Cancelled draws stop. HDR draws use the saved highlight target. The small-picture colour mismatch is open. |
 | Export and Proof | Both use the one saved Denoise for both renditions, including an authored SDR base. Native export and full-size Proof process the full delivery image. Clean Grain normally uses CPU delivery. Supported SDR JPEG jobs with Large colour cleaning can stream from the GPU, and opt-in trials cover other eligible jobs. GPU Proof and export share the reconstruction and avoid temporary CPU Grain preparation files. The GPU sends finished pixels in bands, but some finishing and encoder inputs still need full-size images. Eligible JPEG Ultra HDR CPU jobs render in strips with file-backed output. Reduced Proof has its own size and source identity. Full-size Proof follows the same delivery settings, including watermark, and is checked for byte identity with export on the same route. |
 
 CPU filtering uses the app's worker pool and ordered float32 native filters with a NumPy fallback. The GPU queue serializes measurement per device. Downstream Grade edits can reuse prepared Denoise pixels. Keep the picture in place through zoom, pan and preparation changes. [Technical contract](../../technical/denoising.md) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Export and Proof](export-and-proof.md) · [November 20 audit](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#5-overnight-bug-fix-report--november-20-2026)
@@ -681,10 +709,8 @@ CPU preparation, reduced preview size or an unavailable method when those
 conditions apply. It reports CPU preparation even when the GPU draws the
 picture. It shows progress when CPU work takes more than two seconds.
 **Retry on GPU** uses the one-retry policy for eligible temporary failures.
-Micro Grain on the CPU offers **Switch to Clean Grain** when a GPU retry is
-unavailable.
 
-### November 21: CPU Micro Grain reuse in Grade
+### November 21: CPU Micro Grain reuse in Grade (retired December 11)
 
 Grade reuses the same reduced Micro Grain pixels across Exposure and other
 downstream edits and views that use the same preview size. A replacement
@@ -789,7 +815,7 @@ needs timing and whole-app memory checks. [Windows PC timings and parity trial](
 
 Pixel cleanup belongs to the RAW source recipe and runs before Bayer demosaicing and highlight reconstruction. Both **Remove hot pixels** and **Even out harsh specks** start on for new photos. Hot-pixel removal targets isolated bright sensor readings and has no strength control. **Speck threshold** runs from ×2 to ×4 and starts at **×2.5**. Lower values generally act more strongly. Select **Re-develop source** to apply cleanup and any pending Lens correction changes together for Library, Grade, export and Proof. Both cleanup options require eligible Bayer data. X-Trans, linear DNG and non-RAW inputs are ineligible.
 
-With both enabled, hot-pixel removal runs first, followed by the signed clamp for unusually bright or dark readings. The hot-only GPU RAW route remains available. Both use the same weighted Bayer noise estimate as Micro Grain. The fit keeps deep-shadow blocks with measurable variation, and below-black averages contribute to the read-noise estimate at zero shot signal. Missing sensor noise estimates leave the source untouched. The November 19 protection keeps small lights where red, green and blue agree, including the atrium railing light. Fine stars and thin lettering can still soften. The user's guide recommends trying ×2.5 before Fine or Clean Grain on noisy RAWs. All three methods receive the resulting developed pixels. [Import and RAW](import-and-raw.md) · [Denoise guide](../../user-guide/denoise.md#choose-a-method)
+With both enabled, hot-pixel removal runs first, followed by the signed clamp for unusually bright or dark readings. The hot-only GPU RAW route remains available. Deep Clean reuses the same weighted Bayer noise estimate. The fit keeps deep-shadow blocks with measurable variation, and below-black averages contribute to the read-noise estimate at zero shot signal. Missing sensor noise estimates leave the source untouched. The November 19 protection keeps small lights where red, green and blue agree, including the atrium railing light. Fine stars and thin lettering can still soften. The user's guide recommends trying ×2.5 before Denoise on noisy RAWs. Clean Grain receives the developed pixels; Deep Clean starts from the cleaned sensor. [Import and RAW](import-and-raw.md) · [Denoise guide](../../user-guide/denoise.md#choose-a-method)
 
 ## 3. Steve's decisions
 
@@ -1052,7 +1078,7 @@ registered view, and CPU/GPU parity, exact switch-off and the
 subtractive-only checks passed.
 [Timings](../../technical/performance-table.md#cn-grade-speed-recheck)
 
-Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
+Round 3 shipped as **Fine Grain · Experimental** and was retired December 11. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |
 | --- | --- | --- |
@@ -1104,14 +1130,14 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 
 ## 6. Problems encountered and known limitations
 
-- High ISO is a GPU-only Grade experiment. Export and Proof refuse the
-  active method and explain how to bypass it or choose another method.
-  Library pictures can show the grade without High ISO.
-- Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when High ISO is active.
-- High ISO refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches. The file check uses device, inode, size and modified time, not ctime: macOS changes ctime when a dropped Desktop photo gets an access record (December 8). A refusal is shown once and the picture stays without High ISO until the photo is reopened or its RAW settings change; Grade does not retry it.
-- High ISO releases the Bayer preparation when the photo or sensor recipe changes, the method changes, or the active grade becomes ineligible. Bypass keeps the compatible preparation without drawing from it. Releasing a High ISO slider settles the picture with the released controls and updated highlights.
-- Build Previews skips High ISO grades and reports **Denoise not applied**. Library does not serve saved finished screens or thumbnails for them. Grade shows the same notice on an inactive comparison that uses undenoised pixels.
-- High ISO keeps one compact exact guide alongside Fit for Global HSL and Bloom. The 50 MP Sony stayed under 4 GB on cold Fit and on a saved-grade reopen with a forced cache miss, so the Bayer row fit is unchanged. [Measurements](../../technical/performance-table.md#december-8-2026--high-iso-step-22-review-macbook-neo)
+- Deep Clean is experimental. Grade still requires the GPU. Export and Proof
+  use the same native shader recipe with a CPU fallback. Library pictures
+  can still show the grade without Deep Clean.
+- Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when Deep Clean is active.
+- Deep Clean refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches. The file check uses device, inode, size and modified time, not ctime: macOS changes ctime when a dropped Desktop photo gets an access record (December 8). A refusal is shown once and the picture stays without Deep Clean until the photo is reopened or its RAW settings change; Grade does not retry it.
+- Deep Clean releases the Bayer preparation when the photo or sensor recipe changes, the method changes, or the active grade becomes ineligible. Bypass keeps the compatible preparation without drawing from it. Releasing a Deep Clean slider settles the picture with the released controls and updated highlights.
+- Build Previews skips Deep Clean grades and reports **Denoise not applied**. Library does not serve saved finished screens or thumbnails for them. Grade shows the same notice on an inactive comparison that uses undenoised pixels.
+- Deep Clean keeps one compact exact guide alongside Fit for Global HSL and Bloom. The 50 MP Sony stayed under 4 GB on cold Fit and on a saved-grade reopen with a forced cache miss, so the Bayer row fit is unchanged. [Measurements](../../technical/performance-table.md#december-8-2026--high-iso-step-22-review-macbook-neo)
 - **High-ISO Step 15a float diagnostics:** The worst NLM difference was 0.00244 DN
   in the Sony cheek crop, ten float32 ULPs at a 3477 DN sample. The largest untreated Blue S difference
   (0.000408 scene-linear) reproduced exactly by perturbing the CPU AHD input by
@@ -1122,17 +1148,15 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
   0.0000312/0.000000349. The Canon shadow single/tiled replay was exact, and
   the Blue S single/tiled replay measured zero display ΔE. These are not
   exact CPU/GPU scene-value guarantees. [Per-stage results](../../../codebase/output/review/high-iso-denoise/step15-app-baseline/metrics.json)
-- **Micro Grain eligibility:** Needs an ordinary signed Bayer RAW with complete Bayer cells at the sensor edges. DNG, authored SDR, retouch repairs and Edge Colour highlight reconstruction are not eligible. Grade supports applied Lensfun correction on the GPU. Unavailable or extreme lens mappings and non-neutral crop or geometry still use the CPU.
-- **Micro Grain source reference:** The Canon face and one Sony flat crop still have a few scene-channel differences against round 3. Finished CPU crop colours passed, and the native Grade viewport versus CPU delivery met the finished HDR and SDR limits on both RAWs.
-- **Denoise toggle and method switching:** Off now draws the original without waiting for the save and retries if the revision changes underneath it. The menu stays usable during preparation and a new pick takes priority over older work. At 110%, the old whole-photo layer hid Micro Grain's finished detail layer; the detail now draws on top. At Fit, all three prepared Grain results can stay cached within the existing memory allowance. Micro Grain gives a first-picture wait notice while it prepares. The saved Standard and Micro grades restored correctly in a fresh Grade session, and the menu, visible pixels and saved grade agreed across all four methods at both zooms. Steve's reported literal menu rollback was not reproduced; his saves show Clean and Micro being toggled, not an old Standard grade being restored. [Real-click timings and session findings](../../technical/performance-table.md#november-20--denoise-from-the-library-with-real-clicks)
+- **Denoise toggle and method switching:** Off now draws the original without waiting for the save and retries if the revision changes underneath it. The menu stays usable during preparation and a new pick takes priority over older work. Historical pointer and visibility results are in the [real-click timings and session findings](../../technical/performance-table.md#november-20--denoise-from-the-library-with-real-clicks)
 
 | Problem | Status on November 20 |
 | --- | --- |
-| Micro Grain live controls | **Improved; speed remains open.** The Canon slider takes about 0.70–0.80 s at 110%, still above the 0.30 s target and slower than the earlier 0.05 s Clean Grain result. Pan did not improve. Exact Fit is about 4.45 s on Canon and 12.07 s on Sony, compared with the earlier 6.07 s and 16.00 s. [Performance table](../../technical/performance-table.md#november-20--denoise-transitions-and-micro-grain-throughput) |
+| Micro Grain live controls | **Historical; retired December 11.** The Canon slider takes about 0.70–0.80 s at 110%, still above the 0.30 s target and slower than the earlier 0.05 s Clean Grain result. Pan did not improve. Exact Fit is about 4.45 s on Canon and 12.07 s on Sony, compared with the earlier 6.07 s and 16.00 s. [Performance table](../../technical/performance-table.md#november-20--denoise-transitions-and-micro-grain-throughput) |
 | 640-pixel HDR Library Grain mismatch | **Open.** The Canon draws now complete. Fine was 18.42 / 77.59 / 198.65 and Clean 18.56 / 79.32 / 192.57 ΔE ITP (mean / p99 / p99.9) against the resized native export. Limits are <1 / <3 / ≤3. Off also missed. Neither reading prepared Grain at 640 nor finishing at 1280 then reducing passed. Exact native finish then resize took 4.41 s Fine / 7.17 s Clean after decode. [Mac Library trials and audit](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) |
 | Full-size JPEG Proof memory | **Fixed on the measured CPU route.** Decoded views and peak correction run in bands. All six native Sony and Canon cases passed the 4 GB app cap and matched their baselines byte for byte. The Canon Standard retry preserved the exact 1,000-nit finished cap and delivered 999.965 nits. [Memory and timings](../../technical/performance-table.md#november-20--native-jpeg-ultra-hdr-proof-on-the-8-gb-macbook-neo) |
 | Sony Standard at 110% | **Open.** The November 20 spot check sampled 4.17 GB against the 4 GB Denoise gate. Canon holds and pans stayed within budget. [Performance table](../../technical/performance-table.md) |
-| Fine Grain GPU rollout | **On by default in Grade.** The fresh run beat the CPU waits and stayed under 4 GB on the MacBook Neo. Canon Show original and bypass restored the same finished pixels as Denoise off. [Rollout measurements](../../technical/performance-table.md#november-20--fine-grain-enabled-in-grade) |
+| Fine Grain GPU rollout | **Historical; retired December 11.** The fresh run beat the CPU waits and stayed under 4 GB on the MacBook Neo. Canon Show original and bypass restored the same finished pixels as Denoise off. [Rollout measurements](../../technical/performance-table.md#november-20--fine-grain-enabled-in-grade) |
 | Clean Grain GPU rollout | **On by default in Grade.** Less halo work and reuse of overlapping source pixels closed the Large wide-pan gap on the Sony. The paired run was within 1.4% of the CPU and a repeat was 35% faster. Finished colour, tile joins and fallback stayed within the limits. [Clean Grain measurements](../../technical/performance-table.md#november-20--clean-grain-large-pan-and-grade-rollout) |
 | Match at 300 nits | **Safe refusal.** On Canon at +1 EV and a 120/300-nit compression range, Mac p95 colour was 0.077 and PC 0.061 against 0.050. Mac kept the prior independent SDR grade and revision. At 120/450 nits Mac completed in 5.47 s and marked it Needs review. [Match check](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#4-match-with-the-canons-separate-sdr-grade--done-with-one-refusal) |
 | Fixture follow-up | **November 26:** the noise-free EXR requirement and lab render case are retired at Steve's request. DSC00950 review drivers explicitly relink their disposable session to the curated RAW with the matching saved source hash; the protected project is unchanged. DSC07060.ARW.hdrf remains a separate missing fixture. Full GPU measurement is not newly certified by this fixture cleanup. |
@@ -1160,21 +1184,17 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 
 | Work | Status and next check |
 | --- | --- |
+| Deep Clean delivery speed | **Available; the MacBook Neo misses the roughly 10-second target at native size.** On the 42 MP Sony the biggest costs are native tile development and finishing/readback. An exact reduced Grade cache can supply a delivery guide but cannot stand in for the native picture. [Timings and breakdown](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo) |
 | TCA and Denoise | **Visually confirmed at ISO 10,000; timing/GPU checks pending.** For RAW photos that Lensfun actually remaps for chromatic aberration, a post-vignette, pre-remap brightness and colour reference is used as a monotonic lower bound for the post-remap noise estimate across Grade WebGPU, CPU fallback, Library, Export, and Proof, without weakening vignetted corners (`f7f94667`). Authored SDR bases keep their own measurement. Companion Phase 2 Bayer demosaic trial confirmed keeping Signed AHD over RCD and LMMSE; remaining 2×2 specks and Clean Grain default strength (e.g. 60%) will be revisited after testing the merged branch. [Research report & Phase 2 decision](../../technical/research/demosaic-lens-resampler-2026-11-30/report.md#6-phase-1b-tca-noise-floor--phase-2-bayer-demosaic-trial-december-1-2026) · [TCA crops](../../../codebase/output/review/tca-denoise/index.html) · [Phase 2 demosaic crops](../../../codebase/output/review/demosaic-phase2/index.html) |
-| Grain on the GPU | **Fine Grain and Clean Grain are enabled in Grade.** The delivery trial stays opt-in: the Canon did not save enough of the total wait, and the full-size Sony was refused under the 4 GB cap. Investigate full-image finishing and encoding costs before trying another delivery rollout. [Measured waits, memory and checks](../../technical/performance-table.md#november-20--fine-and-clean-grain-gpu-delivery-trial) · [November 20 GPU study](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
+| Grain on the GPU | **Clean Grain is enabled in Grade.** The delivery trial stays opt-in: the Canon did not save enough of the total wait, and the full-size Sony was refused under the 4 GB cap. Investigate full-image finishing and encoding costs before trying another delivery rollout. [Measured waits, memory and checks](../../technical/performance-table.md#november-20--fine-and-clean-grain-gpu-delivery-trial) · [November 20 GPU study](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | GPU fallback, CPU backup speed and logs | **Sprint started November 21.** The Mac's silent switch of Clean Grain to the CPU is unexplained: PC tests at the Neo's likely 2 GiB graphics setting stayed on the GPU. The sprint adds app-wide logs with reason codes, releases old graphics memory and retries once before falling back, prepares the visible CPU area first, and keeps photos above 8,192 pixels on the GPU in bounded pieces. [Sprint brief](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md) · [PC fallback measurements](../../technical/briefs/denoise-gpu-fallback-memory-2026-11-21.md) |
-| Micro Grain with lens correction | **GPU in Grade.** Fit, zoom and pan use the same native reconstruction order as CPU delivery. Extreme mappings, unsupported geometry and GPU failures still use the existing CPU fallback, which can reuse equivalent Bayer preparation. CPU fallback speed remains open. [MacBook Neo measurements](../../technical/performance-table.md#december-7-2026--fine-grain-with-lens-correction-and-step-13-cost-macbook-neo) |
-| Fine Grain wait reductions (Step 19) | **Lens-off display zoom sped up on the Neo.** The 42 MP Sony’s Fit-to-78% wait fell from 14.59–16.80 s to 6.94 s with matching finished pixels. Cold Fit and the lens-on slider still spend most of their work preparing and filtering native Bayer bands. Running two band requests together was slower, and wider Fit bands changed pixels, so neither change was kept. Lensfun RAW redevelopment also remains open. [Wait breakdown and measurements](../../technical/performance-table.md#december-8-2026--fine-grain-zoom-waits-macbook-neo) |
-| Fine Grain Fit and controls (Step 21) | On the 42 MP Sony the Neo enabled Fine Grain at Fit in 11.77–16.07 s, down from 15.41–20.98 s. Grade reuses eligible RAW cleanup work and speeds up native Bayer preparation. For the measured pointwise grade with Lensfun on at 78%, Luminance settled in 2.82–2.83 s, down from 4.92–5.83 s, with identical finished pixels. Held control feedback took 321–358 ms. Faster exact settling, cold Fit and Lensfun redevelopment remain open. [Measurements and parity](../../technical/performance-table.md#december-8-2026--fine-grain-fit-and-lens-on-controls-macbook-neo) |
-| Fine Grain sliders and warm zoom (Step 37) | **Open.** A new slider setting changes Bayer samples before demosaic. On a grade with feathered HSL, it also rebuilds a compact whole-photo colour guide before drawing the visible tiles. Find shared work between those requests without substituting a different source or weakening the colour gate. The smaller prepared zoom level failed that gate. [Replay](../../technical/performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo) |
-| Micro Grain for v1 | **Waiting on Steve.** Decide whether Micro Grain needs quality changes before it goes into v1, since it currently looks less good than Clean Grain. [PRD §7](../PRD.md#7-waiting-on-steve) |
 | Grain size and colour | **Canon benchmark measured.** The next trial should preserve signed shadow brightness while reducing broad colour separately from fine brightness grain. Keep the fixed marks and visually check recognizable detail. Repeat the Sony and atrium checks before adopting the Canon targets. [Grain and colour tests](../../technical/research/denoise-v1-2026-11-16/grain-size-and-colour.md) · [DxO benchmark](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | High-ISO overnight candidates | **Bayer NLM line in progress (December 7).** Steps 1–7 were superseded by Bayer NLM before demosaic (Steps 8–10), which removes black/white clumps. Steve chose Step 11's `…search-30+pilot` as the base; Steps 12–13 added edge fringe and speck repair, a shadow colour gate and Sony row correction; Steve carries both shadow colour gates (full and gentle) forward and will choose after in-app tests on more photos. Still open: a faint rim on the blue S right bend, a faint magenta surround near the red T, railing softer than DxO, and speed. Nothing goes into 0.9.5 until Steve approves crops. Sheets in `codebase/output/review/high-iso-denoise/`. [Prototypes](../../../prototypes/high-iso-denoise/) |
 | High ISO halo pilot (Steps 36 and 36b) | Fix 1 selected as the default. Fix 2 is the saved **Stronger light-halo cleanup** option. Both keep the 61 × 61 search and live slider blending unchanged. The Gaussian pilot is kept in offline historical references only. [Step 36 comparison](../../technical/performance-table.md#december-9-2026--high-iso-halo-pilots-step-36-macbook-neo) |
-| High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. CPU fallback and delivery are separate work. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
+| High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. December 11 adds delivery without changing this Grade path. Grade's own CPU fallback remains open. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
 | Export reuse | **On hold.** Export and Proof can share their GPU delivery result when admitted. Matching HDR and generated SDR share the Grain fit; an authored SDR base is measured separately. The CPU still has its existing Fine-to-Clean and identical-rendition reuse. Keep the trial off by default until a shorter whole delivery wait is measured under 4 GB. [GPU delivery design](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | Library colour and experimental acceptance | **Open.** Isolate the mismatch with Off as a control. Compare exact saved thumbnails when a native render already exists. Review the fixed crop set and Steve's marks before accepting either Grain method for release. [Library trials](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) · [Clean Grain acceptance](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) |
-| Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection, Micro light guard and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [QUAL-1 results and switches](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |
+| Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [QUAL-1 results and switches](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |
 | Noise measurement: CPU and GPU agreement | **Later, after v1 (Steve, November 21).** A CPU export of a photo not opened in Grade on this machine measures noise on the CPU (up to 64 windows, full tail scan). After Grade, export reuses Grade's GPU measurement (4×4 windows, 16,384-sample tail). The Sony Clean Grain AVIF differs by HDR ΔE ITP 0.669 / 2.075 (mean / p99), within limits. On one machine, Grade, Proof and export already share one measurement. Fix by measuring the same windows on both. That is an output change for one of the two paths. Do not store models in grades. [Sprint brief R2-7](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md) |
 
 ## 8. Document map
@@ -1205,7 +1225,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 ### Key source files
 
 - Grade, measurement and GPU. [Denoise controls](../../../codebase/frontend/denoise-ui.js) · [Noise measurement](../../../codebase/frontend/denoise-measurement.js) · [Preview routing](../../../codebase/frontend/preview-pipeline.js) · [WebGPU renderer](../../../codebase/frontend/webgpu-preview.js) · [Compute shaders](../../../codebase/frontend/webgpu-shaders.js) · [Project documents](../../../codebase/frontend/project-documents.js) · [Saved defaults and controls](../../../codebase/backend/hdr_finisher/models.py) · [SDR Match](../../../codebase/frontend/sdr-match-ui.js)
-- CPU and RAW source. [Measurement and scratch ownership](../../../codebase/backend/hdr_finisher/denoise_measurement.py) · [Adaptive Denoise](../../../codebase/backend/hdr_finisher/denoise_adaptive.py) · [Native Grain](../../../codebase/backend/hdr_finisher/denoise_grain.py) · [Filter wrapper](../../../codebase/backend/hdr_finisher/denoise_filters.py) · [Native C filters](../../../codebase/backend/hdr_finisher/denoise_filters.c) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Hot pixels](../../../codebase/backend/hdr_finisher/raw_pixel_cleanup.py) · [Harsh specks](../../../codebase/backend/hdr_finisher/raw_speck_cleanup.py)
+- CPU and RAW source. [Measurement and scratch ownership](../../../codebase/backend/hdr_finisher/denoise_measurement.py) · [Signed Bayer source](../../../codebase/backend/hdr_finisher/denoise_bayer.py) · [Deep Clean](../../../codebase/backend/hdr_finisher/denoise_high_iso.py) · [Adaptive Denoise](../../../codebase/backend/hdr_finisher/denoise_adaptive.py) · [Native Grain](../../../codebase/backend/hdr_finisher/denoise_grain.py) · [Filter wrapper](../../../codebase/backend/hdr_finisher/denoise_filters.py) · [Native C filters](../../../codebase/backend/hdr_finisher/denoise_filters.c) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Hot pixels](../../../codebase/backend/hdr_finisher/raw_pixel_cleanup.py) · [Harsh specks](../../../codebase/backend/hdr_finisher/raw_speck_cleanup.py)
 - Library and delivery. [Library GPU](../../../codebase/frontend/library-gpu.js) · [Library RAW GPU](../../../codebase/frontend/library-gpu-raw.js) · [Library live](../../../codebase/backend/hdr_finisher/library_live.py) · [Stored screen previews](../../../codebase/backend/hdr_finisher/library_screen_previews.py) · [CPU preview](../../../codebase/backend/hdr_finisher/preview.py) · [GPU delivery](../../../codebase/frontend/gpu-delivery.js) · [Exporters](../../../codebase/backend/hdr_finisher/exporters.py) · [Proof](../../../codebase/backend/hdr_finisher/proofing.py) · [HDR ceiling](../../../codebase/backend/hdr_finisher/hdr_ceiling.py)
 
 ### December 6: Cold lens-corrected Fit on the former CPU route
@@ -1216,6 +1236,5 @@ required the CPU, rather than rejecting a GPU result. The cold app
 peak was 3.464 GB. The offline 12-worker reconstruction was faster, but
 its estimated 1.92 GB of tile scratch exceeds the unchanged 600 MB
 working class. Two existing three-worker renders also differed in two
-core hashes. CPU fallback remains unchanged. Investigate the repeat
-differences before enabling more parallel CPU reconstruction.
+core hashes. This is a historical Fine Grain measurement; that CPU route was retired December 11.
 [Windows replay](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-large-fit-micro-grain-and-cpu-scaling).

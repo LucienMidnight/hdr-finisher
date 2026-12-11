@@ -97,9 +97,7 @@ function cancelHeldZoomForPan() {
 function zoomNeedsWholePicture(lane) {
   const canvas = els.previewCanvas;
   return state.activeWorkflow === "grade" && canvas.style.display !== "none"
-    && Boolean(canvas.hdrFrameRegion || canvas.hdrWholeFrame) && (canvas.hdrCpuMicroRegion
-      ? state.acceptedPresentation?.generation !== state.previewGeneration[lane]
-      : highIsoZoomActive(lane) ? !hasHighIsoZoomBase(canvas, lane) : !hasValidWholeBase(canvas, lane));
+    && Boolean(canvas.hdrFrameRegion || canvas.hdrWholeFrame) && ((highIsoZoomActive(lane) ? !hasHighIsoZoomBase(canvas, lane) : !hasValidWholeBase(canvas, lane)));
 }
 
 function highIsoZoomActive(lane) {
@@ -108,7 +106,7 @@ function highIsoZoomActive(lane) {
 
 function coveredGrainZoomMethod(lane) {
   if (highIsoZoomActive(lane)) return "high_iso";
-  return state.denoise?.controls?.method === "micro_grain" && gradeGrainGpuEnabled(lane) ? "micro_grain" : null;
+  return null;
 }
 
 function hasHighIsoZoomBase(canvas, lane) {
@@ -141,15 +139,13 @@ function noteHeldZoomMotion(task, at = performance.now()) {
 
 function shouldHoldZoomForWholePicture(lane, { aboveFit = false, returningToFit = false } = {}) {
   const canvas = els.previewCanvas;
-  const fineGrain = coveredGrainZoomMethod(lane) === "micro_grain";
-  // Fine Grain's reduced renderer can leave only the displayed part of the
-  // image on the canvas. Keep that layout until a cold Fit actually paints.
-  const partialFineFit = returningToFit && fineGrain && canvas.hdrMissingPreviewTiles;
-  if (!state.session?.session_id || (!partialFineFit && !zoomNeedsWholePicture(lane))) return false;
+
+
+  if (!state.session?.session_id || ((!zoomNeedsWholePicture(lane)))) return false;
   if (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(canvas, lane)) return false;
   // A slider makes Fit stale. Use the complete mounted picture to move out
   // above Fit and let the original exact display route draw the destination.
-  if (aboveFit && fineGrain && hasMountedWholeBase(canvas, lane)) return false;
+
   // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
   // When a covering Fit canvas is already mounted, move immediately and let
   // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
@@ -216,12 +212,8 @@ function holdZoomForWholePicture(intent) {
       const highIso = highIsoZoomActive(lane);
       const residentFit = highIso && residentHighIsoZoomFit(edge);
       const viewportZoom = Boolean(task.intent.viewport);
-      // A background Fit draw preserves the foreground's partial-canvas
-      // marker. A Fine Grain return from that canvas needs the exact
-      // foreground handoff, even when its reduced Fit pixels are cached.
-      const finePartialFit = !viewportZoom && coveredGrainZoomMethod(lane) === "micro_grain"
-        && els.previewCanvas.hdrMissingPreviewTiles;
-      let drawn = highIso || finePartialFit || task.residentMissedKey === wholeKey ? false
+
+      let drawn = (highIso) || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (viewportZoom && current()) {
         if (residentFit && task.residentMissedKey !== wholeKey) {
@@ -350,12 +342,8 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
   }
   state.zoomMode = "fit";
   syncSharpPatchVisibility(state.currentView);
-  const cpuRegion = Boolean(els.previewCanvas.hdrCpuMicroRegion);
-  const hdrMicro = Boolean(els.previewCanvas.hdrCpuMicroUrls);
-  if (cpuRegion) {
-    const detail = hdrMicro ? els.previewMicroHdrDetail : els.previewMicroDetail;
-    detail.hidden = true;
-  }
+
+
   els.dropzone.scrollLeft = 0;
   els.dropzone.scrollTop = 0;
   rememberZoomScroll();
@@ -364,19 +352,14 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
     adoptGradeWholePicture(state.currentView);
     scheduleZoomRefinement({ continuous });
   }
-  if (cpuRegion) {
-    const base = hdrMicro ? els.previewMicroHdrUnderlayer : els.previewMicroUnderlayer;
-    acceptPresentation(state.currentView, "settled", base.naturalWidth || base.width, base.naturalHeight || base.height,
-      state.previewInfo.transport, "CPU/backend",
-      null, state.previewGeneration[state.currentView], null, 960, null, false, true);
-  }
+
   scheduleNavigationThumbnail();
 }
 
 function holdingNativeDenoisePictureForFit() {
   const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
   return pendingCustomZoom()?.intent.mode === "fit"
-    || (state.zoomMode === "fit" && Boolean(region) && !canvas.hdrCpuMicroRegion
+    || ((state.zoomMode === "fit" && Boolean(region))
       && !hasValidWholeBase(canvas, state.currentView) && !fitGeometryRegionIsWholePicture(region));
 }
 
@@ -549,12 +532,6 @@ function wakeNavigationThumbnail() {
   nav.timer = 0;
   const blocker = navigationThumbnailBlocker();
   if (blocker) { recordNavigationBlock(intent, blocker); return; }
-  const waiting = intent.waitingForMicro, accepted = state.acceptedPresentation;
-  if (waiting && state.editRevision === waiting.revision && scopePresentationMatches(waiting.presentation, intent.lane)
-    && (waiting.accepted === accepted || !wholeScopePresentation(accepted))) {
-    recordNavigationBlock(intent, "micro_source");
-    return;
-  }
   const now = performance.now();
   const delay = Math.max(0, (intent.motionUntil || 0) - now, (intent.retryAt || 0) - now);
   recordNavigationBlock(intent, delay ? (intent.retryAt > now ? "retry" : "motion") : null, now);
@@ -603,9 +580,7 @@ async function refreshNavigationThumbnail(intent) {
     if (intent.key !== key) {
       Object.assign(intent, { key, retries: 0, gpuCancellations: 0, useCpu: false, retryAt: 0 });
     }
-    intent.waitingForMicro = null;
     recordNavigationBlock(intent, null);
-    const accepted = state.acceptedPresentation;
     const controller = intent.controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && nav.intent === intent
       && scopePresentationMatches(presentation, lane) && scopePresentationMatches(state.acceptedPresentation, lane)
@@ -615,23 +590,16 @@ async function refreshNavigationThumbnail(intent) {
       && !state.previewScheduler?.interacting && !state.gpuDraftInFlight
       && !state.zoomRefinementTimer && !state.zoomRefinementInFlight;
 
-    const retryTransient = (reason, waitForWhole = false) => {
+    const retryTransient = reason => {
       if (!isCurrent()) return;
       if (intent.retries >= NAVIGATION_RETRY_LIMIT) {
         finishNavigationThumbnail(intent, "failed", reason);
         return;
       }
       intent.retries++;
-      if (waitForWhole) {
-        intent.waitingForMicro = { accepted, presentation, revision: request.editRevision };
-        recordNavigationBlock(intent, "micro_source");
-        // A whole frame may already have arrived during the failed request.
-        retry = true;
-      } else {
-        intent.retryAt = performance.now() + 30 * intent.retries;
-        recordNavigationBlock(intent, "retry");
-        retry = true;
-      }
+      intent.retryAt = performance.now() + 30 * intent.retries;
+      recordNavigationBlock(intent, "retry");
+      retry = true;
     };
     let blob;
     if (!intent.useCpu && intent.gpuCancellations < 2 && gpuPreviewEligible(lane) && state.activeWorkflow !== "proof") {
@@ -665,13 +633,13 @@ async function refreshNavigationThumbnail(intent) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ edit_revision: request.editRevision, include_locals: request.includeLocals,
           cpu_fallback_reason: `navigation-thumbnail: ${cpuPreviewReason(lane)}`.slice(0, 1024),
-          long_edge: request.longEdge, execution: "whole", hdr_display: false, ...microGrainPreviewRequest(lane) }),
+          long_edge: request.longEdge, execution: "whole", hdr_display: false }),
         signal: controller.signal,
       });
       if (!isCurrent()) return;
       if (response.status === 409) {
         const conflict = await safeJson(response);
-        retryTransient("preview_conflict", conflict?.detail?.code === "micro_navigation_source_unavailable");
+        retryTransient("preview_conflict");
         return;
       }
       if (!response.ok) { finishNavigationThumbnail(intent, "failed", "preview_unavailable"); return; }
@@ -747,9 +715,7 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
       && presentationCoversView(lane, accepted);
     const lowerPicture = currentPicture && accepted.processedLongEdge > 0
       && accepted.processedLongEdge < target;
-    const recoveringScope = currentPicture && scopeWaitingForWholePicture(lane);
-    if ((scopePresentationMatches(state.scopeUnavailable, lane) && !recoveringScope)
-      || (!exact && !lowerPicture && !scopeOwed && !recoveringScope)) {
+    if (!exact && !lowerPicture && !scopeOwed) {
       clearZoomScopeRefresh();
       return;
     }
@@ -763,7 +729,7 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
 
 function scheduleZoomRefinement({ continuous = false } = {}) {
   clearZoomScopeRefresh();
-  if (!state.session || (!gpuPreviewEligible(state.currentView) && !cpuMicroPreviewSelected(state.currentView)
+  if (!state.session || ((!gpuPreviewEligible(state.currentView))
     && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom())) return;
   const lane = state.currentView;
   const sessionId = state.session.session_id;
@@ -872,9 +838,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     try { return result = await render(); }
     finally { finish?.(result ? "success" : isCurrent() ? "refused" : "cancelled"); }
   };
-  if (cpuMicroPreviewSelected(lane)) {
-    return draw(() => renderPreviewForLane(lane, true, target, { denoiseFallback: true, showProgress: false, action }));
-  }
+
   if (state.activeWorkflow === "grade" && state.previewResolutionOverride === false
     && state.zoomPercent <= state.fitZoomPercent + 0.001 && adoptGradeWholePicture(lane)) return true;
   const exactAtTarget = () => {
@@ -1163,9 +1127,7 @@ function applyZoomGeometry() {
   if (region) {
     pictureFrame.style.width = `${displayWidth}px`;
     pictureFrame.style.height = `${displayHeight}px`;
-    const detail = pictureCanvas.hdrCpuMicroRegion
-      ? (pictureCanvas.hdrCpuMicroUrls ? els.previewMicroHdrDetail : els.previewMicroDetail)
-      : pictureCanvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+    const detail = (pictureCanvas.hdrSharpDetail?.element || els.previewDenoiseDetail);
     const place = (element, bounds) => {
       element.style.left = `${100 * bounds.x / bounds.frameWidth}%`;
       element.style.top = `${100 * bounds.y / bounds.frameHeight}%`;
@@ -1200,7 +1162,7 @@ function applyZoomGeometry() {
   // a flat square, the way an inspection zoom should; at and below 100% the
   // compositor keeps its smooth filtering so Fit does not alias.
   const magnified = percent > 100.5;
-  for (const element of [els.previewCanvas, els.previewDenoiseDetail, els.previewMicroDetail, els.previewMicroHdrDetail, els.comparisonCanvas, els.previewImage, els.comparisonImage]) {
+  for (const element of [els.previewCanvas, els.previewDenoiseDetail, els.comparisonCanvas, els.previewImage, els.comparisonImage]) {
     element.classList.toggle("pixel-magnified", magnified);
   }
   for (const layer of pictureCanvas.hdrSharpLayers || []) layer.element.classList.toggle("pixel-magnified", magnified);

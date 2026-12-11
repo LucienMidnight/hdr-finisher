@@ -165,7 +165,7 @@ function warmGradeDenoisePipelines() {
     // before idle warm-up finishes.
     void renderer.ensureCleanGrainPipelines().catch(() => {});
     void renderer.ensureGrainFitPipeline().catch(() => {});
-    void renderer.ensureFineGrainResizePipelines(true).catch(() => {});
+    void renderer.ensureDenoiseGrainResizePipelines().catch(() => {});
   });
 }
 
@@ -637,7 +637,7 @@ function refreshPictureForViewerSize() {
     || state.comparePeekActive || state.beforePeekWanted) return;
   const region = els.previewCanvas.hdrFrameRegion;
   if (state.zoomMode === "custom" && region) {
-    if (els.previewCanvas.hdrCpuMicroRegion || sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
+    if (sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
     syncSharpPatchVisibility(state.currentView);
     scheduleZoomRefinement({ continuous: true });
   } else if (state.acceptedPresentation?.exact && state.acceptedPresentation.lane === state.currentView
@@ -982,7 +982,6 @@ function bindEvents() {
     [els.denoiseCoarse, "coarse_noise"],
     [els.denoiseEvenness, "grain_evenness"],
     [els.denoiseSplotches, "color_splotches"],
-    ...els.denoiseMicroSliders,
     ...els.denoiseHighIsoSliders,
   ];
   for (const [control, key] of denoiseSliders) {

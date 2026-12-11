@@ -51,7 +51,7 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   const renderer = {
     available: true, gpuAllocator: { register: () => ({}), unregister() {} },
     grainMemorySnapshot: () => ({ budget_bytes: 20e6, resident_bytes: 0, allocator_bytes: 0 }),
-    denoiseTileBudget: () => 10e6, fineGrainReducedBytes: () => 0,
+    denoiseTileBudget: () => 10e6, denoiseGrainReducedBytes: () => 0,
     gradeCanvasSwaps: new Map(), gradeCanvasSwapCost: (width, height) => width * height * 24,
   };
   const versions = { hdr: 1 };
@@ -64,7 +64,6 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   let edge = 5202, layouts = 0;
   const context = vm.createContext({
     els: { previewCanvas: base, previewDenoiseDetail: element() }, state, pendingCustomZoom: () => null,
-    cpuMicroPreviewSelected: () => false,
     renderGpuDraft: () => { throw new Error("A covering cached picture does not need a GPU draw"); },
     acceptPresentation: (...args) => { reused = args; },
     geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
@@ -301,7 +300,7 @@ test("a CPU picture below native size never asks for strips, which refuse locals
 });
 
 test("bypass draws the original without waiting and retries a stale source after acknowledgement", async () => {
-  for (const method of ["standard", "clean_grain", "micro_grain"]) {
+  for (const method of ["standard", "clean_grain", "high_iso"]) {
     const state = { session: { session_id: "photo" }, currentView: "hdr", editRevision: 1,
       denoise: { enabled: true, controls: { method } }, denoiseRuntime: { hdr: { generation: 0 } } };
     const draws = [];
@@ -331,52 +330,14 @@ test("switching methods while enabling does not leave the original selected", as
     recalculateDenoise: async () => { if (!runtime.showOriginal) pictures.push(controls.method); } });
   vm.runInContext(declarations("restoreDenoiseStatus", "invalidateDenoisePreparation", "deferDenoisePreparation", "setDenoiseEnabled", "commitDenoiseControl"), context);
   const enable = context.setDenoiseEnabled(true);
-  const change = context.commitDenoiseControl("method", "micro_grain");
+  const change = context.commitDenoiseControl("method", "high_iso");
   saves[0](true);
   await enable;
   saves[1](true);
   await change;
-  assert.deepEqual(pictures, ["micro_grain"]);
+  assert.deepEqual(pictures, ["high_iso"]);
 });
 
-for (const transition of ["slider commit", "live adjustment", "recalculate", "disable", "enable"]) {
-  test(`a CPU Micro ${transition} refreshes scopes after presenting the picture`, async () => {
-    const controls = { method: "micro_grain", micro_luminance: 0.55 };
-    const runtime = { generation: 0, microBackup: { reason: "unsupported_lens_correction" } };
-    const state = { session: { session_id: "photo" }, currentView: "hdr", activeWorkflow: "grade", editRevision: 1,
-      denoise: { enabled: transition !== "enable", controls }, denoiseRuntime: { hdr: runtime } };
-    const events = [];
-    let finishPreview, notifyPreview;
-    const previewStarted = new Promise(resolve => { notifyPreview = resolve; });
-    const context = vm.createContext({ state, window: { setTimeout: fn => queueMicrotask(fn) },
-      refinementProxyLongEdge: () => 1600, markScopeUpdating() {}, renderDenoiseControls() {},
-      invalidatePreview() {}, useMicroGrainCpu() {}, microGrainUnavailable: () => "",
-      persistDenoiseSettings: async () => { state.editRevision++; return true; },
-      debounceOverlayAndScopes: () => events.push("scope"), renderGpuDraft: async () => false,
-      transientGpuRefusal: () => false, previewSourceCapacityRefused: () => false,
-      renderPreviewForLane: () => new Promise(resolve => { finishPreview = resolve; notifyPreview(); }),
-    });
-    vm.runInContext(declarations("setDenoiseEnabled", "restoreDenoiseStatus", "invalidateDenoisePreparation",
-      "deferDenoisePreparation", "recalculateDenoiseForView", "gradeSourceIdentity", "commitDenoiseControl",
-      "runLiveDenoise", "microGrainControlsMatch"), context);
-    context.recalculateDenoise = (lane, options) => context.recalculateDenoiseForView(lane, options);
-    const action = {
-      "slider commit": () => context.commitDenoiseControl("micro_luminance", 0.8),
-      "live adjustment": () => context.runLiveDenoise({ lane: "hdr", sessionId: "photo", generation: 0,
-        controls: { method: "micro_grain", microLuminance: 0.55 } }),
-      recalculate: () => context.recalculateDenoiseForView("hdr", {}),
-      disable: () => context.setDenoiseEnabled(false),
-      enable: () => context.setDenoiseEnabled(true),
-    }[transition];
-    const complete = action();
-    await Promise.race([previewStarted, complete]);
-    assert.equal(typeof finishPreview, "function");
-    assert.deepEqual(events, []);
-    finishPreview(true);
-    await complete;
-    assert.deepEqual(events, ["scope"]);
-  });
-}
 
 test("changing colour cleaning while bypassed prepares the new settings on enable", async () => {
   const runtime = { generation: 0, showOriginal: true, status: "off" };
@@ -411,8 +372,7 @@ test("CPU comparison requests pass the current local draft without taking viewer
     geometryDraftActive: () => false, geometrySignature: () => "{}", syncGlobalEditState: async () => true,
     cpuPreviewReason: () => "test", localsBypassed: () => bypassed, localAdjustments: () => locals,
     previewExecutionForTier: () => "whole", cpuPreviewExecution: () => "whole",
-    mediaQueryMatch: () => false, microGrainPreviewKey: () => null, microGrainPreviewRequest: () => ({}),
-    grainCpuPreviewHeaders: () => ({}), safeJson: async () => null, CPU_PREVIEW_MAX_LONG_EDGE: 16384,
+    mediaQueryMatch: () => false, grainCpuPreviewHeaders: () => ({}), safeJson: async () => null, CPU_PREVIEW_MAX_LONG_EDGE: 16384,
     fetch: async (url, options) => {
       const body = JSON.parse(options.body);
       requests.push([url, body.background_preview, body.include_locals, body.local_adjustments]);
@@ -439,7 +399,7 @@ test("the reduced CPU Denoise image is presented at its actual size without anot
     const state = { session: { session_id: "photo" }, currentView: "hdr", gpuPreview: { available: true },
       previewCache: {}, previewGeneration: { hdr: 1 }, previewControllers: {}, previewInfoByLane: {} };
     if (reduced) {
-      state.denoise = { controls: { method: "micro_grain", micro_color: 0.62 } };
+      state.denoise = { controls: { method: "clean_grain", color_noise: 0.62 } };
       state.denoiseRuntime = { hdr: { showOriginal: false } };
     }
     const edge = reduced || 5202;
@@ -452,7 +412,7 @@ test("the reduced CPU Denoise image is presented at its actual size without anot
       previewExecutionForTier: () => "strips", cpuPreviewExecution: () => "strips", mediaQueryMatch: () => true,
       fetch: async (_, options) => {
         request = JSON.parse(options.body);
-        if (stale) state.denoise.controls.micro_color = 0.7;
+        if (stale) state.previewGeneration.hdr++;
         return new Response(new Blob(["pixels"]), { headers: {
           "X-Image-Width": edge, "X-Image-Height": 3000, ...(reduced ? { "X-Preview-Reduced-Edge": reduced } : {}),
         } });
@@ -462,11 +422,10 @@ test("the reduced CPU Denoise image is presented at its actual size without anot
       setGpuSurfaceHdr() {}, applyPreviewUrl: async () => true, refinementProxyLongEdge: () => 5202,
       renderCompareStatus() {}, renderReadouts() {}, acceptPresentation: (...args) => presentation.push(args),
       CPU_PREVIEW_MAX_LONG_EDGE: 16384 });
-    vm.runInContext(declarations("renderPreviewForLaneInner", "describeReducedDenoisePreview", "microGrainPreviewRequest", "microGrainPreviewKey", "grainCpuPreviewHeaders", "backendGrainFrame", "previewDiagnosticReason"), context);
+    vm.runInContext(declarations("renderPreviewForLaneInner", "describeReducedDenoisePreview", "grainCpuPreviewHeaders", "backendGrainFrame", "previewDiagnosticReason"), context);
     assert.equal(await context.renderPreviewForLaneInner("hdr", true, 5202, { showProgress: false, denoiseFallback: true }), !stale);
     assert.equal(gpuAttempts, 0);
     if (stale) {
-      assert.equal(request.micro_grain_controls.micro_color, 0.62);
       assert.deepEqual(presentation, []);
       assert.equal(state.previewCache.hdr, undefined);
       continue;
@@ -484,10 +443,6 @@ test("the reduced CPU Denoise image is presented at its actual size without anot
           geometrySignature: "{}", reducedNotice: notice } });
       assert.equal(viewer.status, "reduced");
       assert.equal(context.viewerStatusLabel(viewer), notice);
-      assert.deepEqual(request.micro_grain_controls, state.denoise.controls);
-      assert.equal(request.micro_grain_original, false);
-    } else {
-      assert.equal(Object.hasOwn(request, "micro_grain_controls"), false);
     }
     URL.revokeObjectURL(state.previewCache.hdr.url);
   }
@@ -712,7 +667,7 @@ async function checkGeometryPatchOrder(scenario) {
     acceptPresentation: () => { state.acceptedPresentation = { lane, generation: 2, exact: true, geometrySignature: signature }; },
     refinementProxyLongEdge: () => 5202, displayedLongEdge: () => 5202,
     renderReadouts: noop, hidePreviewMessage: noop, requestAnimationFrame: callback => animationFrames.push(callback), setZoomMode: noop,
-    cpuMicroPreviewSelected: () => false, rememberZoomScroll: () => false, gradeZoomMoving: () => false,
+    rememberZoomScroll: () => false, gradeZoomMoving: () => false,
     holdZoomForWholePicture: () => false, discardQueuedZoom: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
@@ -912,8 +867,8 @@ test("a source capacity refusal after SDR Match leaves recovery in charge", asyn
   assert.equal(cpuDraws, 0);
 });
 
-function denoiseScopeFixture({ enabled, method = "micro_grain", saved = true, gpu = false, cpu = false, refused = false, backup = false }) {
-  const runtime = { generation: 0, status: enabled ? "ready" : "off", microBackup: backup ? { reason: "gpu_unavailable" } : null };
+function denoiseScopeFixture({ enabled, method = "clean_grain", saved = true, gpu = false, cpu = false, refused = false }) {
+  const runtime = { generation: 0, status: enabled ? "ready" : "off" };
   const state = { session: { session_id: "photo" }, currentView: "hdr", activeWorkflow: "grade", editRevision: 1,
     denoise: { enabled, controls: { method } }, denoiseRuntime: { hdr: runtime },
     acceptedPresentation: {}, lastScope: { tier: "settled" } };
@@ -932,7 +887,7 @@ function denoiseScopeFixture({ enabled, method = "micro_grain", saved = true, gp
     recalculateDenoise: (lane) => context.recalculateDenoiseForView(lane, {}),
   });
   vm.runInContext(declarations("setDenoiseEnabled", "commitDenoiseControl", "liveGrainControl", "recalculateDenoiseForView", "denoiseRetryError",
-    "useMicroGrainCpu", "restoreDenoiseStatus", "invalidateDenoisePreparation", "deferDenoisePreparation",
+    "restoreDenoiseStatus", "invalidateDenoisePreparation", "deferDenoisePreparation",
     "markScopeUpdating", "restoreScopeFreshnessIfIdle", "scopeFreshnessLabel"), context);
   return { state, context, freshness, calls };
 }
@@ -941,22 +896,20 @@ for (const [name, settings, operation, expected] of [
   ["failed enable save", { enabled: false, saved: false }, "enable", []],
   ["cached enable with CPU fallback", { enabled: false, cpu: true }, "cached enable", ["gpu", "cpu", "scope"]],
   ["cached enable with refused fallback", { enabled: false }, "cached enable", ["gpu", "cpu"]],
-  ["saved Micro bypass with no new picture", { enabled: true, refused: true }, "disable", ["gpu", "gpu"]],
-  ["saved Micro bypass after a successful draw", { enabled: true, gpu: true }, "disable", ["gpu", "scope"]],
+  ["saved Grain bypass with no new picture", { enabled: true, refused: true }, "disable", ["gpu", "gpu"]],
+  ["saved Grain bypass after a successful draw", { enabled: true, gpu: true }, "disable", ["gpu", "scope"]],
   ["standard bypass after a successful draw", { enabled: true, method: "standard", gpu: true }, "disable", ["gpu", "scope"]],
-  ["saved CPU Micro control with no new picture", { enabled: true, backup: true }, "micro control", ["cpu"]],
   ["CPU switch to Standard", { enabled: true, cpu: true }, "standard", ["cpu", "scope"]],
-  ["CPU switch to Clean Grain", { enabled: true, cpu: true }, "clean_grain", ["cpu", "scope"]],
+  ["CPU switch to Clean Grain", { enabled: true, method: "high_iso", cpu: true }, "clean_grain", ["cpu", "scope"]],
 ]) {
   test(`the histogram recovers after ${name}`, async () => {
     const { state, context, freshness, calls } = denoiseScopeFixture(settings);
     if (operation === "cached enable") {
       state.gpuPreview = { diagnosticsSnapshot: () => ({ denoise: { cacheReady: true, identity: "photo:hdr:1600:crop:source" } }),
-        denoiseSourceSelector: { controls: { method: "micro_grain" } }, selectDenoiseSelectorSource() {} };
+        denoiseSourceSelector: { controls: { method: "clean_grain" } }, selectDenoiseSelectorSource() {} };
     }
     if (operation === "enable" || operation === "cached enable") await context.setDenoiseEnabled(true);
     else if (operation === "disable") await context.setDenoiseEnabled(false);
-    else if (operation === "micro control") await context.commitDenoiseControl("micro_luminance", 0.7);
     else {
       freshness.textContent = "Unavailable";
       await context.commitDenoiseControl("method", operation);
@@ -966,46 +919,6 @@ for (const [name, settings, operation, expected] of [
   });
 }
 
-test("a temporary Micro Grain failure retries the exact Fit frame without drawing another quick frame", async () => {
-  const draws = [];
-  const state = {
-    activeWorkflow: "grade", zoomMode: "fit", currentView: "hdr",
-    session: { session_id: "photo", source: { width: 5202, height: 3464 } },
-    previewGeneration: { hdr: 2 }, adjustments: {}, denoiseRuntime: { hdr: {} },
-    denoise: { enabled: true, controls: { method: "micro_grain" } },
-    gpuDraftRefusals: {}, gpuPreparedLane: {}, previewInfoByLane: {},
-    gpuPreview: {
-      diagnosticsSnapshot: () => ({ denoise: { cacheReady: true, identity: "photo:hdr:1600:{}:source" } }),
-      hasReducedMicroGrain: () => false,
-      grainSourceKey: () => "source", noteGrainFailure: () => ({}),
-      recoverGrainFailure: async () => true,
-      async render(...args) {
-        const { microQuick } = args.at(-1);
-        draws.push(microQuick);
-        if (draws.length === 2) throw Error("temporary allocation pressure");
-        return { execution: "direct", approximate: true };
-      },
-    },
-  };
-  const noop = () => {};
-  const canvas = { style: {} };
-  const context = vm.createContext({
-    state, performance, window: {}, els: { previewCanvas: canvas, previewImage: { style: {} }, emptyState: { style: {} } },
-    geometryDraftActive: () => false, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => false,
-    geometryTransformIsNeutral: () => true, gradeGrainAction: () => null, liveGradeGrainSelected: () => false, gradeGrainGpuPreferred: () => false,
-    gradeSourceIdentity: () => "source", microGrainUnavailable: () => "", denoiseRendererControls: () => ({}),
-    microGrainControlsMatch: () => true, geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
-    grainZoomMethod: () => null, gpuLumaMaskOverlayOptions: () => null, projectReferenceWhiteNits: () => 203, requiredProcessingLongEdge: () => 1600,
-    gpuFrameSizeAt: () => ({ width: 1600, height: 1065 }), localsBypassed: () => true,
-    sampleCurvePoints: noop, setGpuSurfaceHdr: noop, acceptPresentation: noop, setZoomMode: noop,
-    refinementProxyLongEdge: () => 1600, displayedLongEdge: () => 1600, renderReadouts: noop,
-    renderDenoiseControls: noop, hidePreviewMessage: noop, requestAnimationFrame: noop, applyZoomGeometry: noop,
-  });
-  vm.runInContext(frontendSource("preview-pipeline.js"), context);
-  vm.runInContext(declarations("clearStaleMicroGrainBackup"), context);
-  assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 1600 }), true);
-  assert.deepEqual(draws, [true, false, false]);
-});
 
 test("memory-refused native preview prepares a screen-sized CPU replacement without clearing the frame", async () => {
   const canvas = { width: 9504, height: 6336 };
@@ -1020,8 +933,7 @@ test("memory-refused native preview prepares a screen-sized CPU replacement with
   const ctx = vm.createContext({ state, els, AbortController, URL,
     CPU_PREVIEW_MAX_LONG_EDGE: 16384, denoiseUnderlayerEdge: () => 1920,
     geometryDraftActive: () => false, geometrySignature: () => "{}",
-    syncGlobalEditState: async () => true, cpuMicroPreviewSelected: () => false,
-    localsBypassed: () => false, previewExecutionForTier: () => "strips", cpuPreviewExecution: () => "strips",
+    syncGlobalEditState: async () => true, localsBypassed: () => false, previewExecutionForTier: () => "strips", cpuPreviewExecution: () => "strips",
     cpuPreviewReason: () => state.lastGpuDraftRefusal.reason, mediaQueryMatch: () => true,
     fetch: async (_, options) => {
       request = JSON.parse(options.body);
@@ -1034,7 +946,7 @@ test("memory-refused native preview prepares a screen-sized CPU replacement with
     renderCompareStatus() {}, renderReadouts() {}, acceptPresentation: (...args) => { accepted = args; },
   });
   vm.runInContext(declarations("renderPreviewForLane", "renderPreviewForLaneInner", "describeReducedDenoisePreview",
-    "microGrainPreviewRequest", "microGrainPreviewKey", "grainCpuPreviewHeaders", "backendGrainFrame"), ctx);
+    "grainCpuPreviewHeaders", "backendGrainFrame"), ctx);
   const pending = ctx.renderPreviewForLane("hdr", true, 9504, { showProgress: false });
   await presenting.promise;
   assert.equal(request.long_edge, 1920);

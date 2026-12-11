@@ -59,11 +59,11 @@ test('a Denoise change restarts the other rendition, which shares the same Denoi
   const h = harness();
   const invalidated = [];
   h.context.invalidatePreview = (lane) => invalidated.push(lane);
-  h.state.denoiseRuntime.sdr = { generation: 3, status: 'ready', dirty: false, showOriginal: true, microBackup: {} };
+  h.state.denoiseRuntime.sdr = { generation: 3, status: 'ready', dirty: false, showOriginal: true };
   assert.equal(await h.context.persistDenoiseSettings(), true);
   assert.equal(h.calls.saves[0].args[1].denoise.enabled, true);
   const sdr = h.state.denoiseRuntime.sdr;
-  assert.deepEqual([sdr.dirty, sdr.status, sdr.generation, sdr.showOriginal, sdr.microBackup], [true, 'dirty', 4, false, null]);
+  assert.deepEqual([sdr.dirty, sdr.status, sdr.generation, sdr.showOriginal], [true, 'dirty', 4, false]);
   assert.deepEqual(invalidated, ['sdr']);
   assert.equal(h.state.denoiseRuntime.hdr.generation, 0);
 });
@@ -487,15 +487,6 @@ test('a rapid on-off-on and two slider releases prepare only the final saved con
   assert.equal(h.state.denoiseRuntime.hdr.status, 'ready');
 });
 
-test('retained Micro Grain CPU fallback becomes ready again immediately on enable', async () => {
-  const h = harness();
-  h.state.denoise.controls.method = 'micro_grain';
-  const runtime = h.state.denoiseRuntime.hdr;
-  runtime.microBackup = HDRGrainRoute.microFallback(null, { grainReason: "gpu_unavailable" });
-  await h.context.setDenoiseEnabled(true);
-  assert.equal(runtime.status, 'ready');
-  assert.equal(runtime.dirty, false);
-});
 
 test('new, method-less and retired Simple Denoise use Clean Grain', () => {
   const h = harness();
@@ -532,7 +523,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
     };
   };
   Object.assign(h.context.els, Object.fromEntries([
-    'Bypass', 'Method', 'GrainControls', 'MicroControls', 'Amount', 'Detail', 'AdvancedToggle',
+    'Bypass', 'Method', 'GrainControls', 'Amount', 'Detail', 'AdvancedToggle',
     'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
     'Evenness', 'Splotches', 'Recalculate', 'Status', 'AmountValue', 'LuminanceValue', 'ColorValue',
     'DetailValue', 'FinestValue', 'FineValue', 'MediumValue', 'CoarseValue', 'EvennessValue', 'SplotchesValue',
@@ -591,10 +582,10 @@ test('Native CPU Clean Grain tiles only match the same fringe recipe', () => {
   }
 });
 
-test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async () => {
+test('Reset from Deep Clean prepares and draws the Clean Grain defaults', async () => {
   const h = harness();
   vm.runInContext(declarations('defaultDenoiseDocument', 'resetControlGroup'), h.context);
-  h.state.denoise.controls.method = 'micro_grain';
+  h.state.denoise.controls.method = 'high_iso';
   let method;
   h.state.gpuPreview.analyzeDenoiseProxy = async (...args) => { method = args[6].method; return true; };
   const originalCommit = h.context.commitDenoiseControl;
@@ -608,34 +599,6 @@ test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async 
   assert.deepEqual(h.calls.renders, ['hdr']);
 });
 
-test("Micro Grain stays on CPU for the rejected crop but uses GPU after Undo", async () => {
-  const h = harness();
-  const { state, context } = h;
-  state.activeWorkflow = "grade";
-  state.session.metadata = { extra: { micro_grain_bayer: true } };
-  state.session.source = { width: 1200, height: 800 };
-  state.denoise.controls.method = "micro_grain";
-  context.nativeDenoiseViewport = () => false;
-  let geometry = '{"crop":true}';
-  context.geometrySignature = () => geometry;
-  context.gradeSourceIdentity = () => "source";
-  const renderer = state.gpuPreview;
-  renderer.grainSourceKey = (...args) => JSON.stringify(args);
-  renderer.grainFailureCanRun = () => false;
-  const key = renderer.grainSourceKey("first", geometry, "source", 0, "micro_grain");
-  const runtime = state.denoiseRuntime.hdr;
-  runtime.microBackup = { key, reason: "unsupported_geometry" };
-  const analyses = [];
-  renderer.analyzeDenoiseProxy = async (...args) => { analyses.push(args[9].gradeGpuGrain); return true; };
-  assert.equal(await context.recalculateDenoise("hdr", { renderAfter: false }), false);
-  assert.deepEqual(analyses, []);
-  assert.equal(runtime.microBackup.key, key);
-
-  geometry = "{}";
-  assert.equal(await context.recalculateDenoise("hdr", { renderAfter: false }), true);
-  assert.equal(runtime.microBackup, null);
-  assert.deepEqual(analyses, [true]);
-});
 
 test("native Denoise cores cover overlapping consumers once, including physical photo edges", () => {
   const helpers = vm.runInNewContext(declarations("ADAPTIVE_DENOISE_TILE", "nativeDenoiseCores", "nativeDenoiseSourceRect")
@@ -776,8 +739,8 @@ test("paused Denoise release flushes its deferred save on photo switch without d
   state.denoiseRuntime.hdr.status = "ready";
   let finishWarm;
   const warmPromise = new Promise(resolve => { finishWarm = resolve; });
-  state.gpuPreview.pendingGradeFineGrainFit = () => warmPromise;
-  context.gradeFineGrainFitRequest = () => ({ fitKey: "k" });
+  state.gpuPreview.pendingGradeDenoiseGrainFit = () => warmPromise;
+  context.gradeDenoiseGrainFitRequest = () => ({ fitKey: "k" });
   const savedSessions = [];
   context.persistDenoiseSettings = async () => {
     savedSessions.push(state.session?.session_id);

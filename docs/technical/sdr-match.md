@@ -13,7 +13,7 @@ With HDR Denoise on, whole-photo Match shares one denoised 384-pixel CPU
 source between the HDR target and all generated SDR candidates. It applies
 Denoise after geometry and before the grade. This is a bounded analysis,
 not a measurement of the full-size delivery image. Clean Grain is run
-at proxy size and Micro Grain uses the reduced wavelet preview recipe.
+at proxy size. The bounded Match analysis does not run the Deep Clean Bayer stage.
 Those fits stay on the CPU because the browser's candidate route reads
 the original source. Denoise off retains that GPU candidate route. The
 partial Tone and Highlight Compression matches do not copy Denoise.

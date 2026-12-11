@@ -436,7 +436,7 @@
         <div class="viewport-frame" id="dropzone">
           <div id="preview-stage" class="preview-stage" data-compare-layout="single" data-primary-lane="hdr">
             <div id="preview-primary-pane" class="preview-pane preview-primary-pane" data-lane="hdr">
-              <div id="preview-canvas-frame"><canvas id="preview-canvas" aria-label="Active HDR Finisher preview"></canvas><canvas id="preview-denoise-detail" aria-hidden="true"></canvas><canvas id="preview-micro-underlayer" aria-hidden="true"></canvas><canvas id="preview-micro-detail" aria-hidden="true"></canvas><img id="preview-micro-hdr-underlayer" alt=""><img id="preview-micro-hdr-detail" alt=""></div>
+              <div id="preview-canvas-frame"><canvas id="preview-canvas" aria-label="Active HDR Finisher preview"></canvas><canvas id="preview-denoise-detail" aria-hidden="true"></canvas></div>
               <img id="preview-image" alt="Active HDR Finisher preview" draggable="false">
               <img id="preview-overlay" alt="" aria-hidden="true" draggable="false">
               <canvas id="local-mask-overlay" class="local-mask-overlay" tabindex="0" aria-label="Local mask editor. Use bracket keys to select nodes, H to cycle node and handles, arrow keys to move, Enter to add, and Delete to remove."></canvas>
@@ -713,19 +713,13 @@
           <div class="control-row">
             <label for="denoise-method" class="visually-hidden">Method</label>
             <select id="denoise-method"
-              data-tooltip="Clean Grain evens out brightness grain and reduces colour splotches. Fine Grain and High ISO are experimental methods for supported Bayer RAWs.">
+              data-tooltip="Clean Grain evens out grain and reduces colour splotches. Deep Clean cleans noise in the RAW sensor data before colour is built. Ordinary Bayer RAWs only.">
               <option value="clean_grain">Clean Grain</option>
-              <option value="micro_grain">Fine Grain · Experimental</option>
-              <option value="high_iso">High ISO · Experimental</option>
+              <option value="high_iso">Deep Clean · Experimental</option>
             </select>
           </div>
           <p id="denoise-status" class="helper" aria-live="polite" hidden></p>
           <button id="denoise-route-action" class="text-button" type="button" hidden></button>
-          <div id="denoise-micro-controls" class="hidden">
-            <div class="control-row"><div class="control-heading"><label for="denoise-micro-luminance" data-tooltip="Reduces brightness noise while keeping a fine grain.">Luminance</label><output id="denoise-micro-luminance-value">50%</output></div><input id="denoise-micro-luminance" type="range" min="0" max="1" step="0.01" value="0.5"></div>
-            <div class="control-row"><div class="control-heading"><label for="denoise-micro-color" data-tooltip="Reduces colour noise and blotches.">Color</label><output id="denoise-micro-color-value">50%</output></div><input id="denoise-micro-color" type="range" min="0" max="1" step="0.01" value="0.5"></div>
-            <div class="control-row"><div class="control-heading"><label for="denoise-micro-detail" data-tooltip="Keeps more texture and edge detail at higher settings.">Detail</label><output id="denoise-micro-detail-value">50%</output></div><input id="denoise-micro-detail" type="range" min="0" max="1" step="0.01" value="0.5"></div>
-          </div>
           <div id="denoise-high-iso-controls" class="hidden">
             <div class="control-row"><div class="control-heading"><label for="denoise-high-iso-luminance" data-tooltip="0% keeps the original brightness detail. 100% applies the standard cleanup. Above 100% smooths brightness further.">Luminance</label><output id="denoise-high-iso-luminance-value">100%</output></div><input id="denoise-high-iso-luminance" type="range" min="0" max="2" step="0.01" value="1"></div>
             <div class="control-row"><div class="control-heading"><label for="denoise-high-iso-color" data-tooltip="0% keeps the original colour. 100% applies the standard cleanup. Above 100% cleans up colour further.">Color</label><output id="denoise-high-iso-color-value">100%</output></div><input id="denoise-high-iso-color" type="range" min="0" max="2" step="0.01" value="1"></div>
@@ -2122,7 +2116,7 @@
   <script src="/static/idle-warmup.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
 <script src="/static/denoise-measurement.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
 <script src="/static/library-gpu-raw.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
-<script src="/static/micro-grain-gpu.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
+<script src="/static/bayer-lens-grid.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
 <script src="/static/high-iso-gpu.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
 <script src="/static/high-iso-grade.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
 <script src="/static/diagnostics.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>

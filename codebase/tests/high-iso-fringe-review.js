@@ -36,7 +36,7 @@ const shots = [
 function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false, upgrade = 0 } = {}) {
   return page.waitForFunction(({method,zoom,after,cleanFringes,guarded,upgrade}) => {
     const runtime = state.denoiseRuntime[state.currentView];
-    if (method && (runtime.error || runtime.microBackup)) throw Error(runtime.error || "GPU fell back to CPU");
+    if (method && (runtime.error)) throw Error(runtime.error || "GPU fell back to CPU");
     const f = state.acceptedPresentation;
     if (!f?.exact || f.sessionId !== state.session?.session_id || f.generation <= after || !previewIdleNow() || !presentationCoversView(state.currentView,f)) return false;
     if (zoom === "fit" && state.zoomMode !== "fit") return false;
@@ -337,7 +337,7 @@ async function installBaselineProbe(page) {
     // Read existing stage receipts without enabling extra render timestamps.
     const record = state.gpuPreview.recordStage;
     state.gpuPreview.recordStage = function(stage,detail) {
-      if (["fine-grain-fit","fine-grain-fit-hit","fine-grain-reduced","fine-grain-reduced-hit",
+      if (["denoise-grain-fit","denoise-grain-fit-hit","denoise-grain-reduced","denoise-grain-reduced-hit",
         "denoise-resolve","denoise-analysis"].includes(stage)) {
         window.cgBaseline.stages.push({ stage,...detail });
       }
@@ -451,8 +451,8 @@ async function timeBaseline(page) {
     const fitAction = await beginBaselineAction(page,"fit",{guarded,upgrade,controls:recipe});
     const fit = await finishBaselineAction(page,{zoom:"fit",...wanted},fitAction);
     assert.notEqual(fit.fitKey,previousKey,"Cold Fit must use a fresh grain-calibration key");
-    assert.ok(fit.stages.some(r => r.stage === "fine-grain-fit"),"Cold Fit must measure grain");
-    assert.ok(fit.stages.some(r => r.stage === "fine-grain-reduced"),"Cold Fit must rebuild the reduced picture");
+    assert.ok(fit.stages.some(r => r.stage === "denoise-grain-fit"),"Cold Fit must measure grain");
+    assert.ok(fit.stages.some(r => r.stage === "denoise-grain-reduced"),"Cold Fit must rebuild the reduced picture");
 
     const zoomAction = await beginBaselineAction(page,"zoom");
     const zoom = await finishBaselineAction(page,{zoom:100,...wanted},zoomAction);

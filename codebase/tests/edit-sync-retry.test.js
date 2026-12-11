@@ -109,12 +109,11 @@ test("scope refresh proceeds after one successful sync", async () => {
     syncGlobalEditState: async () => { syncCalls++; context.state.globalEditDirty = false; return true; },
     activeScopeRegion: () => null,
     geometrySignature: () => "frame",
-    microGrainPreviewRequest: () => ({}),
     window: { HDRWholeImagePreviewPipe: { edgeFor: (_purpose, edge) => Math.min(1600, edge) } },
     gpuScopeEligible: () => true,
     enqueueGpuScopeRequest: async () => true,
   });
-  vm.runInContext(declarations("geometryDraftActive", "gradeSourceIdentity", "microGrainPreviewKey",
+  vm.runInContext(declarations("geometryDraftActive", "gradeSourceIdentity",
     "scopePresentationIdentity", "scopePresentationMatches", "refreshScopes", "cancelGpuScopeRequests"), context);
   assert.equal(await vm.runInContext("refreshScopes()", context), true);
   assert.equal(syncCalls, 1);

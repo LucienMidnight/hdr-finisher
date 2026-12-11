@@ -275,7 +275,6 @@ def _frame(priority=20):
     ("sdr_jpeg", "clean_grain", "large", 0, (3464, 5202), False),
     ("sdr_jpeg", "clean_grain", "small", .75, (3464, 5202), False),
     ("sdr_jpeg", "clean_grain", "small", .75, (3464, 5202), False),
-    ("sdr_jpeg", "micro_grain", "large", .75, (3464, 5202), False),
     ("jpeg_ultrahdr", "clean_grain", "large", .75, (3464, 5202), False),
 ])
 def test_streamed_delivery_default_selection(monkeypatch, format, method, size, amount, dimensions, expected):
@@ -424,6 +423,42 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
                 np.testing.assert_array_equal(mapped, input_pixels[..., :3])
             del encoder_frame
             assert not output.exists()
+
+
+def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatch):
+    from hdr_finisher import config, denoise_high_iso
+
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path)
+    monkeypatch.setattr(denoise_high_iso, "write_delivery_source", lambda owner, path, cancelled: path.touch())
+    monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    monkeypatch.setattr(app_memory, "admit", lambda key, size, **kwargs: {"granted": True, "grantedBytes": size})
+    frame = _frame()
+    frame.image = np.full((60, 6, 3), .18, np.float32)
+    frame.render_cache = SimpleNamespace(source_identity=None, source_epoch=0)
+    frame.source_path = None
+    frame.source_decode = None
+    frame.metadata = {}
+    from hdr_finisher.models import RawImportSettings
+    frame.raw_import_settings = RawImportSettings()
+    frame.denoise.enabled = True
+    frame.denoise.controls.method = "high_iso"
+    expected = (np.arange(60*6*3, dtype=np.float32).reshape(60, 6, 3) % 64)/64
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(format="sdr_png"), frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        url = f"/api/delivery/gpu/{job['id']}"
+        with client.websocket_connect(f"{url}/rows/sdr") as socket:
+            for top, bottom in ((0, 48), (48, 60)):
+                socket.send_bytes(top.to_bytes(4, "little") + expected[top:bottom].tobytes())
+                assert socket.receive_text() == ""
+        assert client.post(f"{url}/complete", json={}).status_code == 200
+        np.testing.assert_array_equal(pending.result(timeout=5)["sdr"], expected)
 
 
 @pytest.mark.parametrize("transport,lane,bad_value,capped", [
@@ -1092,3 +1127,54 @@ def test_claimed_export_with_activity_has_no_total_duration_limit(tmp_path, monk
             client.post(f"/api/delivery/gpu/{job['id']}/pixels/{lane}", content=np.full((4,6,4), .18, dtype="<f4").tobytes())
         client.post(f"/api/delivery/gpu/{job['id']}/complete", json={})
         assert pending.result(timeout=5) is not None
+
+
+def test_deep_clean_delivery_reads_only_matching_grade_terms(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from hdr_finisher import config, denoise_high_iso, denoise_high_iso_cache
+    from hdr_finisher.models import RawImportSettings
+    from hdr_finisher.library_cache import LibraryCache
+    from hdr_finisher.render_cache import SourceMipIdentity
+
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path)
+    monkeypatch.setattr(app_memory, "snapshot", lambda **kw: {"totalBytes": 0, "reservedBytes": 0})
+    monkeypatch.setattr(app_memory, "admit", lambda key, size, **kw: {"granted": True, "grantedBytes": size})
+    monkeypatch.setattr(denoise_high_iso, "write_delivery_source",
+                        lambda frame, path, cancelled: path.write_bytes(b"signed Bayer test transport"))
+    frame = _frame()
+    frame.denoise.enabled = True
+    frame.denoise.controls.method = "high_iso"
+    frame.metadata = {"raw_development": {"signed_sensor_samples": True}}
+    frame.raw_import_settings = RawImportSettings.model_validate({"lens": {"mode": "off"}})
+    frame.source_path = tmp_path / "sensor.arw"
+    frame.source_path.write_bytes(b"disposable Bayer identity")
+    frame.source_decode = SimpleNamespace(stat_key=denoise_high_iso.source_stamp(frame.source_path))
+    identity = SourceMipIdentity("test-content", frame.source_path.stat().st_size, 6, 4, "RAW test", "ACEScg test")
+    frame.render_cache = SimpleNamespace(source_identity=identity)
+    dims = {"width": 3, "height": 2, "adapter": "halo-dual:guarded-fringes:fixture"}
+    key, _, _ = denoise_high_iso_cache.cache_identity(frame, **dims)
+    cache = LibraryCache(tmp_path)
+    cache.prepare()
+    payload = np.arange(3*2*20, dtype="<f4").tobytes()
+    seed = cache.directory("library-full-pictures") / f"high-iso-fit-{key}.f32"
+    seed.parent.mkdir(parents=True, exist_ok=True)
+    seed.write_bytes(sha256(payload).digest() + payload)
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        future = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(format="jpeg_ultrahdr"),
+                               frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not future.done(), getattr(frame, "_delivery_record", None)
+            time.sleep(.01)
+        endpoint = f"/api/delivery/gpu/{job['id']}/deep-clean-source"
+        assert client.get(endpoint).content == b"signed Bayer test transport"
+        response = client.get(endpoint+"/fit-cache",params=dims)
+        assert response.status_code == 200 and response.content == payload
+        assert client.get(endpoint+"/fit-cache",params={**dims, "adapter":"other recipe"}).status_code == 204
+        assert client.get(endpoint+"/fit-cache",params={**dims, "width":4}).status_code == 204
+        client.post(f"/api/delivery/gpu/{job['id']}/complete",json={"error":"test releases the turn"})
+        assert future.result(timeout=5) is None
+        assert client.get(endpoint+"/fit-cache",params=dims).status_code == 204

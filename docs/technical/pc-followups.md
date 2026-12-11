@@ -69,7 +69,7 @@ Backlog and the unified-scrollbar Workspace Panel Alignment check. Tiled
 Direct Parity matches the rendered bytes, but still
 needs exact batching or fusion to bring the 60 passes down to 24. The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
-Micro Grain cold Fit throughput remains open. Edge Colour RAW still fails
+The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW still fails
 the Sony Proof/Export encoded identity check in Round B. Three fresh
 December 6 ordinary GPU replays matched independently at every recorded
 boundary. The Sony mismatch recurred in the separate run with injected

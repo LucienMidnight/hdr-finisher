@@ -5,14 +5,14 @@ const test = require("node:test");
 const { declarations } = require("./frontend-source.js");
 function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercent = 100, denoise = null) {
   const view = { width: 1200, height: 800 };
-  const state = { session: { source: { width, height } }, adjustments: { shared: { geometry } },
+  const state = { session: { source: { width, height }, metadata: { extra: { signed_bayer_denoise: true } } }, adjustments: { shared: { geometry } },
     previewResolutionOverride: false, zoomMode, zoomPercent, compareLayout: "single", fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
     activeWorkflow: "grade", currentView: "hdr", denoise: denoise  };
   const context = vm.createContext({ state, window: { devicePixelRatio: 1 },
     els: { dropzone: { getBoundingClientRect: () => view } },
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise?.enabled)
       && (state.denoise.controls.method !== "high_iso" || !context.highIsoUnavailable(lane)),
-    microGrainUnavailable: () => "",
+    gradeSourceIdentity: () => "source",
     geometryTransformIsNeutral: () => !state.adjustments.shared.geometry.crop,
     previewTargetLongEdge: () => Math.max(width, height),
     highIsoSourceOptions: () => ({ highIsoLensKey: state.lensKey }) });

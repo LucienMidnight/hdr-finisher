@@ -55,7 +55,7 @@ def extract_metadata(path: Path, raw_metadata: dict[str, Any] | None = None) -> 
         # Pixel-cleanup controls consume typed eligibility and enabled flags.
         extra={**{key: value if key == "raw_pixel_cleanup" else str(value)
                   for key, value in raw_metadata.items() if key != "icc_profile"},
-               "micro_grain_bayer": bool(isinstance(development, dict) and development.get("signed_sensor_samples")
+               "signed_bayer_denoise": bool(isinstance(development, dict) and development.get("signed_sensor_samples")
                                          and not raw_metadata.get("dng_input"))},
     )
 

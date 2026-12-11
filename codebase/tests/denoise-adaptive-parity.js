@@ -129,7 +129,7 @@ async function checkSplitGrainSeams(page) {
       let interrupt = false, requests = 0;
       const checkpointKey = "test-wide-fit-checkpoint";
       const exactKey = "test-wide-fit-exact";
-      const reduce = () => renderer.resizeNativeFineGrain(proxy, 0, selector, () => true, exactKey, undefined, undefined,
+      const reduce = () => renderer.resizeNativeDenoiseGrain(proxy, 0, selector, () => true, exactKey, undefined, undefined,
         { checkpointKey, canCheckpoint: () => true });
       renderer.denoiseSourceSelector = selector;
       renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _key, region) => {
@@ -171,7 +171,7 @@ async function checkSplitGrainSeams(page) {
       }
       try {
         const baseline = await readFit(await reduce());
-        renderer.releaseFineGrainReduced(exactKey);
+        renderer.releaseDenoiseGrainReduced(exactKey);
         interrupt = true;
         try {
           await reduce();
@@ -180,7 +180,7 @@ async function checkSplitGrainSeams(page) {
           if (error.name !== "AbortError") throw error;
         }
         interrupt = false;
-        const checkpoint = renderer.fineGrainReduced.get(checkpointKey);
+        const checkpoint = renderer.denoiseGrainReduced.get(checkpointKey);
         if (!checkpoint?.wideTile || checkpoint.nextChunk !== 1) throw Error("Missing wide Fit checkpoint");
         const resumed = await reduce();
         if (resumed.texture !== checkpoint.texture) throw Error("Fit did not reuse the checkpoint picture");
@@ -189,8 +189,8 @@ async function checkSplitGrainSeams(page) {
       } finally {
         renderer.loadProxyRegion = loadProxyRegion;
         renderer.denoiseSourceSelector = oldSelector;
-        renderer.releaseFineGrainReduced(exactKey);
-        renderer.releaseFineGrainReduced(checkpointKey);
+        renderer.releaseDenoiseGrainReduced(exactKey);
+        renderer.releaseDenoiseGrainReduced(checkpointKey);
         strips.forEach(strip => strip.destroy());
       }
     }
@@ -266,7 +266,7 @@ async function checkSplitGrainSeams(page) {
         [.70, .80, .5, .20, .19, .97, .65],
       ]) {
         const settings = { ...controls, amount, luminance, colorNoise, detailRecovery, fineNoise, mediumNoise, grainEvenness };
-        const measure = unfused => renderer.measureFineGrain(renderer.sessionId, "hdr", width, null, null, null,
+        const measure = unfused => renderer.measureDenoiseGrain(renderer.sessionId, "hdr", width, null, null, null,
           model, settings, null, () => true, { residentSource: source, unfused });
         const before = await measure(true);
         const after = await measure(false);
@@ -288,18 +288,18 @@ async function checkSplitGrainSeams(page) {
       }
       const request = { sessionId: renderer.sessionId, lane: "hdr", sourceIdentity: "source", native: width,
         geometrySignature: "test-fit", repairGeneration: 0, refresh: 0, model, controls, current: () => true };
-      request.fitKey = renderer.fineGrainFitKey(request);
+      request.fitKey = renderer.denoiseGrainFitKey(request);
       const cached = { fit: coefficients[0], width, height };
-      renderer.rememberFineGrainFit(request.fitKey, cached);
+      renderer.rememberDenoiseGrainFit(request.fitKey, cached);
       let warmFitHitMs = 0;
       try {
         for (let i = 0; i < 12; i++) {
           const start = performance.now();
-          if (await renderer.calibrateFineGrain(request) !== cached) throw Error("Warm calibration did not reuse its exact fit");
+          if (await renderer.calibrateDenoiseGrain(request) !== cached) throw Error("Warm calibration did not reuse its exact fit");
           warmFitHitMs = Math.max(warmFitHitMs, performance.now() - start);
         }
       } finally {
-        renderer.fineGrainFits.delete(request.fitKey);
+        renderer.denoiseGrainFits.delete(request.fitKey);
       }
       return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact, packedCropExact,
         coefficients, warmFitHitMs, workgroupStorageLimit: device.limits.maxComputeWorkgroupStorageSize,

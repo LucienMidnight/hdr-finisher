@@ -6,10 +6,9 @@ Start with the [Denoise module PRD](../product/modules/denoise.md) for current b
 (`method="standard"`) and method-less grades open as Clean Grain. The shared
 adaptive wavelet filter in `denoise_adaptive.py` remains in use. Clean Grain
 adds native brightness and colour processing in `denoise_grain.py`.
-Experimental Fine Grain (`micro_grain`) uses signed Bayer preparation in
-`denoise_micro_grain.py`. Both share noise measurement and its cache
-boundary in `denoise_measurement.py`. Neither is the generated Ultra HDR
-gain-map filter.
+Deep Clean (`high_iso`) uses signed Bayer preparation in `denoise_bayer.py`
+and native reconstruction in `denoise_high_iso.py` and its companion
+modules. Neither method is the generated Ultra HDR gain-map filter.
 
 The dated updates below describe their development. Numbered sections 1-13
 retain the August/September wavelet-cache design and acceptance history;
@@ -141,8 +140,7 @@ compares opposing samples across the edge and repeats the comparison
 five pixels in either direction along it. It checks that the nearer pair
 captures enough of the colour transition to distinguish an edge from a
 gradual colour change. Small and Large keep their native margins. Fringe-only
-uses a smaller margin. Micro Grain still uses its original combined colour
-recipe.
+uses a smaller margin.
 
 In Grade at display-selected magnified zoom, Clean Grain reconstructs at
 native resolution inside the visible region and its padding. The compositor
@@ -543,6 +541,17 @@ Evidence lands close to the predicted "about 4/3 of one full-resolution image" o
 **What is still whole-frame.** The resolved proxy is one full-size `rgba16float` texture and remains the largest single denoise allocation. Region reconstruction writes into it rather than replacing it, so zoom and pan are cheap in *work* but not yet in *residency*. Making the resolved image per-tile as well requires the grading path to source from resolved tiles, which is a render-path change rather than a denoise one; it is recorded as remaining work rather than claimed.
 
 ## 8. Export contract
+
+Deep Clean (saved method `high_iso`) develops native Bayer before grading
+either rendition. The delivery renderer uses Grade's source stream format,
+native tiles, lens grid, scene terms and blend shader. HDR and SDR borrow
+one resolved native source. Resized Proof shrinks after grading, as Export
+does. It cannot substitute a developed RGB proxy for the Bayer source.
+The CPU fallback ports the qualified offline reference into the backend's
+bounded delivery graph. The broker reuses cached exact Grade terms for a
+matching reduced guide (RAW identity, Lensfun, shader adapter, recipe and
+size). It does not enlarge a reduced Grade view to make a native export. The native renderer uses the exact HDR cap after finishing.
+
 
 Full-resolution export comes only after interactive isolation passes. It uses the same semantic analysis settings and live weights through a deterministic CPU reference or a proven equivalent implementation.
 
