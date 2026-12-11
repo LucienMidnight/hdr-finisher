@@ -109,7 +109,18 @@ def preview(frame, controls, *, edge=256, exposure=0.0, kind=PreviewKind.HDR, cu
     return _render_selected_execution(frame, request, kind, grade, edge, current)[0]
 
 
-def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame):
+@pytest.fixture
+def normal_cache_headroom(monkeypatch):
+    """Model the admitted cache-hit scenario independently of machine load."""
+    monkeypatch.setattr(app_memory, "_sample", (0., None))
+    monkeypatch.setattr(app_memory, "process_tree", lambda pid: [
+        {"pid": pid, "parentPid": 0, "name": "test census",
+         "workingSetBytes": app_memory.STARTING, "chargedBytes": app_memory.STARTING},
+    ])
+    monkeypatch.setattr(app_memory, "system_pressure", lambda: "none")
+
+
+def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame, normal_cache_headroom):
     frame, controls, built, rendered = micro_frame
     first = preview(frame, controls)
     frame.render_cache.clear_adjusted()
@@ -126,7 +137,7 @@ def test_micro_preview_reuses_source_across_grade_and_view_changes(micro_frame):
     assert rendered == [MicroGrainControls.from_settings(c) for c in (controls, changed, controls)]
 
 
-def test_histogram_matches_whole_micro_grade_across_zooms_and_lanes(micro_frame, monkeypatch):
+def test_histogram_matches_whole_micro_grade_across_zooms_and_lanes(micro_frame, monkeypatch, normal_cache_headroom):
     from hdr_finisher import main
 
     frame, controls, _, rendered = micro_frame

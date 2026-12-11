@@ -112,11 +112,12 @@ def test_high_iso_halo_option_survives_saved_grade(tmp_path: Path) -> None:
     save_project(store.get(payload.session_id), project)
     reopened = open_project(store, project)
     assert reopened.denoise == settings
-    # Until High ISO has a delivery path, never export an undenoised result
-    # under an enabled High ISO recipe, whichever halo option was saved.
+    # A real RGB source still cannot run Deep Clean with either halo recipe.
     assert experimental_denoise_delivery_error(reopened)
-    settings.controls.high_iso_stronger_halo_cleanup = False
-    assert experimental_denoise_delivery_error(type("Session", (), {"denoise": settings})())
+    reopened.denoise.controls.high_iso_stronger_halo_cleanup = False
+    assert experimental_denoise_delivery_error(reopened)
+    reopened.denoise.enabled = False
+    assert experimental_denoise_delivery_error(reopened) is None
 
 
 def test_new_denoise_settings_use_current_product_defaults() -> None:
