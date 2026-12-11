@@ -190,7 +190,7 @@ test("reclaim drains submitted work, preserves the visible proxy and skips pinne
   mockGpuMemorySnapshot(renderer, () => entries.size * 100);
   renderer.memoryBudgetBytes = () => 400;
   renderer.waitForSubmittedWork = async () => { drained = true; };
-  assert.equal(await renderer.reserveFineGrain("fine-grain-fit", { strip: 120 }, { id: "trace" }), 120);
+  assert.equal(await renderer.reserveDenoiseGpu("fine-grain-fit", { strip: 120 }, { id: "trace" }), 120);
   assert.deepEqual(released, ["old"]);
   assert.deepEqual([...entries.keys()], ["pinned", "visible"]);
   assert.equal(renderer.presentationTarget, presentation);
@@ -223,7 +223,7 @@ test("Grade shares the app ceiling and reclaims after the final active scope", a
   assert.equal(pressureReclaims, 0);
   resident += 60;
   assert.equal(headroom(renderer.grainMemorySnapshot()), 40);
-  await assert.rejects(renderer.reserveFineGrain("grain", { strip: 41 }), { grainReason: "app_memory_ceiling" });
+  await assert.rejects(renderer.reserveDenoiseGpu("grain", { strip: 41 }), { grainReason: "app_memory_ceiling" });
   renderer.activeScopeCount = 0;
   renderer.flushDeferredDestroy();
   renderer.flushDeferredDestroy();
@@ -268,7 +268,7 @@ test("a live Grain reservation releases an unused source proxy immediately", asy
   renderer.memoryBudgetBytes = () => 400;
   renderer.waitForSubmittedWork = async () => {};
   renderer.activeRenderCount = 1;
-  assert.equal((await renderer.reserveFineGrain("grain", { strip: 120 }, { id: "render" })).bytes, 120);
+  assert.equal((await renderer.reserveDenoiseGpu("grain", { strip: 120 }, { id: "render" })).bytes, 120);
   assert.deepEqual(destroyed, ["old"]);
   assert.deepEqual([...renderer.proxies.keys()], ["visible", "render"]);
 });
@@ -290,7 +290,7 @@ test("a live Grain reservation reclaims only mask tiles not pinned by the render
   renderer.memoryBudgetBytes = () => 250;
   renderer.waitForSubmittedWork = async () => assert.deepEqual(destroyed, ["previous"]);
   renderer.activeRenderCount = 1;
-  const reservation = await renderer.reserveFineGrain("grain", { strip: 120 }, { id: "render" });
+  const reservation = await renderer.reserveDenoiseGpu("grain", { strip: 120 }, { id: "render" });
   assert.equal(reservation.bytes, 120);
   assert.deepEqual([...renderer.maskTiles.keys()], ["current"]);
   assert.deepEqual(destroyed, ["previous"]);
@@ -341,7 +341,7 @@ test("Grain cannot reclaim a mask collected while another render batch is loadin
   await new Promise(setImmediate);
   let reservation;
   try {
-    reservation = await renderer.reserveFineGrain("grain", { strip: 120 }, { id: "independent calibration" });
+    reservation = await renderer.reserveDenoiseGpu("grain", { strip: 120 }, { id: "independent calibration" });
     assert.deepEqual(destroyed, ["unused"]);
   } finally {
     finish.resolve(early);
@@ -398,7 +398,7 @@ for (const type of ['hue_range', 'luminance_range']) {
       3200, 1, '{}', () => true, undefined, proxy, null, type === 'hue_range' ? { lane: 'hdr', proxy } : null,
       false, entry => pins.add(renderer.gpuAllocator.pin(entry.allocatorEntry)));
     await Promise.race([siblingStarted.promise, graph.then(() => { throw new Error('No sibling mask load'); })]);
-    const reservation = await renderer.reserveFineGrain('grain', { strip: 120 }, { id: 'calibration' });
+    const reservation = await renderer.reserveDenoiseGpu('grain', { strip: 120 }, { id: 'calibration' });
     sibling.resolve({ width: 4, height: 4, texture: {} });
     try {
       assert.equal((await graph).entries.get('tile').kind, 'gpu-mask-graph');
@@ -856,7 +856,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     };
     Object.assign(renderer, {
       ensureFineGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
-      reserveFineGrain: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
+      reserveDenoiseGpu: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
       adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ budget_bytes: 1e12, reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
       loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
       encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
@@ -937,7 +937,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
     pushErrorScope() {}, popErrorScope: async () => null,
   };
   renderer.ensureFineGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
-  renderer.reserveFineGrain = async () => null;
+  renderer.reserveDenoiseGpu = async () => null;
   renderer.releaseFineGrainStrip = async () => {};
   renderer.denoiseTileBudget = () => 1e9;
   renderer.adaptiveDenoiseFor = () => true;
@@ -1009,8 +1009,8 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
 
   renderer.releaseFineGrainReduced();
   let release;
-  const reserve = renderer.reserveFineGrain;
-  renderer.reserveFineGrain = () => new Promise(resolve => { release = resolve; });
+  const reserve = renderer.reserveDenoiseGpu;
+  renderer.reserveDenoiseGpu = () => new Promise(resolve => { release = resolve; });
   const owner = draw();
   await Promise.resolve();
   const waiter = new AbortController();
@@ -1019,6 +1019,6 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   assert.equal(await waiting, null, "a superseded waiter doesn't block on its predecessor");
   release(null);
   await owner;
-  renderer.reserveFineGrain = reserve;
+  renderer.reserveDenoiseGpu = reserve;
   assert.equal(renderer.fineGrainReductionFlights.size, 0);
 });

@@ -1817,7 +1817,7 @@ test("Fine Grain calibration matches the whole-width fit when GPU readback force
       },
       ensureGrainFitPipeline: async () => ({}),
       createAdaptiveDenoiseScratch: () => ({ textures: {} }),
-      reserveFineGrain(kind, allocations) {
+      reserveDenoiseGpu(kind, allocations) {
         reservations.push([kind, allocations]);
         if (kind === "fine-grain-fit-prefetch" && !admit) throw Object.assign(Error("no spare strip"), { grainReason: "gpu_budget_exceeded" });
       },
@@ -1903,7 +1903,7 @@ test("Clean Grain scratch growth reserves, reuses and retires all three scales",
     return plane;
   } };
   r.gpuAllocator = { releaseReservation: id => released.push(id) };
-  r.reserveFineGrain = (kind, { planes: bytes }) => new Promise(resolve => {
+  r.reserveDenoiseGpu = (kind, { planes: bytes }) => new Promise(resolve => {
     const id = reserves.length + 1;
     reserves.push({ kind, bytes, grant: () => resolve(id) });
   });

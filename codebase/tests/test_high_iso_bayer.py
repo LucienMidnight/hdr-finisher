@@ -73,7 +73,7 @@ def test_high_iso_source_survives_metadata_only_changes(tmp_path):
     import pytest
 
     from hdr_finisher.denoise_high_iso import current_raw_file
-    from hdr_finisher.denoise_micro_grain import MicroSourceUnavailable
+    from hdr_finisher.denoise_bayer import BayerSourceUnavailable
     from hdr_finisher.sessions import source_stat_key
 
     source = tmp_path / "photo.arw"
@@ -90,7 +90,7 @@ def test_high_iso_source_survives_metadata_only_changes(tmp_path):
 
     stat = source.stat()
     os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
-    with pytest.raises(MicroSourceUnavailable):
+    with pytest.raises(BayerSourceUnavailable):
         current_raw_file(session)
 
 

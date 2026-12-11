@@ -435,7 +435,7 @@ def create_router(store):
     @router.get("/api/session/{session_id}/denoise-high-iso")
     async def prepare_high_iso(request: Request, session_id: str):
         from .denoise_high_iso import HighIsoBayerSource, current_raw_file, preview_source_header
-        from .denoise_micro_grain import MicroGrainUnavailable, unavailable_reason
+        from .denoise_bayer import BayerUnavailable, bayer_unavailable_reason
         from .finishing import geometry_is_identity
         from .library_gpu_raw import NotEligible, frame as pack_frame
 
@@ -443,10 +443,10 @@ def create_router(store):
             session = store.get(session_id)
             epoch = session.render_cache.source_epoch
             settings = session.raw_import_settings
-            if reason := unavailable_reason(session, check_source=False):
-                raise MicroGrainUnavailable(reason.replace("Micro Grain", "Deep Clean"))
+            if reason := bayer_unavailable_reason(session, method="Deep Clean", check_source=False):
+                raise BayerUnavailable(reason)
             if not geometry_is_identity(session.adjustments.shared.geometry):
-                raise MicroGrainUnavailable("Deep Clean is unavailable with a crop or geometry adjustment.")
+                raise BayerUnavailable("Deep Clean is unavailable with a crop or geometry adjustment.")
             path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
                                         raw_exif=session.metadata.get("raw_exif"), defer_rows=True)
@@ -481,7 +481,7 @@ def create_router(store):
                 model = await fit(source.fit_scene)
                 current_raw_file(session)
                 yield pack_frame({"model": model, "modelMs": source.model_fit_ms})
-            except (InterruptedError, MicroGrainUnavailable):
+            except (InterruptedError, BayerUnavailable):
                 # No footer means the renderer must discard the preparation.
                 return
             finally:
@@ -499,7 +499,7 @@ def create_router(store):
             raise HTTPException(404, str(error)) from error
         except (StaleRender, InterruptedError) as error:
             raise HTTPException(409, str(error)) from error
-        except (MicroGrainUnavailable, NotEligible) as error:
+        except (BayerUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
     from .denoise_high_iso_cache import mount as mount_high_iso_fit_cache
@@ -508,7 +508,7 @@ def create_router(store):
     @router.get("/api/session/{session_id}/denoise-high-iso/lens")
     def high_iso_lens(session_id: str):
         from .denoise_high_iso import current_raw_file
-        from .denoise_micro_grain import MicroSourceUnavailable
+        from .denoise_bayer import BayerSourceUnavailable
         from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
 
         try:
@@ -524,7 +524,7 @@ def create_router(store):
             return Response(pack_frame(header), media_type="application/octet-stream")
         except KeyError as error:
             raise HTTPException(404, str(error)) from error
-        except (MicroSourceUnavailable, NotEligible) as error:
+        except (BayerSourceUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
     def release_draw(key, owner=None):

@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from . import denoise_adaptive as wave, denoise_clean_split as split, raw_import
-from .denoise_micro_grain import MicroSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
+from .denoise_bayer import BayerSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
 from .raw_pixel_cleanup import source_stamp
 
 
@@ -36,7 +36,7 @@ def delivery_refusal(frame, adjustments):
         return "Deep Clean needs sensor data, not an authored SDR image."
     try:
         current_raw_file(owner)
-    except MicroSourceUnavailable as error:
+    except BayerSourceUnavailable as error:
         return str(error)
     return None
 
@@ -96,10 +96,10 @@ def current_raw_file(session):
     path = Path(session.source_path)
     stamp = source_stamp(path)
     if stamp is None:
-        raise MicroSourceUnavailable("The Deep Clean RAW source is unavailable.")
+        raise BayerSourceUnavailable("The Deep Clean RAW source is unavailable.")
     decoded = session.source_decode
     if decoded is None or stamp != decoded.stat_key:
-        raise MicroSourceUnavailable("The source photo has changed. Reopen the original photo before using Deep Clean.")
+        raise BayerSourceUnavailable("The source photo has changed. Reopen the original photo before using Deep Clean.")
     return path, stamp
 
 
@@ -181,7 +181,7 @@ class HighIsoBayerSource:
 
     Coordinates are absolute in the unrotated sensor with a trailing incomplete
     2×2 cell omitted. Apply orientation, lens remap and RAW calibration after
-    high-ISO processing, just as for Fine Grain.
+    Deep Clean processing.
     """
     def __init__(self, path, settings, *, cancelled=None, row_holdout=None, raw_exif=None, defer_rows=False):
         started = perf_counter()

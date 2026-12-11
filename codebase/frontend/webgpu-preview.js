@@ -8133,7 +8133,7 @@
       if (reducedGrain?.allocatorEntry && this.gpuAllocator) reducedGrainPin = this.gpuAllocator.pin(reducedGrain.allocatorEntry);
       if (reducedGrain?.cleanGrainDelta) {
         const bytes = reducedGrain.width * reducedGrain.height * 8;
-        cleanGrainBlendReservation = await this.reserveFineGrain("clean-grain-fit-blend", { output: bytes }, sourceOptions?.action);
+        cleanGrainBlendReservation = await this.reserveDenoiseGpu("clean-grain-fit-blend", { output: bytes }, sourceOptions?.action);
         if (!currentRender()) return refuse("superseded-before-grain-blend");
         cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, this.denoiseSourceSelector.controls);
       }
@@ -9441,7 +9441,7 @@
       if (!selector?.cache?.grain?.split) return true;
       const margin = splitCleanGrainPlan(controls).margin;
       if (selector.cache.adaptiveScratch.margin >= margin) return true;
-      const reservation = await this.reserveFineGrain("split-clean-grain-scratch", {
+      const reservation = await this.reserveDenoiseGpu("split-clean-grain-scratch", {
         planes: this.splitCleanGrainScratchBytes(margin),
       });
       try {
@@ -10159,10 +10159,6 @@
       return count > 0;
     }
 
-    reserveFineGrain(...args) {
-      return this.reserveDenoiseGpu(...args);
-    }
-
     async reserveDenoiseGpu(kind, allocations, context = null, { reclaim = true, signal } = {}) {
       signal?.throwIfAborted();
       const bytes = Object.values(allocations).reduce((total, value) => total + value, 0);
@@ -10224,7 +10220,7 @@
       const gpu = window.HDRMicroGrainGpu;
       const limit = gpu.regionLimit(this.device, region);
       if (limit) throw grainWorkRefused(limit.reason, "Micro Grain Bayer region exceeds its GPU or source limit.", limit);
-      const reservation = await this.reserveFineGrain("micro-grain-region", {
+      const reservation = await this.reserveDenoiseGpu("micro-grain-region", {
         bayer: (region.width + gpu.BAYER_PADDING) * (region.height + gpu.BAYER_PADDING) * 36,
       }, action, { signal });
       try {
@@ -10405,7 +10401,7 @@
       try {
         // An optional faster plan must not evict a working picture to grow
         // scratch. Refusal happens before any upload, allocation or dispatch.
-        reservation = await this.reserveFineGrain("fine-grain-resize", allocations, action, { reclaim: !fitTile });
+        reservation = await this.reserveDenoiseGpu("fine-grain-resize", allocations, action, { reclaim: !fitTile });
       } catch (error) {
         if (!fitTile || !error.grainReason) throw error;
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
@@ -10751,7 +10747,7 @@
       }
       const fused = !unfused && this.adaptiveDenoisePipelines?.fusedFit;
       const scratchBpp = fused ? 60 : this.adaptiveDenoisePipelines?.measurementNoise ? 84 : 96;
-      const reservation = await this.reserveFineGrain("fine-grain-fit", {
+      const reservation = await this.reserveDenoiseGpu("fine-grain-fit", {
         measurementScratch: (rows + 2 * margin) ** 2 * scratchBpp,
         sourceStrip: residentSource ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         uploadAndResponses: residentSource ? 0 : 2 * stripUpload.slots * stripUpload.chunkBytes,
@@ -10801,7 +10797,7 @@
       try {
         if (prefetch && !residentSource && maxChunks > 1) {
           try {
-            prefetchReservation = await this.reserveFineGrain("fine-grain-fit-prefetch", {
+            prefetchReservation = await this.reserveDenoiseGpu("fine-grain-fit-prefetch", {
               sourceStrip: stripUpload.maxWidth * stripUpload.maxRows * 8,
             }, action, { reclaim: false });
             prefetchStrip = fineGrainStripUpload(device, stripUpload.maxWidth, stripUpload.maxRows);
@@ -11332,9 +11328,9 @@
       await this.ensureAdaptiveDenoisePipelines();
       if (!current()) return false;
       const settings = { name: "Adaptive", algorithm: ADAPTIVE_DENOISE_ALGORITHM_VERSION, levels: grain?.split ? 2 : 1 };
-      const reservation = grain?.split ? await this.reserveFineGrain("split-clean-grain-scratch", {
+      const reservation = grain?.split ? await this.reserveDenoiseGpu("split-clean-grain-scratch", {
         planes: this.splitCleanGrainScratchBytes(cleanMargin),
-      }, action) : microLens ? await this.reserveFineGrain("micro-grain-lens-grid", {
+      }, action) : microLens ? await this.reserveDenoiseGpu("micro-grain-lens-grid", {
         grid: 2 * microLens.values.byteLength,
       }, action) : null;
       let scratch;
