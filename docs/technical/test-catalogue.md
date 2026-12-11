@@ -45,6 +45,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/backend-log.test.js | slow diagnostic disk has bounded buffers and reports omitted records | 1 | 0.0199 | 0.0095 |  |
 | tests/backend-startup.test.js | delivery capture does not preload the backend in ordinary Python startup | 8 | 13.0249 | 6.5957 |  |
 | tests/batch-grid.test.js | batch progress groups each photo without changing badge precedence or retained rows | 3 | 0.0123 | 0.0049 |  |
+| tests/bayer-lens-grid.test.js | Bayer lens bounds cover interior grid nodes, all colours and the bicubic halo | 1 | unknown | 0.0058 |  |
 | tests/bloom-delivery-permit.test.js | Bloom prefix-copy waits for delivery permission and never submits outdated work | 2 | 0.216 | 0.0916 |  |
 | tests/brush-native-feather.test.js | native Feather plans the export reduction grid and needs no viewport halo | 18 | 0.8947 | 0.5207 |  |
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.3995 | 0.2431 |  |
@@ -59,8 +60,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.6891 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 1.7051 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0079 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 37 | 1.4031 | 1.3093 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.2865 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 35 | 1.4031 | 1.3451 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 50 | 3.2857 | 4.3467 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0514 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0016 |  |
@@ -81,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0063 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0839 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0542 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 39 | 9.1337 | 16.2183 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 38 | 9.1337 | 29.6312 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.2348 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0078 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2589 |  |
@@ -94,7 +95,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2356 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0311 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.002 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 24 | unknown | 3.0515 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 23 | unknown | 3.6598 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0094 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0103 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0333 |  |
@@ -174,9 +175,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-resample.test.js | only straighten and perspective leaves get a resampling plan | 14 | 1.0853 | 0.4518 |  |
 | tests/mask-sampling.test.js | projective brush fallback replays paint and erase in order and reuses the finished mask | 10 | 0.1098 | 0.0236 |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.4151 | 0.4784 |  |
-| tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 6 | 0.0643 | 0.0085 |  |
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 10 | 1.25 | 1.6297 |  |
-| tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 11 | 0.5456 | 1.8422 |  |
+| tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 10 | 0.5456 | 2.7174 |  |
 | tests/parity-bytes.test.js | byte histogram preserves the former sorted full-frame parity calculation exactly | 2 | 2.9456 | 2.4271 |  |
 | tests/perspective-draft-preview.test.js | perspective draft cancellation leaves the current status alone | 2 | 0.1207 | 0.0751 |  |
 | tests/photo-framing.test.js | viewer framing keeps photo pixels and independent per-side layers | 4 | 0.0164 | 0.0056 |  |
@@ -203,7 +203,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/retouch-source-refresh.test.js | Retouch still cancels locally if the backend cancel notification cannot be sent | 12 | 0.528 | 0.0832 |  |
 | tests/reuse-test-photo.test.js | persistent test copies reuse pixels and restore disposable sidecars on success or failure | 2 | 0.5098 | 0.0178 |  |
 | tests/roi-source-region.test.js | a magnified fetch region covers every foreground tile's halo rect | 4 | 0.0538 | 0.0444 |  |
-| tests/saved-preset-read.test.js | saved Film Look reaches recovery before unknown or damaged data is discarded: {"bloom_amount":20} | 4 | 0.1703 | 0.112 |  |
+| tests/saved-preset-read.test.js | saved Film Look reaches recovery before unknown or damaged data is discarded: {"bloom_amount":20} | 5 | 0.1703 | 0.3716 |  |
 | tests/scope-analysis.test.js | scope transport conversion retains the exact pre-cleanup double-precision results | 10 | 0.3919 | 0.1567 |  |
 | tests/scope-gpu-handoff.test.js | first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback | 6 | 0.1881 | 0.2058 |  |
 | tests/scope-peak-disclosure.test.js | a refused editing measurement cannot become an exact peak through CPU fallback | 3 | 0.0036 | 0.0033 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0092 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0051 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0016 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.8903 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 68 | 1.8664 | 1.1178 |  |
 | tests/status-manager.test.js | one activity wins at any width and the marker counts and names the others | 2 | unknown | 0.0032 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 0.7452 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.2864 |  |
@@ -248,7 +248,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_classical.py | Behavioural checks for non-shipping, CPU-only classical prototypes. | 10 | 0.7198 | 0.4865 | needs_native_helper; pytest.mark.skipif(not BINARY.exists(), reason='Offline GALOSH binary not built') |
 | tests/test_denoise_dark_noise.py | Behavioural regression cases for the isolated dark-noise research adapters. | 11 | 0.8852 | 0.4202 |  |
 | tests/test_denoise_demosaic_noise.py | Checks denoise demosaic noise behavior and regression contracts. | 20 | 0.1355 | 0.0325 |  |
-| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.1237 |  |
+| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 12 | 0.2526 | 0.1237 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0217 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1824 |  |
 | tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 18 | 8.5325 | 14.9511 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
@@ -261,7 +261,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0507 | 0.025 |  |
 | tests/test_denoise_pilot_wiener.py | Checks denoise pilot wiener behavior and regression contracts. | 12 | 0.2951 | 0.1668 |  |
 | tests/test_denoise_public_pairs.py | Deterministic pair registration, masking and loading; no network/private photos. | 9 | 0.3062 | 0.0317 |  |
-| tests/test_denoise_quality.py | Checks denoise quality behavior and regression contracts. | 5 | 0.3924 | 0.1196 | pytest.skip('The pre-qualification revision is not available in this checkout') |
+| tests/test_denoise_quality.py | Checks denoise quality behavior and regression contracts. | 4 | 0.3924 | 0.1196 | pytest.skip('The pre-qualification revision is not available in this checkout') |
 | tests/test_denoise_rawnind.py | Optional result tests: local verified weights only, no download. | 15 | 0.1976 | 0.0432 | Conditional skip: candidate.kind != 'bayer'; Conditional skip: not (MODEL_ROOT / f'model_{request.param}.onnx').is_file(); pytest.skip('Bayer camera-RGB gain only'); pytest.skip('Bayer downstream scene-linear colour tail only'); pytest.skip('Bayer sensor convention only'); pytest.skip('Research-only RawNIND model not installed') |
 | tests/test_denoise_speck_cleanup.py | Result-based research tests; no photographs or network weights needed. | 12 | 1.1099 | 0.649 |  |
 | tests/test_desktop_security.py | Checks desktop security behavior and regression contracts. | 6 | 0.2318 | 0.0119 |  |
@@ -315,7 +315,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 0.463 |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.2987 | 0.1375 |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.4645 | 0.2559 |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 71 | 11.2226 | 5.1508 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission") |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 70 | 11.2226 | 5.1508 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission") |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.1067 | 0.0233 |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 47 | 4.4021 | 1.3659 |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 2.3266 | 0.8252 |  |
@@ -333,7 +333,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 0.1296 | 0.0673 |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0247 | 0.0038 |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 53 | 2.215 | 1.1323 |  |
-| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 26 | 9.4708 | 5.6643 |  |
+| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 24 | 9.4708 | 5.6643 |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.068 | 0.0408 |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.196 | 0.104 |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5152 | 0.2825 |  |
@@ -361,7 +361,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.7156 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0716 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.009 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 17 | 1.8558 | 0.3687 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 16 | 1.8558 | 0.3687 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 4.3122 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.015 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.5245 |  |
@@ -372,7 +372,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 5.6696 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 4.7135 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.033 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 7.7006 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 43 | 21.2979 | 7.7006 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 35.9663 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.1953 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3342 |  |
@@ -421,7 +421,6 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_media_browser_peek.py | Checks media browser peek behavior and regression contracts. | 6 | 0.3384 | 0.0514 |  |
 | tests/test_metadata_helper_lifecycle.py | Metadata helper shutdown releases pipes as well as the child process. | 1 | 0.2047 | 0.1217 |  |
 | tests/test_metadata.py | Checks metadata behavior and regression contracts. | 16 | 0.0162 | 0.0073 |  |
-| tests/test_micro_grain_cpu_preview.py | Checks micro grain cpu preview behavior and regression contracts. | 55 | 5.1657 | 2.6531 |  |
 | tests/test_model_declaration_contracts.py | Checks model declaration contracts behavior and regression contracts. | 2 | 0.0092 | 0.0043 |  |
 | tests/test_native_source_stream.py | Checks native source stream behavior and regression contracts. | 16 | 0.1964 | 0.0881 |  |
 | tests/test_negative_source_gamut.py | Import-boundary gamut projection: signed conversion, shared routes and cache identity. | 11 | 0.0284 | 0.0086 |  |
@@ -445,7 +444,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 14 | 2.8089 | 0.9092 |  |
 | tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 24 | 0.1792 | 0.0702 |  |
 | tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 25 | 0.0992 | 0.0367 |  |
-| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 63 | 9.2426 | 3.9302 |  |
+| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 60 | 9.2426 | 3.9302 |  |
 | tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 37 | 20.7767 | 7.8514 | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 1.0761 | 0.4835 |  |
 | tests/test_retouch_parallel.py | Parallel score lanes preserve the serial candidate scores and donor ordering. | 3 | 0.0086 | 0.0044 |  |
@@ -496,7 +495,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.021 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0122 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0016 |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 97 | 27.3861 | 34.3897 |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 85 | 27.3861 | 48.3362 |  |
 
 ## Driver briefs
 
@@ -901,17 +900,8 @@ Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom change
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW. Run --micro-lens-memory for GPU routing and memory (optional --micro-stages and --micro-pixel-hashes for paired speed checks); run --micro-lens-export-parity for Fit/native corner finished CPU export agreement.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
-#### `tests/performance/micro_lens_export_parity.py`
-
-Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
-- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/performance/proof_export_identity.py`
 
@@ -1808,7 +1798,7 @@ Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified
 
 #### `desktop/tests/denoise-library-clicks.js`
 
-Pointer-driven Grade Denoise switches, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Pointer-driven Clean Grain bypass, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3102,7 +3092,7 @@ Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom change
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW. Run --micro-lens-memory for GPU routing and memory (optional --micro-stages and --micro-pixel-hashes for paired speed checks); run --micro-lens-export-parity for Fit/native corner finished CPU export agreement.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/denoise-input-coalescing.js`
@@ -3149,15 +3139,6 @@ Phase 5 exit gate 3: Detail peak residency remains bounded at 24 MP, 42 MP. Runs
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
-#### `tests/performance/micro_lens_export_parity.py`
-
-Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
-- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/tiled-cpu-detail-parity.js`
 
@@ -3217,11 +3198,11 @@ Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/library-denoise-reuse.js`
@@ -3884,7 +3865,7 @@ Expanded Vignette midpoint authoring and real GPU preview versus CPU rendering a
 
 #### `desktop/tests/denoise-library-clicks.js`
 
-Pointer-driven Grade Denoise switches, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Pointer-driven Clean Grain bypass, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4061,15 +4042,6 @@ The Highlight compression output ceiling holds whatever the shoulder anchor. Run
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
-#### `tests/performance/micro_lens_export_parity.py`
-
-Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
-- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/performance/native-inspection-dpr.js`
 
@@ -4327,11 +4299,11 @@ Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the de
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/performance/control-inventory.js`

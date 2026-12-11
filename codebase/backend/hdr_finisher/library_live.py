@@ -98,26 +98,6 @@ def finished_clean_grain_suffix(document):
     return ":clean-grain-split-v2"
 
 
-def finished_micro_grain_suffix(path, document):
-    """A finished Library picture can contain the exact Micro Grain frame from Grade."""
-    from .loader import BAYER_NOISE_FIT_CACHE_SUFFIX
-    from .raw_import import RAW_EXTENSIONS
-
-    suffix = Path(path).suffix.lower()
-    if suffix == ".dng" or suffix not in RAW_EXTENSIONS:
-        return ""
-    controls = _saved_setting(document, "denoise", "controls")
-    if (not _saved_setting(document, "denoise", "enabled")
-            or not isinstance(controls, dict) or controls.get("method") != "micro_grain"
-            or not (controls.get("micro_luminance", .5) or controls.get("micro_color", .5))
-            or _saved_setting(document, "repairs")):
-        return ""
-    highlights = _saved_setting(document, "source", "raw_import_settings", "highlight_reconstruction")
-    if isinstance(highlights, dict) and highlights.get("enabled", True) and highlights.get("method") == "edge_colour_v1":
-        return ""
-    return BAYER_NOISE_FIT_CACHE_SUFFIX
-
-
 def _quality(inputs, *, bayer_cleanup=False, raw_document=False):
     from .loader import SOURCE_COLOR_TRANSFORM_VERSION, source_decoder_version
     from .library_rgb import VERSION as rgb_adapter_version
@@ -715,23 +695,8 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
     service.document = lambda _: document
     frame = service.frame(service.describe(path, metadata))
     adjustments = frame.adjustments
-    original_denoise = frame.denoise
-    approx_denoise = None
-    if original_denoise.enabled and original_denoise.controls.method == "micro_grain":
-        controls = original_denoise.controls
-        approx_denoise = original_denoise.model_copy(update={
-            "controls": controls.model_copy(update={
-                # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
-                "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
-                "amount": .75, "luminance": .4 * controls.micro_luminance,
-                "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
-            })
-        })
     def render(kind):
         check_cancelled(cancelled)
-        authored_sdr = (kind == PreviewKind.SDR and frame.sdr_reference_image is not None
-                        and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr)
-        frame.denoise = original_denoise if authored_sdr or approx_denoise is None else approx_denoise
         source, reference, source_filter = delivery_denoise_inputs(frame, kind, adjustments)
         image = apply_adjustments(source, adjustments, kind,
             sdr_reference_image=reference, include_grain=True,
@@ -741,10 +706,7 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
         check_cancelled(cancelled)
         return (apply_hdr_output_highlight_compression(image, adjustments, color_context=frame.color_context)
             if kind == PreviewKind.HDR else apply_sdr_output_highlight_compression(image, adjustments))
-    try:
-        body = encode(render(PreviewKind.HDR), render(PreviewKind.SDR), frame.hdr_reference_white_nits)
-    finally:
-        frame.denoise = original_denoise
+    body = encode(render(PreviewKind.HDR), render(PreviewKind.SDR), frame.hdr_reference_white_nits)
     check_cancelled(cancelled)
     return {"url":"data:image/jpeg;base64," + base64.b64encode(body).decode(),
         "repair_fallback_reason": metadata.get("repair_fallback_reason"),

@@ -3046,11 +3046,11 @@
         "library"
       ],
       "tier": "full",
-      "protects": "Pointer-driven Grade Denoise switches, pixels and durable saves from the Library, at Fit and 110%.",
+      "protects": "Pointer-driven Clean Grain bypass, pixels and durable saves from the Library, at Fit and 110%.",
       "launch": {
         "method": "node"
       },
-      "brief": "Pointer-driven Grade Denoise switches, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Pointer-driven Clean Grain bypass, pixels and durable saves from the Library, at Fit and 110%. Runs the Node recipe and checks assertions or diagnostic output. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3825,15 +3825,15 @@
       "path": "tests/high-iso-zoom-coverage.js",
       "areas": ["detail", "preview"],
       "tier": "diagnostic",
-      "protects": "Grade picture coverage during High ISO method changes, checkbox changes, zooms, pressure reclaim and photo switches, with an opt-in Fine Grain replay.",
+      "protects": "Grade picture coverage during High ISO method changes, checkbox changes, zooms, pressure reclaim and photo switches.",
       "launch": {"method": "electron"},
-      "brief": "Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.",
+      "brief": "Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.",
       "expectedMinutes": {"win": null, "mac": 5.4},
       "deadlineMinutes": 10,
       "deadlinePolicy": "Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.",
       "requirements": [
         "Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window.",
-        "Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written."
+        "Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written."
       ],
       "platforms": {"os": ["mac"], "notes": ["Calibrated on MacBook Neo. Windows timing and capture have not been qualified."]}
     },
@@ -3879,7 +3879,7 @@
         "export-proof"
       ],
       "tier": "full",
-      "protects": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Fine Grain Lensfun checks cover the exact GPU route, app memory, and finished HDR/SDR agreement with CPU export at Fit and a native corner. Opt-in Clean Grain trials and delivery timings cover independent paths.",
+      "protects": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain trials and delivery timings cover independent paths.",
       "launch": {
         "method": "electron"
       },
@@ -3897,8 +3897,7 @@
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
         "Python virtual environment and pinned backend dependencies.",
-        "Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.",
-        "Run --micro-lens-memory for GPU routing and memory (optional --micro-stages and --micro-pixel-hashes for paired speed checks); run --micro-lens-export-parity for Fit/native corner finished CPU export agreement."
+        "Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW."
       ],
       "platforms": {
         "os": [
@@ -14013,28 +14012,6 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline."
         ]
-      }
-    },
-    {
-      "path": "tests/performance/micro_lens_export_parity.py",
-      "areas": ["detail", "export-proof", "preview"],
-      "tier": "full",
-      "protects": "Fine Grain with Lensfun in real Grade versus CPU export before encoding, at Fit and a native corner.",
-      "launch": {
-        "method": "helper",
-        "via": ["tests/performance/denoise-grain-latency.js"]
-      },
-      "brief": "Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.",
-      "expectedMinutes": { "win": null, "mac": null },
-      "deadlineMinutes": null,
-      "deadlinePolicy": "Parent attempt deadline applies.",
-      "requirements": [
-        "Pinned Python environment and native tools from setup.",
-        "Parent driver: tests/performance/denoise-grain-latency.js."
-      ],
-      "platforms": {
-        "os": ["win", "mac", "linux"],
-        "notes": ["The parent captures the real display through Electron under the shared GPU lock."]
       }
     },
     {

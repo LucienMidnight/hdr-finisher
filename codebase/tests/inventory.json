@@ -238,6 +238,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/bayer-lens-grid.test.js",
+      "suite": "node",
+      "area": "bayer",
+      "purpose": "Bayer lens bounds cover interior grid nodes, all colours and the bicubic halo",
+      "test_count": 1,
+      "seconds": {
+        "windows": null,
+        "mac": 0.0058
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/bloom-delivery-permit.test.js",
       "suite": "node",
       "area": "bloom",
@@ -438,10 +452,10 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 37,
+      "test_count": 35,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.3093
+        "mac": 1.3451
       },
       "markers": [],
       "requirements": [],
@@ -452,10 +466,10 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "zoom diagnostics find the actual new picture even if animation callbacks did not run",
-      "test_count": 57,
+      "test_count": 50,
       "seconds": {
         "windows": 3.2857,
-        "mac": 4.2865
+        "mac": 4.3467
       },
       "markers": [],
       "requirements": [],
@@ -746,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 39,
+      "test_count": 38,
       "seconds": {
         "windows": 9.1337,
-        "mac": 16.2183
+        "mac": 29.6312
       },
       "markers": [],
       "requirements": [],
@@ -928,10 +942,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 24,
+      "test_count": 23,
       "seconds": {
         "windows": null,
-        "mac": 3.0515
+        "mac": 3.6598
       },
       "markers": [],
       "requirements": [],
@@ -2044,20 +2058,6 @@
       "platform_notes": []
     },
     {
-      "file": "tests/micro-grain-transport.test.js",
-      "suite": "node",
-      "area": "micro",
-      "purpose": "Micro Grain cancels an unread superseded response",
-      "test_count": 6,
-      "seconds": {
-        "windows": 0.0643,
-        "mac": 0.0085
-      },
-      "markers": [],
-      "requirements": [],
-      "platform_notes": []
-    },
-    {
       "file": "tests/native-anchor-scheduling.test.js",
       "suite": "node",
       "area": "native",
@@ -2076,10 +2076,10 @@
       "suite": "node",
       "area": "navigation",
       "purpose": "Navigate uses the retained lower picture once active zoom work settles",
-      "test_count": 11,
+      "test_count": 10,
       "seconds": {
         "windows": 0.5456,
-        "mac": 1.8422
+        "mac": 2.7174
       },
       "markers": [],
       "requirements": [],
@@ -2458,10 +2458,10 @@
       "suite": "node",
       "area": "saved",
       "purpose": "saved Film Look reaches recovery before unknown or damaged data is discarded: {\"bloom_amount\":20}",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.1703,
-        "mac": 0.112
+        "mac": 0.3716
       },
       "markers": [],
       "requirements": [],
@@ -2598,10 +2598,10 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 69,
+      "test_count": 68,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.8903
+        "mac": 1.1178
       },
       "markers": [],
       "requirements": [],
@@ -3206,7 +3206,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise document behavior and regression contracts.",
-      "test_count": 13,
+      "test_count": 12,
       "seconds": {
         "windows": 0.2526,
         "mac": 0.1237
@@ -3416,7 +3416,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise quality behavior and regression contracts.",
-      "test_count": 5,
+      "test_count": 4,
       "seconds": {
         "windows": 0.3924,
         "mac": 0.1196
@@ -4323,7 +4323,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 71,
+      "test_count": 70,
       "seconds": {
         "windows": 11.2226,
         "mac": 5.1508
@@ -4643,7 +4643,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Global pointwise/Feather behaviour and unchanged Local Hue masks.",
-      "test_count": 26,
+      "test_count": 24,
       "seconds": {
         "windows": 9.4708,
         "mac": 5.6643
@@ -5120,7 +5120,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 17,
+      "test_count": 16,
       "seconds": {
         "windows": 1.8558,
         "mac": 0.3687
@@ -5312,7 +5312,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 45,
+      "test_count": 43,
       "seconds": {
         "windows": 21.2979,
         "mac": 7.7006
@@ -6122,22 +6122,6 @@
       "platform_notes": []
     },
     {
-      "file": "tests/test_micro_grain_cpu_preview.py",
-      "suite": "python",
-      "area": "micro",
-      "purpose": "Checks micro grain cpu preview behavior and regression contracts.",
-      "test_count": 55,
-      "seconds": {
-        "windows": 5.1657,
-        "mac": 2.6531
-      },
-      "markers": [
-        "parametrize"
-      ],
-      "requirements": [],
-      "platform_notes": []
-    },
-    {
       "file": "tests/test_model_declaration_contracts.py",
       "suite": "python",
       "area": "model",
@@ -6544,7 +6528,7 @@
       "suite": "python",
       "area": "render",
       "purpose": "Checks render cache behavior and regression contracts.",
-      "test_count": 63,
+      "test_count": 60,
       "seconds": {
         "windows": 9.2426,
         "mac": 3.9302
@@ -7340,10 +7324,10 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 97,
+      "test_count": 85,
       "seconds": {
         "windows": 27.3861,
-        "mac": 34.3897
+        "mac": 48.3362
       },
       "markers": [],
       "requirements": [],

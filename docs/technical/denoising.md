@@ -6,10 +6,9 @@ Start with the [Denoise module PRD](../product/modules/denoise.md) for current b
 (`method="standard"`) and method-less grades open as Clean Grain. The shared
 adaptive wavelet filter in `denoise_adaptive.py` remains in use. Clean Grain
 adds native brightness and colour processing in `denoise_grain.py`.
-Experimental Fine Grain (`micro_grain`) uses signed Bayer preparation in
-`denoise_micro_grain.py`. Both share noise measurement and its cache
-boundary in `denoise_measurement.py`. Neither is the generated Ultra HDR
-gain-map filter.
+Deep Clean (`high_iso`) uses signed Bayer preparation in `denoise_bayer.py`
+and native reconstruction in `denoise_high_iso.py` and its companion
+modules. Neither method is the generated Ultra HDR gain-map filter.
 
 The dated updates below describe their development. Numbered sections 1-13
 retain the August/September wavelet-cache design and acceptance history;
@@ -141,8 +140,7 @@ compares opposing samples across the edge and repeats the comparison
 five pixels in either direction along it. It checks that the nearer pair
 captures enough of the colour transition to distinguish an edge from a
 gradual colour change. Small and Large keep their native margins. Fringe-only
-uses a smaller margin. Micro Grain still uses its original combined colour
-recipe.
+uses a smaller margin.
 
 In Grade at display-selected magnified zoom, Clean Grain reconstructs at
 native resolution inside the visible region and its padding. The compositor

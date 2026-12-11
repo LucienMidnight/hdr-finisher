@@ -187,7 +187,7 @@ async function exportCurrentSession() {
   if (!state.session) return;
   const diagnostics = globalThis.HDRDiagnostics;
   const action = diagnostics?.start("export", "export_photo", gradeDiagnosticPhoto(), { format: els.exportFormat.value });
-  const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
+  const grainDelivery = state.gpuPreview?.beginDenoiseGrainDelivery?.();
   try {
     if (grainDelivery?.ready) await grainDelivery.ready;
     await exportWithDiagnostics(action);

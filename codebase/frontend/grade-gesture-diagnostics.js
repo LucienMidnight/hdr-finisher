@@ -110,7 +110,7 @@
     const target = requiredProcessingLongEdge();
     const exact = frame?.exact && frame.lane === entry.lane && frame.processedLongEdge === target
       && frame.generation === state.previewGeneration[entry.lane] && frame.geometrySignature === geometrySignature();
-    const patchCurrent = covered && !canvas.hdrCpuMicroRegion
+    const patchCurrent = covered
       ? region.lane === entry.lane && region.gradeKey === currentWholeFrameKey(entry.lane)
       : !baseVisible && exact && presentationCoversView(entry.lane, frame);
     entry.pictureIsSharp = entry.edge === target && Boolean(validBase || (exact && patchCurrent));

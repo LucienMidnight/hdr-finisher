@@ -52,7 +52,7 @@ def _recipe(raw_levels):
 
 
 def cache_identity(session, width, height, adapter):
-    if (bayer_unavailable_reason(session, method="Deep Clean", check_source=False)
+    if (bayer_unavailable_reason(session)
             or not geometry_is_identity(session.adjustments.shared.geometry)):
         raise ValueError("Deep Clean is unavailable for this session.")
     source, stamp = current_raw_file(session)

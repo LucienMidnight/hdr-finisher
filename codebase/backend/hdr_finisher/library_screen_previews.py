@@ -12,7 +12,7 @@ import numpy as np
 from .library_diagnostics import log
 from .library_documents import atomic_json
 from .library_copies import source
-from .library_live import finished_clean_grain_suffix, finished_micro_grain_suffix, library_denoise_notice, quality
+from .library_live import finished_clean_grain_suffix, library_denoise_notice, quality
 from .library_pictures import picture_key, PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
@@ -61,7 +61,6 @@ class StoredScreenPreviews:
         grade = sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
         version = VERSION + (SDR_GAMUT_CACHE_SUFFIX if lane == "sdr" else ":saved-hdr-target")
         version += finished_clean_grain_suffix(document)
-        version += finished_micro_grain_suffix(physical, document)
         identity = dict(version=version, path=str(path), lane=lane,
             display_width=display_width, display_height=display_height,
             source_key=source_key,

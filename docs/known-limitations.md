@@ -23,7 +23,7 @@ three incomplete Grade audit probes at both Fit sizes. The affected probe
 timings and pixel agreement are not qualified. The triage records the
 observed stopping points separately from still-unproven causes.
 
-Windows CPU Clean Grain and Micro Grain can vary at a few scene-linear
+Windows CPU Clean Grain can vary at a few scene-linear
 samples between identical renders. The full-native alignment pilot stabilized
 the tested pairs without changing preview codes or delivered bytes, but the
 complete delivery matrix is not qualified and the candidate is not shipped.

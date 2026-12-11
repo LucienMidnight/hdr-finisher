@@ -137,8 +137,6 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
     controls = lane.controls
     if controls.method == "high_iso":
         return lane
-    if controls.method == "micro_grain":
-        return lane if controls.micro_luminance or controls.micro_color else None
     # The same short-circuit the reconstruction itself applies: zero amount, or
     # neither channel weighted, removes nothing.
     if controls.amount <= 0.0 or (controls.luminance <= 0.0 and controls.color_noise <= 0.0):
@@ -195,9 +193,6 @@ def _denoised_export_source(session: object, kind: PreviewKind, *, render_grain=
             return resolve_source(session, controls)
         except MemoryError as error:
             raise ValueError("Deep Clean CPU reconstruction does not fit the app memory ceiling.") from error
-    if controls.method == "micro_grain":
-        from .denoise_micro_grain import MicroGrainControls, resolve_source
-        return resolve_source(session, MicroGrainControls.from_settings(controls))
     from .denoise_measurement import cpu_delivery_model
     model = cpu_delivery_model(session)
     return _resolve_export_denoise(
@@ -213,7 +208,7 @@ def _delivery_source_filter(session, kind, adjustments, *, authored, render_grai
     lane = denoise_settings_for_export(session, kind)
     if lane is None:
         return None
-    if lane.controls.method in {"micro_grain", "high_iso"}:
+    if lane.controls.method == "high_iso":
         return (lambda image, authored: image) if authored else None
     controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())
     if not authored and controls.method != "clean_grain":
@@ -265,7 +260,7 @@ def _delivery_grain_shared(session, adjustments) -> bool:
     """Whether HDR and SDR resolve one Grain source between them."""
     hdr = denoise_settings_for_export(session, PreviewKind.HDR)
     sdr = denoise_settings_for_export(session, PreviewKind.SDR)
-    return (hdr is not None and sdr is not None and hdr.controls.method not in {"standard", "micro_grain"}
+    return (hdr is not None and sdr is not None and hdr.controls.method != "standard"
             and hdr.controls == sdr.controls and not _authored_sdr_base(session, PreviewKind.SDR, adjustments))
 
 
@@ -853,7 +848,6 @@ def _release_batch_source(session):
         return
     if session.render_cache is not None:
         session.render_cache.discard_grain_preparation()
-        session.render_cache.close_micro_preview()
         session.render_cache = None
     session.image = session.sdr_reference_image = session.retouch_original = session._delivery_cache = None
     if (maps := getattr(session, "_batch_source_maps", None)) is not None:

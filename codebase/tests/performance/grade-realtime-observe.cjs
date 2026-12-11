@@ -45,8 +45,8 @@ function installObserver() {
   wrap(renderer, 'encodeTiledGeneration', 'tiled generation', args => ({
     generation: args[6]?.applicationGeneration, action: args[6]?.action
   }));
-  wrap(renderer, 'measureFineGrain', 'Clean Grain calibration (includes readback)', args => ({ action: args[9]?.action }));
-  wrap(renderer, 'ensureFineGrainReduced', 'Clean Grain Fit solve/cache', args => ({ action: args[5] }));
+  wrap(renderer, 'measureDenoiseGrain', 'Clean Grain calibration (includes readback)', args => ({ action: args[9]?.action }));
+  wrap(renderer, 'ensureDenoiseGrainReduced', 'Clean Grain Fit solve/cache', args => ({ action: args[5] }));
   wrap(renderer, 'waitForSubmittedWork', 'GPU queue wait', () => {
     const renders = [...active].filter(s => s.kind === 'tiled generation');
     const render = renders.length === 1 ? renders[0] : null;
@@ -114,7 +114,7 @@ function installObserver() {
   if (lab.profile) {
     wrap(state.previewScheduler.callbacks, 'onFrame', 'scheduled frame');
     for (const [method, kind] of [
-      ['resizeNativeFineGrain', 'resize resolved Grain base'],
+      ['resizeNativeDenoiseGrain', 'resize resolved Grain base'],
       ['resolveDenoiseProxy', 'resolve Denoise base'],
       ['loadPreparedGrainCores', 'fetch/pack native Grain cores'],
       ['encodePreparedDenoiseBatch', 'encode cached Grain mix'],

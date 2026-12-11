@@ -18,13 +18,12 @@ test("the help line appears only when the slower CPU route is used or the method
   assert.deepEqual(route(null), { message: "" });
   assert.match(route(null, { cpuBusy: true }).message, /on the CPU/);
   assert.match(route({ route: "gpu" }, { cpuBusy: true }).message, /on the CPU/);
-  assert.equal(route(null, { unavailable: "Micro Grain needs an ordinary Bayer RAW." }).message,
-    "Micro Grain needs an ordinary Bayer RAW.");
+  assert.equal(route(null, { unavailable: "Denoise is unavailable for this source." }).message,
+    "Denoise is unavailable for this source.");
   assert.equal(route(null, { method: "standard" }), null);
   const memory = route({ route: "cpu", reason: "gpu_budget_exceeded" }, { canRetry: true });
   assert.deepEqual(memory, { message: "Clean Grain is using the slower CPU because graphics memory was short. "
     + "Export is unchanged.", action: "Retry on GPU" });
-  assert.deepEqual(route({ route: "gpu", method: "micro_grain" }, { method: "micro_grain" }), { message: "" });
   const reduced = route({ route: "cpu", reason: "gpu_unavailable", reduced: true, reducedEdge: 4096 });
   assert.match(reduced.message, /Preview limited to 4,096 px\. Export is full size/);
   const forced = route({ route: "cpu", reason: "gpu_grain_not_selected" });
@@ -55,14 +54,14 @@ test("CPU activity appears after two seconds and clears when the request complet
   assert.equal(els.denoiseStatus.textContent, before);
 });
 
-test("the offered action checks GPU recovery or selects Clean Grain", async () => {
+test("the offered action checks GPU recovery", async () => {
   const calls = [];
   const state = {
     currentView: "hdr", session: { session_id: "photo" },
-    denoise: { enabled: true, controls: { method: "micro_grain" } },
+    denoise: { enabled: true, controls: { method: "clean_grain" } },
     denoiseRuntime: { hdr: {} }, gpuPreview: { grainFailureCanRun: () => false },
     acceptedPresentation: { lane: "hdr", geometrySignature: "{}", grainRoute: {
-      method: "micro_grain", sessionId: "photo", route: "cpu", key: "source", reason: "device_lost",
+      method: "clean_grain", sessionId: "photo", route: "cpu", key: "source", reason: "device_lost",
     } },
   };
   const els = { denoiseRouteAction: { hidden: false, textContent: "Retry on GPU" } };
@@ -75,9 +74,7 @@ test("the offered action checks GPU recovery or selects Clean Grain", async () =
   assert.match(state.acceptedPresentation.grainRoute.retryNote, /still busy/);
   state.gpuPreview.grainFailureCanRun = () => true;
   await context.runDenoiseRouteAction();
-  els.denoiseRouteAction.textContent = "Switch to Clean Grain";
-  await context.runDenoiseRouteAction();
-  assert.deepEqual(calls, ["hdr", ["method", "clean_grain"]]);
+  assert.deepEqual(calls, ["hdr"]);
 });
 
 test("budget denial waits until the actual request fits, then grants one retry", () => {
@@ -115,11 +112,11 @@ test("cancellations do not latch and validation and source limits are distinct",
   assert.equal(failureReason({ name: "AbortError" }, true), "superseded");
   assert.equal(failures.record("photo", "superseded", snapshot, device), null);
   assert.equal(failures.get("photo"), null);
-  assert.equal(failureReason(new Error("Fine Grain calibration exceeds the supported source size.")), "source_too_large");
+  assert.equal(failureReason(new Error("Clean Grain calibration exceeds the supported source size.")), "source_too_large");
   const lensFailure = { grainReason: "unsupported_lens_correction" };
   const lens = failures.record("lens", failureReason(lensFailure), snapshot, device);
   assert.equal(failures.canRetry(lens, snapshot, rebuilt, true), false);
-  assert.equal(failureReason(new Error("Invalid Fine Grain calibration statistics")), "gpu_validation_error");
+  assert.equal(failureReason(new Error("Invalid Clean Grain calibration statistics")), "gpu_validation_error");
   assert.equal(failureReason({ name: "TimeoutError" }), "transport_timeout");
   assert.equal(failureReason(new Error("The GPU device was lost.")), "device_lost");
 });
@@ -177,7 +174,7 @@ test("reclaim drains submitted work, preserves the visible proxy and skips pinne
   };
   renderer.proxies = proxies;
   for (const [key, kind, pins] of [
-    ["pinned", "fine-grain-reduced", 1], ["visible", "source-proxy", 0], ["old", "source-proxy", 0],
+    ["pinned", "denoise-grain-reduced", 1], ["visible", "source-proxy", 0], ["old", "source-proxy", 0],
   ]) {
     entries.set(key, { key, kind, pins, bytes: 100, evict: () => released.push(key) });
   }
@@ -190,7 +187,7 @@ test("reclaim drains submitted work, preserves the visible proxy and skips pinne
   mockGpuMemorySnapshot(renderer, () => entries.size * 100);
   renderer.memoryBudgetBytes = () => 400;
   renderer.waitForSubmittedWork = async () => { drained = true; };
-  assert.equal(await renderer.reserveDenoiseGpu("fine-grain-fit", { strip: 120 }, { id: "trace" }), 120);
+  assert.equal(await renderer.reserveDenoiseGpu("denoise-grain-fit", { strip: 120 }, { id: "trace" }), 120);
   assert.deepEqual(released, ["old"]);
   assert.deepEqual([...entries.keys()], ["pinned", "visible"]);
   assert.equal(renderer.presentationTarget, presentation);
@@ -424,14 +421,14 @@ test("idle pressure keeps active Grain work until a real allocation or critical 
   }
   const selector = renderer.denoiseSourceSelector = {
     selected: "resolved", original: { width: 320, height: 240, workingSpace: "acescg" },
-    controls: { method: "micro_grain", microLuminance: 1 }, cache: { grain: { gpu: true, micro: true, fitKey: "photo" } },
+    controls: { method: "clean_grain" }, cache: { grain: { gpu: true, fitKey: "photo" } },
   };
   const reduced = renderer.reducedGrainKey(selector.original, selector);
   renderer.presentedDenoiseTileKeys = new Set(["visible"]);
-  register("fine-grain-reduced", reduced, 200);
+  register("denoise-grain-reduced", reduced, 200);
   register("denoise-tile", "visible", 200);
   register("denoise-tile", "offscreen", 100);
-  register("fine-grain-reduced", "previous", 100);
+  register("denoise-grain-reduced", "previous", 100);
   mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
   renderer.memoryBudgetBytes = () => 1000;
 
@@ -504,12 +501,12 @@ test("Clean Grain's Fit result survives moderate pressure after the original pro
   };
   renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
   assert.doesNotThrow(() => renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" }));
-  renderer.fineGrainReduced = new Map();
+  renderer.denoiseGrainReduced = new Map();
   const key = renderer.reducedGrainKey(sourceFrame, selector);
   const released = [];
   for (const id of [key, "different settings"]) {
-    renderer.fineGrainReduced.set(id, { sourceFrame });
-    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key: id, bytes: 100, evict: () => released.push(id) });
+    renderer.denoiseGrainReduced.set(id, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "denoise-grain-reduced", key: id, bytes: 100, evict: () => released.push(id) });
   }
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
   assert.deepEqual(released, ["different settings"]);
@@ -570,11 +567,11 @@ for (const [label, deselect] of [
     mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
     const selector = renderer.denoiseSourceSelector = {
       selected: "resolved", original: { width: 320, height: 240, workingSpace: "acescg" },
-      controls: { method: "micro_grain" }, cache: { grain: { gpu: true, micro: true, fitKey: "photo" } },
+      controls: { method: "clean_grain" }, cache: { grain: { gpu: true, fitKey: "photo" } },
     };
     const reduced = renderer.reducedGrainKey(selector.original, selector);
     const destroyed = [];
-    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key: reduced, bytes: 200, evict: () => destroyed.push(reduced) });
+    renderer.gpuAllocator.register({ kind: "denoise-grain-reduced", key: reduced, bytes: 200, evict: () => destroyed.push(reduced) });
     const sample = { unifiedMemory: false, pressure: "moderate", grainReclaim: true };
 
     renderer.acceptGrainMemorySample(sample);
@@ -610,7 +607,7 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
     vm.runInContext(frontendSource(name), context);
   }
   const renderer = new context.window.HDRWebGPUPreview(null);
-  renderer.fineGrainReduced = new Map();
+  renderer.denoiseGrainReduced = new Map();
   renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
   renderer.memoryBudgetBytes = () => 1000;
   mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
@@ -623,8 +620,8 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
   const put = (width, suffix = "") => {
     const sourceFrame = { width, height: width, workingSpace: "acescg" };
     const key = renderer.reducedGrainKey(sourceFrame, selector) + suffix;
-    renderer.fineGrainReduced.set(key, { sourceFrame });
-    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key, bytes: 100, evict: () => released.push(key) });
+    renderer.denoiseGrainReduced.set(key, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "denoise-grain-reduced", key, bytes: 100, evict: () => released.push(key) });
     return key;
   };
   const older = put(240), committed = put(320), stale = put(480, "|old-controls");
@@ -635,12 +632,12 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
 
   // The same opportunistic trim must keep the last Fit view in either lane
   // while Clean Grain is on. The other lane can have different controls.
-  renderer.fineGrainReduced.clear();
+  renderer.denoiseGrainReduced.clear();
   renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
   selector.selected = "resolved";
   const active = put(250);
   const alternate = put(260, "|sdr");
-  Object.assign(renderer.fineGrainReduced.get(alternate), {
+  Object.assign(renderer.denoiseGrainReduced.get(alternate), {
     sessionId: "photo", geometrySignature: "{}", sourceLanes: new Set(["sdr"]),
   });
   const obsolete = put(270, "|old-source");
@@ -659,19 +656,19 @@ test("native tiles do not evict warm middle zooms under budget or grow past the 
   renderer.memoryBudgetBytes = () => 1000;
   renderer.denoiseTileBudget = () => 400;
   let resident = 500;
-  renderer.fineGrainReduced = new Map();
+  renderer.denoiseGrainReduced = new Map();
   renderer.resourceMemorySnapshot = () => ({
     resident: { totalBytes: resident, categories: { denoiseTileBytes: 200 } },
     transient: { totalBytes: 0 },
   });
   for (const [edge, byteSize] of [[1610, 28], [3984, 200], [2817, 100]]) {
-    renderer.fineGrainReduced.set(edge, { byteSize, sourceFrame: { longEdge: edge } });
+    renderer.denoiseGrainReduced.set(edge, { byteSize, sourceFrame: { longEdge: edge } });
   }
   assert.equal(renderer.nativeDenoiseBudget(), 400);
   assert.equal(renderer.nativeDenoiseBudget(100), 500, "active cores may use the scratch they replace");
   resident = 880;
   assert.equal(renderer.nativeDenoiseBudget(), 220, "only 20 bytes of shared graphics headroom remain");
-  assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610, 3984, 2817]);
+  assert.deepEqual([...renderer.denoiseGrainReduced.keys()], [1610, 3984, 2817]);
 });
 
 test("a reduced Clean Grain frame needs exact native preparation metadata, not a second source texture", () => {
@@ -711,13 +708,13 @@ test("pressure takes visited middle-zoom Clean Grain before the Fit level", () =
     controls: { method: "clean_grain", cleanSplotches: true }, cache: { grain: { gpu: true, fitKey: "photo" } },
   };
   renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
-  renderer.fineGrainReduced = new Map();
+  renderer.denoiseGrainReduced = new Map();
   const released = [];
   for (const longEdge of [1610, 4331, 6124]) {
     const sourceFrame = { width: longEdge, height: 1000, longEdge, workingSpace: "acescg" };
     const key = renderer.reducedGrainKey(sourceFrame, selector);
-    renderer.fineGrainReduced.set(key, { sourceFrame });
-    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key, bytes: 100, evict: () => released.push(longEdge) });
+    renderer.denoiseGrainReduced.set(key, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "denoise-grain-reduced", key, bytes: 100, evict: () => released.push(longEdge) });
   }
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
   assert.deepEqual(released, [4331, 6124]);
@@ -855,8 +852,8 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
       createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }), pushErrorScope() {}, popErrorScope: async () => null,
     };
     Object.assign(renderer, {
-      ensureFineGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
-      reserveDenoiseGpu: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
+      ensureDenoiseGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
+      reserveDenoiseGpu: async () => null, releaseDenoiseGrainStrip: async () => {}, denoiseTileBudget: () => budget,
       adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ budget_bytes: 1e12, reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
       loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
       encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
@@ -865,7 +862,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
       cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
     const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
     prepare?.(renderer);
-    await renderer.ensureFineGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
+    await renderer.ensureDenoiseGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
     return { renderer, blocks, heights, proxy };
   };
   // Caller orders by real zoom policy (35%, 45-68%, then remaining).
@@ -877,36 +874,36 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     assert.equal(rects.reduce((sum, r) => sum + r.w * r.h, 0), width * height, `${width}: no gap or overlap`);
     assert.ok(rects.every(r => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height));
   }
-  assert.deepEqual([...renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
+  assert.deepEqual([...renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
-  assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  assert.deepEqual([...small.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
   // The reduced-level cap is independent of native tile retention. The
   // reservation still checks the real shared memory before building either.
   const withUnpinned = await build(120e6, levels, renderer => {
     renderer.denoiseTiles.set("native-0", { byteSize: 40e6, texture: resource("t0") });
   });
-  assert.deepEqual([...withUnpinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  assert.deepEqual([...withUnpinned.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
   assert.equal(withUnpinned.renderer.denoiseTiles.size, 1, "native tile stays when the reduced cache fills");
   const withPinned = await build(120e6, levels, renderer => {
     const entry = { byteSize: 40e6, texture: resource("t1") };
     renderer.denoiseTiles.set("native-1", entry);
     entry.allocatorEntry = { pins: 1 };
   });
-  assert.deepEqual([...withPinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  assert.deepEqual([...withPinned.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
   assert.equal(withPinned.renderer.denoiseTiles.size, 1, "pinned native tile preserved");
   const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
-  assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
+  assert.ok(![...huge.renderer.denoiseGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
   const edited = await build(400e6, levels, renderer => {
-    for (const longEdge of [1285, 1285, 1992, 2817, 3984]) renderer.fineGrainReduced.set(`old-${renderer.fineGrainReduced.size}`, {
+    for (const longEdge of [1285, 1285, 1992, 2817, 3984]) renderer.denoiseGrainReduced.set(`old-${renderer.denoiseGrainReduced.size}`, {
       texture: resource("old"), byteSize: longEdge ** 2 * 10, sessionId: "photo", sourceLanes: new Set(["hdr"]),
       sourceFrame: { width: longEdge, height: Math.round(longEdge / 1.5), longEdge },
     });
   });
-  assert.deepEqual([...edited.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(),
+  assert.deepEqual([...edited.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(),
     [1285, 1285, 1992, 2817, 3984], "an earlier slider value leaves only its Fit, for an undo");
   const failing = await build(400e6, Promise.reject(new Error("no size")));
-  assert.deepEqual([...failing.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge), [1285]);
+  assert.deepEqual([...failing.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge), [1285]);
 });
 
 test("an interrupted Fit reduction resumes only unfinished strips and publishes after the last completes", async () => {
@@ -936,9 +933,9 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
     createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }),
     pushErrorScope() {}, popErrorScope: async () => null,
   };
-  renderer.ensureFineGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
+  renderer.ensureDenoiseGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
   renderer.reserveDenoiseGpu = async () => null;
-  renderer.releaseFineGrainStrip = async () => {};
+  renderer.releaseDenoiseGrainStrip = async () => {};
   renderer.denoiseTileBudget = () => 1e9;
   renderer.adaptiveDenoiseFor = () => true;
   renderer.recordStage = (name, fields) => stages.push({ name, ...fields });
@@ -958,7 +955,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
     controls: { method: "clean_grain" },
     cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionHeight, fitKey: "perspective" } },
   };
-  const draw = (interactive = false, revision = 4, signal, levels) => renderer.ensureFineGrainReduced(proxy, revision,
+  const draw = (interactive = false, revision = 4, signal, levels) => renderer.ensureDenoiseGrainReduced(proxy, revision,
     () => current, interactive, signal, undefined, () => !current, levels);
   await assert.rejects(draw(), { name: "AbortError" });
   const retained = picture;
@@ -970,11 +967,11 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   assert.equal(completed.texture, retained);
   assert.ok(strips.length > 2);
   assert.equal(new Set(strips).size, strips.length, "the same native strip was filtered twice");
-  assert.equal(stages.find(stage => stage.name === "fine-grain-reduced-resumed")?.nextChunk, 2);
-  assert.equal(renderer.fineGrainReductionFlights.size, 0);
-  assert.equal([...renderer.fineGrainReduced.values()].some(entry => entry.nextChunk !== undefined), false);
+  assert.equal(stages.find(stage => stage.name === "denoise-grain-reduced-resumed")?.nextChunk, 2);
+  assert.equal(renderer.denoiseGrainReductionFlights.size, 0);
+  assert.equal([...renderer.denoiseGrainReduced.values()].some(entry => entry.nextChunk !== undefined), false);
 
-  renderer.releaseFineGrainReduced();
+  renderer.releaseDenoiseGrainReduced();
   strips.length = 0;
   preempt = true;
   await assert.rejects(draw(), { name: "AbortError" });
@@ -985,7 +982,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   assert.notEqual(edited.texture, obsolete, "an edit must not take over an older partial output");
   assert.deepEqual(strips.slice(2, 4), strips.slice(0, 2), "the new edit must start at the first native strip");
 
-  renderer.releaseFineGrainReduced();
+  renderer.releaseDenoiseGrainReduced();
   strips.length = writes.length = 0;
   preempt = true;
   await assert.rejects(draw(false, 4, undefined, async () => [
@@ -1007,7 +1004,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   assert.ok(coverage.every(count => count === 1), "a different layout must fill the whole Fit picture");
   assert.notEqual(withoutCompanion.texture, withCompanion, "a mismatched partial picture is discarded");
 
-  renderer.releaseFineGrainReduced();
+  renderer.releaseDenoiseGrainReduced();
   let release;
   const reserve = renderer.reserveDenoiseGpu;
   renderer.reserveDenoiseGpu = () => new Promise(resolve => { release = resolve; });
@@ -1020,5 +1017,5 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   release(null);
   await owner;
   renderer.reserveDenoiseGpu = reserve;
-  assert.equal(renderer.fineGrainReductionFlights.size, 0);
+  assert.equal(renderer.denoiseGrainReductionFlights.size, 0);
 });

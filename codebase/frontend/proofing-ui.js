@@ -258,7 +258,7 @@
       || state.proofArtifact.format !== state.proofFormat;
     buildStage = PROOF_BUILD_STAGES[mustEncode ? "encoding" : "reusing"];
     renderProofUi();
-    const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
+    const grainDelivery = state.gpuPreview?.beginDenoiseGrainDelivery?.();
     let outcome = "error";
     try {
       if (grainDelivery?.ready) await grainDelivery.ready;

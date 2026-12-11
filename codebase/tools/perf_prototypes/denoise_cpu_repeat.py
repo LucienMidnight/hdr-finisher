@@ -4,7 +4,7 @@ Run from codebase with the project Python:
     python tools/perf_prototypes/denoise_cpu_repeat.py
     python tools/perf_prototypes/denoise_cpu_repeat.py --sony output/test-photos/DSC00636.ARW
 
-Only the optional Micro Grain replay reads a photo. It does not modify it.
+The replay uses a generated fixture.
 """
 
 import argparse
@@ -113,23 +113,9 @@ def clean_renderer():
     return lambda: render((0, 0))
 
 
-def micro_replay(photo, repeats, threads):
-    from hdr_finisher.denoise_micro_grain import MicroGrainControls, MicroGrainSource
-    from hdr_finisher.models import RawImportSettings
-
-    source = MicroGrainSource(photo, RawImportSettings())
-    if source.shape != (5784, 8660):
-        raise ValueError("The two replay rectangles are for the curated 50 MP Sony DSC00636.ARW.")
-    controls = MicroGrainControls(.85, .85, .35)
-    for y in (2048, 2560):
-        rect = (8448, y, 8660, y + 512)
-        render_replay(f"Micro Grain {rect}", lambda: source.render_core(controls, rect), repeats, threads)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repeats", type=int, default=20)
-    parser.add_argument("--sony", type=Path)
     args = parser.parse_args()
     if args.repeats < 2:
         parser.error("--repeats must be at least 2")
@@ -137,8 +123,6 @@ def main():
     try:
         magnitude_replay(args.repeats, threads)
         render_replay("Clean Grain", clean_renderer(), args.repeats, threads)
-        if args.sony is not None:
-            micro_replay(args.sony.resolve(strict=True), args.repeats, threads)
     finally:
         cv2.setNumThreads(threads)
 

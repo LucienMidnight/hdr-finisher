@@ -1,7 +1,7 @@
 """Deep Clean CPU scene stages, ported from the qualified Step 13 reference.
 
 These are the native post-demosaic stages. Inputs include the same aligned
-halo as the Grade shader, not a resized photo or a generic Fine Grain solve.
+halo as the Grade shader, not a resized photo or a generic RGB solve.
 """
 import cv2
 import numpy as np

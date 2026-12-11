@@ -131,9 +131,9 @@ async function assertCleanGrainGpu(page) {
     assert(await shown("denoise-detail"), "Detail Recovery is not always visible.");
     assert(await page.locator("#denoise-detail").inputValue() === "0.5", "A new project did not start Detail Recovery at 50%.");
     assert(await page.locator("#denoise-detail-value").textContent() === "50%", "The new Detail Recovery default was not displayed as 50%.");
-    for (const key of ["amount", "color"]) {
-      assert(await page.locator(`#denoise-${key}`).inputValue() === "0.75", `${key} did not start at 75%.`);
-      assert(await page.locator(`#denoise-${key}-value`).textContent() === "75%", `${key} did not display 75%.`);
+    for (const [key, expected] of [["amount", 0.60], ["color", 0.75]]) {
+      assert(Number(await page.locator(`#denoise-${key}`).inputValue()) === expected,
+        `${key} did not start at ${expected * 100}%.`);
     }
     for (const removed of ["denoise-algorithm", "denoise-levels"]) {
       assert(await page.locator(`#${removed}`).count() === 0, `The removed control #${removed} is still in the panel.`);
@@ -141,16 +141,16 @@ async function assertCleanGrainGpu(page) {
     const method = page.locator("#denoise-method");
     assert(await method.inputValue() === "clean_grain", "A new photo should select Clean Grain.");
     const options = await method.locator("option").evaluateAll(options =>
-      options.map(option => [option.value, option.textContent.trim()]));
+      options.map(option => [option.value, option.disabled]));
     assert(JSON.stringify(options) === JSON.stringify([
-      ["clean_grain", "Clean Grain"], ["micro_grain", "Fine Grain · Unavailable"],
-    ]), "The Denoise menu changed for a TIFF.");
+      ["clean_grain", false], ["high_iso", true],
+    ]), "A TIFF must offer Clean Grain and disable the Bayer-only mode.");
     if (retirementSmoke) {
       const harness = global.HDRFinisherElectronTestHarness;
       assert(harness, "Run the retirement smoke through tests/run-in-electron.js.");
       await page.locator("#denoise-bypass").click();
       await assertCleanGrainGpu(page);
-      console.log("PASS: only Clean Grain and Fine Grain, with Clean Grain selected and rendered on GPU.");
+      console.log("PASS: only Clean Grain and Deep Clean, with Clean Grain selected and rendered on GPU.");
       await checkLegacyProject(page, source, harness);
       assert(pageErrors.length === 0, "Page errors: " + JSON.stringify(pageErrors));
       return;

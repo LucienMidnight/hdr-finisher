@@ -1,7 +1,5 @@
 """Signed Bayer source preparation and region geometry for Denoise."""
 from dataclasses import dataclass
-from pathlib import Path
-from stat import S_ISREG
 
 import numpy as np
 
@@ -9,18 +7,11 @@ from . import signed_raw
 
 
 DEMOSAIC_MARGIN = 12
-_OPPONENT = np.array(((.25, .25, .25, .25), (1, -.5, -.5, 0),
-                      (0, -.5, -.5, 1), (0, 1, -1, 0)))
 
 
 @dataclass(frozen=True)
 class BayerProfile:
     black: np.ndarray
-    span: np.ndarray
-    shot: np.ndarray
-    read: np.ndarray
-    opponent: np.ndarray
-    inverse: np.ndarray
     cfa: np.ndarray
     lab: np.ndarray
     inverse_range: np.ndarray
@@ -31,20 +22,10 @@ class BayerProfile:
     def from_camera(cls, config, camera, lab):
         pattern = camera.raw_pattern
         cfa = camera.raw_channel_to_rgb[pattern]
-        colours = cfa.ravel()
-        order = np.argsort(colours, kind="stable")
         black = np.asarray(config["black"], np.float32)
-        span = np.asarray(config["spans"], np.float32)
-        shot, read = np.asarray([(phase["a"], phase["b"]) for phase in config["noise"]], np.float32).T
-        read += (1 / span) ** 2 / 12
         inverse_range = (1 / (camera.white_level - camera.black_level)).astype(np.float32)
         white_balance = camera.as_shot_wb.astype(np.float32)
-        gain = (camera.as_shot_wb[colours] * np.asarray(config["spans"])
-                / (camera.white_level - camera.black_level)[colours])
-        opponent = (_OPPONENT @ (np.eye(4)[order] * gain)).astype(np.float32)
-        inverse = np.linalg.inv(opponent).astype(np.float32)
-        return cls(black, span, shot, read, opponent, inverse, cfa, lab, inverse_range,
-                   white_balance, camera.camera_to_acescg.astype(np.float32))
+        return cls(black, cfa, lab, inverse_range, white_balance, camera.camera_to_acescg.astype(np.float32))
 
 
 def _expand(rect, shape, margin, *, even=False):
@@ -71,34 +52,18 @@ class BayerSourceUnavailable(BayerUnavailable):
     pass
 
 
-def _source_file(frame, method):
-    try:
-        path = Path(frame.source_path)
-        info = path.stat()
-        if S_ISREG(info.st_mode):
-            return path, info
-    except (AttributeError, OSError, TypeError, ValueError) as error:
-        raise BayerSourceUnavailable(f"The {method} RAW source is unavailable.") from error
-    raise BayerSourceUnavailable(f"The {method} RAW source is unavailable.")
-
-
-def bayer_unavailable_reason(frame, *, method, check_source=True):
+def bayer_unavailable_reason(frame):
     owner = getattr(frame, "delivery_owner", frame)
     metadata = getattr(owner, "metadata", {})
     if not metadata.get("raw_development", {}).get("signed_sensor_samples") or metadata.get("dng_input"):
-        return f"{method} needs an ordinary Bayer RAW."
+        return "Deep Clean needs an ordinary Bayer RAW."
     if any(edge % 2 for edge in owner.image.shape[:2]):
-        return f"{method} needs complete Bayer cells at the sensor edges."
+        return "Deep Clean needs complete Bayer cells at the sensor edges."
     highlights = owner.raw_import_settings.highlight_reconstruction
     if highlights.enabled and highlights.method == "edge_colour_v1":
-        return f"{method} is not available with Edge Colour highlight reconstruction."
+        return "Deep Clean is not available with Edge Colour highlight reconstruction."
     if getattr(owner, "repairs", None):
-        return f"{method} is not available with retouch repairs."
-    if check_source:
-        try:
-            _source_file(owner, method)
-        except BayerSourceUnavailable as error:
-            return str(error)
+        return "Deep Clean is not available with retouch repairs."
     return None
 
 
@@ -114,7 +79,7 @@ def _sensor_rect(rect, shape, flip):
     return rect
 
 
-def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=None, reuse_cleanup=False, method="Deep Clean"):
+def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=None):
     """Read once, measure the original sensor and return the cleaned Bayer mosaic."""
     import rawpy
     from . import raw_import, raw_pixel_cleanup
@@ -123,16 +88,16 @@ def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=Non
     clean_sensor = pixel.remove_hot_pixels or pixel.even_out_specks
     # Reuse Grade's exact cleanup when the RAW identity and sensor digest match.
     stamp = (raw_pixel_cleanup.source_stamp(path)
-             if clean_sensor and (reuse_cleanup or observe_original is not None) else None)
+             if clean_sensor and observe_original is not None else None)
     try:
         raw_file = rawpy.imread(str(path))
     except (OSError, rawpy.LibRawIOError, rawpy.LibRawFileUnsupportedError, rawpy.LibRawDataError) as error:
-        raise BayerSourceUnavailable(f"The {method} RAW source could not be read.") from error
+        raise BayerSourceUnavailable("The Deep Clean RAW source could not be read.") from error
     with raw_file as raw:
         camera = raw_import._camera_linear_metadata_from_libraw(raw)
         mosaic = raw.raw_image_visible
         if camera.raw_pattern.shape != (2, 2):
-            raise BayerUnavailable(f"{method} needs a Bayer RAW.")
+            raise BayerUnavailable("Deep Clean needs a Bayer RAW.")
 
         profile = None
 

@@ -28,7 +28,7 @@ function fixture() {
       && Object.entries(c.scopePresentationIdentity()).every(([key, value]) => presentation?.[key] === value),
     syncGlobalEditState: async () => true, localsBypassed: () => false, gpuPreviewEligible: () => true,
     sampleCurvePoints() {}, localAdjustments: () => [], projectReferenceWhiteNits: () => 203,
-    cpuPreviewReason: () => "tiled", microGrainPreviewRequest: () => ({}), safeJson: response => response.json(),
+    cpuPreviewReason: () => "tiled", safeJson: response => response.json(),
     fetch: async (url, options) => {
       fetches.push({ url, body: JSON.parse(options.body) });
       return { ok: true, blob: async () => ({}) };
@@ -117,24 +117,6 @@ test("a superseded photo cannot start the Navigate CPU fallback", async () => {
   assert.equal(fetches.length, 0);
 });
 
-test("Navigate waits for a different matching whole Micro picture, not another zoom tile", async () => {
-  const { c, state, image, timers, schedule } = fixture();
-  let attempts = 0;
-  c.fetch = async () => ++attempts === 1
-    ? { status: 409, json: async () => ({ detail: { code: "micro_navigation_source_unavailable" } }) }
-    : { ok: true, blob: async () => ({}) };
-  state.acceptedPresentation.execution = "cpu-viewport";
-  await schedule();
-  await schedule();
-  state.acceptedPresentation = { ...state.acceptedPresentation };
-  await schedule();
-  assert.equal(attempts, 1);
-  assert.equal(timers.size, 0);
-  state.acceptedPresentation = { ...state.acceptedPresentation, execution: null };
-  await schedule();
-  assert.equal(attempts, 2);
-  assert.equal(image.src, "blob:thumbnail");
-});
 
 test("a finished scope wakes the pending thumbnail without another presentation", async () => {
   const { c, state, schedule, tick, fetches, outcomes, timers } = fixture();

@@ -330,17 +330,17 @@ async function evennessZoomOut(page, allowWarm = false) {
   const point = await page.evaluate(() => {
     const r = els.dropzone.getBoundingClientRect();
     const renderer = state.gpuPreview;
-    const resize = renderer.resizeNativeFineGrain;
+    const resize = renderer.resizeNativeDenoiseGrain;
     const run = window.__evennessZoomOut = { reductions: [], frames: [], lastWheel: null };
     const onWheel = e => { if (e.isTrusted) run.lastWheel = performance.now(); };
     addEventListener('wheel', onWheel, true);
-    renderer.resizeNativeFineGrain = function (...args) {
+    renderer.resizeNativeDenoiseGrain = function (...args) {
       run.reductions.push({ at: performance.now(), moving: gradeZoomMoving(), edge: args[0].longEdge });
       return resize.apply(this, args);
     };
     run.stop = () => {
       removeEventListener('wheel', onWheel, true);
-      renderer.resizeNativeFineGrain = resize;
+      renderer.resizeNativeDenoiseGrain = resize;
       delete window.__evennessZoomOut;
     };
     const tick = at => {

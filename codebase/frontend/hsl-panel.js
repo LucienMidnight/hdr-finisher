@@ -171,7 +171,7 @@ const hslDownstreamKeys = new Set(['hsl','hsl_section_enabled','curves_section_e
 function hslGlobalDenoiseControls(lane) {
   const settings = state.denoise;
   if (!settings?.enabled || state.denoiseRuntime?.[lane]?.showOriginal) return null;
-  if (settings.controls.method === "micro_grain" && microGrainUnavailable(lane)) return null;
+
   return settings.controls;
 }
 

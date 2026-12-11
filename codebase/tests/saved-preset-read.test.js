@@ -50,3 +50,29 @@ test("a Global preset cannot change the retiring grade while a reload is pending
   assert.equal(state.adjustments.hdr.exposure, 0);
   assert.equal(requests, 1);
 });
+
+test("a preset whose method is unavailable applies the saved reader's default Denoise", async () => {
+  const {declarations} = require("./frontend-source.js");
+  const state = {
+    session: {session_id: "photo"},
+    groupPresetContext: {groupId: "denoise", group: "denoise", paths: ["denoise.controls"]},
+    denoise: {enabled: true, controls: {method: "high_iso"}},
+  };
+  const defaults = {enabled: false, controls: {method: "clean_grain", amount: .6}};
+  const context = vm.createContext({
+    state,
+    fetch: async (_url, options) => {
+      const {value} = JSON.parse(options.body);
+      assert.equal(value.enabled, true);
+      assert.equal(value.controls.method, "micro_grain");
+      return {ok: true, json: async () => ({value: defaults, notice: null})};
+    },
+    window: {HDRDialogs: {choose: () => assert.fail("A defaulted preset must not ask for a choice")}},
+    setDenoiseEnabled: async enabled => {state.denoise.enabled = enabled;},
+    commitDenoiseControl: async () => assert.fail("Changing only controls would leave Denoise on"),
+  });
+  vm.runInContext(declarations("applyGroupPreset", "presetPathAllowed", "setGroupPresetPathValue",
+    "getValueByPath", "setValueByPath", "resolveAdjustmentPath") + "\nfunction closeGroupPresetDialog() {}", context);
+  await context.applyGroupPreset({groupId: "denoise", values: {"denoise.controls": {method: "micro_grain"}}});
+  assert.equal(JSON.stringify(state.denoise), JSON.stringify(defaults));
+});

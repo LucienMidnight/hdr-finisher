@@ -187,7 +187,7 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
     from contextlib import nullcontext
     import sys
 
-    from hdr_finisher import denoise_micro_grain as micro, raw_import, raw_speck_cleanup as specks
+    from hdr_finisher import denoise_bayer as bayer, raw_import, raw_speck_cleanup as specks
 
     path = tmp_path / 'sensor.ARW'
     path.write_bytes(b'original')
@@ -255,13 +255,13 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
     assert observed[0][1]['noise'] == [dict(a=0., b=.0022**2)] * 4
     assert counts == {'noise': 1, 'hot': 1, 'speck': 1}
 
-    # Fine Grain preparation sees the same original noise fit and replays
+    # Deep Clean preparation sees the same original noise fit and replays
     # the same repairs without recalibrating or modifying the file.
     monkeypatch.setitem(sys.modules, 'rawpy', plan.rawpy)
     monkeypatch.setattr(raw_import, '_ahd_lab_matrix', lambda raw: None)
-    monkeypatch.setattr(micro.BayerProfile, 'from_camera', lambda fit, camera, lab: fit)
+    monkeypatch.setattr(bayer.BayerProfile, 'from_camera', lambda fit, camera, lab: fit)
     settings = RawImportSettings(pixel_cleanup=dict(remove_hot_pixels=True, even_out_specks=True, speck_threshold=2.5))
-    prepared, profile, flip = micro.prepare_bayer_sensor(path, settings, reuse_cleanup=True)
+    prepared, profile, flip = bayer.prepare_bayer_sensor(path, settings, observe_original=lambda *_: None)
     np.testing.assert_array_equal(prepared, first)
     assert profile['noise'][0]['b'] == .0022**2 and flip == 0
     assert counts == {'noise': 1, 'hot': 1, 'speck': 1}

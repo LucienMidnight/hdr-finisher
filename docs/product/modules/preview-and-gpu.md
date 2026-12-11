@@ -235,7 +235,7 @@ fence under the unchanged 200 MB cap.
 A stationary release keeps the drag's guarded viewport and allocation.
 Navigation still pads its viewport. The ordinary exact draw skips its
 unused tile peak readback and still fences GPU completion. Peak Fit,
-Show noise, Show selection, Local Show mask, Micro Grain, catch-up,
+Show noise, Show selection, Local Show mask, Deep Clean, catch-up,
 measurements, Export and Proof keep the single-phase path and their
 existing measurement rules. The intermediate picture is transient and
 admitted against the existing GPU and app limits. [Measurements and parity](../../technical/audits/2026-12-02-mac-interactivity-audit.md#stage-2c--one-exact-path-for-bounded-grade)
@@ -840,14 +840,7 @@ after a two-minute wait and has a six-minute attempt cap of its own.
 7. **Completed November 25:** Navigate and scopes recover after a
    refused zoom or auxiliary GPU request without waiting for native
    resolution. The scope peak remains labelled as a preview or estimate.
-   CPU Micro Grain instruments retry when a matching whole-picture source
-   arrives; a viewport tile alone cannot supply it. The CPU Micro Grain
-   viewport now grades Scan Sharpening's three-pixel reach around the
-   visible region and trims it, so its edges match the whole frame.
-8. Peak Fit from a Fit view still measures without Denoise for Simple (Standard)
-   and Micro Grain. The native noise model is already warmed at Fit and could
-   be kept for Simple (Neon review, November 30).
-9. **Completed December 1:** a normal 70%+ visit no longer evicts the middle
+8. **Completed December 1:** a normal 70%+ visit no longer evicts the middle
    zooms. Genuine memory pressure can still reclaim them. The heavy-grade
    check reached 2.0 and 2.3 Exposure pictures/s at 80% and 100% on the MacBook
    Neo. Further native drag speed work remains open.

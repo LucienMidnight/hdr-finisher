@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 const { photosRoot } = require('../../tests/helpers/photos-root.cjs');
 
-const methods = ['clean_grain', 'micro_grain'];
+const methods = ['clean_grain'];
 
 async function waitFor(action, description) {
   const end = Date.now() + 60000;
@@ -55,7 +55,7 @@ async function main() {
     const requests = [];
     page.on('request', request => {
       const url = new URL(request.url());
-      if (!/\/(source-tile\/hdr|denoise-micro\/region)$/.test(url.pathname)) return;
+      if (!/\/(source-tile\/hdr)$/.test(url.pathname)) return;
       url.searchParams.delete('edit_revision');
       url.searchParams.delete('revision');
       requests.push({ type: url.pathname.split('/').slice(-2).join('/'), edge: url.searchParams.get('long_edge'), key: url.pathname + url.search + (request.postData() || '') });
@@ -70,7 +70,7 @@ async function main() {
       requestAnimationFrame(sampleMenu);
       window.addEventListener('hdrfinisher:preview-presented', ({ detail }) => {
         const selector = state.gpuPreview?.denoiseSourceSelector;
-        window.denoiseClickProbe.frames.push({ ...detail, method: selector?.controls?.method, selected: selector?.selected || 'original', microGpu: Boolean(selector?.cache?.grain?.micro) });
+        window.denoiseClickProbe.frames.push({ ...detail, method: selector?.controls?.method, selected: selector?.selected || 'original' });
       });
       document.addEventListener('click', event => {
         if (event.isTrusted && event.target.closest('#denoise-bypass')) window.denoiseClickProbe.intents.push({ control: 'toggle', at: performance.now() });
@@ -90,7 +90,7 @@ async function main() {
     const menu = page.locator('#denoise-method');
     const snapshot = () => page.evaluate(() => ({
       time: performance.now(), menu: els.denoiseMethod.value, enabled: state.denoise.enabled,
-      runtime: state.denoiseRuntime.hdr.status, microCpu: state.denoiseRuntime.hdr.microCpu,
+      runtime: state.denoiseRuntime.hdr.status,
       status: document.querySelector('#denoise-status')?.textContent,
       saved: document.querySelector('#grade-save-state').textContent,
       acknowledged: state.editDocument?.denoise, generation: state.previewGeneration.hdr,
@@ -144,7 +144,7 @@ async function main() {
       const menuFrames = await page.evaluate(from => [...new Set(window.denoiseClickProbe.menuFrames
         .filter(frame => frame.at >= from).map(frame => frame.method))], immediate.intent.at);
       assert.deepEqual(menuFrames, [method], `Menu changed after the trusted input: ${label}`);
-      const requestCounts = Object.fromEntries(['source-tile/hdr', 'denoise-micro/region'].map(type => {
+      const requestCounts = Object.fromEntries(['source-tile/hdr'].map(type => {
         const rows = requests.slice(firstRequest).filter(request => request.type === type);
         const edges = {};
         for (const { edge } of rows) if (edge) edges[edge] = (edges[edge] || 0) + 1;
@@ -154,7 +154,6 @@ async function main() {
       assert.notEqual(result.pictureMs, null, `Expected an exact WebGPU frame: ${label}`);
       assert.equal(result.frame.selected, enabled ? 'resolved' : 'original', label);
       if (enabled) assert.equal(result.frame.method, method, label);
-      if (enabled && method === 'micro_grain') assert.ok(result.frame.microGpu, label);
       return pixels;
     }
     const pick = async method => {
@@ -166,15 +165,6 @@ async function main() {
     assert.equal(await fs.access(sidecar).then(() => true, () => false), false);
     await click('fresh Clean Grain on', () => toggle.click(), 'clean_grain', true);
     await reopen('clean_grain');
-    async function rapid(zoom) {
-      await pick('micro_grain');
-      assert.equal(await menu.inputValue(), 'micro_grain');
-      await click(`${zoom} rapid Micro → Clean`, () => pick('clean_grain'), 'clean_grain', true);
-    }
-    if (process.env.HDR_DENOISE_RAPID_ONLY) {
-      await rapid('Fit');
-      return;
-    }
     const pixelFailures = [];
     for (const zoom of ['Fit', '110%']) {
       if (zoom === '110%') {
@@ -196,12 +186,8 @@ async function main() {
           if (toPixels === fromPixels) pixelFailures.push(`${zoom} ${from} ↔ ${to}`);
         }
       }
-      if (await menu.inputValue() !== 'clean_grain')
-        await click(`${zoom} Clean Grain before rapid picks`, () => pick('clean_grain'), 'clean_grain', true);
-      await rapid(zoom);
-      await click(`${zoom} select Micro for reopen`, () => pick('micro_grain'), 'micro_grain', true);
     }
-    await reopen('micro_grain');
+    await reopen("clean_grain");
     assert.deepEqual(pixelFailures, [], 'Different Denoise settings must draw different visible pixels');
   } finally {
     await browser?.close();

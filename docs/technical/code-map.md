@@ -83,7 +83,7 @@ Open the file named for the thing you are changing. Most files are focused.
 | Data shapes (every adjustment, mask and project field) | `models.py` |
 | Opening files | `loader.py`, `raw_import.py`, `linear_dng.py`, `dng_color.py`, `dng_opcodes.py`, `gainmap_decoders.py`, `jpegxl.py`, `avif_info.py`, `metadata.py`, `import_jobs.py`, `media_browser.py`, `resource_preflight.py` |
 | Colour | `color.py`, `color_context.py`, `sdr_gamut.py`, `analysis.py`, `source_luminance.py` |
-| Global adjustments (the exact reference) | `adjustments.py`, `detail.py`, `finishing.py` (geometry and output finishing), `film_grain.py`, `denoise_adaptive.py` (shared wavelet filter), `denoise_clean_split.py` (split-resolution Clean Grain), `denoise_grain.py` (native preparation and shared grain primitives), `denoise_bayer.py` (shared signed Bayer preparation), `denoise_micro_grain.py` (experimental Fine Grain) |
+| Global adjustments (the exact reference) | `adjustments.py`, `detail.py`, `finishing.py` (geometry and output finishing), `film_grain.py`, `denoise_adaptive.py` (shared wavelet filter), `denoise_clean_split.py` (split-resolution Clean Grain), `denoise_grain.py` (native preparation and shared grain primitives), `denoise_bayer.py` (shared signed Bayer preparation) |
 | Film Mist point spread | `lens_filter.py` (CPU), `lens-filters.js` (GPU coefficients and tile reach), and `webgpu-shaders.js` (convolution). Reproduce the eight-lobe RGB fit with [f2-fit-mist.py](research/film-speed-2026-11-28/f2-fit-mist.py). |
 | Local adjustments and masks | `local_adjustments.py`, `mask_softness.py`, `mask_work.py` |
 | Frame-aligned CPU filter windows | `pixel_rows.py` supplies bounded full-width rows to the existing OpenCV separable filters in Local hue selection and compact Texture, preserving full-frame rounding without a full-frame buffer. |
@@ -170,7 +170,7 @@ by the move. `bindEvents` and `markRefining` remain whole in their files.
 | `gpu-delivery-curves.js` | Shared Grade, Library and delivery curve sampling | `sampleCurvePoints`, `monotoneCurveValues` |
 | `tone-equalizer.js` | Tone equalizer | `bindToneEqualizerEditor`, `drawToneEqualizerEditor` |
 | `denoise-ui.js` | Denoise panel | `loadDenoiseDocument`, `renderDenoiseControls`, `runLiveDenoise` |
-| `high-iso-grade.js`, `high-iso-gpu.js`, `high-iso/grade-*.wgsl`, `high-iso/coarse-chroma.wgsl` | Experimental High ISO Grade source | One streamed Bayer upload from `denoise_measurement.py`, an optional filtered-Bayer texture, 896 px Fit filtering and the original 448 px develop/reduction lattice with a guided half- and quarter-size chroma wavelet |
+| `high-iso-grade.js`, `high-iso-gpu.js`, `high-iso/grade-*.wgsl`, `high-iso/coarse-chroma.wgsl` | Experimental Deep Clean Grade source | One streamed Bayer upload from `denoise_measurement.py`, an optional filtered-Bayer texture, 896 px Fit filtering and the original 448 px develop/reduction lattice with a guided half- and quarter-size chroma wavelet |
 | `denoise_high_iso_cache.py` | Exact High ISO Fit reopen | Checksummed float32 reduction terms, streamed through the existing full-size disk ledger. High ISO starts early on saved Grade open and loads Bayer only on a miss or at native size |
 | `color-wheels.js` | Colour wheels and vignette centre | `bindColorWheels`, `bindVignetteCenter` |
 | `geometry-tools.js` | Crop, perspective, straighten, rotate | `bindCropEditor`, `bindPerspectiveEditor`, `beginStraightenGesture`, `rotateGeometry` |
@@ -707,7 +707,8 @@ Graph-only paint is in the existing curve/equalizer/highlight/scope drawing file
 
 ## Deep Clean delivery
 
-`denoise_high_iso.py` owns eligibility and the shared signed Bayer wire
+`denoise_bayer.py` owns shared signed Bayer preparation.
+`denoise_high_iso.py` owns the Deep Clean eligibility and signed Bayer wire
 format. `gpu_delivery.py` spools it for the hidden worker, which uses
 `high-iso-grade.js` to blend native Grade terms for both lanes before the
 existing GPU delivery graph. The CPU fallback is in `denoise_high_iso_cpu.py`,

@@ -198,9 +198,7 @@ magnified GPU view, the live estimate omits Denoise. It covers the whole
 photo, including offscreen areas, unless a scope region is selected.
 During zoom or when a fresh sample isn't
 ready, the scope can hold the previous result until the picture settles.
-With CPU Fine Grain, a missing matching whole-photo preview
-can leave the Histogram **Unavailable**. Return to Fit to let Grade build the
-whole-photo preview. The peak readout and clipping flag are calculated
+The peak readout and clipping flag are calculated
 separately from drawing normalization so a tiny highlight cannot be hidden
 merely by the drawing scale.
 

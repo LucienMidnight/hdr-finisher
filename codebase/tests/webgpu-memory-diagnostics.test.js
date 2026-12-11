@@ -96,7 +96,7 @@ for (const [name, options] of [
     };
     preview.denoiseTiles.set("old-token", { texture: texture("old-token") });
     preview.denoiseTiles.set("unmarked-endpoint", { texture: texture("endpoint"), endpoints: true });
-    preview.fineGrainReduced = new Map([["old-reduced", { texture: texture("reduced") }]]);
+    preview.denoiseGrainReduced = new Map([["old-reduced", { texture: texture("reduced") }]]);
 
     preview.selectDenoiseSelectorSource(false);
     preview.selectDenoiseSelectorSource(true);
@@ -108,7 +108,7 @@ for (const [name, options] of [
     preview.cancelDenoiseProcessing(options);
     assert.equal(preview.denoiseSourceSelector, null);
     assert.equal(preview.denoiseTiles.size, 0);
-    assert.equal(preview.fineGrainReduced.size, 0);
+    assert.equal(preview.denoiseGrainReduced.size, 0);
     assert.deepEqual(released, []);
     let rendered = false;
     preview.renderToFrame = () => { rendered = true; };
@@ -329,7 +329,7 @@ test("Denoise tiles already used by the visible frame still obey the retention a
   const preview = new Preview(null);
   const destroyed = [];
   preview.denoiseTileBudget = () => 100;
-  preview.fineGrainReducedBytes = () => 16;
+  preview.denoiseGrainReducedBytes = () => 16;
   preview.device = { createTexture: () => ({ destroy() {} }) };
   for (const key of ["old", "onscreen-1", "onscreen-2"]) {
     preview.denoiseTiles.set(key, { byteSize: 64, texture: { destroy: () => destroyed.push(key) } });

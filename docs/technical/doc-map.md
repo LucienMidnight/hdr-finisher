@@ -96,7 +96,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
   controls.
 - [`docs/technical/sdr-match.md`](sdr-match.md): HDR-to-SDR Match.
 - [`docs/technical/denoising.md`](denoising.md): Denoise implementation contract, including Deep Clean delivery and
-  the Standard, Fine Grain and Clean Grain reconstruction and delivery paths.
+  the Deep Clean and Clean Grain reconstruction and delivery paths.
 - [`docs/technical/denoise-accuracy-review-plan-2026-10-04.md`](denoise-accuracy-review-plan-2026-10-04.md),
   `denoise-followups-2026-10-04.md`: Denoise review history.
 - [`docs/technical/denoising-technology-watch-2026.md`](denoising-technology-watch-2026.md): denoise research.
@@ -295,7 +295,7 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   luminance sweep, the native crops and the remaining hair and mark issues.
   Reproduction needs the untracked Round 3 trial sources and staged crops.
 - [`docs/technical/archive/briefs/denoise-experimental-grain-modes-2026-11-19.md`](archive/briefs/denoise-experimental-grain-modes-2026-11-19.md):
-  completed experimental Fine Grain and Clean Grain implementation beside
+  historical experimental Fine Grain and Clean Grain implementation beside
   Standard. MacBook timings and the open visual review are in the Grade and
   performance documents. The AI method stays deferred to v2.
 - [`docs/technical/briefs/denoise-clean-grain-fixes-2026-11-19.md`](briefs/denoise-clean-grain-fixes-2026-11-19.md): Clean Grain
