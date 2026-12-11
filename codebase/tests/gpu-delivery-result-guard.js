@@ -114,12 +114,7 @@ async function run() {
       highlight_compression_peak_measurement: 'maximum'});
     await api('/api/session/' + id + '/edit-state?expected_revision=' + state.revision, state.document, 'PUT');
 
-    let delivery;
-    for (let i = 0; i < 200 && !delivery; i++) {
-      delivery = page.context().pages().find(p => p.url().includes('gpu-delivery.html'));
-      if (!delivery) await page.waitForTimeout(50);
-    }
-    assert.ok(delivery, 'Hidden delivery renderer did not start');
+    const delivery = await require('./helpers/wait-delivery-worker.cjs')(page);
     if (process.argv.includes('--ceiling-boundary')) {
       await verifyCeilingBoundary(delivery);
       return;
