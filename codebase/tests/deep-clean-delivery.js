@@ -86,14 +86,21 @@ async function gradeSamples(page, root, session, edit) {
     await page.goto(process.env.HDR_FINISHER_URL);
     // The forced fallback on a 42 MP RAW can outlast Node fetch's default
     // response-header timeout. Use the authenticated renderer's usual fetch.
+    // DevTools copies the hidden worker's WebSocket traffic. Its backlog can
+    // delay page.evaluate returning well after the app has the saved file.
     const deliver = async(route,data) => {
+      const driverStart=performance.now();
       const response=await page.evaluate(async({route,data})=>{
+        const requestStart=performance.now();
         const result=await fetch(route,{method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify(data)});
-        return {ok:result.ok,body:await result.text()};
+        const body=await result.text();
+        return {ok:result.ok,body,seconds:(performance.now()-requestStart)/1000,completedAt:Date.now()};
       },{route,data});
+      const driverSeconds=(performance.now()-driverStart)/1000;
+      const driverReturnSeconds=(Date.now()-response.completedAt)/1000;
       assert.ok(response.ok,response.body);
-      return JSON.parse(response.body);
+      return {payload:JSON.parse(response.body),seconds:response.seconds,driverSeconds,driverReturnSeconds};
     };
     await page.evaluate(() => {
       window.deepCleanMemory = {peak:0,last:0,samples:0};
@@ -130,9 +137,10 @@ async function gradeSamples(page, root, session, edit) {
         jpeg_gain_map_quality:95,jpeg_gain_map_scale:"full",guarantee_hdr_peak:true,
         output_finishing:reduced?{resize_mode:"long_edge",long_edge:1200}:{resize_mode:"original"}};
       await page.evaluate(()=>{window.deepCleanMemory={peak:0,last:0,samples:0};});
-      let start=performance.now();
-      const exported=await deliver(base+"/export",{...settings,output_path:file,path_grant:destination.grant});
-      const row={photo,renderer,export_seconds:(performance.now()-start)/1000,exported,
+      const delivery=await deliver(base+"/export",{...settings,output_path:file,path_grant:destination.grant});
+      const exported=delivery.payload;
+      const row={photo,renderer,export_seconds:delivery.seconds,export_driver_seconds:delivery.driverSeconds,
+        export_driver_return_seconds:delivery.driverReturnSeconds,exported,
         export_memory:await page.evaluate(()=>window.deepCleanMemory)};
       rows.push(row); console.log(JSON.stringify(row));
       assert.ok(exported.accepted,JSON.stringify(exported));
@@ -153,9 +161,10 @@ async function gradeSamples(page, root, session, edit) {
       }
       if(process.argv.includes("--export-only")) continue;
       await page.evaluate(()=>{window.deepCleanMemory={peak:0,last:0,samples:0};});
-      start=performance.now();
-      const proof=await deliver(base+"/proof/artifact",{...settings,full_size:!reduced,long_edge:1200,force:true});
-      row.proof_seconds=(performance.now()-start)/1000; row.proof=proof;
+      const artifact=await deliver(base+"/proof/artifact",{...settings,full_size:!reduced,long_edge:1200,force:true});
+      const proof=artifact.payload;
+      Object.assign(row,{proof_seconds:artifact.seconds,proof_driver_seconds:artifact.driverSeconds,
+        proof_driver_return_seconds:artifact.driverReturnSeconds,proof});
       row.proof_memory=await page.evaluate(()=>window.deepCleanMemory);
       assert.equal(proof.renderer,renderer,JSON.stringify(proof));
       const delivered=await harness.fetch(`/api/proof/artifact/${proof.artifact_id}.jpg`);
@@ -198,7 +207,8 @@ async function gradeSamples(page, root, session, edit) {
     if(backendLog&&fs.existsSync(backendLog)){
       const stages=[];
       for(const line of fs.readFileSync(backendLog,"utf8").split("\n")){
-        if(!line.includes('"event":"export_timing"')&&!line.includes("gpu_delivery_rendered"))continue;
+        if(!line.includes('"event":"export_timing"')&&!line.includes('"event":"delivery_result"')
+          &&!line.includes("gpu_delivery_rendered"))continue;
         try{
           const row=JSON.parse(line.slice(line.indexOf("{")));
           if(row.photo&&row.photo.name!==photo)continue;

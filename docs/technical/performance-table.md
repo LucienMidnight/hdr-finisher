@@ -12,8 +12,8 @@ Stronger light-halo cleanup on and Clean edge fringes off.
 | Deep Clean CPU Export | Same native ORF, forced CPU with finished-parity capture on 6ad6ed7e | 266.3 s, 1.62 GB peak |
 | Deep Clean GPU Export / Proof | Same ORF, 1200×898 finishing, d1e5ac24 | 10.0 / 9.8 s, byte-identical, 1.68 / 1.79 GB peak |
 | Deep Clean CPU Export / Proof | Same ORF and 1200×898 finishing, forced CPU on efc49860 | 214.2 / 218.0 s, byte-identical, 1.40 / 1.43 GB peak |
-| Deep Clean GPU Export | DSC05622.ARW, 7968×5320, Lensfun Auto, 6ad6ed7e | 63.4 s, 3.87 GB peak |
-| Deep Clean GPU Proof | Same Sony grade and full-size settings, independent GPU turn | 60.7 s, 3.85 GB peak, byte-identical to Export |
+| Deep Clean GPU Export | DSC05622.ARW, 7968×5320, Lensfun Auto, 6ad6ed7e | 63.4 s driver wait with DevTools recording, 3.87 GB peak. Superseded for speed comparisons by the controlled rerun below. |
+| Deep Clean GPU Proof | Same Sony grade and full-size settings, independent GPU turn | 60.7 s driver wait with DevTools recording, 3.85 GB peak, byte-identical to Export |
 | Deep Clean CPU Export | Same native Sony grade, forced CPU with finished-parity capture on d1e5ac24 | 947.2 s, 2.67 GB peak |
 
 On the Sony, the GPU turn took 45.4 s for Export and 42.1 s for Proof.
@@ -53,7 +53,7 @@ not establish a regression or a speedup on an idle machine.
 | P7310446.ORF native CPU Export | 266.3–274.0 s | 193.9 s | 27–29% shorter, 1.94 GB app peak. |
 | Same native CPU Proof | Not timed | 177.5 s | Independent action, identical Export bytes, 1.75 GB app peak. |
 | P7310446.ORF native GPU Export / Proof | 24.7–29.0 s / not previously timed | 33.34 / 33.23 s | Both exact against the saved baseline, 2.08 / 2.04 GB peak. The later baseline capture with pre-encode instrumentation took 31.86 s to return, so this does not establish an end-to-end gain. |
-| DSC05622.ARW native GPU Export / Proof, Lensfun Auto | 63.42 / 60.74 s | 79.34 s / display time not observed | Export backend 47.11 s, 3.62 GB app peak. The Proof file was published before the test cutoff, and both files match the old SHA-256. |
+| DSC05622.ARW native GPU Export / Proof, Lensfun Auto | 63.42 / 60.74 s driver wait | 79.34 s driver wait / not observed | Historical DevTools-on runs, not app wait. Export backend 47.11 s, 3.62 GB app peak. The Proof file was published before the test cutoff, and both files match the old SHA-256. |
 
 The new separate Bayer search took 87.5 s of native ORF CPU Export. Other
 RAW and scene reconstruction took 92.5 s. Finished HDR ΔE ITP against the
@@ -80,6 +80,57 @@ during the strip trial (14.90 / 13.88 s during system pressure). The final
 RGB path does not change resized delivery, so these are not new target
 timings for that route. The unretained larger RGBA trial under critical
 system memory pressure is not evidence of a product speedup or regression.
+
+### Sony native GPU Export with network recording off
+
+MacBook Neo A18 Pro / 8 GB, 1408×794 Electron, December 11. Four fresh
+locked turns, alternating `ce42f493` then `dab48a93` twice. Same read-only
+DSC05622.ARW, Lensfun Auto, native 7968×5320, same Deep Clean grade and
+Q95 Ultra HDR JPEG with full Q95 gain map and 1000-nit guarantee. The
+same driver timed the browser request, final filename and response.
+DevTools Network logging was off during the export, but app networking,
+GPU and safety checks stayed on. macOS pressure was normal before each
+run and at every five-second sample. Pre-run free estimates in order
+were 67%, 64%, 62%, 62%, with no increase in swap use.
+
+| Stage | `ce42f493`, runs 1 / 2 | `dab48a93`, runs 1 / 2 |
+| --- | ---: | ---: |
+| Request → published JPEG | 37.69 / 37.42 s | 37.03 / 35.81 s |
+| Request → app renderer receives complete response | 37.71 / 37.43 s | 37.04 / 35.83 s |
+| Backend before GPU worker | 3.50 / 3.41 s | 3.42 / 3.39 s |
+| GPU worker, total | 26.61 / 26.48 s | 25.14 / 25.40 s |
+| Of that, native scene | 22.08 / 22.08 s | 21.76 / 22.25 s |
+| Of that, final GPU finishing and handoff | 3.55 / 3.39 s | 2.49 / 2.29 s |
+| Backend after GPU worker, including encoder preparation, encode, validation and publish | 7.59 / 7.54 s | 8.47 / 7.04 s |
+| Peak observed app memory | 2.65 / 2.65 GB | 2.65 / 2.65 GB |
+
+The whole request-to-file wait averaged 37.55 → 36.42 s, about 3% shorter
+and inside the 5% timing noise band. The GPU handoff itself saved about
+1.1 s. Its measured socket portion on the new route was 1.97 / 1.81 s.
+The older worker did not split that out. The native scene remains the
+largest cost. All four JPEGs matched the exact baseline SHA-256
+`a818bf825da5ddd7ab2ac4b07a5953848efcf6b0d8f28c10b6d5cad5b5d1f1f4`.
+No output or memory-limit changes. Proof speed was not retimed in this
+comparison.
+
+A separate four-run series with DevTools Network recording on reproduced
+34–38 seconds of waiting **after** the app renderer already had the
+response. The validated file was already published and the backend had
+answered within milliseconds. The Electron process had a busy DevTools
+thread and an idle main thread while Playwright drained copies of the
+hidden GPU worker's large WebSocket pixel messages. Turning off only
+DevTools Network logging reduced this test-only return delay to 2–16 ms
+and also removed load from GPU delivery itself. Neither the debugger-on
+times nor the earlier 63.42 / 79.34 s driver waits are valid app speed
+comparisons. The real app does not record or wait for that debug traffic.
+
+For this driver, `export_seconds` and `proof_seconds` now measure the
+renderer request through reading the response. `*_driver_seconds` adds
+the test round trip, with `*_driver_return_seconds` identifying the delay
+after reading the response. Use plain Electron or turn off debugger
+network collection for a speed comparison. Merely subtracting the
+return lag still leaves the debugger's load in the render.
+[Per-run memory and timing evidence](../../codebase/output/deep-clean-export-speed/gap/).
 
 
 ## December 10–11, 2026 — Single Grade open and Ultra HDR export (MacBook Neo)

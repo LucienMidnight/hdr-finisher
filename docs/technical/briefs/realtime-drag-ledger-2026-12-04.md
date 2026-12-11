@@ -1507,8 +1507,15 @@ output in a focused check. Full-size Sony and reduced ORF CPU timings
 remain open. Native Grade terms are device-private, so this work did not
 pretend that a cached reduced Fit guide could replace the native picture.
 Native GPU handoff now sends exact RGB only and avoids a second renderer
-copy. Sony handoff went from 18–20 to 12 s and the worker from 42–45 to
-35 s. Export and the published Proof kept the old bytes. The app's
-whole-action wait did not improve in the test; rebuilding the native
-scene still takes about 22 s. No change to Grade's drag path.
+copy. The controlled Sony rerun on the MacBook Neo, with DevTools
+network recording off and normal OS pressure, measured 37.42–37.69 s
+from request to JPEG on `ce42f493` and 35.81–37.03 s on `dab48a93`.
+The roughly 3% whole-wait reduction is inside the 5% timing band. The
+handoff went from 3.39–3.55 to 2.29–2.49 s and the worker from 26.48–26.61
+to 25.14–25.40 s. The previous 32-second wait after publication was
+Playwright draining debugger copies of GPU pixel messages, not an app
+delay. The driver now reports those waits separately. Export and the
+previously published Proof kept the old bytes. The next largest delivery
+cost is still the roughly 22-second native scene, not file publication
+or the response. No change to Grade's drag path.
 [Measurements and finished-pixel checks](../performance-table.md#december-11-2026--deep-clean-delivery-speed-follow-up)
