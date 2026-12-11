@@ -12976,3 +12976,126 @@ overlapped inputs, resampling and presentation and is not assigned to CPU
 work alone.
 [Timings](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-timings.json)
 · [GPU profiles](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-profile.json)
+
+
+## December 11, 2026 — Clean Grain Splotch Size cache (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GiB), Electron 43.4.0 at 1408 × 794 points, 2×,
+fixed DSC05622.ARW heavy Grade recipe and grain seed. App baseline
+`5d704454` compared with `7ffd5562` plus the cache change in this commit.
+The ordered prefix follows the bisect through the 88th cell. The full
+matrix repeats that same prefix and adds two histogram cells. The timer is
+release to the first accepted exact picture, not the scope/peak idle time.
+The full-matrix timing screen is more than 15% and more than 30 ms.
+
+The bisect traced the 100% reverse slowdown after guarded-fringe
+normalization to eviction of the exact Small guide, not to an observed
+key mismatch. The fit and pixel recipes stay unchanged.
+
+
+| Zoom | Dec 10 Small → Large | Dec 11 prefix / full | Dec 10 Large → Small | Dec 11 prefix / full |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 8.858 s | >12 s (timeout) / 9.472 s | 6.726 s | 0.132 / 0.067 s |
+| 74% | 6.141 s | 1.769 / 1.484 s | 4.501 s | 1.876 / 1.270 s |
+| 100% | 6.904 s | 2.111 / 1.176 s | 1.328 s | 4.728 / 1.500 s |
+| 124.1% | 5.796 s | 2.781 / 0.506 s | 3.916 s | 0.438 / 0.135 s |
+
+The prefix reached 87/88 exact with no recorded fallback or renderer
+error. A concurrent Detail research process used about 1.4 GB and CPU
+during the run. It was not a clean comparison. Fit Small → Large reached
+the 12 s driver timeout seen on the first Dec 10 attempt as well. At 100%
+forward and 124.1% in both directions the HSL preparation was 0.8–4.0 ms,
+so those waits did not come from a whole-picture Grain solve. The 100%
+reverse spent 3.775 s in HSL preparation. That span includes waits, so
+the duration alone does not establish a guide miss. Peak app
+footprint was 3.817 GB and allocator high-water was 1,258 MB, within the
+unchanged 4 GB and 2 GiB limits. [Prefix receipt](../../codebase/output/splotch-size-scope-cache/prefix-a/matrix.json).
+
+
+GPU output check based on `tests/denoise-display-range-masks.js`: both
+warm and freshly rebuilt settled scopes matched the 1285 × 858 GPU Fit
+picture byte for byte, including scope colour and all peak samples. The
+viewer source was unchanged by either measurement. The original cold
+74% mixed-mask GPU and bounded-transport checks also passed.
+[GPU check log](../../codebase/output/splotch-size-scope-cache/pixel-proof.log).
+
+
+The full replay of `b96000c0` reached **90/90 exact** with no renderer
+errors, fallback or Fit timeout. Peak app footprint was 3.958 GB (3.874 GB
+on Dec 10) and allocator high-water was 1.558 GB (1.492 GB on Dec 10).
+Both stayed within the unchanged limits. In the two 124.1% Size clicks
+and the 100% forward click HSL preparation was only 0.5–2.4 ms on the full
+replay. The 100% reverse still spent 1.308 s preparing HSL, versus 1.137 s
+on Dec 10. It is within the relative regression screen, but neither 100%
+direction met the one-second target on this replay.
+
+**Outside the comparison screen:** 11 non-Size exact-picture flags (eight
+positive baselines, plus three that had already reached the exact picture
+at release on Dec 10). The largest were 100% and 124.1% Amount, up from
+3.872/3.729 s to 4.848/4.845 s, mostly cold HSL preparation. At 74%, Color
+Splotches went 123 → 614 ms with about 0.54 s extra GPU queue wait. Other
+exact-picture flags were 31–73 ms slower. Ten non-Size rows also crossed
+the background settle screen. In the three biggest scope cases (74%
+Exposure, Curve and HSL Saturation), the picture itself still took 63–127
+ms, but the separate scope rebuilt for 3.82–4.27 s and idle settlement
+moved from 0.79–0.81 s to 4.02–4.48 s. This is a partial fix, not a
+regression-free sign-off. A follow-up needs to keep the current exact
+scope level resident through the 74% rotation and check why the 100%
+reverse guide goes cold under that history.
+[Full receipt](../../codebase/output/splotch-size-scope-cache/full/matrix.json).
+
+
+### Follow-up: the inactive Fit slot
+
+The first Dec 10 pass independently had the same three 74% edits settled
+in 0.75–0.81 s, with a 11–24 ms scope pass. The candidate's slow scopes
+were new. An exact-order trace up through 100% showed what filled the
+five slots immediately after zooming to 74%: the current and inactive
+1,285-edge Fit reductions, two 1,024-edge HSL guides and the viewport
+reduction. The new viewport had discarded the unused 2,817-edge prefetch
+rather than the inactive Fit reduction. The 960-edge scope could not
+keep its exact pixels. The foreground can now retire that inactive Fit
+recipe first, and the scope can use the unvisited prefetch slot. The
+active Fit, both guides, byte allowance and hard memory reclaim are
+unchanged. [Cache trace](../../codebase/output/splotch-size-scope-cache/trace-v4.log).
+
+The full ordered replay of `d81bdb2f` reached 90/90 exact with no fallback
+or renderer errors. The three 74% scope passes were back at 10–15 ms and
+total settle was 0.76–0.80 s. The 74% Color Splotches release is back within
+the screen (123 → 100 ms), as are 100% and 124.1% Amount (3.872/3.729 s →
+3.870/3.675 s). Peak app footprint fell to 3.634 GB and allocator
+high-water to 1.401 GB. Warm and freshly rebuilt scope pictures and peak
+samples again matched the 1285 × 858 Fit picture byte for byte.
+[Full receipt](../../codebase/output/splotch-size-scope-cache/slot-full/matrix.json)
+· [GPU pixel check](../../codebase/output/splotch-size-scope-cache/slot-pixels.log).
+
+Seven non-Size exact-picture comparisons crossed 15% and 30 ms on this
+full replay, all earlier than 144 ms and at most 56 ms slower. The
+remaining large flag was background 100% Exposure settle, 0.807 → 3.566 s
+with a single cold 3.398 s scope pass. It was 0.754 s in the `b96000c0`
+trace. Fit Exposure also settled 0.228 s later. The 100% reverse Size
+click still exceeds the one-second target. The `b96000c0` trace retained
+both HSL guides through that click despite a 1.075 s HSL preparation span,
+so it does not establish a key mismatch or new guide eviction. Timing
+qualification remains open for those waits.
+
+
+| Zoom | Dec 10 Small → Large | Follow-up full / short | Dec 10 Large → Small | Follow-up full / short |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 8.858 s | 8.320 / 8.356 s | 6.726 s | 0.057 / 0.055 s |
+| 74% | 6.141 s | 0.808 / 0.874 s | 4.501 s | 0.125 / 0.112 s |
+| 100% | 6.904 s | 0.907 / 0.923 s | 1.328 s | 1.429 / 0.108 s |
+| 124.1% | 5.796 s | 0.270 / 0.405 s | 3.916 s | 0.095 / 0.074 s |
+
+The 24-cell repetition used the bisect's shorter ordered history, not the
+124.1% exact prefix. All pictures were exact and no fallback occurred.
+The 100% reverse is still history-dependent (0.108–1.429 s). The extra
+locked GPU work was about 13 minutes, including the trace, full replay,
+short replay and pixel comparison. No further timing runs were started.
+[Short receipt](../../codebase/output/splotch-size-scope-cache/slot-short/matrix.json).
+
+
+The final Node suite passed (1,952 passed, one skipped). The Python
+suite passed in the first round (5,592 passed, 129 skipped and the
+existing non-strict XPASS); the follow-up only changed the JavaScript
+cache policy. Scratch output started and ended at 15.7 GB.

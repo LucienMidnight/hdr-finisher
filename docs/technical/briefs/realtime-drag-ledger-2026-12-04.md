@@ -1531,3 +1531,38 @@ Negative Texture restores the prior half-grid result. The warm fused
 roomier response is obvious on eyes and stone, with visible edge halos.
 Let Steve choose which amount looks useful before a locked Neo drag/Fit
 comparison. [Round 3 review](../../../codebase/output/detail-target/round3/NOTES.md).
+
+
+## December 11 — Clean Grain Size and settled analysis (MacBook Neo)
+
+Settled analysis could evict the packed Clean Grain input needed to
+rebuild the whole-picture HSL Feather map. The old work took several
+seconds before the next picture, even though that gesture's own scope
+started after the picture. A transient-only policy caused avoidable
+3–4 s scope rebuilds during ordinary edits once all five shared slots
+were occupied. The cache now lets exact measurements borrow matching
+levels or replace stale measurements and unused zoom prefetches. The
+viewer releases an obsolete Amount guide when it returns to an existing
+Size pair. Hard memory reclaim and the original limits remain in place.
+[Same-Mac timings and verification](../performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
+
+
+On the full rerun the two 124.1% releases took 506/135 ms, down from
+5,796/3,916 ms. The 100% forward reached 1,176 ms but the reverse still
+took 1,500 ms, including 1,308 ms of HSL preparation. This is not a
+continuous-drag speedup. At 74% several ordinary edits reacquired scope
+preparation (3.82–4.27 s of separate work, with the picture already
+visible), and Color Splotches paid additional GPU queue wait. Keep
+scope residency and the 100% reverse open before treating the fix as
+ready. No scope or picture pixels changed in the focused GPU comparison.
+
+
+The follow-up trace found that the inactive 1,285-edge Fit recipe stood
+between the current 960-edge scope and its slot at 74%. The foreground
+now retires that inactive Fit recipe before unused zoom prefetch whenever
+the viewport needs a slot. The three affected scope passes took 10–15 ms
+again, for 0.76–0.80 s to idle. The full matrix returned the visible Size
+result at 907/1,429 ms at 100% and 270/95 ms at 124.1%. It stays a partial
+speed pass because the 100% reverse still takes over a second, and the
+first 100% Exposure scope was cold on this run. Exact picture, scope
+and peak samples again matched byte for byte.
