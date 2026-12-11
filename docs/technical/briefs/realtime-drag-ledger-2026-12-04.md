@@ -1494,3 +1494,40 @@ source even though Grade was zoomed in. The first Fit size timeout,
 slow cold enable and slow cold Bloom did not recur. For the confirmed
 Size wait, check why the Fit prepare is on the visible path before
 adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).
+
+## December 11 — Fixed-scale Clarity feasibility (CPU lab)
+
+No renderer changes or GPU timing. A quarter-grid, range-guarded octave
+field is the preferred bake-once design (42 MP estimate: 25–60 ms cold
+analysis, 2–7 ms incremental cached viewport blend, 10.5 MB retained).
+It nearly doubles low-contrast 40–64 px detail, without negative inversion
+in the synthetic sweep. It kept the real rock/sky rim quiet, but the guard
+suppressed much of the busy stone and the Fit effect was too subtle. Tune
+the boundary guard before a locked GPU trial. The sampled local Laplacian
+costs more to bake and showed slight −100 inversion of one low-contrast
+pattern. [Lab notes, settings and assumptions](../../../codebase/output/detail-target/NOTES.md).
+
+## December 11 — Detail endpoint review, round 2 (CPU lab)
+
+No app change or GPU timing. On the 42 MP MacBook Neo model, stronger
+Clarity now bakes two signed quarter-grid fields (35–85 ms cold, 15.75 MB
+retained with guide). Texture peaks near 8 px on the reference sweep and
+uses one native field (55–145 ms cold, 84 MB whole or about 8 MB for a
+4 MP view before tile overlap). Both still make Amount a cheap gain blend.
+Estimate 2–8 ms incremental for a fused, warmed 3–5 MP view, not a
+measured drag. Both cold maps may exceed 200 ms together. Validate staged
+prep and the live Fit path on the minimum Mac if Steve chooses this look.
+[Review and estimates](../../../codebase/output/detail-target/round2/NOTES.md).
+
+## December 11 — Unguarded Detail review, round 3 (CPU lab)
+
+No renderer change or GPU timing. Clarity removes range weights, the boundary
+gate and native luminance guidance. The same quarter-grid band serves both
+signs with one bilinear lookup (42 MP Neo estimate: 20–50 ms cold, 5.25 MB
+retained). Positive Texture keeps its native band but removes the guards
+(35–90 ms cold, 84 MB whole-frame or about 8 MB per 4 MP view before overlap).
+Negative Texture restores the prior half-grid result. The warm fused
+3–5 MP viewport estimate is 2–7 ms incremental, not a measured drag. The
+roomier response is obvious on eyes and stone, with visible edge halos.
+Let Steve choose which amount looks useful before a locked Neo drag/Fit
+comparison. [Round 3 review](../../../codebase/output/detail-target/round3/NOTES.md).
