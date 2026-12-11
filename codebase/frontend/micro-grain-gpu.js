@@ -34,7 +34,9 @@
   const labTablesByDevice = new WeakMap();
   const lensPipelinesByDevice = new WeakMap();
 
-  const { readPreparation, lensSourceBounds } = window.HDRBayerLensGrid;
+  // The Bayer work-limit helpers also run without a lens grid.
+  const readPreparation = body => window.HDRBayerLensGrid.readPreparation(body);
+  const lensSourceBounds = (input, rect) => window.HDRBayerLensGrid.lensSourceBounds(input, rect);
 
   function lensPipeline(device) {
     if (!lensPipelinesByDevice.has(device)) {

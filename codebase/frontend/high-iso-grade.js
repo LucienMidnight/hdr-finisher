@@ -931,7 +931,10 @@
         if (missing.size) {
           const bands = [];
           const start = performance.now();
-          const target = !displayRegion && !guide && cacheable(outWidth,outHeight) ? cacheUrl(outWidth,outHeight) : null;
+          // The delivery broker exposes a read-only copy of this lookup.
+          // A reduced guide can consume a matching exact Fit on either turn.
+          const target = !displayRegion && (!guide || beforeDeliveryTile) && cacheable(outWidth,outHeight)
+            ? cacheUrl(outWidth,outHeight) : null;
           const response = target ? await fetch(target,{signal}).catch(()=>null) : null;
           const key = response?.headers.get(cacheKeyHeader);
           let hit = false, nativeCores = 0;

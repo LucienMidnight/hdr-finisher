@@ -23,8 +23,8 @@ from threading import RLock
 from functools import wraps
 from weakref import finalize
 import numpy as np
-from fastapi import APIRouter, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, StreamingResponse
 from .color_context import RenderColorContext
 from .desktop_security import secret_matches
 from .export_timing import stage as _timed_stage
@@ -53,6 +53,7 @@ INVALID_ANCHOR = "GPU delivery returned an invalid SDR Peak Fit anchor."
 STREAMED_DEFAULT_MAX_PIXELS = 5202 * 3464
 _sessions = {}
 _borrowed_sources = {}
+_deep_clean_fit_sources = {}
 _router_pid = None
 _lock = RLock()
 _clients = {}
@@ -504,6 +505,7 @@ def _render_pair(frame, owner, settings, adjustments):
         output_releases = {}
         file_sources = None
         if deep_clean:
+            from copy import deepcopy
             from . import app_memory
             from .denoise_high_iso import write_delivery_source
             preparation = ("delivery-bayer", identity)
@@ -517,11 +519,21 @@ def _render_pair(frame, owner, settings, adjustments):
                           "Deep Clean Bayer preparation does not fit the app memory ceiling."}
                 return None
             try:
+                # Use one snapshot for Bayer preparation and the optional
+                # Grade cache lookup. Later edits must not change either.
+                kept = SimpleNamespace(image=SimpleNamespace(shape=owner.image.shape),
+                    source_path=owner.source_path, source_decode=owner.source_decode,
+                    metadata=deepcopy(owner.metadata), raw_import_settings=owner.raw_import_settings.model_copy(deep=True),
+                    render_cache=SimpleNamespace(source_identity=owner.render_cache.source_identity),
+                    adjustments=adjustments)
                 with _timed_stage("deep_clean_bayer_preparation"):
-                    write_delivery_source(owner, directory / "bayer.bin", lambda: bool(
+                    write_delivery_source(kept, directory / "bayer.bin", lambda: bool(
                         getattr(owner, "proof_retired", False) or getattr(frame, "delivery_cancelled", False)))
             finally:
                 app_memory.admit(preparation, 0, release=True)
+            if _router_pid == os.getpid():
+                with _lock:
+                    _deep_clean_fit_sources[identity] = kept
         if streamed:
             if _router_pid == os.getpid():
                 with _lock: _borrowed_sources[identity] = (frame.image, reference)
@@ -623,6 +635,7 @@ def _render_pair(frame, owner, settings, adjustments):
             with _lock:
                 _sessions.pop(directory.name, None)
                 _borrowed_sources.pop(directory.name, None)
+                _deep_clean_fit_sources.pop(directory.name, None)
             try: (directory / "cancelled").touch()
             except OSError: pass
             shutil.rmtree(directory, ignore_errors=True)
@@ -1011,6 +1024,30 @@ def create_gpu_delivery_router():
         if item is None or not item[1].get("deep_clean"):
             raise HTTPException(404, "Deep Clean delivery job expired.")
         return FileResponse(item[0] / "bayer.bin", media_type="application/octet-stream")
+
+    @router.get("/{identity}/deep-clean-source/fit-cache")
+    def deep_clean_fit_cache(identity: str, width: int = Query(ge=1), height: int = Query(ge=1),
+                             adapter: str = Query(min_length=1, max_length=512)):
+        from .config import APP_DATA_DIR
+        from .denoise_high_iso_cache import GAIN, KEY, TERMS_BYTES, _stream, cache_identity, read_fit
+        from .library_cache import LibraryCache
+        from .library_gpu_raw import NotEligible
+
+        with _lock:
+            frame = _deep_clean_fit_sources.get(identity)
+        if identity in active and frame is not None:
+            cache = LibraryCache(APP_DATA_DIR)
+            try:
+                key, _, gain = cache_identity(frame, width, height, adapter)
+                size = width * height * TERMS_BYTES
+                if cache.preferences()["enabled"]:
+                    file = cache.directory("library-full-pictures") / f"high-iso-fit-{key}.f32"
+                    if (handle := read_fit(file, size)) is not None:
+                        return StreamingResponse(_stream(handle), media_type="application/octet-stream",
+                            headers={KEY: key, GAIN: repr(gain), "Cache-Control": "no-store", "Content-Length": str(size)})
+            except (ValueError, OSError, NotEligible):
+                pass  # A missing, changed or invalid optional cache is not a GPU failure.
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     @router.get("/{identity}/dng-source")
     def dng_source(identity: str):

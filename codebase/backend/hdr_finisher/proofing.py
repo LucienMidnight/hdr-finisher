@@ -428,7 +428,10 @@ class ProofArtifactStore:
             from .photo_framing import output_layout
             native = output_layout(*proxy_session.framing_source_size, session.framing, request.output_finishing)
             full_size = max(native.width, native.height) <= request.long_edge
-        if full_size and request.format != "jpeg_ultrahdr":
+        if (full_size and request.format != "jpeg_ultrahdr") or (deep_clean and not full_size):
+            # The reduced Deep Clean picture was rendered at native size
+            # before finishing. Keep those exact finished endpoints for the
+            # Proof matrix instead of developing the Bayer source twice.
             storage = TemporaryDirectory(prefix="endpoints-", dir=self.root, ignore_cleanup_errors=True)
             try:
                 return self._build_artifact(proxy_session, request, backend, signature, context, full_size, storage)
@@ -513,6 +516,14 @@ class ProofArtifactStore:
             with closing(sdr_authored.bands(_PROOF_RECONSTRUCTION_ROWS)) as bands:
                 sdr_matrix_endpoint.write(_sdr_matrix_band(band) for band in bands)
             sdr_authored.path.unlink()
+            if not full_size:
+                # Keep the small array endpoints the reduced matrix already
+                # expects. The encoder's temporary native work is finished.
+                with hdr_authored.map("r") as hdr, sdr_matrix_endpoint.map("r") as sdr:
+                    hdr_authored = np.array(hdr)
+                    sdr_matrix_endpoint = np.array(sdr)
+                storage.cleanup()
+                storage = None
         elif not banded_jpeg:
             finishing_adjustments = _finishing_adjustments_for_export(proxy_session)
             hdr_authored = _render_export_branch(proxy_session, export_settings, PreviewKind.HDR, finishing_adjustments)
