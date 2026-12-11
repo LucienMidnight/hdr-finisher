@@ -75,25 +75,6 @@ def _ramp(value, lo, hi):
     return t * t * (3 - 2 * t)
 
 
-def distances(pilot, var, search, radius):
-    """Stream mean squared patch differences, in pairwise noise units."""
-    h, w = pilot.shape[:2]
-    p = cv2.copyMakeBorder(pilot, search, search, search, search, cv2.BORDER_REFLECT_101)
-    v = cv2.copyMakeBorder(var, search, search, search, search, cv2.BORDER_REFLECT_101)
-    average = np.full((1, 4), .25, np.float32)
-    for dy in range(-search, search + 1):
-        for dx in range(-search, search + 1):
-            if dy == dx == 0:
-                continue
-            sy, sx = search + dy, search + dx
-            view = np.s_[sy:sy+h, sx:sx+w]
-            diff = pilot - p[view]
-            np.square(diff, out=diff)
-            diff /= .5 * (var + v[view])
-            cost = cv2.boxFilter(cv2.transform(diff, average), -1, (2*radius+1,)*2)
-            yield dy, dx, cost, p[view]
-
-
 def reconcile_greens(phases, noise, green):
     """Remove a slowly varying G1/G2 offset, not the spatial green slope."""
     green = np.asarray(green)
@@ -116,45 +97,38 @@ def reconcile_greens(phases, noise, green):
     return out
 
 
-def bayer_search(raw, noise, project, neutral, *, stronger, cancelled):
+def bayer_search(raw, noise, project, neutral, *, stronger, cancelled, region=None):
     """The radius-one 61 × 61 signed search with separate Y/chroma weights."""
-    variance, guide, energy = prepare(raw, noise, "fix2" if stronger else "fix1")
-    guide_variance = energy * variance
-    y = cv2.transform(raw, project[None])
-    reach = 30
-    border = cv2.BORDER_REFLECT_101
-    padded = [cv2.copyMakeBorder(data, reach, reach, reach, reach, border)
-              for data in (guide, guide_variance, y)]
-    colour = np.zeros_like(raw)
-    light, den_c, den_y, best_c, best_y = [np.zeros_like(y) for _ in range(5)]
-    h, w = y.shape
-    sigma = 2. if stronger else 3.
-    gain_c, gain_y = (1.05 * .75)**2, (1.05 * .75 * .5)**2
-    channel_mean = np.full((1, 4), .25, np.float32)
-    for dy, dx, cost, pair in distances(raw, variance, reach, 1):
-        if dx == -reach and cancelled():
-            raise InterruptedError("Deep Clean Bayer search cancelled.")
-        view = np.s_[reach+dy:reach+dy+h, reach+dx:reach+dx+w]
-        diff = guide - padded[0][view]
-        np.square(diff, out=diff)
-        diff /= .5 * (guide_variance + padded[1][view])
-        coarse = cv2.transform(diff, channel_mean)
-        independence = 1. - np.exp(-(dy*dy+dx*dx)/(4*sigma*sigma))
-        gate = np.maximum(coarse - 6*independence, 0) / 6.25
-        fine = np.maximum(cost - 2, 0)
-        wc = np.exp(-fine/gain_c - gate)
-        wy = np.exp(-fine/gain_y - gate)
-        den_c += wc
-        den_y += wy
-        colour += wc[..., None] * pair
-        light += wy * padded[2][view]
-        np.maximum(best_c, wc, out=best_c)
-        np.maximum(best_y, wy, out=best_y)
+    from .denoise_filters import library
 
+    native = library()
+    if native is None or not hasattr(native, "deep_clean_search_row"):
+        raise ValueError("The installed Deep Clean CPU renderer is missing. Run setup to rebuild the native filters.")
+    variance, guide, energy = prepare(raw, noise, "fix2" if stronger else "fix1")
+    y = cv2.transform(raw, project[None])
+    height, width = y.shape
+    left, top, right, bottom = region or (0, 0, width, height)
+    # The impulse clamp needs only one neighbouring fit. Do not search the
+    # 42-cell raw input apron that supplies the stencil but is never output.
+    x0, y0, x1, y1 = max(0,left-1), max(0,top-1), min(width,right+1), min(height,bottom+1)
+    rw, rh = x1-x0, y1-y0
+    reach = 30
+    padded = [cv2.copyMakeBorder(data, reach, reach, reach, reach, cv2.BORDER_REFLECT_101)
+              for data in (raw, variance, guide, energy*variance, y)]
+    totals = np.zeros((rh,rw,9),np.float32)
+    scratch = np.empty((rh+2,rw+2),np.float32)
+    for dy in range(-reach,reach+1):
+        if cancelled():
+            raise InterruptedError("Deep Clean Bayer search cancelled.")
+        native.deep_clean_search_row(*padded, width, height, width+2*reach, x0, y0, rw, rh,
+                                     dy, reach, 2. if stronger else 3., scratch, totals)
+
+    roi = np.s_[y0:y1,x0:x1]
+    light, den_c, den_y, best_c, best_y = np.moveaxis(totals[...,4:],2,0)
     rare = np.maximum(1 - _ramp(den_c, 1.5, 7.5), 1e-6)
     wc, wy = np.maximum(best_c, rare), np.maximum(best_y, rare)
-    light = (light + wy*y) / (den_y+wy)
+    light = (light + wy*y[roi]) / (den_y+wy)
     light = _impulse_clamp(light, den_c, den_y)
-    colour = (colour + wc[..., None]*raw) / (den_c+wc)[..., None]
+    colour = (totals[...,:4] + wc[..., None]*raw[roi]) / (den_c+wc)[..., None]
     colour += (light - cv2.transform(colour, project[None]))[..., None] * neutral
-    return colour
+    return colour[top-y0:bottom-y0,left-x0:right-x0]

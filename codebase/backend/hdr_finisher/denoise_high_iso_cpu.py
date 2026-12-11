@@ -233,12 +233,13 @@ def resolve_source(frame, controls, *, allocate_output=None):
                     packed, rows = source.packed_region((px,py,min(sw//2,dr//2+42),min(sh//2,db//2+42)))
                     if rows is not None:
                         packed -= rows[:,None,:]
-                    filtered = bayer_search(packed,source.noise,source.project,source.neutral,
-                                            stronger=controls.high_iso_stronger_halo_cleanup,cancelled=cancelled)
                     roi = np.s_[dy//2-py:db//2-py,dx//2-px:dr//2-px]
+                    filtered = bayer_search(packed,source.noise,source.project,source.neutral,
+                                            stronger=controls.high_iso_stronger_halo_cleanup,cancelled=cancelled,
+                                            region=(roi[1].start,roi[0].start,roi[1].stop,roi[0].stop))
                     # The scene path gets the same 60 px halo and four-pixel
                     # wavelet phase as the Grade tile.
-                    for_develop = _develop(packed[roi],source), _develop(filtered[roi],source)
+                    for_develop = _develop(packed[roi],source), _develop(filtered,source)
                     prepared = _terms(*for_develop,source,model,controls.clean_fringes)[y-dy:b-dy,x-dx:r-dx]
                     output_view[y:b,x:r] = prepared if terms else _blend(_unpack(prepared),controls)*gain
 

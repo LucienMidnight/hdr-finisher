@@ -505,3 +505,60 @@ API int deep_clean_ahd(const float *sensor, int height, int width, const int *cf
     free(weights);
     return 0;
 }
+
+/* One row of offsets in the exact radius-1 Deep Clean Bayer search. The
+ * caller supplies only the output region (with the impulse halo) and one
+ * reusable cost plane. The already reflected input includes the search
+ * margin, so neither the NLM stencil nor tile boundaries change the guide. */
+API void deep_clean_search_row(const float *RESTRICT raw, const float *RESTRICT variance,
+                 const float *RESTRICT pilot, const float *RESTRICT guide_var,
+                 const float *RESTRICT luma, int width, int height, int stride,
+                 int x0, int y0, int rw, int rh, int dy, int search, float sigma,
+                 float *RESTRICT scratch, float *RESTRICT totals) {
+    const float hc2 = (1.05f * .75f) * (1.05f * .75f), hy2 = hc2 * .25f;
+    const int scratch_width = rw + 2;
+    for (int dx = -search; dx <= search; ++dx) {
+        if (!dx && !dy) continue;
+        const int offset = dy * stride + dx;
+        const float deadzone = 6.0f * (1.0f - expf(-(float)(dx*dx + dy*dy)/(4.0f*sigma*sigma)));
+        for (int r = 0; r < rh + 2; ++r) {
+            const int rr = boundary(y0 + r - 1, height, 1, 1) + search;
+            for (int c = 0; c < rw + 2; ++c) {
+                const int k = rr * stride + boundary(x0 + c - 1, width, 1, 1) + search;
+                float phase_cost[4];
+                for (int phase = 0; phase < 4; ++phase) {
+                    const int a = k * 4 + phase, b = (k + offset) * 4 + phase;
+                    const float difference = raw[a] - raw[b];
+                    phase_cost[phase] = difference*difference/(.5f*(variance[a]+variance[b]));
+                }
+                scratch[r*scratch_width+c] = (phase_cost[0]+phase_cost[1]+phase_cost[2]+phase_cost[3])*.25f;
+            }
+        }
+        for (int r = 0; r < rh; ++r) {
+            for (int c = 0; c < rw; ++c) {
+                const int a = (r+y0+search)*stride+c+x0+search, b = a+offset;
+                const float *fine = scratch+r*scratch_width+c;
+                float sum = 0.0f, coarse[4];
+                for (int j = 0; j < 3; ++j) {
+                    const float *p = fine+j*scratch_width;
+                    sum += (p[0]+p[1])+p[2];
+                }
+                for (int p = 0; p < 4; ++p) {
+                    const int ka = a*4+p, kb = b*4+p;
+                    const float d = pilot[ka]-pilot[kb];
+                    coarse[p] = d*d/(.5f*(guide_var[ka]+guide_var[kb]));
+                }
+                const float gate = fmaxf((coarse[0]+coarse[1]+coarse[2]+coarse[3])*.25f-deadzone,0.0f)/6.25f;
+                const float cost = fmaxf(sum*(1.0f/9.0f)-2.0f,0.0f);
+                const float wc = expf(-cost/hc2-gate), wy = expf(-cost/hy2-gate);
+                float *target = totals+(r*rw+c)*9;
+                for (int p = 0; p < 4; ++p) target[p] += wc*raw[b*4+p];
+                target[4] += wy*luma[b];
+                target[5] += wc;
+                target[6] += wy;
+                target[7] = fmaxf(target[7],wc);
+                target[8] = fmaxf(target[8],wy);
+            }
+        }
+    }
+}

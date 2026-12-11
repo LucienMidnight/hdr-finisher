@@ -118,6 +118,9 @@ def test_deep_clean_cpu_reconstructs_signed_bayer_and_blends_authored_controls()
         "readSigmaY": np.sqrt(np.sum(project**2*noise[:,1]))})
     filtered = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
                             stronger=False,cancelled=lambda: False)
+    region = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
+                          stronger=False,cancelled=lambda: False,region=(6, 7, 22, 27))
+    np.testing.assert_array_equal(region,filtered[7:27,6:22])
     stronger = bayer_search(mosaic,noise,project,np.full(4,1024,np.float32),
                             stronger=True,cancelled=lambda: False)
     assert np.isfinite(filtered).all()
