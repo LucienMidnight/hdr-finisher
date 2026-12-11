@@ -54,14 +54,14 @@ def _recipe(raw_levels):
 def cache_identity(session, width, height, adapter):
     if (unavailable_reason(session, check_source=False)
             or not geometry_is_identity(session.adjustments.shared.geometry)):
-        raise ValueError("High ISO is unavailable for this session.")
+        raise ValueError("Deep Clean is unavailable for this session.")
     source, stamp = current_raw_file(session)
     identity = session.render_cache.source_identity
     if identity is None or not identity.content_key or stamp[2] != identity.byte_size:
-        raise ValueError("High ISO has no stable RAW identity.")
+        raise ValueError("Deep Clean has no stable RAW identity.")
     native_height, native_width = session.image.shape[:2]
     if width > native_width or height > native_height or width * height * TERMS_BYTES > MAX_BYTES:
-        raise ValueError("High ISO cache dimensions are out of range.")
+        raise ValueError("Deep Clean cache dimensions are out of range.")
     settings = session.raw_import_settings
     lens = None
     if session.metadata.get("lens_correction", {}).get("applied"):

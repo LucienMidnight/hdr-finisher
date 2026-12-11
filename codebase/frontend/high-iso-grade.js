@@ -14,7 +14,7 @@
   const rect = (x, y, width, height) => ({ x, y, width, height });
   const extent = ({width, height}) => [width, height];
   const fields = ({x, y, width, height}) => [x, y, width, height];
-  const cancel = () => new DOMException("High ISO preview was replaced.", "AbortError");
+  const cancel = () => new DOMException("Deep Clean preview was replaced.", "AbortError");
   const covers = (outer, inner) => outer.x <= inner.x && outer.y <= inner.y
     && outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height;
 
@@ -58,7 +58,7 @@
         for (let at = 0; at < target.length;) {
           if (!pending || offset === pending.length) {
             const next = await reader.read();
-            if (next.done) throw Error("High ISO Bayer stream ended early.");
+            if (next.done) throw Error("Deep Clean Bayer stream ended early.");
             pending = next.value;
             offset = 0;
           }
@@ -70,7 +70,7 @@
         return target;
       },
       async finish() {
-        if (offset !== pending?.length || !(await reader.read()).done) throw Error("Invalid High ISO Bayer stream length.");
+        if (offset !== pending?.length || !(await reader.read()).done) throw Error("Invalid Deep Clean Bayer stream length.");
       },
       close: () => reader.cancel().catch(() => {}),
     };
@@ -78,7 +78,7 @@
 
   async function readJsonFrame(input) {
     const len = new DataView((await input.read(new Uint8Array(4))).buffer).getUint32(0,true);
-    if (!len || len > 65536 || len % 4) throw Error("Invalid High ISO source frame.");
+    if (!len || len > 65536 || len % 4) throw Error("Invalid Deep Clean source frame.");
     const bytes = await input.read(new Uint8Array(len));
     return { bytes, value:JSON.parse(new TextDecoder().decode(bytes)) };
   }
@@ -87,7 +87,7 @@
   function pipelines(device) {
     if (!programs.has(device)) programs.set(device, (async () => {
       const response = await fetch(shader);
-      if (!response.ok) throw Error("High ISO Grade shader could not be loaded.");
+      if (!response.ok) throw Error("Deep Clean Grade shader could not be loaded.");
       const { grid, remap } = window.HDRLensGridShader;
       const module = device.createShaderModule({ code: await response.text() + grid + remap });
       const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === "error");
@@ -176,7 +176,7 @@
       void compilation.catch(()=>{});
       const response = await fetch(url, { signal, headers: globalThis.HDRDiagnostics?.headers?.(action) });
       if (!response.ok) throw Object.assign(new Error((await response.json().catch(() => null))?.detail ||
-        "High ISO Bayer preparation failed."), {status: response.status});
+        "Deep Clean Bayer preparation failed."), {status: response.status});
       const input = readerFor(response.body);
       let sceneOwnsReader = false;
       try {
@@ -185,17 +185,17 @@
         header = value;
         const [w,h] = header.frame;
         if (header.width !== width || header.height !== height) {
-          throw Error("The High ISO Bayer source changed during RAW development.");
+          throw Error("The Deep Clean Bayer source changed during RAW development.");
         }
         const validFlip = [0,3,5,6].includes(header.flip);
         const rotated = header.flip === 5 || header.flip === 6;
         if (!validFlip || ![w,h].every(x => Number.isSafeInteger(x) && x >= 64 && x <= device.limits.maxTextureDimension2D)
             || header.width !== 2*(rotated ? h : w) || header.height !== 2*(rotated ? w : h)
-            || !(header.gain > 0 && Number.isFinite(header.gain))) throw Error("Invalid High ISO Bayer dimensions.");
+            || !(header.gain > 0 && Number.isFinite(header.gain))) throw Error("Invalid Deep Clean Bayer dimensions.");
         if (header.lens) {
           const bytes = header.lens.floats * 4;
           if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > device.limits.maxStorageBufferBindingSize) {
-            throw Error("Invalid High ISO Lensfun grid size.");
+            throw Error("Invalid Deep Clean Lensfun grid size.");
           }
           const prefix = new Uint8Array(4+len+bytes);
           new DataView(prefix.buffer).setUint32(0,len,true);
@@ -239,7 +239,7 @@
                 || !Array.isArray(coarseSigma) || coarseSigma.length !== 3
                 || !coarseSigma.every(band => Array.isArray(band) && band.length === 2
                   && band.every(sigma => Number.isFinite(sigma) && sigma >= 0))) {
-              throw Error("Invalid High ISO scene calibration.");
+              throw Error("Invalid Deep Clean scene calibration.");
             }
             renderer.recordStage("high-iso-model",{durationMs:modelMs});
             return {variance,bandSigma,coarseSigma};
@@ -646,7 +646,7 @@
       const gain = Number(response.headers.get("X-High-Iso-Gain"));
       const input = readerFor(response.body);
       try {
-        if (!(gain > 0 && Number.isFinite(gain))) throw Error("Invalid cached High ISO source calibration.");
+        if (!(gain > 0 && Number.isFinite(gain))) throw Error("Invalid cached Deep Clean source calibration.");
         const chunk = new Uint8Array(transferBytes);
         for (const {sum} of bands) {
           const dest = sum.resource;
@@ -884,7 +884,7 @@
         const bandWidth = !displayRegion || requested.width === outWidth ? outWidth : Math.min(outWidth,displayTileWidth);
         const rowsPerBand = rowsPerBuffer(bandWidth,pixelBytes);
         if (rowsPerBand < 1 || Math.max(...extent(requested)) > device.limits.maxTextureDimension2D) {
-          throw Error("The High ISO reduced picture exceeds the device's dimensions.");
+          throw Error("The Deep Clean reduced picture exceeds the device's dimensions.");
         }
         // HSL and Bloom use a compact guide grid. Keep one exact companion
         // beside Grade Fit, and share it when both guides use the same size.
@@ -1047,9 +1047,9 @@
         if (gpuSource) {
           const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
           if (!response.ok) throw Object.assign(Error((await response.json().catch(() => null))?.detail
-            || "High ISO Lensfun setup failed."), {status: response.status});
+            || "Deep Clean Lensfun setup failed."), {status: response.status});
           const updated = window.HDRBayerLensGrid.readPreparation(await response.arrayBuffer());
-          if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
+          if (updated.width !== width || updated.height !== height) throw Error("The Deep Clean Bayer source changed during RAW development.");
           check();
           clearRemaps();
           remapWindow = null;

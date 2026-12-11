@@ -5309,7 +5309,7 @@
       // reconstruction, so whether anything was removed is decided here.
       const noiseView = params[NOISE_VIEW_INDEX] > 0;
       if (proxy.highIsoNative && (!highIso || noiseView)) {
-        return { rendered: false, refusals: ["native High ISO source was replaced"] };
+        return { rendered: false, refusals: ["native Deep Clean source was replaced"] };
       }
       if (noiseView) params[NOISE_VIEW_INDEX] = denoiseActive ? 1 : 2;
       const nativeDenoiseCoreMode = adaptiveDenoise && !highIso && !noiseView && proxy.pixelFormat === "rgba16float"
