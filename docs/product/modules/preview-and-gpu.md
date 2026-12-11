@@ -1,3 +1,14 @@
+## December 11, 2026 — Settled Clean Grain scope cache priority
+
+Settled scopes and Peak Fit can reuse the viewer's exact Clean Grain
+reduction only when the dimensions and recipe match. They can keep their
+current measurement input within the existing five shared slots and byte
+allowance. Older measurement levels and unvisited zoom prefetches yield
+before prepared viewer inputs. The current scope input stays warm during
+routine reclaim, but must still yield to real memory admission or critical
+pressure. Shader, scale, scopes, peak and memory ceilings are unchanged.
+[MacBook Neo timings](../../technical/performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
+
 ## December 9, 2026 — Navigator scheduling
 
 At settled zoom the Navigator starts when foreground render or scope work

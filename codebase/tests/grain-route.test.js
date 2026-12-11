@@ -723,6 +723,74 @@ test("pressure takes visited middle-zoom Clean Grain before the Fit level", () =
   assert.deepEqual(released, [4331, 6124]);
 });
 
+test("Clean Grain measurements share exact reductions without displacing the viewer", async () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.memoryBudgetBytes = () => 5000;
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes());
+  renderer.fineGrainReduced = new Map();
+
+  const selector = renderer.denoiseSourceSelector = {
+    selected: "resolved", controls: { method: "clean_grain", splotchSize: "small" },
+    cache: { grain: { gpu: true, width: 4000, height: 3000, fitKey: "fit", sourceKey: "photo" } },
+  };
+  const frame = edge => ({ width: edge, height: edge / 2, longEdge: edge, lane: "hdr", workingSpace: "acescg" });
+  const key = proxy => renderer.reducedGrainKey(proxy, selector);
+  const make = (proxy, metadata) => ({ sourceFrame: proxy, sourceLanes: new Set(["hdr"]), byteSize: 100,
+    texture: { destroy() {} }, ...metadata });
+  const retain = (proxy, entry, budget = 500) => renderer.retainFineGrainReduced(key(proxy), entry, budget);
+  const lookup = (proxy, measurementOnly, hslGuide) => renderer.ensureFineGrainReduced(proxy, 1, () => true,
+    false, null, null, null, null, null, selector, { measurementOnly, hslGuide });
+
+  const guide = frame(1024), scope = frame(960);
+  const smallKey = key(guide), small = make(guide, { hslGuideSourceKey: "photo", hslGuideFitKey: "fit" });
+  assert.ok(retain(guide, small));
+  const scopeKey = key(scope), measured = make(scope, { measurementOnly: true });
+  assert.ok(retain(scope, measured));
+  selector.controls = { ...selector.controls, splotchSize: "large" };
+  const largeKey = key(guide), large = make(guide, { hslGuideSourceKey: "photo", hslGuideFitKey: "fit" });
+  assert.ok(retain(guide, large));
+  const unusedZoom = frame(1600), unusedZoomKey = key(unusedZoom);
+  assert.ok(retain(unusedZoom, make(unusedZoom, { prefetched: true })));
+  assert.ok(retain(frame(2400), make(frame(2400))));
+
+  assert.equal((await lookup(guide, true)).texture, large.texture, "measurement borrows the identical viewer texture");
+  assert.equal([...renderer.fineGrainReduced.keys()][2], largeKey, "borrowing does not change the viewer's cache order");
+  const peak = frame(900), peakKey = key(peak);
+  assert.ok(retain(peak, make(peak, { measurementOnly: true })), "a full cache can replace older measurement work");
+  assert.ok(!renderer.fineGrainReduced.has(scopeKey), "the new measurement removes the stale one first");
+  assert.ok(retain(scope, make(scope, { measurementOnly: true })));
+  assert.ok(!renderer.fineGrainReduced.has(unusedZoomKey), "current measurements can use an unvisited zoom's slot");
+  assert.ok(renderer.fineGrainReduced.has(peakKey), "a matching measurement is not stale");
+
+  const snapshot = renderer.grainMemorySnapshot();
+  assert.ok(renderer.reclaimGrainResources({ ...snapshot, pressure_level: "moderate" }));
+  assert.equal(renderer.fineGrainReduced.get(smallKey)?.texture, small.texture, "ordinary reclaim keeps the other Splotch Size guide");
+  assert.equal(renderer.fineGrainReduced.get(largeKey)?.texture, large.texture);
+  assert.ok(renderer.fineGrainReduced.has(peakKey), "ordinary reclaim keeps the current measurement warm");
+
+  selector.cache.grain.fitKey = "temporary-amount";
+  const temporary = make(guide), temporaryKey = key(guide);
+  assert.ok(retain(guide, temporary));
+  assert.equal((await lookup(guide, false, true)).texture, temporary.texture);
+  assert.ok(renderer.fineGrainReduced.has(smallKey) && renderer.fineGrainReduced.has(largeKey),
+    "a temporary Amount edit leaves the Size pair available for undo");
+  selector.cache.grain.fitKey = "fit";
+  assert.equal((await lookup(guide, false, true)).texture, large.texture);
+  assert.ok(!renderer.fineGrainReduced.has(temporaryKey), "returning to the Size pair releases the unused Amount guide");
+
+  for (const edge of [1600, 2400, 2600]) assert.ok(retain(frame(edge), make(frame(edge))));
+  assert.ok(!renderer.fineGrainReduced.has(peakKey), "the next picture removes the scope-only entry first");
+  assert.equal(renderer.fineGrainReducedBytes(), 500);
+  assert.equal(renderer.fineGrainReduced.size, 5);
+  assert.equal(retain(scope, measured), false, "measurement cannot take a full viewer slot");
+  assert.equal(retain(scope, measured, 450), false, "measurement cannot reclaim viewer bytes");
+  assert.ok(renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" }));
+  assert.equal(renderer.fineGrainReduced.size, 0, "the unchanged hard budget can still reclaim both guides");
+});
+
 test("reclaim frees the shortfall that reservations and growth cause below the app ceiling", () => {
   const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
   for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);

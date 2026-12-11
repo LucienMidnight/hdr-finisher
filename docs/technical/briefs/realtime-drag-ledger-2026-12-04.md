@@ -1494,3 +1494,17 @@ source even though Grade was zoomed in. The first Fit size timeout,
 slow cold enable and slow cold Bloom did not recur. For the confirmed
 Size wait, check why the Fit prepare is on the visible path before
 adding a new renderer route. [Same-Mac comparison](../performance-table.md#december-1011-2026--heavy-clean-grain-matrix-recheck-macbook-neo).
+
+
+## December 11 — Clean Grain Size and settled analysis (MacBook Neo)
+
+Settled analysis could evict the packed Clean Grain input needed to
+rebuild the whole-picture HSL Feather map. The old work took several
+seconds before the next picture, even though that gesture's own scope
+started after the picture. A transient-only policy caused avoidable
+3–4 s scope rebuilds during ordinary edits once all five shared slots
+were occupied. The cache now lets exact measurements borrow matching
+levels or replace stale measurements and unused zoom prefetches. The
+viewer releases an obsolete Amount guide when it returns to an existing
+Size pair. Hard memory reclaim and the original limits remain in place.
+[Same-Mac timings and verification](../performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).

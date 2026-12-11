@@ -8114,7 +8114,9 @@
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
           sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving,
-          scopeClean ? scopeSelector : null, { residentHighIsoFit: sourceOptions?.residentHighIsoFit });
+          scopeClean ? scopeSelector : null, {
+            residentHighIsoFit: sourceOptions?.residentHighIsoFit, measurementOnly: Boolean(scopeClean),
+          });
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
       if (sourceOptions?.residentHighIsoFit && !reducedGrain) return refuse("resident-high-iso-fit-unavailable");
@@ -9647,6 +9649,51 @@
       return [...(this.fineGrainReduced?.values() || [])].reduce((total, entry) => total + entry.byteSize, 0);
     }
 
+    // Measurements may borrow exact viewer entries. Their own levels can
+    // only take free slots, stale measurements or unused zoom prefetches.
+    retainFineGrainReduced(key, entry, budget, fitKey = null) {
+      let bytes = this.fineGrainReducedBytes() + entry.byteSize;
+      let slots = this.fineGrainReduced.size + 1;
+      if (slots > FINE_GRAIN_REDUCED_CACHE_SIZE || bytes > budget) {
+        const selector = this.denoiseSourceSelector;
+        const sourceKey = selector?.cache?.grain?.sourceKey;
+        const candidates = [...this.fineGrainReduced].filter(([id, level]) => id !== fitKey && !level.allocatorEntry?.pins)
+          .map(([id, level]) => {
+            const current = level.sourceFrame && selector?.cache?.grain && id === this.reducedGrainKey(level.sourceFrame, selector);
+            const priority = level.measurementOnly ? (current ? 2 : 0) : level.prefetched ? 1
+              : level.hslGuideSourceKey && level.hslGuideSourceKey === sourceKey ? 4 : 3;
+            return { id, level, priority };
+          }).sort((a, b) => a.priority - b.priority);
+        const victims = [];
+        for (const { id, level, priority } of candidates) {
+          if (entry.measurementOnly && priority >= 2) break;
+          victims.push(id);
+          slots -= 1;
+          bytes -= level.byteSize;
+          if (slots <= FINE_GRAIN_REDUCED_CACHE_SIZE && bytes <= budget) break;
+        }
+        if (slots > FINE_GRAIN_REDUCED_CACHE_SIZE || bytes > budget) return false;
+        for (const id of victims) this.releaseFineGrainReduced(id);
+      }
+      entry.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key, bytes: entry.byteSize,
+        evict: () => this.releaseFineGrainReduced(key) });
+      this.fineGrainReduced.set(key, entry);
+      return true;
+    }
+
+    markHslGrainGuide(entry, grain) {
+      entry.hslGuideSourceKey = grain.sourceKey;
+      entry.hslGuideFitKey = grain.fitKey;
+      const guides = [...this.fineGrainReduced].filter(([, level]) => level.hslGuideSourceKey === grain.sourceKey
+        && level.hslGuideFitKey);
+      // Keep the previous Size pair during a temporary Amount change. Once
+      // the viewer returns to a warm pair, the temporary guide is obsolete.
+      if (guides.filter(([, level]) => level.hslGuideFitKey === grain.fitKey).length < 2) return;
+      for (const [key, level] of guides) {
+        if (level.hslGuideFitKey !== grain.fitKey && !level.allocatorEntry?.pins) this.releaseFineGrainReduced(key);
+      }
+    }
+
     blendReducedCleanGrain(entry, controls) {
       const { width, height } = entry;
       const target = this.createDenoiseTexture(width, height, "clean-grain-fit-blend");
@@ -9721,7 +9768,8 @@
     }
 
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
-      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide, residentHighIsoFit } = {}) {
+      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide, residentHighIsoFit,
+        measurementOnly = false, hslGuide = false } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
@@ -9771,10 +9819,17 @@
         : key;
       const cached = this.fineGrainReduced.get(cachedKey);
       if (cached) {
-        cached.sourceLanes.add(proxy.lane);
-        this.fineGrainReduced.delete(cachedKey);
-        this.fineGrainReduced.set(cachedKey, cached);
-        this.gpuAllocator?.touch(cached.allocatorEntry);
+        if (!measurementOnly || cached.measurementOnly) {
+          if (!measurementOnly) {
+            cached.measurementOnly = false;
+            cached.prefetched = false;
+          }
+          if (hslGuide && clean) this.markHslGrainGuide(cached, grain);
+          cached.sourceLanes.add(proxy.lane);
+          this.fineGrainReduced.delete(cachedKey);
+          this.fineGrainReduced.set(cachedKey, cached);
+          this.gpuAllocator?.touch(cached.allocatorEntry);
+        }
         this.recordStage("fine-grain-reduced-hit", { lane: proxy.lane, width: proxy.width, height: proxy.height });
         if (this.gestureCounters) this.gestureCounters.reducedHits++;
         globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: true, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
@@ -9786,7 +9841,8 @@
         await warming;
         if (!current()) return null;
         return this.ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint,
-          zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile, displayRegion, displayGrid });
+          zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile, displayRegion, displayGrid,
+            highIsoGuide, residentHighIsoFit, measurementOnly, hslGuide });
       }
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
@@ -9795,7 +9851,8 @@
         const levels = !displayRegion && clean && zoomLevels ? await zoomLevels(proxy.longEdge).catch(() => []) : [];
         if (cacheOnly() || !current()) return null;
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile, displayRegion, displayGrid, levelKey });
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile,
+            displayRegion, displayGrid, levelKey, measurementOnly, hslGuide });
       })();
       flights.set(key, work);
       try { return await work; }
@@ -10067,7 +10124,7 @@
         ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.nextChunk === undefined && entry.sourceLanes?.has(otherLane)
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const fitReducedKey = activeClean ? this.fitGrainReducedKey([...(this.fineGrainReduced || [])].filter(([key, entry]) =>
-        entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))) : null;
+        !entry.measurementOnly && entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))) : null;
       const currentSource = (proxy) => Boolean(visible) && proxy.sessionId === visible.sessionId
         && proxy.lane === visible.lane && proxy.geometrySignature === visible.geometrySignature
         && proxy.sourceIdentity === visible.sourceIdentity;
@@ -10085,7 +10142,7 @@
           }
         }
       }
-      const tiers = [[], [], []];
+      const tiers = [[], [], [], []];
       const detailBands = new Map(this.detailBandTiles);
       const denoiseTiles = new Map(this.denoiseTiles);
       for (const entry of allocator?.entries.values() || []) {
@@ -10101,20 +10158,22 @@
             && proxy.region === visible.sourceRegion) continue;
           const liveScope = currentSource(proxy) && String(proxy.identity || key).endsWith(":analysis:live-scope");
           if (liveScope && this.liveScopeFlight) continue;
-          if (key === fitKey || (liveScope && visible.tier === "interactive")) tier = 2;
+          if (key === fitKey || (liveScope && visible.tier === "interactive")) tier = 3;
           else if (visible && proxy.sessionId === visible.sessionId && (currentSource(proxy) || proxy.lane !== visible.lane)) tier = 1;
         } else if (kind === "detail-band-tile") {
-          if (this.presentedDetailPrefixes.has(detailBands.get(key)?.prefix)) tier = 2;
+          if (this.presentedDetailPrefixes.has(detailBands.get(key)?.prefix)) tier = 3;
         } else if (kind === "fine-grain-reduced") {
-          if (key === reducedKey || key === parkedKey || key === alternateKey || key === fitReducedKey) tier = 2;
-          else {
-            const level = this.fineGrainReduced?.get(key);
-            const live = level?.sourceFrame && activeClean && level.nextChunk === undefined
-              && key === this.reducedGrainKey(level.sourceFrame, selector);
-            tier = level && !live ? 0 : 1;
-          }
+          const level = this.fineGrainReduced?.get(key);
+          const viewerGuide = activeClean && level?.hslGuideSourceKey && level.hslGuideSourceKey === activeGrainSelector.cache.grain.sourceKey;
+          const live = level?.sourceFrame && activeClean && level.nextChunk === undefined
+            && key === this.reducedGrainKey(level.sourceFrame, selector);
+          // Keep the current scope warm through routine pressure notices.
+          // On real admission it gives way before prepared viewer inputs.
+          if (level?.measurementOnly) tier = live ? 2 : 0;
+          else if (viewerGuide || key === reducedKey || key === parkedKey || key === alternateKey || key === fitReducedKey) tier = 3;
+          else tier = level && !live ? 0 : 1;
         } else if ((kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(key))
-          || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))) tier = 2;
+          || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))) tier = 3;
         else if ((kind === "denoise-tile" && denoiseTiles.get(key)?.nativeCore)
           || kind === "scene-luminance" || kind === "grain-preview-layer") tier = 1;
         tiers[tier].push(entry);
@@ -10133,7 +10192,7 @@
       const target = Math.max(appTarget, gpuTarget);
       const alreadyRetiring = this.pendingGpuRetireBytes;
       reclaim: for (const [tier, entries] of tiers.entries()) {
-        if (tier === 2 && !canReclaimActive) break;
+        if (tier >= 2 && !canReclaimActive) break;
         for (const entry of entries) {
           if (busy && !previewPreflight) this.evictGpuCacheEntry(entry.kind, entry.key, true);
           else entry.evict();
@@ -10276,7 +10335,8 @@
 
     async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
-        resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid, levelKey } = {}) {
+        resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid,
+        levelKey, measurementOnly = false, hslGuide = false } = {}) {
       const start = performance.now();
       const clean = controls.method === "clean_grain";
       const micro = selector.cache.grain.micro;
@@ -10351,7 +10411,9 @@
           && entry.sourceLanes?.size === 1 && entry.sourceLanes.has(proxy.lane) && entry.sessionId === proxy.sessionId
           && !entry.allocatorEntry?.pins && id !== this.reducedGrainKey(entry.sourceFrame, selector));
         const undo = stale.findLast(([, entry]) => entry.sourceFrame.longEdge === proxy.longEdge)?.[0];
-        for (const [id] of stale) if (id !== undo) this.releaseFineGrainReduced(id);
+        for (const [id, entry] of stale) {
+          if (id !== undo && (!entry.hslGuideSourceKey || entry.hslGuideSourceKey !== grain.sourceKey)) this.releaseFineGrainReduced(id);
+        }
         if (this.observeGradeMemory && this.grainMemorySample?.unifiedMemory
           && performance.now() - this.grainMemorySample.receivedAt >= 5000) await this.refreshGrainMemorySample();
       }
@@ -10407,7 +10469,8 @@
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
         if (checkpoint?.wideTile) this.releaseFineGrainReduced(checkpointKey);
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit, displayRegion, displayGrid, levelKey });
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit,
+            displayRegion, displayGrid, levelKey, measurementOnly, hslGuide });
       }
       const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
       const sizes = adaptiveResolveOptions(controls);
@@ -10628,25 +10691,16 @@
         if (fault) throw fault;
         assertCurrent();
         const entry = outputEntry(result);
+        entry.measurementOnly = measurementOnly;
         const budget = this.denoiseTileBudget();
-        if (entry.byteSize <= budget) {
-          const fit = this.canvas?.hdrWholeFrame;
-          const fitKey = fit?.sessionId === proxy.sessionId && fit.geometrySignature === proxy.geometrySignature
-            && fit.edge !== proxy.longEdge ? [...this.fineGrainReduced].find(([key, level]) =>
-              level.nextChunk === undefined &&
-              level.sessionId === fit.sessionId && level.geometrySignature === fit.geometrySignature
-              && level.sourceFrame?.longEdge === fit.edge && key === this.reducedGrainKey(level.sourceFrame, selector)
-              && level.byteSize + entry.byteSize <= budget)?.[0] : null;
-          while (this.fineGrainReduced.size && (this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE
-            || this.fineGrainReducedBytes() + entry.byteSize > budget)) {
-            const key = [...this.fineGrainReduced.keys()].find(key => key !== fitKey);
-            if (key === undefined) break;
-            this.releaseFineGrainReduced(key);
-          }
-          entry.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key, bytes: entry.byteSize,
-            evict: () => this.releaseFineGrainReduced(key) });
-          this.fineGrainReduced.set(key, entry);
-        } else {
+        const fit = this.canvas?.hdrWholeFrame;
+        const fitKey = fit?.sessionId === proxy.sessionId && fit.geometrySignature === proxy.geometrySignature
+          && fit.edge !== proxy.longEdge ? [...this.fineGrainReduced].find(([key, level]) =>
+            !level.measurementOnly && level.nextChunk === undefined &&
+            level.sessionId === fit.sessionId && level.geometrySignature === fit.geometrySignature
+            && level.sourceFrame?.longEdge === fit.edge && key === this.reducedGrainKey(level.sourceFrame, selector)
+            && level.byteSize + entry.byteSize <= budget)?.[0] : null;
+        if (!this.retainFineGrainReduced(key, entry, budget, fitKey)) {
           // The exact pixels are still usable by this draw, but must not
           // displace warm entries or exceed the reduced-picture cache cap.
           entry.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced-transient",
@@ -10658,15 +10712,18 @@
             this.releaseGpuCacheValue("fine-grain-reduced", entry);
           };
         }
+        if (hslGuide && clean && !entry.releaseAfterRender) this.markHslGrainGuide(entry, grain);
         owned.splice(owned.indexOf(result.texture), 1);
         for (const { frame, result: extra } of outputs.slice(1)) {
           const level = outputEntry(extra, frame);
           const levelKey = this.reducedGrainKey(frame, selector);
+          level.prefetched = !frame.hslCompanion;
           if (this.fineGrainReduced.has(levelKey) || this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE
             || this.fineGrainReducedBytes() + level.byteSize > budget) continue;
           level.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key: levelKey, bytes: level.byteSize,
             evict: () => this.releaseFineGrainReduced(levelKey) });
           this.fineGrainReduced.set(levelKey, level);
+          if (frame.hslCompanion) this.markHslGrainGuide(level, grain);
           owned.splice(owned.indexOf(extra.texture), 1);
           this.recordStage("fine-grain-reduced-level", { lane: proxy.lane, longEdge: frame.longEdge });
         }
@@ -13697,7 +13754,9 @@
               && (this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory);
             reduced = await this.ensureFineGrainReduced(source, editRevision, valid, false, options?.signal,
               options?.action, undefined, undefined, undefined, selector,
-              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide, highIsoGuide: true });
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide, highIsoGuide: true,
+                hslGuide: !options?.measureOnly && !options?.beforeDeliverySubmit,
+                measurementOnly: Boolean(options?.measureOnly) });
             if (!valid() || !reduced) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             mapSource = reduced;

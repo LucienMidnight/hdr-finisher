@@ -12976,3 +12976,36 @@ overlapped inputs, resampling and presentation and is not assigned to CPU
 work alone.
 [Timings](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-timings.json)
 · [GPU profiles](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-cg13-profile.json)
+
+
+## December 11, 2026 — Clean Grain Splotch Size cache (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GiB), Electron 43.4.0 at 1408 × 794 points, 2×,
+fixed DSC05622.ARW heavy Grade recipe and grain seed. App baseline
+`5d704454` compared with `7ffd5562` plus the cache change in this commit.
+The ordered prefix follows the bisect through the 88th cell. The full
+matrix repeats that same prefix and adds two histogram cells. The timer is
+release to the first accepted exact picture, not the scope/peak idle time.
+The full-matrix timing screen is more than 15% and more than 30 ms.
+
+The bisect traced the 100% reverse slowdown after guarded-fringe
+normalization to eviction of the exact Small guide, not to an observed
+key mismatch. The fit and pixel recipes stay unchanged.
+
+
+| Zoom | Dec 10 Small → Large | Dec 11 prefix | Dec 10 Large → Small | Dec 11 prefix |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 8.858 s | >12 s (timeout) | 6.726 s | 0.132 s |
+| 74% | 6.141 s | 1.769 s | 4.501 s | 1.876 s |
+| 100% | 6.904 s | 2.111 s | 1.328 s | 4.728 s |
+| 124.1% | 5.796 s | 2.781 s | 3.916 s | 0.438 s |
+
+The prefix reached 87/88 exact with no recorded fallback or renderer
+error. A concurrent Detail research process used about 1.4 GB and CPU
+during the run. It was not a clean comparison. Fit Small → Large reached
+the 12 s driver timeout seen on the first Dec 10 attempt as well. At 100%
+forward and 124.1% in both directions the HSL preparation was 0.8–4.0 ms,
+so those waits did not come from a whole-picture Grain solve. The 100%
+reverse was a guide miss and spent 3.775 s in HSL preparation. Peak app
+footprint was 3.817 GB and allocator high-water was 1,258 MB, within the
+unchanged 4 GB and 2 GiB limits. [Prefix receipt](../../codebase/output/splotch-size-scope-cache/prefix-a/matrix.json).
