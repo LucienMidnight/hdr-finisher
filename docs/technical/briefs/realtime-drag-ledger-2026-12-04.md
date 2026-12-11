@@ -1508,3 +1508,13 @@ levels or replace stale measurements and unused zoom prefetches. The
 viewer releases an obsolete Amount guide when it returns to an existing
 Size pair. Hard memory reclaim and the original limits remain in place.
 [Same-Mac timings and verification](../performance-table.md#december-11-2026--clean-grain-splotch-size-cache-macbook-neo).
+
+
+On the full rerun the two 124.1% releases took 506/135 ms, down from
+5,796/3,916 ms. The 100% forward reached 1,176 ms but the reverse still
+took 1,500 ms, including 1,308 ms of HSL preparation. This is not a
+continuous-drag speedup. At 74% several ordinary edits reacquired scope
+preparation (3.82–4.27 s of separate work, with the picture already
+visible), and Color Splotches paid additional GPU queue wait. Keep
+scope residency and the 100% reverse open before treating the fix as
+ready. No scope or picture pixels changed in the focused GPU comparison.
