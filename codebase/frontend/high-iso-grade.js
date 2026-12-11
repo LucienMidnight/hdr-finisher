@@ -123,7 +123,7 @@
       resource, release() { resource.destroy(); gpuAllocator.releaseReservation(reservation); },
     });
     const reserve = async (name, bytes, create, context, options) => {
-      const reservation = await renderer.reserveFineGrain(name, {highIso:bytes}, context, options);
+      const reservation = await renderer.reserveDenoiseGpu(name, {highIso:bytes}, context, options);
       try { return owned(create(),reservation); }
       catch (error) { gpuAllocator.releaseReservation(reservation); throw error; }
     };
@@ -692,7 +692,7 @@
         // The optional browser body and a bounded readback must fit before
         // retaining any data. Nothing is staged if memory is tight.
         const size = picture.width*picture.height*pixelBytes;
-        const reservation = await renderer.reserveFineGrain("High ISO Fit cache transfer",
+        const reservation = await renderer.reserveDenoiseGpu("High ISO Fit cache transfer",
           {highIso:3*size+transferBytes},action,{reclaim:false,signal:transferSignal});
         try {
           check();
