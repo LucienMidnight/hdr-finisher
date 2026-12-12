@@ -15,8 +15,16 @@ function previewResolutionLabel(value = state.previewResolution) {
   return `${Math.round(Number(normalized) / 1024)}K`;
 }
 
+function loadedDenoiseSliderDrag(lane = state.currentView) {
+  const accepted = state.acceptedPresentation;
+  return accepted && state.denoiseSliderControl && !state.gradeOpen && !state.geometryPresentationPending
+    && !pendingCustomZoom() && accepted.sessionId === state.session?.session_id && accepted.lane === lane
+    && accepted.geometrySignature === geometrySignature() && previewIsVisible();
+}
+
 function gradePreviewLoadingLabel() {
   if (state.activeWorkflow !== "grade") return null;
+  if (state.denoiseSliderControl && loadedDenoiseSliderDrag()) return "Updating Denoise…";
   const held = pendingCustomZoom()?.intent;
   const native = !held && state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full");
   return native ? "Loading native resolution..." : "Loading fit resolution...";

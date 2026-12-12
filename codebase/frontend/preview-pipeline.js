@@ -1367,7 +1367,7 @@ async function renderGpuDraftForView(lane, request) {
         sessionId, lane, longEdge, requestedGeometrySignature, sourceIdentity);
       if (staleGrainRoute || !retarget()) {
         let waiting = null;
-        if (hideStatus && lane === state.currentView) {
+        if (hideStatus && lane === state.currentView && !(state.denoiseSliderControl && loadedDenoiseSliderDrag(lane))) {
           setIndeterminatePreviewMessage(gradePreviewLoadingLabel() || "Preparing Denoise for this view…");
           waiting = state.previewStatusEntry;
         }
@@ -1460,6 +1460,7 @@ async function renderGpuDraftForView(lane, request) {
   const sourceOptions = {
     identity: sourceIdentity,
     tier: provisionalFit ? "interactive" : tier,
+    denoiseSliderControl: state.denoiseSliderControl,
     coarse: Boolean(request.coarse),
     seedFilmCheckpoint: tier === "interactive" && state.previewScheduler?.interacting && Boolean(state.lateGradeDrag),
     seedFilmFinish: tier === "interactive" && state.previewScheduler?.interacting && state.lateGradeDrag === "scan",
@@ -1577,7 +1578,8 @@ async function renderGpuDraftForView(lane, request) {
         && repairSourceGeneration === (state.repairSourceGeneration || 0)
       : null,
     onSourceProgress: (progress) => {
-      if (progress.state !== "building" || !sourceOptions.isCurrent() || !hideStatus) return;
+      if (progress.state !== "building" || !sourceOptions.isCurrent() || !hideStatus
+          || (state.denoiseSliderControl && loadedDenoiseSliderDrag(lane))) return;
       setIndeterminatePreviewMessage(gradePreviewLoadingLabel() || "Loading preview...");
     },
     // WebGPU renders directly into the mounted canvas. Guard inside the

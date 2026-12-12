@@ -111,7 +111,7 @@ the joined Chromium trace and confidence.
 | Bloom | ~8 | ~8 | ~8 | ~8 | Prefix and pyramid timestamps | Excludes the blend already timed in Scan. |
 | Tone Equalizer | 0 | 0 | 0 | 0 | Flat nodes, packed enable flag off. Neutral toggle as timing control. | An active curve was not timed. |
 | Clean Grain tile application (warm) | 0.5 | 1.8 | 1.1 | 1.8 | Cached apply pass timestamps | Excludes source copies and cold solve. |
-| Clean Grain own sliders (Amount/Size) | 4–9 s settle, no live picture | — | — | — | Earlier matrix | Accepted for now (“denoise can be slower”). |
+| Clean Grain own sliders (Amount/Size) | 4–9 s settle, no live Amount picture | — | — | — | Earlier matrix | Superseded December 12. A loaded Denoise slider must update during a drag. |
 | Final composite + canvas copy | ~0.5 + 0 | ~2.5 + 3.6 | ~1.3 + 2.0 | ~0.8 + 1.3 | Composite timestamps and isolated copy-fence minus empty-fence | Fit writes directly to its canvas. |
 | Input, encode, preparation, scheduling | — | ~43 renderer CPU / ~131 not running | — | — | 21 steady pictures, three Chromium traces, ~170 ms cadence | CPU overlaps GPU work. Final submit to fence ~132 ms, not a separate CPU charge. Observer is not physical display feedback. |
 | Scheduled work, old → compact (MP) | 1.10 → 1.10 | 17.09 → 15.17 | 10.24 → 8.32 | 7.23 → 5.50 | Matched Exposure replay after Film Grain, excludes auxiliary maps | 216 → 148 px composed logical halo. Visible work stayed 1.10 / 4.81 / 2.63 / 1.71 MP. Shared Clarity support remains outside the tile halo. |
@@ -1642,3 +1642,35 @@ after release. Background Ready took 782 ms. Held cadence was 14.9
 pictures/s. The fast Python suite was running, so this single replay
 checks the route and settled picture. App memory peaked at 2.551 GB.
 [Drag receipt](../../../codebase/output/detail-sliders-app/merge-clarity-drag/matrix.json).
+
+## December 12 — Live Denoise sliders
+
+Steve superseded the earlier exception for Denoise. On a loaded photo, aim
+for a first changed picture within 100–200 ms at Fit, 74%, 100%, 124.1% and
+165%. Continue drawing during the hold and settle the exact grade with no
+loading message during the drag. Keep the existing memory ceilings and
+compare settled pictures byte for byte. For a temporary draw, compare the
+same final slider value before and after release using finished color.
+
+- **Clean Grain.** The same DSC05622 heavy stack still showed live Amount at
+  Fit and native zoom in the early December receipts. Replaying adjacent
+  commits at Fit gave seven changed pictures (135 ms first) on `cf0e5efe`
+  and zero on `3ad2c698`. The latter made HSL Feather depend on a guide
+  prepared from a reduced native Clean Grain source. Each weight edit then
+  missed the guide. `5d704454` and the `b9ec2803` replay reproduced the stall. At 74%,
+  visible native reduction was already a long wait before the regression.
+  The brightness fit and native reduction still have to run for an exact
+  release. Background scoping and cold source reads can add latency.
+- **Deep Clean.** At Fit and with a small reusable view, the four sliders
+  blend prepared terms. At 100% with Lensfun Auto, padding and tile alignment
+  can make the working rectangle too large to hold all its terms. The
+  fallback remaps and blends the Grade tiles repeatedly. The matched Sony
+  replays at `5d704454` and `b9ec2803` put the slow path before the last merge.
+  Earlier favorable results used a different photo, lens setting or zoom.
+- **Status.** `8d47d45e` introduced the Grade resolution-loading notice and
+  `522cbe3b` used it for source progress as well. The loaded Denoise gesture
+  now reports an update through both paths.
+
+The matrix now fails a zero-picture Denoise drag or one that shows a loading
+message. The matching decoded photo, viewport and conditions are in the
+[performance table](../performance-table.md#december-12-2026--live-denoise-sliders-macbook-neo).

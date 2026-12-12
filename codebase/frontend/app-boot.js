@@ -248,6 +248,7 @@ function initializePreviewScheduler() {
     highQuality: () => previewNeedsRefinement(),
     interactiveScopeInterval: gradeLiveScopeInterval,
     onInteractionStart: control => {
+      state.denoiseSliderControl = control?.startsWith("denoise-") ? control : null;
       cancelGeometryUnderlayer();
       interruptedScope = yieldGradeMeasurementsForEdit();
       state.gpuPreview?.setGradeInteractionActive?.(true);
@@ -257,6 +258,7 @@ function initializePreviewScheduler() {
       window.HDRGradeGesture?.beginSlider(control);
     },
     onInteractionEnd: outcome => {
+      state.denoiseSliderControl = null;
       state.lateGradeDrag = null;
       state.gpuPreview?.setGradeInteractionActive?.(false);
       if (outcome === "released") {

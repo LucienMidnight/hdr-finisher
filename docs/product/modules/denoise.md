@@ -1,3 +1,21 @@
+## December 12 — Live Denoise in a loaded picture
+
+Steve wants each pixel-changing slider to show a changed image within about
+100–200 ms, continue changing during the drag and settle to the exact grade
+on release. This applies at Fit, 74%, 100%, 124.1% and about 165%. The status
+reports a Denoise update when the loaded picture is still mounted. Opening a
+new photo and loading a new view retain their loading status.
+
+Clean Grain can use the last brightness-grain fit and matching HSL Feather
+and Bloom guides while drawing a magnified viewport. A release rebuilds the
+required fit, guides and native reductions for the final values. Color
+Splotches uses the prepared blend when available. Applying the filter to the
+display-grid source as a Fit or 74% shortcut produced a visible jump on
+release in the heavy grade trial. Work on a responsive reduced preview
+remains open. Deep Clean can reuse more Lensfun terms by preparing only the
+visible pixels for a Grade without any neighbourhood stages. Admission uses
+the existing memory limits. [Drag findings](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-12--live-denoise-sliders)
+
 ## Dec 11, 2026: Steve retired Fine Grain; Deep Clean + Clean Grain remain
 
 Clean Grain remains selected by default, with Denoise off. An unsupported
@@ -1184,6 +1202,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 
 | Work | Status and next check |
 | --- | --- |
+| Live Clean Grain and Deep Clean sliders | **Open until the whole zoom matrix meets the response target.** A visible picture during the hold is required. Check first response, cadence, exact settle and any perceptible change at release. [MacBook Neo measurements](../../technical/performance-table.md#december-12-2026--live-denoise-sliders-macbook-neo) |
 | Deep Clean delivery speed | **Available; the MacBook Neo misses the roughly 10-second target at native size.** On the 42 MP Sony the biggest costs are native tile development and finishing/readback. An exact reduced Grade cache can supply a delivery guide but cannot stand in for the native picture. [Timings and breakdown](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo) |
 | TCA and Denoise | **Visually confirmed at ISO 10,000; timing/GPU checks pending.** For RAW photos that Lensfun actually remaps for chromatic aberration, a post-vignette, pre-remap brightness and colour reference is used as a monotonic lower bound for the post-remap noise estimate across Grade WebGPU, CPU fallback, Library, Export, and Proof, without weakening vignetted corners (`f7f94667`). Authored SDR bases keep their own measurement. Companion Phase 2 Bayer demosaic trial confirmed keeping Signed AHD over RCD and LMMSE; remaining 2×2 specks and Clean Grain default strength (e.g. 60%) will be revisited after testing the merged branch. [Research report & Phase 2 decision](../../technical/research/demosaic-lens-resampler-2026-11-30/report.md#6-phase-1b-tca-noise-floor--phase-2-bayer-demosaic-trial-december-1-2026) · [TCA crops](../../../codebase/output/review/tca-denoise/index.html) · [Phase 2 demosaic crops](../../../codebase/output/review/demosaic-phase2/index.html) |
 | Grain on the GPU | **Clean Grain is enabled in Grade.** The delivery trial stays opt-in: the Canon did not save enough of the total wait, and the full-size Sony was refused under the 4 GB cap. Investigate full-image finishing and encoding costs before trying another delivery rollout. [Measured waits, memory and checks](../../technical/performance-table.md#november-20--fine-and-clean-grain-gpu-delivery-trial) · [November 20 GPU study](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |

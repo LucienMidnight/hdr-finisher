@@ -18,11 +18,13 @@ vm.runInContext(
   [
     'const PREVIEW_RESOLUTION_OPTIONS = new Set(["1024", "2048", "4096", "full"]);',
     'const DEFAULT_PREVIEW_RESOLUTION = "1024";',
-    declarations("normalizedPreviewResolution", "deriveViewerState", "viewerStatusLabel", "gradePreviewLoadingLabel"),
+    declarations("normalizedPreviewResolution", "deriveViewerState", "viewerStatusLabel", "gradePreviewLoadingLabel", "loadedDenoiseSliderDrag"),
     'function previewResolutionLabel(value) { return value === "display" ? "Fit / reduced resolution" : value === "full" ? "Full" : `${Math.round(Number(value) / 1024)}K`; }',
     'function pendingCustomZoom() { return globalThis.heldZoom; }',
     'function requiredProcessingLongEdge() { return globalThis.requestedEdge; }',
     'function previewTargetLongEdge() { return 7968; }',
+    'function geometrySignature() { return "geometry-a"; }',
+    'function previewIsVisible() { return true; }',
     "globalThis.normalizedPreviewResolution = normalizedPreviewResolution;",
     "globalThis.deriveViewerState = deriveViewerState;",
     "globalThis.viewerStatusLabel = viewerStatusLabel;",
@@ -192,7 +194,8 @@ test("Ready and Preparing labels are unchanged", () => {
 });
 
 test("Grade uses the requested loading resolution and quiet Ready, keeping real failure details", () => {
-  context.state.activeWorkflow = "grade";
+  const previous = context.state;
+  context.state = { ...previous, activeWorkflow: "grade" };
   const preparing = derive({ accepted: null });
   try {
     context.state.zoomMode = "fit";
@@ -207,8 +210,16 @@ test("Grade uses the requested loading resolution and quiet Ready, keeping real 
     assert.equal(viewerStatusLabel(preparing), "Loading fit resolution...");
     assert.equal(viewerStatusLabel(derive()), "Ready");
     assert.equal(viewerStatusLabel(derive({ unavailableReason: "Device lost" })), "Device lost");
+    context.heldZoom = null;
+    const accepted = presentation({ sessionId: "photo-1", exact: false });
+    Object.assign(context.state, { currentView: "hdr", zoomMode: "fit", session: { session_id: "photo-1" },
+      denoiseSliderControl: "denoise-amount", acceptedPresentation: accepted });
+    const updating = derive({ accepted });
+    assert.equal(viewerStatusLabel(updating), "Updating Denoise…");
+    context.state.session = { session_id: "photo-2" };
+    assert.equal(viewerStatusLabel(updating), "Loading fit resolution...");
   } finally {
-    context.state.activeWorkflow = "proof";
+    context.state = previous;
     context.heldZoom = null;
   }
 });
