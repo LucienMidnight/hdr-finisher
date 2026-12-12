@@ -180,18 +180,23 @@ function installObserver() {
     return null;
   }
 
+  const denoiseValue = (key, field) => field && key
+    ? JSON.parse(key).find(part => part?.method === 'clean_grain')?.[field] : null;
   function draw(a, at) {
     const r = lab.row;
     if (!r || r.first === null || a === r.before || !a || a.lane !== lane) return;
     const shown = visible(a);
     if (!shown || (a.gradeKey && shown.key !== a.gradeKey)) return;
-    // A re-presentation of identical pixels does not count as a live change.
+    // A new generation can redraw the same slider value.
     const key = shown.key || a.gradeKey || String(a.generation);
     const prior = r.draws.at(-1);
+    const value = denoiseValue(a.gradeKey, r.denoiseControl);
+    if (r.denoiseControl && (value == null || value === r.beforeValue
+        || (value === prior?.denoiseValue && !a.exact))) return;
     if ((!prior && key === r.beforeKey && a.processedLongEdge === r.before.processedLongEdge)
-      || (prior?.key === key && prior.edge === a.processedLongEdge && prior.exact === a.exact
+      || (prior?.key === key && prior.edge === a.processedLongEdge && (prior.exact || !a.exact)
         && prior.transport === a.transport && prior.coverage === shown.coverage)) return;
-    r.draws.push({ at, key, generation: a.generation, edge: a.processedLongEdge, exact: a.exact,
+    r.draws.push({ at, key, denoiseValue: value, generation: a.generation, edge: a.processedLongEdge, exact: a.exact,
       lane: a.lane, tier: a.schedulerTier, transport: a.transport, execution: a.execution,
       route: a.execution === 'tiled' && renderer.lastPresentedFrame?.applicationGeneration === a.generation
         ? (() => { const m = renderer.tiledExecutionMetrics; return m && { source: m.sourceRoute,
@@ -259,7 +264,17 @@ function installObserver() {
     const row = lab.row = { ...descriptor, start: performance.now(), first: null, release: null, inputs: 0,
       allocatorBytes: allocator.usedBytes(), before: a, beforeKey: currentWholeFrameKey(lane), draws: [],
       memory: [], spans: [], liveScopeTimes: [], liveScopeRefusals: {}, droppedSpans: 0, refusalsBefore: { ...state.gpuDraftRefusals },
-      scopeInputs: new Map(), scopeAttempts: {}, scopePublishes: [] };
+      scopeInputs: new Map(), scopeAttempts: {}, scopePublishes: [], loadingDuringDrag: [] };
+    row.beforeValue = denoiseValue(row.beforeKey, row.denoiseControl);
+    if (row.group === 'clean' && row.type === 'range') requestAnimationFrame(function sample() {
+      if (lab.row !== row) return;
+      if (row.first !== null && row.release === null) {
+        draw(state.acceptedPresentation, performance.now());
+        const message = (state.previewStatusEntry || state.viewerTierStatusEntry)?.message;
+        if (message && /^Loading/i.test(message) && !row.loadingDuringDrag.includes(message)) row.loadingDuringDrag.push(message);
+      }
+      requestAnimationFrame(sample);
+    });
     return row.start;
   };
   const pending = (background) => {

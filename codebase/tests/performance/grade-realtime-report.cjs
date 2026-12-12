@@ -48,7 +48,8 @@ function summarize(raw) {
   const settleAt = settled?.at ?? null;
   const finalDrawAt = settled == null ? null : draws.find(f => f.generation === settled.generation
     && f.key === settled.key && f.edge === settled.edge && f.exact)?.at ?? null;
-  const live = release == null ? [] : draws.filter(f => f.at <= release);
+  const live = release == null ? [] : draws.filter((f, i) => f.at <= release
+    && (!raw.denoiseControl || f.denoiseValue !== draws[i - 1]?.denoiseValue));
   const intervals = live.slice(1).map((f,i) => f.at - live[i].at);
   const identified = first != null && release != null;
   const firstDelay = identified && draws.length ? draws[0].at - first : null;
@@ -132,7 +133,9 @@ function baselineEligible(report) {
     && report.errors.length === 0 && memory?.samples > 0
     && Number.isFinite(memory.peakBytes) && memory.peakBytes <= 4e9
     && Number.isFinite(memory.peakAllocatorBytes) && memory.peakAllocatorBytes <= 2 ** 31
-    && report.cells.every(cell => !cell.failure && cell.exact?.exact === true && Number.isFinite(cell.finalPictureMs));
+    && report.cells.every(cell => !cell.failure && cell.exact?.exact === true && Number.isFinite(cell.finalPictureMs)
+      && (!cell.loadingDuringDrag || cell.type !== 'range' || !cell.control.startsWith('clean-')
+        || (cell.liveDraws > 0 && !cell.loadingDuringDrag.length)));
 }
 
 const esc = value => String(value ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
