@@ -19,3 +19,19 @@ test("a visited realtime cell must have a verified exact picture to qualify a ba
   assert.equal(baselineEligible({ ...report, errors: ["page error"] }), false);
   assert.equal(baselineEligible({ ...report, memoryObserver: { ...report.memoryObserver, peakBytes: 4e9 + 1 } }), false);
 });
+
+test("a picture drawn during the release capture hold does not pass the live drag gate", () => {
+  const settled = { at: 210, exact: true, generation: 4, key: "final-amount", edge: 1285 };
+  const raw = { key: "Fit/clean-amount/collapsed", id: "clean-amount", denoiseControl: "amount", type: "range",
+    start: 0, first: 10, sampleHoldAt: 100, release: 180, settled, end: 220, inputs: 20,
+    draws: [{ at: 130, denoiseValue: 0.51 }, { ...settled, at: 200, denoiseValue: 0.51 }],
+    last: settled, spans: [], memory: [], allocatorBytes: 0 };
+  const result = summarize(raw);
+  assert.equal(result.liveDraws, 0);
+  assert.equal(result.firstLiveMs, null);
+  assert.equal(result.dragMs, 90);
+  assert.equal(result.finalPictureMs, 20);
+  const report = { complete: true, expected: 1, cells: [{ ...result, loadingDuringDrag: [] }], errors: [],
+    memoryObserver: { samples: 4, peakBytes: 2e9, peakAllocatorBytes: 2 ** 30 } };
+  assert.equal(baselineEligible(report), false);
+});

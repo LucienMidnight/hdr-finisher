@@ -1674,3 +1674,37 @@ same final slider value before and after release using finished color.
 The matrix now fails a zero-picture Denoise drag or one that shows a loading
 message. The matching decoded photo, viewport and conditions are in the
 [performance table](../performance-table.md#december-12-2026--live-denoise-sliders-macbook-neo).
+
+### December 12 — Native endpoints for Clean Grain Amount
+
+MacBook Neo, heavy DSC05622 Grade at `340e3848`. Blending two prepared
+native reductions restored Amount feedback to 15 ms at Fit and about
+82 ms at 74–95%. The native Wiener gain is piecewise linear in squared
+strength with a different clamp point at each pixel. The subsequent
+fringe and splotch stages depend on its output, so a uniform proportion
+between endpoints is an approximation. At Fit the paired held/release
+ΔE2000 was 0.32 mean / 1.71 p99. At 74% and 95% the mean passed and the
+p99 was just above 2. Square-root weighting gave 87 and 83 ms to first
+picture at 74% and 95%. Matching finished HDR strips measured ΔE ITP
+0.76 / 5.57 and 0.71 / 5.36. Keep the endpoint prototype out of Grade
+while intermediate zooms exceed the p99 limit.
+
+One 95% Amount endpoint covered 2,376 × 1,604 pixels and used 61.0 MB.
+The other needed a wider halo and used 102.6 MB. The existing budget for
+reduced pictures was 233.5 MB, with five slots and 197.2 MB occupied.
+Eight additional endpoints the size of the smaller one would use at
+least 487.8 MB before the current picture, HSL guide and warm-up scratch.
+Holding them pinned at release also displaced an exact guide companion at
+Fit and took 8.05 s to reach the exact picture. Releasing the pins before
+mouse-up cut this to 4.37 s.
+
+Using the unfiltered source as the other endpoint failed at Fit
+(ΔE2000 1.65 / 6.91). Adding the display-grid change to the current
+native result reduced the previous display-grid jump (0.35 / 2.11),
+with the remaining p99 above the agreed limit. Keep both trials out of
+the renderer.
+
+The expanded replay covers 95% and a light Exposure and Shadows grade.
+Its zero-picture gate now excludes frames drawn only while the test waits
+on the held colour capture. See the
+[performance table](../performance-table.md#december-12-2026--prepared-clean-grain-amount-macbook-neo).

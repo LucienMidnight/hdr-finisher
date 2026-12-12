@@ -1,3 +1,21 @@
+## December 12 — Prepared Clean Grain Amount at Fit and below native
+
+The target also applies at 95%, near Steve's editing zoom. On DSC05622,
+the heavy Grade showed no live Amount pictures at Fit or 74% and two at 95%.
+The same Clean Grain settings with Exposure and Shadows showed feedback at
+Fit, with one live Amount picture at each intermediate zoom.
+
+A prototype blended two prepared native reductions and kept HSL Feather
+guide reuse during the hold. At Fit, 74% and 95%, the first Amount picture
+arrived in 15, 84 and 81 ms. The SDR release difference passed at Fit
+and exceeded the p99 target at the two intermediate zooms. The
+square-root blend also exceeded the HDR p99 target at 74% and 95%.
+A 95% Amount pair held 164 MB of the available 234 MB reduced-picture
+cache. Blending the unfiltered reduction or applying a display-grid
+delta to the native anchor also exceeded the Fit colour limit.
+Whole-range, all-slider interactive preview remains open.
+[MacBook Neo measurements](../../technical/performance-table.md#december-12-2026--prepared-clean-grain-amount-macbook-neo)
+
 ## December 12 — Live Denoise in a loaded picture
 
 Steve wants each pixel-changing slider to show a changed image within about

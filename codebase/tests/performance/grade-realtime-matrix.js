@@ -1,7 +1,8 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
  * --evenness-study runs Clean Grain and Film Grain on the same heavy grade.
- * --denoise-sliders checks every Clean Grain slider over five zooms.
+ * --denoise-sliders checks every Clean Grain slider over six zooms.
+ * --light-grade uses a typical global-only grade in the Clean Grain replay.
  * --settled-hash hashes the exact tiled picture for filtered native rows.
  * --release-samples keeps matching held/settled pixels for perceptual comparison.
  * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
@@ -110,7 +111,7 @@ const evennessStudyMatrix = [
     range('film-grain-size', 'Film Grain Size', '#film-grain-size', 77),
   ].map(c => ({ ...c, zoom, scopes: 'collapsed' }))),
 ].map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
-const denoiseSliderMatrix = [...ZOOMS, '165'].flatMap(zoom => [
+const denoiseSliderMatrix = ['Fit', '74', '95', '100', '124.1', '165'].flatMap(zoom => [
   ...CONTROLS.filter(c => c.group === 'clean' && c.type === 'range'),
   ...[['luminance', 'Luminance'], ['color', 'Color Noise'], ['detail', 'Detail Recovery'],
     ['finest', 'Finest'], ['fine', 'Fine'], ['medium', 'Medium'], ['coarse', 'Coarse'], ['evenness', 'Grain Evenness']]
@@ -192,7 +193,7 @@ async function ready(page, timeout = 20_000) {
   });
 }
 
-async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = null) {
+async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = null, lightGrade = false) {
   await page.evaluate(async photo => {
     state.appPreferences.gradeAutosave = false;
     await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
@@ -201,35 +202,41 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
   await page.waitForFunction(() => state.session && state.gpuPreview?.available && state.acceptedPresentation?.exact
     && !state.gradeOpen, null, { timeout: 120_000 });
   await page.evaluate(installObserver);
-  const localId = await selectLocalDraft(page, 'linear_gradient');
-  await commitLocalDraft(page, 'linear_gradient', localId);
-  const recipe = await page.evaluate(async ({ recipe, pass1, peakFit, grainSeed }) => {
+  if (!lightGrade) {
+    const localId = await selectLocalDraft(page, 'linear_gradient');
+    await commitLocalDraft(page, 'linear_gradient', localId);
+  }
+  const recipe = await page.evaluate(async ({ recipe, pass1, peakFit, grainSeed, lightGrade }) => {
     const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
-    Object.assign(g, recipe.grade);
+    Object.assign(g, lightGrade ? { exposure: .30, shadows: 8, tone_section_enabled: true } : recipe.grade);
     if (Number.isInteger(grainSeed)) adjustments.shared.film_grain_seed = grainSeed;
     if (peakFit) Object.assign(g, {
       highlight_section_enabled: true, highlight_compression_mode: 'peak_fit',
       highlight_compression_target_nits: 1000,
     });
-    Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, recipe.hsl);
-    Object.assign(g.detail, recipe.detail);
-    g.vignette.amount = -22;
-    Object.assign(g.color_grading.shadows, { hue: 220, saturation: 16 });
-    const natural = HDRFilmCharacter.expand(FILM_LOOK_PRESETS.find(p => p.id === 'portra-400-natural').recipe);
-    g.film_look = { ...g.film_look, ...natural, ...recipe.film,
-      stock_overrides: [...new Set([...natural.stock_overrides,
-        ...['grain_amount', 'halation_amount', 'halation_radius', 'print_contrast']])] };
-    adjustments.shared.local_adjustments_enabled = !pass1;
-    if (pass1) {
-      g.detail_section_enabled = false;
-      g.hsl_section_enabled = false;
+    if (!lightGrade) {
+      Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, recipe.hsl);
+      Object.assign(g.detail, recipe.detail);
+      g.vignette.amount = -22;
+      Object.assign(g.color_grading.shadows, { hue: 220, saturation: 16 });
+      const natural = HDRFilmCharacter.expand(FILM_LOOK_PRESETS.find(p => p.id === 'portra-400-natural').recipe);
+      g.film_look = { ...g.film_look, ...natural, ...recipe.film,
+        stock_overrides: [...new Set([...natural.stock_overrides,
+          ...['grain_amount', 'halation_amount', 'halation_radius', 'print_contrast']])] };
+      adjustments.shared.local_adjustments_enabled = !pass1;
+      if (pass1) {
+        g.detail_section_enabled = false;
+        g.hsl_section_enabled = false;
+      }
     }
     if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Grade recipe rejected');
-    const local = structuredClone(selectedLocal());
-    local.hdr_grade.exposure = recipe.local.exposure;
-    local.hdr_grade.detail.clarity_amount = recipe.local.clarity;
-    local.mask.leaf.gradient_fan = recipe.local.fan;
-    if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local recipe rejected');
+    if (!lightGrade) {
+      const local = structuredClone(selectedLocal());
+      local.hdr_grade.exposure = recipe.local.exposure;
+      local.hdr_grade.detail.clarity_amount = recipe.local.clarity;
+      local.mask.leaf.gradient_fan = recipe.local.fan;
+      if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local recipe rejected');
+    }
     Object.assign(state.denoise.controls, recipe.clean);
     invalidateDenoisePreparation('hdr', { dirty: true });
     if (!await persistDenoiseSettings()) throw Error('Denoise recipe rejected');
@@ -244,7 +251,7 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
     hsl.range = 0;
     hslSync(hsl);
     return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.controls) };
-  }, { recipe: RECIPE, pass1, peakFit, grainSeed });
+  }, { recipe: RECIPE, pass1, peakFit, grainSeed, lightGrade });
   await ready(page, 90_000);
   return recipe;
 }
@@ -500,10 +507,11 @@ async function main() {
     baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
     pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' },
     'scope-study': { type: 'boolean' }, 'display-transport': { type: 'boolean' },
-    'denoise-sliders': { type: 'boolean' }, 'settled-hash': { type: 'boolean' }, 'release-samples': { type: 'boolean' },
+    'denoise-sliders': { type: 'boolean' }, 'light-grade': { type: 'boolean' }, 'settled-hash': { type: 'boolean' }, 'release-samples': { type: 'boolean' },
   } });
   assert.ok([values.pass1, values.pass2, values['evenness-study'], values['scope-study'], values['denoise-sliders']]
     .filter(Boolean).length <= 1, 'Choose one focused replay');
+  assert.ok(!values['light-grade'] || values['denoise-sliders'], 'Light grade is for the Clean Grain replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
   const passProbeCells = [];
@@ -523,7 +531,7 @@ async function main() {
     'Display transport requires a 74% non-Denoise filter');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
   const { copy, photoHash } = matrixSource();
-  const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}),
+  const protocol = { recipe: RECIPE, controls: cells, ...(values['light-grade'] ? { lightGrade: true } : {}), ...(values.pass1 ? { detailHslLocal: false } : {}),
     ...(values['scope-study'] ? { scopeTiming: 'Input generation, picture publication, scope bins/draw and next animation frame' } : {}),
     ...(displayTransport ? { denoise: false, displayTransport: true } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
@@ -569,7 +577,8 @@ async function main() {
     if (passProbePath) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     // Match an explicitly compared receipt's Grain pattern as well as its controls.
-    const recipe = await openAndAuthor(page, copy, values.pass1, false, before?.authored?.adjustments?.shared?.film_grain_seed);
+    const grainSeed = before?.authored?.adjustments?.shared?.film_grain_seed ?? (values['denoise-sliders'] ? 5678 : null);
+    const recipe = await openAndAuthor(page, copy, values.pass1, false, grainSeed, values['light-grade']);
     report.authored = recipe;
     if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(baselineRecipe(before.authored)), 'Incompatible applied grade recipe');
     Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,
@@ -607,6 +616,7 @@ async function main() {
       const stem = `${c.zoom}-${c.id}`;
       try {
         await gesture(page, locator, c, values['release-samples'] ? async () => {
+          await page.evaluate(() => { __realtimeMatrix.row.sampleHoldAt = performance.now(); });
           await page.waitForFunction(() => state.acceptedPresentation?.gradeKey === currentWholeFrameKey('hdr')
             && state.acceptedPresentation.schedulerTier === 'interactive' && !state.gpuDraftInFlight, null, { timeout: 8000 });
           sample = await releaseSample(page, output, stem, 'held');
@@ -647,7 +657,8 @@ async function main() {
       if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key}`);
       assert.ok(raw.inputs > 0, `No intended control input for ${c.key}: ${failure || 'not observed'}`);
       report.cells.push(cell);
-      console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, settle: cell.settleMs,
+      console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, firstLive: cell.firstLiveMs,
+        releaseToExact: cell.finalPictureMs, settle: cell.settleMs,
         draws: cell.liveDraws, inputs: cell.inputs, edge: raw.last.edge, exact: raw.last.exact, pending: raw.last.pending, failure }));
       save();
       if ((values.pass2 || study) && c.id === 'clean-evenness' && c.zoom === '400' && !cell.failure) {

@@ -1,3 +1,48 @@
+## December 12, 2026 — Prepared Clean Grain Amount (MacBook Neo)
+
+DSC05622.ARW on the MacBook Neo (A18 Pro, 8 GB, Electron 1408 × 794
+points at 2×) under the shared GPU lock. The heavy recipe uses HSL
+Feather, Detail, Local and Portra Film. The light recipe uses Exposure
+and Shadows with identical Clean Grain settings. The baseline renderer
+is `340e3848`. The prototype blended natively prepared Amount 0.25 and
+0.80, then released at 0.51 through the existing exact renderer.
+
+| Zoom | Heavy baseline Amount, live pictures / first / exact release | Light baseline Amount | Heavy prepared Amount trial | Trial SDR ΔE2000 mean / p99 |
+| --- | --- | --- | --- | ---: |
+| Fit | 0 / — / 4.67 s | 16 / 87 ms / 5.43 s | 31 / 15 ms / 4.37 s | 0.32 / 1.71 |
+| 74% | 0 / — / 6.90 s | 1 / 1,512 ms / 2.67 s | 14 / 84 ms / 830 ms | 0.32 / 2.05 |
+| 95% | 2 / 1,277 ms / 7.15 s | 1 / 1,003 ms / 2.71 s | 14 / 81 ms / 631 ms | 0.30 / 2.05 |
+
+The held capture can give the exact fit time to warm before release. Live
+counts stop at the end of pointer motion. The first Fit trial kept both
+endpoint textures pinned across release and doubled the HSL/reduction
+work, reaching exact in 8.05 s. Dropping those pins at release eliminated
+that extra work. The stock heavy Luminance release spent 1.2 s fitting
+and 3.3 s on the native reduction and HSL guide at Fit, and took 7.25 s
+to reach an exact picture at 95%. Whole-session light peak was 3.32 GB
+app and 1.35 GiB allocator.
+
+Two lower-memory Fit trials also drew 31 pictures. The blend with the
+unfiltered reduced source was first at 17 ms and released in 4.31 s,
+but measured ΔE2000 1.65 mean / 6.91 p99. Adding the display-grid slider
+delta to the current native reduction was first at 15 ms and released
+in 4.53 s, with ΔE2000 0.35 / 2.11. Neither qualified. The heavy
+baseline was split at the 11-minute limit. The second replay supplied
+the last seven 165% rows. Each baseline includes 24 exact visible native
+picture hashes.
+
+A separate square-root weighting trial showed 16 live pictures at 74%
+(first 87 ms, exact release 6.01 s) and 11 at 95% (83 ms, 688 ms). Matching
+HDR presentation strips measured ΔE ITP 0.76 mean / 5.57 p99 at 74% and
+0.71 / 5.36 at 95%. This exceeded the p99 limit of 2.
+
+[Heavy matrix](../../codebase/output/live-clean-grain-fit/base-heavy/matrix.json)
+· [Heavy 165% continuation](../../codebase/output/live-clean-grain-fit/base-heavy-165/matrix.json)
+· [Light matrix](../../codebase/output/live-clean-grain-fit/base-light/matrix.json)
+· [Prepared Amount trial](../../codebase/output/live-clean-grain-fit/endpoint-window/trial.json)
+· [SDR colour measurements](../../codebase/output/live-clean-grain-fit/endpoint-window/color-difference.json)
+· [HDR colour measurements](../../codebase/output/live-clean-grain-fit/endpoint-hdr/color-difference.json)
+
 ## December 12, 2026 — Live Denoise sliders (MacBook Neo)
 
 DSC05622.ARW, MacBook Neo (A18 Pro, 8 GB), shared GPU lock, Electron

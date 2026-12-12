@@ -48,13 +48,16 @@ function summarize(raw) {
   const settleAt = settled?.at ?? null;
   const finalDrawAt = settled == null ? null : draws.find(f => f.generation === settled.generation
     && f.key === settled.key && f.edge === settled.edge && f.exact)?.at ?? null;
-  const live = release == null ? [] : draws.filter((f, i) => f.at <= release
+  // A pixel capture can hold the last value after pointer motion ends.
+  // Late pictures can qualify the colour sample, but not the timed drag.
+  const liveEnd = release == null ? null : Math.min(release, raw.sampleHoldAt ?? release);
+  const live = liveEnd == null ? [] : draws.filter((f, i) => f.at <= liveEnd
     && (!raw.denoiseControl || f.denoiseValue !== draws[i - 1]?.denoiseValue));
   const intervals = live.slice(1).map((f,i) => f.at - live[i].at);
   const identified = first != null && release != null;
   const firstDelay = identified && draws.length ? draws[0].at - first : null;
-  const tail = live.length ? release - live.at(-1).at : null;
-  const noDraw = identified && !live.length && release > first ? release-first : null;
+  const tail = live.length ? liveEnd - live.at(-1).at : null;
+  const noDraw = identified && !live.length && liveEnd > first ? liveEnd-first : null;
   const windows = [];
   const window = (kind, a,b, after, from) => {
     if (a != null && b != null && b-a > 100) windows.push({ kind, fromInputMs: round(a-first),
@@ -67,8 +70,8 @@ function summarize(raw) {
     if (live.length) {
       window('first live draw',first,live[0].at,live[0].generation);
       live.slice(1).forEach((f,i) => window('live draw gap',live[i].at,f.at,f.generation,live[i].generation));
-      window('last draw to release',live.at(-1).at,release,null,live.at(-1).generation);
-    } else window('no live draw',first,release);
+      window('last draw to end of drag',live.at(-1).at,liveEnd,null,live.at(-1).generation);
+    } else window('no live draw',first,liveEnd);
     window(settled ? 'release to exact' : 'release to timeout',release,settleAt ?? raw.end,settled?.generation ?? raw.last.generation,live.at(-1)?.generation);
   }
   const app = memory.map(s => s.bytes);
@@ -85,8 +88,8 @@ function summarize(raw) {
   const fallbacks = [...new Set(draws.flatMap(f => [f.fallback,f.grain?.reason]).concat(raw.last.fallback).filter(Boolean))];
   const drag = type === 'range' || type === 'canvas';
   const median = percentile(intervals,.5);
-  const liveScopes = (raw.liveScopeTimes || []).filter(at => identified && at >= first && at < release).length;
-  const liveScopeFrames = (raw.scopePublishes || []).filter(s => s.tier === 'interactive' && s.onFrameAt >= first && s.onFrameAt < release);
+  const liveScopes = (raw.liveScopeTimes || []).filter(at => identified && at >= first && at < liveEnd).length;
+  const liveScopeFrames = (raw.scopePublishes || []).filter(s => s.tier === 'interactive' && s.onFrameAt >= first && s.onFrameAt < liveEnd);
   const scopeMeasurement = s => {
     const picture = draws.find(f => f.generation === s.generation);
     return { generation: s.generation, pictureGenerationAtScope: s.currentPictureGeneration, fingerprint: s.fingerprint,
@@ -102,11 +105,11 @@ function summarize(raw) {
   const peakScope = settledScope && (raw.scopePublishes || []).find(s => s.tier === 'settled'
     && s.generation === settled.generation && s.onFrameAt != null && !s.peakPending);
   return { key: raw.key, control: raw.id, name: raw.name, zoom: raw.zoom, scopes: raw.scopes, type,
-    inputs: raw.inputs, dragMs: identified ? round(release-first) : null, liveDraws: live.length,
-    liveScopes, liveScopesPerSecond: identified && release > first ? round(liveScopes * 1000 / (release - first), 2) : null,
+    inputs: raw.inputs, dragMs: identified ? round(liveEnd-first) : null, liveDraws: live.length,
+    liveScopes, liveScopesPerSecond: identified && liveEnd > first ? round(liveScopes * 1000 / (liveEnd - first), 2) : null,
     liveScopeRefusals: raw.liveScopeRefusals,
-    ...(raw.scopeStudy ? { shownPicturesPerSecond: identified && release > first ? round(live.length * 1000 / (release - first), 2) : null,
-      onFrameScopesPerSecond: identified && release > first ? round(liveScopeFrames.length * 1000 / (release - first), 2) : null,
+    ...(raw.scopeStudy ? { shownPicturesPerSecond: identified && liveEnd > first ? round(live.length * 1000 / (liveEnd - first), 2) : null,
+      onFrameScopesPerSecond: identified && liveEnd > first ? round(liveScopeFrames.length * 1000 / (liveEnd - first), 2) : null,
       scopeAttempts: raw.scopeAttempts, liveScopeFrames: liveScopeFrames.map(scopeMeasurement),
       scopeSettle: settledScope ? { ...scopeMeasurement(settledScope), releaseToScopeMs: round(settledScope.onFrameAt - release),
         graphFirst: Boolean(settledScope.peakPending), releaseToPeakMs: peakScope ? round(peakScope.onFrameAt - release) : null,

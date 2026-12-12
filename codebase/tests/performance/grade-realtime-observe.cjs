@@ -271,7 +271,7 @@ function installObserver() {
       if (row.first !== null && row.release === null) {
         draw(state.acceptedPresentation, performance.now());
         const message = (state.previewStatusEntry || state.viewerTierStatusEntry)?.message;
-        if (message && /^Loading/i.test(message) && !row.loadingDuringDrag.includes(message)) row.loadingDuringDrag.push(message);
+        if (row.sampleHoldAt == null && message && /^Loading/i.test(message) && !row.loadingDuringDrag.includes(message)) row.loadingDuringDrag.push(message);
       }
       requestAnimationFrame(sample);
     });
