@@ -127,7 +127,7 @@ def test_noisy_bloom_uses_the_prepared_delivery_source(monkeypatch):
 
     from hdr_finisher import app_memory
     from hdr_finisher.bloom import bloom_threshold_linear
-    from hdr_finisher.exporters import _prepared_delivery_source
+    from hdr_finisher.exporters import _clean_grain_guides, _prepared_delivery_source
     from hdr_finisher.models import DenoiseDocumentSettings
     from hdr_finisher.render_cache import SessionRenderCache
 
@@ -148,7 +148,14 @@ def test_noisy_bloom_uses_the_prepared_delivery_source(monkeypatch):
     cache = SessionRenderCache(signal, None)
     frame = SimpleNamespace(image=signal, render_cache=cache, denoise=settings, adjustments=grade)
     prepared, _, fixed_grade = _prepared_delivery_source(frame, grade, lane)
-    expected = apply_adjustments(prepared, fixed_grade, lane, include_output_highlight_compression=False)
+    reference_frame = SimpleNamespace(**vars(frame))
+    reference_frame.denoise = DenoiseDocumentSettings(enabled=True)
+    source, _, _ = _prepared_delivery_source(reference_frame, grade, lane)
+    from hdr_finisher.adjustments import _resolve_bloom_map
+    reference_map = _resolve_bloom_map(source, None, fixed_grade, lane, None, None, cache.color_context, 1., None, None)
+    expected = apply_adjustments(prepared, fixed_grade, lane, bloom_map=reference_map, include_output_highlight_compression=False)
+    delivery = _clean_grain_guides(frame, grade, lane, cache.color_context)
+    np.testing.assert_allclose(delivery["bloom_map"], reference_map, rtol=0, atol=2e-7)
     prepared_map = cache._preview_bloom_map(grade, lane, [], 0, None, denoise_controls=controls, frame=frame)
     untreated_map = cache._preview_bloom_map(grade, lane, [], 0, None)
     actual = apply_adjustments(prepared, fixed_grade, lane, bloom_map=prepared_map, include_output_highlight_compression=False)

@@ -801,6 +801,18 @@ def _open_default_source_mip_store() -> SourceMipStore | None:
     )
 
 
+def clean_grain_reference(controls):
+    """Reference for compact HSL and Bloom guides, never the edited picture."""
+    if (controls is None or controls.method != "clean_grain" or not controls.amount
+            or not (controls.luminance or controls.color_noise)):
+        return controls
+    return controls.model_copy(update=dict(
+        amount=.60, luminance=.50, color_noise=.75, detail_recovery=.50,
+        finest_noise=.50, fine_noise=.50, medium_noise=.50, coarse_noise=.50,
+        grain_evenness=1., color_splotches=1. if controls.clean_splotches else 0.,
+    ))
+
+
 _KEEP_NOISE_FLOOR = object()
 INITIAL_SOURCE_EPOCH = 0
 
@@ -1120,7 +1132,8 @@ class SessionRenderCache:
             from .denoise_measurement import cpu_delivery_model
 
             source = self.sdr_reference_image if authored else self.image
-            key = (epoch, "bloom", authored, signature, controls.model_dump_json())
+            controls = clean_grain_reference(controls)
+            key = (epoch, authored, signature, BLOOM_SOURCE_LONG_EDGE, controls.model_dump_json())
             pixels, _ = self._compact_grain_base(source, geometry, controls, authored, key, is_current,
                 long_edge=BLOOM_SOURCE_LONG_EDGE,
                 model_for=lambda fixed: cpu_delivery_model(frame, authored_image=fixed if authored else None, geometry=geometry))
@@ -1775,7 +1788,8 @@ class SessionRenderCache:
 
     def _compact_grain_base(self, source, geometry, controls, authored, key, is_current, *, long_edge, model_for=None):
         """Denoise native, post-geometry pixels then reduce for a creative guide."""
-        from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, serial_estimation_scratch_bytes
+        from .cpu_budget import logical_cpus
+        from .denoise_adaptive import TILE_SIZE, AdaptiveControls, estimate_adaptive_model, serial_estimation_scratch_bytes
         from .denoise_grain import resolve_grain_bands, serial_grain_scratch_bytes
         from .grain_work import render_work
         from .hsl_selection import compact_frame_source, native_frame_source
@@ -1809,12 +1823,19 @@ class SessionRenderCache:
             resize_bytes = 8 * height * target_width + 8 * max(height, width) * 128 + 32 * target_height * target_width
             geometry_bytes = (0 if geometry_resample_stage(geometry) == "index" else
                               8 * source.shape[0] * source.shape[1] + 4 * channels * 3 * min(64, height) * width)
+            tile_bytes = serial_grain_scratch_bytes(height, width, channels, recipe)
             scratch_bytes = 8 * 1024**2 + max(
                 serial_estimation_scratch_bytes(*calibration_shape),
-                serial_grain_scratch_bytes(height, width, channels, recipe), resize_bytes, geometry_bytes,
+                tile_bytes, resize_bytes, geometry_bytes,
             )
             lease = (self._ram_key, "hsl-native-grain")
-            if not app_memory.admit(lease, scratch_bytes, refresh=True, scoped=True)["granted"]:
+            # Keep the serial path under pressure. Each additional worker
+            # must fit a complete tile's scratch inside this same lease.
+            columns = (width + TILE_SIZE - 1) // TILE_SIZE
+            workers = min(columns, logical_cpus())
+            reservation = app_memory.admit(lease, scratch_bytes + (workers - 1) * tile_bytes,
+                                           minimum=scratch_bytes, refresh=True, scoped=True)
+            if not reservation["granted"]:
                 raise StaleRender("Waiting for memory to prepare the full-picture creative guide.")
             try:
                 # The app never owns a dirty full-frame output mapping.
@@ -1831,7 +1852,9 @@ class SessionRenderCache:
                     )
                     check()
                     output = DeliveryFrame(Path(scratch) / "grain.rgb", pixels.shape)
-                    output.write(resolve_grain_bands(pixels, model, recipe, check=check))
+                    extra = reservation.get("grantedBytes", scratch_bytes) - scratch_bytes
+                    output.write(resolve_grain_bands(pixels, model, recipe, check=check,
+                                                     workers=1 + extra // tile_bytes))
                     with output.map("r") as mapped:
                         reduced = compact_frame_source(mapped, long_edge=long_edge, is_current=current)
                         # A small picture needs no resize, so own its pixels before closing the map.
@@ -1870,11 +1893,12 @@ class SessionRenderCache:
         authored = lane == PreviewKind.SDR and adjustments.sdr.use_authored_base and reference is not None
         base = reference if authored else source
         edge = FRAME_MAP_EDGE
+        denoise_controls = clean_grain_reference(denoise_controls)
         controls_key = None if denoise_controls is None else denoise_controls.model_dump_json()
         clean_grain = (denoise_controls is not None
                        and denoise_controls.method == "clean_grain" and denoise_controls.amount > 0
                        and (denoise_controls.luminance or denoise_controls.color_noise))
-        grain_key = (epoch, authored, geometry.model_dump_json(), controls_key) if clean_grain else None
+        grain_key = (epoch, authored, geometry.model_dump_json(), edge, controls_key) if clean_grain else None
         key = (epoch, lane.value, repr(context.cache_key), geometry.model_dump_json(),
                json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
                tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge_feather) for recipe in recipes),

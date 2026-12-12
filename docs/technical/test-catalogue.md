@@ -114,7 +114,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 16 | 0.0503 | 0.0395 |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 5 | 0.2006 | 0.2086 |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0114 | 0.0114 |  |
-| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 9 | 0.1831 | 0.1301 |  |
+| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 9 | 0.1831 | 0.1213 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full | 5 | 0.5757 | 0.1672 |  |
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.3211 | 0.3686 |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0095 | 0.0054 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0097 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0033 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0021 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 68 | 1.8664 | 0.7359 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 68 | 1.8664 | 0.6943 |  |
 | tests/status-manager.test.js | one activity wins at any width and the marker counts and names the others | 2 | unknown | 0.0039 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 1.3399 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.4384 |  |
@@ -227,7 +227,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 0.244 | 0.1192 | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
 | tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 34 | 77.6426 | 15.3993 | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.105 | 0.0577 |  |
-| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | 3.1721 | 1.6314 |  |
+| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | 3.1721 | 1.4418 |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0127 | 0.0036 |  |
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.208 | 0.0573 |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0004 | 0.0001 | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
@@ -251,11 +251,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 12 | 0.2526 | 0.1451 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0248 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1745 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 18 | 8.5325 | 15.8821 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 18 | 8.5325 | 15.6162 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
-| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 23 | 2.607 | 1.7148 |  |
+| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 23 | 2.607 | 1.6129 |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 4.5804 | 1.8457 |  |
 | tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 17 | 3.6798 | 1.7634 |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0507 | 0.0251 |  |
@@ -332,7 +332,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 0.1296 | 0.1061 |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0247 | 0.0112 |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 53 | 2.215 | 1.7515 |  |
-| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 24 | 9.4708 | 11.6169 |  |
+| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 24 | 9.4708 | 4.0582 |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.068 | 0.069 |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.196 | 0.2095 |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5152 | 0.561 |  |

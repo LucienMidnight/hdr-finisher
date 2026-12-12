@@ -241,12 +241,12 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
     return original;
   };
   renderer.ensureDenoiseGrainReduced = async (source, _revision, _current, _interactive, _signal,
-    _action, _checkpoint, levels, _moving, selector, { allowWideTile = true } = {}) => {
+    _action, _checkpoint, levels, _moving, selector, { allowWideTile = true, guideControls } = {}) => {
     if (source.width > 1024) {
       companionRequests.push(...await levels(source.width));
       compact = [selector.cache.grain.fitKey, selector.controls.amount];
     } else if (!compact) {
-      compact = [selector.cache.grain.fitKey, selector.controls.amount];
+      compact = [selector.cache.grain.fitKey, guideControls.amount];
     }
     if (source.width === 1024) {
       reduces.push(compact);
@@ -264,7 +264,9 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   };
 
   const selector = renderer.denoiseSourceSelector = {
-    selected: "resolved", controls: { method: "clean_grain", amount: .6, luminance: .7, colorNoise: .8 },
+    selected: "resolved", controls: { method: "clean_grain", amount: .6, luminance: .5, colorNoise: .75,
+      detailRecovery: .5, finestNoise: .5, fineNoise: .5, mediumNoise: .5, coarseNoise: .5,
+      grainEvenness: 1, colorSplotches: 1 },
     cache: { preparedFrame: JSON.stringify(["photo", "hdr", "{}", "source"]),
       grain: { gpu: true, fitKey: "calibration-1" } },
   };
@@ -279,21 +281,26 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   assert.equal(companionRequests[0].width, 1024);
   assert.equal(await map(6000), fit, "zoom alone must not replace the whole-frame map");
   adjustments.hdr.exposure = .25;
-  assert.notEqual(await map(6000), fit, "Exposure replaces coverage but reuses the Denoise base");
+  const exposed = await map(6000);
+  assert.notEqual(exposed, fit, "Exposure replaces coverage but reuses the Denoise base");
   compact = null;
   selector.controls = { ...selector.controls, amount: .4 };
   renderer.grainMemorySample = { unifiedMemory: true, totalBytes: 0, ceilingBytes: 4e9, reservedBytes: 0,
     gpuBytes: 0, receivedAt: performance.now() };
-  assert.notEqual(await map(6000, { gradePreview: true, viewport: { x: 0, y: 0, width: 1024, height: 683 } }), fit);
+  const zoom = { gradePreview: true, viewport: { x: 0, y: 0, width: 1024, height: 683 } };
+  assert.equal(await map(6000, zoom), exposed, "Amount must keep the calibrated guide");
+  selector.controls = { ...selector.controls, splotchSize: "large" };
+  assert.notEqual(await map(6000, zoom), exposed, "a different cleanup radius changes the reference");
   compact = null;
   selector.cache.grain = { ...selector.cache.grain, fitKey: "calibration-2" };
-  const recalibrated = await map(6000);
+  const recalibrated = await map(1280, { gradeFitBase: true });
+  assert.equal(companionRequests.length, 1, "a changed Amount cannot supply the reference from the Fit pass");
   assert.notEqual(recalibrated.key, fit.key);
   assert.notEqual(await map(1280, { originalSource: true }), recalibrated);
   assert.deepEqual(captureInputs, [
-    ["calibration-1", .6], ["calibration-1", .6], ["calibration-1", .4], ["calibration-2", .4], undefined,
+    ["calibration-1", .6], ["calibration-1", .6], ["calibration-1", .6], ["calibration-2", .6], undefined,
   ]);
-  assert.deepEqual(reduces, [["calibration-1", .6], ["calibration-1", .4], ["calibration-2", .4]]);
+  assert.deepEqual(reduces, [["calibration-1", .6], ["calibration-1", .6], ["calibration-2", .6]]);
   assert.deepEqual(wideTileAllowed, [true, false, true], "only the magnified Grade guide uses smaller scratch");
   await settle();
 });

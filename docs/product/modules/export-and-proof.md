@@ -1,3 +1,18 @@
+## December 12 — Clean Grain calibration and guides
+
+Clean Grain now uses the same native noise estimate in Grade, Proof
+and Export. For wide HSL Feather and Bloom, CPU delivery prepares the
+same fixed-strength guide as Grade before replacing the original source
+with the filtered image. At the reference settings the actual cleaned
+frame already supplies this guide. A different recipe can add a native
+pass to cold CPU delivery. In either case the picture itself uses the
+authored settings. See [Denoise](denoise.md#december-12--stable-clean-grain-detail).
+
+The opt-in GPU route retains the native source transfer fix below.
+This change does not enable GPU Clean Grain by default, change JPEG
+encoding or relax the HDR ceiling. Proof must still match the delivered
+bytes on the same renderer. [Measurement details](../../technical/performance-table.md#december-12-2026--stable-clean-grain-detail-macbook-neo).
+
 ## December 12 — Clean Grain guide inputs
 
 A GPU delivery worker building a reduced guide can read the native

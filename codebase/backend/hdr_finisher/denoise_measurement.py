@@ -309,7 +309,7 @@ def _validate(model):
 
 @_timed_stage("denoise")
 def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
-    """Retain the CPU estimate for CPU delivery, independently of Grade/GPU."""
+    """One native CPU estimate for Clean Grain, separate from proxy measurements."""
     from .denoise_adaptive import estimate_adaptive_model, measurement_usage
     started = perf_counter()
     image = frame.image if authored_image is None else authored_image
@@ -340,6 +340,16 @@ def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
         log("denoise_measurement", usage="export/Proof", route="reused", measurement_key=key,
             duration_ms=(perf_counter()-started)*1000, **cached["measurement"])
     return AdaptiveNoiseModel.from_dict(cached["model"])
+
+
+def clean_grain_model(frame, kind):
+    """Measure the same native scene or geometry-fixed authored base as delivery."""
+    if not _uses_authored_sdr(frame, kind):
+        return cpu_delivery_model(frame)
+    from .hsl_selection import native_frame_source
+    geometry = frame.adjustments.shared.geometry
+    with native_frame_source(frame.sdr_reference_image, geometry) as fixed:
+        return cpu_delivery_model(frame, authored_image=fixed, geometry=geometry)
 
 
 def _pack_measurement_source(key, height, width, read):
@@ -529,7 +539,8 @@ def create_router(store):
         native_edge = max(256, *image.shape[:2])
         key, _, _, fields, floor = _context(store, session_id, kind, native_edge, edit_revision, geometry_signature)
         fields.update(action=action, photo={"identity": key, "path": fields["path"]})
-        cached_model = _get(key)
+        cached_model = ({"model": clean_grain_model(frame, kind).as_dict()}
+                        if controls.method == "clean_grain" and meta is None else _get(key))
         cache = frame.render_cache
         epoch = cache.source_epoch
         geometry = frame.adjustments.shared.geometry
@@ -559,8 +570,9 @@ def create_router(store):
         model_signature = json.dumps(cached_model["model"], sort_keys=True) if cached_model else None
         base_signature = (key, epoch, geometry.model_dump_json(), refresh, model_signature)
         signature = (*base_signature, tuple(options.items()))
-        fit_signature = (*base_signature, tuple((k, v) for k, v in options.items()
-                                               if k not in {"method", "grain_evenness", "clean_splotches", "clean_fringes", "stronger_fringe_repair", "protect_color_edges", "splotch_size"}))
+        # Clean Grain fits one reference strength. The correction tiles
+        # above still depend on the actual reconstruction controls.
+        fit_signature = (*base_signature, "clean-reference-v1") if controls.method == "clean_grain" else signature
         with cache.grain_preparation_lock:
             if not is_current():
                 raise InterruptedError("A newer edit replaced the Denoise preparation.")
@@ -679,9 +691,11 @@ def create_router(store):
     def measurement(session_id: str, kind: PreviewKind,
                     long_edge: int = Query(default=1600, ge=256, le=16384),
                     edit_revision: int | None = None, geometry_signature: str | None = None,
-                    source: bool = False):
+                    source: bool = False, clean_grain: bool = False):
         started = perf_counter()
         key, frame, meta, fields, _ = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
+        if clean_grain and frame is not None:
+            return clean_grain_model(frame, kind).as_dict()
         cached = _get(key)
         if cached is None and fields["usage"] == "Grade":
             # Grade can still reuse its fallback; GPU delivery needs a GPU fit.

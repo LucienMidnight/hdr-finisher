@@ -54,6 +54,10 @@ def _region(read, height, width, origin, size, margin):
 
 def fit_grain(height, width, read, model, controls, is_current=None, *, serial=False):
     """Fit two brightness gains with the same RGB projection as reconstruction."""
+    # Fit a reproducible reference, independent of the current slider
+    # positions. Actual gains and colour repair still use the user's recipe.
+    if controls.method == "clean_grain":
+        controls = adaptive.AdaptiveControls(method="clean_grain", amount=.60)
     size = adaptive.TILE_SIZE
     luma_strength, _ = controls.strengths()
     fine_multiplier = controls.fine_band_multiplier()
@@ -769,8 +773,8 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
     return run
 
 
-def resolve_grain_bands(source, model, controls, *, check):
-    """Yield CPU delivery's exact native tiles in one reusable, serial band.
+def resolve_grain_bands(source, model, controls, *, check, workers=1):
+    """Yield CPU delivery's exact native tiles in one reusable band.
 
     Writing these bands avoids charging a whole dirty memory map to the app.
     No worker retains a completed tile after it has been copied into the band.
@@ -781,19 +785,27 @@ def resolve_grain_bands(source, model, controls, *, check):
     height, width, channels = source.shape
     render = _grain_tile_renderer(source, model, controls, serial=True)
     band = np.empty((min(height, size), width, channels), dtype=np.float32)
-    for top in range(0, height, size):
-        output = band[:min(size, height - top)]
-        for left in range(0, width, size):
-            check()
-            rgb = render((top, left))
-            output[:, left:left + size, :3] = rgb
-            del rgb
-        if channels > 3:
-            output[..., 3:] = source[top:top + len(output), :, 3:]
-        if not adaptive._denoise_is_finite(output):
-            raise FloatingPointError("Grain Denoise produced a non-finite value.")
-        yield output
-        tick(top + len(output), height)
+    # One band stays live. Each admitted tile owns disjoint columns and
+    # returns no pixels to its future. Join before writing or reusing the band.
+    def fill(left):
+        check()
+        output[:, left:left + size, :3] = render((top, left))
+
+    with CpuExecutor(work_limit=CpuWorkLimit(workers)) as pool:
+        for top in range(0, height, size):
+            output = band[:min(size, height - top)]
+            columns = range(0, width, size)
+            if workers == 1:
+                for left in columns:
+                    fill(left)
+            else:
+                list(pool.map(fill, columns))
+            if channels > 3:
+                output[..., 3:] = source[top:top + len(output), :, 3:]
+            if not adaptive._denoise_is_finite(output):
+                raise FloatingPointError("Grain Denoise produced a non-finite value.")
+            yield output
+            tick(top + len(output), height)
 
 
 def resolve_grain(source, model, controls, *, allocate_output=None):

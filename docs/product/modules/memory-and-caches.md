@@ -1,3 +1,14 @@
+## December 12 — Clean Grain creative guide reuse
+
+Wide HSL Feather and Bloom can share the compact Clean Grain source for
+the same epoch, geometry, rendition input, long edge and reference recipe.
+The existing two-entry limit and working-cache allowance still apply.
+Native CPU rendering reserves one band and enough scratch for one tile
+before starting. Each additional tile worker needs another full tile
+reservation under the same limit. With less room the work runs serially.
+The compact pixels can survive a strength change. The native scratch
+and temporary output file are released after reduction.
+
 ## December 12 — Clean Grain visible source
 
 The viewer may save one padded, full-resolution input window per lane

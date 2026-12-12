@@ -407,7 +407,8 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
 
 
 def render_staged_grade(source, reference, adjustments, kind, directory, *, local_adjustments=(),
-                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True):
+                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True,
+                        hsl_map=None, bloom_map=None):
     from .local_adjustments import apply_local_stack_to_frame, has_hue_mask
     from .models import GeometryAdjustments
     from .detail import apply_detail_to_frame
@@ -436,7 +437,8 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         pixels = stack.enter_context(source.map("r"))
         authored = None if reference is None or linked else stack.enter_context(reference.map("r"))
         hue_output = None if hue is None else stack.enter_context(hue.map("w+"))
-        hsl_map = build_frame_maps(pixels, authored, prefix, lane, color_context, 1.0)
+        if hsl_map is None:
+            hsl_map = build_frame_maps(pixels, authored, prefix, lane, color_context, 1.0)
         render_in_strips(pixels, prefix, lane, sdr_reference_image=authored, color_context=color_context,
                          budget_bytes=budget, delivery_frame_path=stage_a.path, pre_hsl_output=hue_output,
                          apply_delivery_grade_clamp=False, geometry_fixed=True, hsl_map=hsl_map)
@@ -460,8 +462,7 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         build_bloom_map, downsample_frame_for_bloom, downsample_local_masks,
     )
     from .adjustments import _film_diagnostic_map_active
-    bloom_map = None
-    if bloom_is_active(branch) and not _film_diagnostic_map_active(branch):
+    if bloom_map is None and bloom_is_active(branch) and not _film_diagnostic_map_active(branch):
         with _stage("bloom"):
             small_source = downsample_frame_for_bloom(source, BLOOM_SOURCE_LONG_EDGE)
             small_h, small_w = small_source.shape[:2]

@@ -150,6 +150,9 @@ def test_stronger_fringe_repairs_chroma_only_and_requires_parent():
         continuous = split.apply(wave, delta, None, guarded.color_splotches)
         bands = np.concatenate([band.copy() for band in grain.resolve_grain_bands(
             photo, model, guarded, check=lambda: None)])
+        parallel = np.concatenate([band.copy() for band in grain.resolve_grain_bands(
+            photo, model, guarded, check=lambda: None, workers=2)])
+        np.testing.assert_array_equal(parallel, bands)
         for actual in (tiled, bands):
             np.testing.assert_allclose(actual[join], continuous[join], rtol=5e-7, atol=1e-8)
 

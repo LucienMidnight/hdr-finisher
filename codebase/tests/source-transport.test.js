@@ -319,15 +319,40 @@ test("a cold neutral-geometry HSL map uses the bounded source even when a normal
     entry.texture = source.texture;
     return true;
   };
-  const map = await renderer.prepareHslFrameMap({
+  const prepare = () => renderer.prepareHslFrameMap({
     proxy: { sessionId: "photo", nativeFrameSize: native, sourceEpoch: 7, workingSpace: "acescg" },
     lane: "hdr", adjustments: { hdr: {}, sdr: {}, shared: { geometry: {} } }, params: Object.assign([], { 198: 1 }),
     editRevision: 4, referenceWhiteNits: 203, sourceSize: native,
     options: { delivery: true, beforeDeliverySubmit: async () => {} }, current: () => true,
   });
+  const map = await prepare();
   assert.equal(map?.layers, 1);
   assert.deepEqual(requests.map(request => request.pathname), ["/api/session/photo/proxy/hdr"]);
   assert.equal(harness.writes.length, 1);
+
+  // A moving strength changes the displayed pixels, but must not replace
+  // the native guide. Correction switches change both.
+  const selector = renderer.denoiseSourceSelector = {
+    selected: "resolved", controls: { method: "clean_grain", amount: .8, luminance: 1, cleanFringes: true },
+    cache: { preparedFrame: JSON.stringify(["photo", "hdr", "{}", "source"]), grain: { gpu: true, fitKey: "photo" } },
+  };
+  renderer.adaptiveDenoiseSelected = () => true;
+  renderer.releaseHslFrameMap = () => { renderer.hslFrameMap = null; };
+  const inputs = [];
+  renderer.ensureDenoiseGrainReduced = async (source, ...args) => {
+    inputs.push(args.at(-1).guideControls);
+    return source;
+  };
+  const first = await prepare();
+  const original = renderer.reducedGrainKey(native, selector);
+  selector.controls = { ...selector.controls, amount: .2, luminance: .27 };
+  assert.notEqual(original, renderer.reducedGrainKey(native, selector));
+  assert.equal(await prepare(), first);
+  assert.equal(inputs.length, 1);
+  assert.deepEqual([inputs[0].amount, inputs[0].luminance], [.6, .5]);
+  selector.controls = { ...selector.controls, cleanFringes: false };
+  assert.notEqual(await prepare(), first);
+  assert.equal(inputs[1].cleanFringes, false);
 });
 
 test("optional source regions return null on 507 while newer edits and resets get a fresh attempt", async () => {
@@ -2035,10 +2060,10 @@ test("Grade release reuses a pending warm calibration without replacing its live
   assert.equal(r.denoiseGrainFitFlights.size, 0);
 });
 
-test("Exact Clean Grain fit hits refresh the per-photo LRU and ignore chroma and nonzero Evenness", async () => {
+test("Clean Grain reuses the photo fit across sliders and limits the cache to four sources", async () => {
   const Renderer = loadPreview(async () => { throw Error("A fit cache hit must not fetch"); });
   const r = new Renderer(null);
-  const controls = { amount: .7, luminance: .7, detailRecovery: .6, fineNoise: .4, mediumNoise: .6,
+  const controls = { method: "clean_grain", amount: .7, luminance: .7, detailRecovery: .6, fineNoise: .4, mediumNoise: .6,
     colorNoise: .75, grainEvenness: 1 };
   const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
     geometrySignature: "{}", repairGeneration: 0, refresh: 0, model: { noise: 1 }, controls, current: () => true };
@@ -2047,7 +2072,7 @@ test("Exact Clean Grain fit hits refresh the per-photo LRU and ignore chroma and
   const key = r.denoiseGrainFitKey(request);
   const fit = { fit: [[.7, .3], [.8, .2]] };
   r.rememberDenoiseGrainFit(key, fit);
-  const otherKeys = [.1, .2, .3, .4].map(amount => r.denoiseGrainFitKey({ ...request, controls: { ...controls, amount } }));
+  const otherKeys = [1, 2, 3, 4].map(refresh => r.denoiseGrainFitKey({ ...request, refresh }));
   otherKeys.slice(0, 3).forEach(key => r.rememberDenoiseGrainFit(key, { fit: null }));
   const changed = { ...request, controls: { ...controls, colorNoise: .2, grainEvenness: .3, colorSplotches: .5 } };
   changed.fitKey = r.denoiseGrainFitKey(changed);
@@ -2059,9 +2084,11 @@ test("Exact Clean Grain fit hits refresh the per-photo LRU and ignore chroma and
   assert.equal(await r.calibrateDenoiseGrain(changed), fit);
   for (const [name, value] of Object.entries({ amount: .9, luminance: .8, detailRecovery: .9,
     fineNoise: .9, mediumNoise: .9, grainEvenness: 0 })) {
-    assert.notEqual(r.denoiseGrainFitKey({ ...request, controls: { ...controls, [name]: value } }), key);
+    assert.equal(r.denoiseGrainFitKey({ ...request, controls: { ...controls, [name]: value } }), key);
   }
   assert.notEqual(r.denoiseGrainFitKey({ ...request, sourceIdentity: "authored-sdr" }), key);
+  assert.notEqual(r.denoiseGrainFitKey({ ...request, geometrySignature: "crop" }), key);
+  assert.notEqual(r.denoiseGrainFitKey({ ...request, model: { noise: 2 } }), key);
   assert.notEqual(r.denoiseGrainFitKey({ ...request, repairGeneration: 1 }), key);
 });
 

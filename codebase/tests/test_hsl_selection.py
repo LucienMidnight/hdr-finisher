@@ -292,7 +292,7 @@ def test_preview_and_native_delivery_share_the_map_after_crop_and_flip():
 def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch):
     from types import SimpleNamespace
     from hdr_finisher import app_memory
-    from hdr_finisher.exporters import _prepared_delivery_source
+    from hdr_finisher.exporters import _clean_grain_guides, _prepared_delivery_source
     from hdr_finisher.hsl_selection import build_frame_maps
     from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
     from hdr_finisher.render_cache import SessionRenderCache
@@ -311,12 +311,21 @@ def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch)
     def maps():
         preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
                                           denoise_controls=denoise.controls)
-        source, reference, grade = _prepared_delivery_source(session, settings, lane)
-        delivered, = build_frame_maps(source, reference, grade, lane, cache.color_context, 1)
-        np.testing.assert_array_equal(preview, delivered)
+        # Independent full-size reconstruction at default strengths,
+        # keeping the actual correction switches and the crop.
+        reference_grade = SimpleNamespace(**vars(session))
+        reference_grade.denoise = DenoiseDocumentSettings(enabled=True, controls={"splotch_size":"large"})
+        source, reference, grade = _prepared_delivery_source(reference_grade, settings, lane)
+        expected, = build_frame_maps(source, reference, grade, lane, cache.color_context, 1)
+        delivered, = _clean_grain_guides(session, settings, lane, cache.color_context)["hsl_map"]
+        np.testing.assert_array_equal(preview, expected)
+        np.testing.assert_array_equal(delivered, expected)
         return preview
 
     original = maps()
+    denoise.controls.amount = .31
+    denoise.controls.fine_noise = .83
+    assert maps() is original
     assert np.ptp(original) > .4, "wide Feather must actually select pixels"
     on = cache.adjusted_frame(settings, lane, 640, denoise_controls=denoise.controls)
     neutral = settings.model_copy(deep=True)

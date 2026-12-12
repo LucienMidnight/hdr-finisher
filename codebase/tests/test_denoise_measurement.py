@@ -183,6 +183,11 @@ def test_cpu_delivery_reuses_persisted_measurement(context, monkeypatch):
     dm._models.clear()
     assert dm.cpu_delivery_model(frame).as_dict() == expected
     assert client.get(url.replace("test-photo", "delivery-test")).json() == MODEL
+    # A generic WebGPU publication cannot replace the native Clean Grain
+    # estimate. Grade, GPU delivery and CPU delivery reuse the same sample.
+    for session in ("test-photo", "delivery-test"):
+        assert client.get(url.replace("test-photo", session) + "&clean_grain=true").json() == expected
+    assert client.get(url + "&clean_grain=true&edit_revision=42").status_code == 409
 
 
 def test_gpu_delivery_ignores_grade_cpu_fallback(context):
@@ -239,7 +244,7 @@ def test_clean_grain_cpu_preparation_floors_its_measurement(context, monkeypatch
     frame.metadata = {"lens_correction": {"pre_tca_noise_model": {**MODEL, "a": .003, "b": .00005}}}
     measured = da.AdaptiveNoiseModel.from_dict(MODEL)
     expected = da.apply_pre_tca_noise_floor(measured, dm.lens_noise_floor(frame.metadata))
-    monkeypatch.setattr(da, "estimate_adaptive_model_from_windows", lambda *args: measured)
+    monkeypatch.setattr(da, "estimate_adaptive_model", lambda *args: measured)
     received = []
 
     def fit(height, width, read, model, controls, current):
@@ -251,6 +256,11 @@ def test_clean_grain_cpu_preparation_floors_its_measurement(context, monkeypatch
                          json={"method":"clean_grain", "clean_splotches":False, "clean_fringes":False})
     assert result.status_code == 200
     assert received == [expected]
+    changed = client.post("/api/session/test-photo/denoise-grain/hdr?long_edge=640",
+                          json={"method":"clean_grain", "amount":.85, "fine_noise":.1,
+                                "clean_splotches":False, "clean_fringes":False})
+    assert changed.status_code == 200 and changed.json()["token"] != result.json()["token"]
+    assert received == [expected], "new tiles reuse the same Evenness fit"
 
 
 def test_library_native_reads_same_pixels_without_grade_frame_setup(context, monkeypatch):

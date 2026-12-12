@@ -63,6 +63,20 @@
   const DENOISE_GRAIN_REDUCED_CACHE_SIZE = 5;
   const DENOISE_GRAIN_HDR_NITS_ROUNDING_GUARD = 1 - 2 ** -22;
 
+  // The fixed reference calibrates Evenness and supplies wide creative
+  // guides. Always reconstruct the displayed pixels at the requested values.
+  function cleanGrainReference(controls) {
+    return { ...controls, amount: .60, luminance: .50, colorNoise: .75, detailRecovery: .50,
+      finestNoise: .50, fineNoise: .50, mediumNoise: .50, coarseNoise: .50, grainEvenness: 1,
+      colorSplotches: controls.cleanSplotches === false ? 0 : 1 };
+  }
+
+  function compactGuideControls(controls) {
+    return Object.fromEntries(Object.entries(controls).map(([name, value]) =>
+      [name === "guardedFringes" ? "stronger_fringe_repair"
+        : name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`), value]));
+  }
+
   function denoiseGrainPixelControls(controls, endpoints = false) {
     const { grainEvenness, colorSplotches, splotchSize, ...core } = controls;
     if (controls.method === "clean_grain") {
@@ -7919,8 +7933,11 @@
           sourceProxy = { ...proxy, ...fitDenoiseScratch, pixelFormat: "rgba16float", bindGroups: new Map() };
         } else return refuse("resident-denoise-unavailable");
       } else if (reduceGrain && !proxy.coreOnly && !boundedGrainReduction) {
+        // A slider must never fall through to filtering the Fit proxy.
+        // Use the native reduction even when a cold Fit cannot keep up.
+        const exactGrainDrag = sourceOptions?.denoiseSliderControl && cleanGrain?.gpu && !cleanGrain.highIso;
         reducedGrain = await this.ensureDenoiseGrainReduced(proxy, editRevision, currentRender,
-          sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
+          sourceOptions?.tier === "interactive" && !reduceCleanZoom && !exactGrainDrag, sourceOptions?.signal, sourceOptions?.action,
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving,
           scopeClean ? scopeSelector : null, {
             residentHighIsoFit: sourceOptions?.residentHighIsoFit, measurementOnly: Boolean(scopeClean),
@@ -7932,9 +7949,9 @@
         || proxy.width !== scopeGrain.width || proxy.height !== scopeGrain.height)) return refuse("scope-clean-grain-unavailable");
       if (reduceGrain && !boundedGrainReduction && !reducedGrain && cleanGrain?.gpu && !cleanGrain.highIso
           && this.denoiseSourceSelector?.controls?.method === "clean_grain"
-          && sourceOptions?.cleanGrainZoomMoving?.()
+          && (sourceOptions?.cleanGrainZoomMoving?.() || sourceOptions?.denoiseSliderControl)
           && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)) {
-        return refuse("grain-reduction-deferred-during-zoom");
+        return refuse(sourceOptions?.denoiseSliderControl ? "reduced-clean-grain-unavailable" : "grain-reduction-deferred-during-zoom");
       }
       if (!boundedGrainReduction && !reducedGrain && (reductionFrame || (reduceCleanZoom && cleanGrain?.gpu
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)))) {
@@ -7949,10 +7966,9 @@
       }
       const denoiseGrainReduced = cleanGrainBlend || reducedGrain;
       // Another view may retire levels for its tiles while this one waits.
-      const approximateDenoise = Boolean(hslFrameMap?.heldDenoiseControls || bloomMap?.heldDenoiseControls
-        || (reduceGrain && !boundedGrainReduction && sourceOptions?.tier === "interactive"
+      const approximateDenoise = Boolean(reduceGrain && !boundedGrainReduction && sourceOptions?.tier === "interactive"
           && cleanGrain?.gpu && !denoiseGrainReduced
-          && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)));
+          && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
       if (denoiseGrainReduced && (reductionFrame || plan.decision.mode !== "tiled")) sourceProxy = denoiseGrainReduced;
       else if (!backgroundUnderlayer && !cleanGrain?.highIso && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
         && await this.ensureDenoiseResolved(proxy, currentRender, sourceOptions?.signal, quickCpuGrain)) {
@@ -9473,8 +9489,7 @@
       }
     }
 
-    reducedGrainKey(proxy, selector) {
-      const { controls } = selector;
+    reducedGrainKey(proxy, selector, controls = selector.controls) {
       return JSON.stringify([selector.cache.grain.fitKey, proxy.width, proxy.height, proxy.workingSpace,
         denoiseGrainPixelControls(controls, controls.method === "clean_grain")]);
     }
@@ -9522,12 +9537,13 @@
 
     async ensureDenoiseGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
       mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide, residentHighIsoFit,
-        measurementOnly = false, hslGuide = false } = {}) {
+        measurementOnly = false, hslGuide = false, guideControls } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
       if (!grain?.gpu || (proxy.width === grain.width && proxy.height === grain.height)) return null;
-      const controls = selector.controls;
+      const liveControls = selector.controls;
+      const controls = guideControls || liveControls;
       if (grain.highIso) {
         const out = await grain.highIso.fit(proxy.width, proxy.height, controls,
           () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit,
@@ -9538,14 +9554,14 @@
       const clean = controls.method === "clean_grain";
       if (interactive && !clean) return null;
       const cacheOnly = () => interactive || (controls.method === "clean_grain" && zoomMoving?.());
-      const reducedKey = this.reducedGrainKey(proxy, selector);
+      const reducedKey = this.reducedGrainKey(proxy, selector, controls);
       const levelKey = displayGrid ? JSON.stringify([reducedKey, displayGrid]) : reducedKey;
       const key = displayRegion ? JSON.stringify([levelKey, displayRegion.x, displayRegion.y, displayRegion.width, displayRegion.height]) : levelKey;
       const device = this.device;
       const resourceGeneration = this.resourceGeneration;
       const current = () => !signal?.aborted && isCurrent()
         && this.device === device && !this.deviceLost && this.resourceGeneration === resourceGeneration
-        && selector === this.denoiseSourceSelector && selector.controls === controls && selector.selected !== "original";
+        && selector === this.denoiseSourceSelector && selector.controls === liveControls && selector.selected !== "original";
       // Completed pixel caches can survive a grade edit. Incomplete work is
       // narrower: only a return to the same Fit source and edit may adopt it.
       const checkpointKey = canCheckpoint && `partial:${JSON.stringify(
@@ -9595,7 +9611,7 @@
         if (!current()) return null;
         return this.ensureDenoiseGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint,
           zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile, displayRegion, displayGrid,
-            highIsoGuide, residentHighIsoFit, measurementOnly, hslGuide });
+            highIsoGuide, residentHighIsoFit, measurementOnly, hslGuide, guideControls });
       }
       this.recordStage("denoise-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
@@ -10705,7 +10721,7 @@
       const key = `${sessionId}:${lane}:${native}`;
       if (this.denoiseModelWarm?.key === key) return this.denoiseModelWarm.promise;
       const warm = { key, promise: null };
-      warm.promise = this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?long_edge=${native}`,
+      warm.promise = this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?long_edge=${native}&clean_grain=true`,
         { signal: this.sourceAbortSignal() })
         .then(async () => {
           return true;
@@ -10793,8 +10809,9 @@
 
     denoiseGrainFitKey({ sessionId, geometrySignature, sourceIdentity, native, repairGeneration, refresh, model, controls }) {
       return JSON.stringify([sessionId, geometrySignature, sourceIdentity === "authored-sdr", native,
-        repairGeneration, refresh, "split-grain-fit-v1", model, controls.amount, controls.luminance, controls.detailRecovery,
-        controls.fineNoise, controls.mediumNoise, controls.method === "clean_grain" || controls.grainEvenness !== 0]);
+        repairGeneration, refresh, model, controls.method === "clean_grain" ? "clean-reference-v1"
+          : [controls.amount, controls.luminance, controls.detailRecovery, controls.fineNoise, controls.mediumNoise,
+            controls.grainEvenness !== 0]]);
     }
 
     rememberDenoiseGrainFit(key, calibration) {
@@ -10809,9 +10826,8 @@
       if (!current()) return null;
       // Prepare the two bands even at zero for Clean Grain. The first
       // movement off zero must not need a new full-frame calibration.
-      const needsFit = controls.luminance > 0
-        && (controls.method === "clean_grain" || controls.grainEvenness !== 0)
-        && (!deliveryGrainSource || controls.grainEvenness !== 0);
+      const reference = controls.method === "clean_grain" ? cleanGrainReference(controls) : controls;
+      const needsFit = reference.luminance > 0 && reference.grainEvenness !== 0;
       const lookup = performance.now();
       const cached = this.denoiseGrainFits.get(request.fitKey);
       if (cached) this.rememberDenoiseGrainFit(request.fitKey, cached);
@@ -10838,7 +10854,7 @@
       const options = { residentSource: deliveryGrainSource, beforeSubmit: beforeDeliverySubmit, action };
       if (!deliveryGrainSource) Object.assign(options, { prefetch: warm || longEdge < native, warm });
       return this.measureDenoiseGrain(sessionId, lane, native, geometrySignature, editRevision,
-        sourceIdentity, model, controls, signal, current, options);
+        sourceIdentity, model, reference, signal, current, options);
     }
 
     async gradeDenoiseGrainFit(request, { warm = false } = {}) {
@@ -10934,7 +10950,7 @@
       let grain = null;
       let model;
       const headers = initial => globalThis.HDRDiagnostics?.headers(action, initial) ?? initial;
-      model = await this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?${modelQuery}`,
+      model = await this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?${modelQuery}${experimental ? "&clean_grain=true" : ""}`,
         { signal, action, allowCpuFallback: !deliveryGrainSource });
       if (!current()) return false;
       if (gpuFine) {
@@ -13141,14 +13157,20 @@
         && candidate.cache.preparedFrame === JSON.stringify([proxy.sessionId, lane, geometry, identity]) ? candidate : null;
       const controls = selector?.controls;
       const grain = selector?.cache.grain;
-      // Retargeting a saved native Grain fit to another zoom does not change
-      // the base. New calibration or different pixel controls do.
+      // A guide describes the same photo at every slider position. Keep
+      // correction switches and the native source in its identity.
+      const guideControls = grain && controls.method === "clean_grain" && controls.amount > 0
+        && (controls.luminance || controls.colorNoise) ? cleanGrainReference(controls) : controls;
       const denoiseKey = JSON.stringify(selector && [
-        grain?.token || grain?.fitKey || selector.cache.model, selector.cache.settings, controls,
+        grain?.token || grain?.fitKey || selector.cache.model, selector.cache.settings, guideControls,
       ]);
       const native = this.hslFrameMapSize(proxy, sourceSize, options);
       const nativeEdge = Math.max(native.width, native.height);
       const scale = Math.min(1, HSL_MAP_EDGE / nativeEdge);
+      // A native-size guide needs no GPU resize. A CPU-prepared token
+      // describes the actual slider values, so it cannot supply the guide
+      // either. Both use the same 1024 px reference source as Bloom.
+      const compactReference = guideControls !== controls && (!grain.gpu || nativeEdge <= HSL_MAP_EDGE);
       const prefix = buildParams(creative, adjustments, creative === "hdr" ? "acescg" : proxy.workingSpace,
         false, referenceWhiteNits, scale);
       const sourceKey = [proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch, geometry, native.width, native.height];
@@ -13156,15 +13178,6 @@
       const prefixKey = this.hslPrefixKey(prefix);
       const key = JSON.stringify([baseKey, prefixKey, channels]);
       if (this.hslFrameMap?.key === key) return this.hslFrameMap;
-      // This whole-photo guide is too expensive to rebuild for each pointer
-      // value. Use the resident guide for this source and identical HSL recipe
-      // during a Denoise drag. The normal key still requires an exact release.
-      const dragKey = options?.gradePreview && grain?.gpu && controls.method === "clean_grain"
-        ? JSON.stringify([sourceKey, prefixKey, channels, grain.sourceKey]) : null;
-      if (dragKey && options.viewport && options.denoiseSliderControl && options.tier === "interactive"
-          && this.hslFrameMap?.dragKey === dragKey) {
-        return { ...this.hslFrameMap, heldDenoiseControls: true };
-      }
       if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
 
       while (this.hslFrameMapFlight) {
@@ -13177,7 +13190,7 @@
         && (!selector || (selector === this.denoiseSourceSelector && selector.selected === "resolved"
           && selector.controls === controls && selector.cache.grain === grain));
       const flight = (async () => {
-        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey, dragKey };
+        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey };
         const previous = this.hslFrameMap;
         const reusable = previous?.baseKey === baseKey && previous.base;
         let pin, reduced, reducedPin, resolved, encoded;
@@ -13193,16 +13206,20 @@
           if (!valid()) return null;
           // Use the bounded resize even without a geometry transform. A cold
           // ordinary proxy can hold three native-size float channel copies.
-          const source = reusable || options?.deliveryGuide || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
-            editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid,
+          const source = reusable || (!compactReference && options?.deliveryGuide)
+            || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
+            editRevision, identity, { hslFrameSource: !compactReference,
+              bloomFrameSource: compactReference ? { controls: compactGuideControls(guideControls) } : undefined,
+              signal: options?.signal, isCurrent: valid,
               beforeSubmit: options?.beforeDeliverySubmit });
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
               || Math.max(source.width, source.height) !== Math.min(HSL_MAP_EDGE, nativeEdge)) return null;
           pin = this.gpuAllocator?.pin(source.allocatorEntry);
           let mapSource = source;
-          if (grain?.gpu && !reusable) {
+          if (grain?.gpu && !reusable && !compactReference) {
             const clean = controls.method === "clean_grain";
-            if (clean && options?.gradeFitBase && options.tier !== "interactive"
+            if (clean && this.reducedGrainKey(source, selector, guideControls) === this.reducedGrainKey(source, selector)
+                && options?.gradeFitBase && options.tier !== "interactive"
                 && !options.beforeDeliverySubmit && !proxy.region && proxy.width > source.width
                 && !this.denoiseGrainReduced.has(this.reducedGrainKey(source, selector))) {
               // Fit needs its own reduction anyway. Fill the compact level
@@ -13226,7 +13243,7 @@
               options?.action, undefined, undefined, undefined, selector,
               { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide, highIsoGuide: true,
                 hslGuide: !options?.measureOnly && !options?.beforeDeliverySubmit,
-                measurementOnly: Boolean(options?.measureOnly) });
+                measurementOnly: Boolean(options?.measureOnly), guideControls });
             if (!valid() || !reduced) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             mapSource = reduced;
@@ -13234,13 +13251,13 @@
               if (!this.bloomHasRoom(width * height * 8)) return null;
               if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
               if (!valid()) return null;
-              resolved = this.blendReducedCleanGrain(reduced, controls);
+              resolved = this.blendReducedCleanGrain(reduced, guideControls);
               resolved.allocatorEntry = this.gpuAllocator?.register({
                 kind: "hsl-map-denoise", bytes: resolved.byteSize, pinned: true,
               });
               mapSource = resolved;
             }
-          } else if (selector && !reusable) {
+          } else if (selector && !reusable && !compactReference) {
             // A CPU-prepared Grain token supplies its reduced native base.
             const preparedBytes = grain?.token ? width * height * 16 + 2 * 1024 ** 2 : 0;
             if (!this.bloomHasRoom(width * height * 8 + preparedBytes)) return null;
@@ -13333,7 +13350,9 @@
         && candidate.cache.preparedFrame === JSON.stringify([proxy.sessionId, lane, geometry, identity]) ? candidate : null;
       const controls = selector?.controls;
       const grain = selector?.cache.grain;
-      const denoise = controls ? [lane, controls, grain?.fitKey || grain?.token || null] : null;
+      const guideControls = grain && controls.method === "clean_grain" && controls.amount > 0
+        && (controls.luminance || controls.colorNoise) ? cleanGrainReference(controls) : controls;
+      const denoise = controls ? [lane, guideControls, grain?.fitKey || grain?.token || null] : null;
       const locals = linked ? localAdjustments.map(local => ({ ...local, hdr_grade: local.sdr_grade })) : localAdjustments;
       const { film_grain_seed, ...sharedPrefix } = adjustments.shared || {};
       const sourceKey = [proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch,
@@ -13341,12 +13360,6 @@
       const key = JSON.stringify([...sourceKey, denoise]);
       const mapKey = JSON.stringify([key, bloom.threshold, bloom.radius]);
       if (this.bloomMap?.key === mapKey) return this.bloomMap;
-      const dragKey = options?.gradePreview && grain?.gpu && controls.method === "clean_grain"
-        ? JSON.stringify([sourceKey, bloom.threshold, bloom.radius, grain.sourceKey]) : null;
-      if (dragKey && options.viewport && options.denoiseSliderControl && options.tier === "interactive"
-          && this.bloomMap?.dragKey === dragKey) {
-        return { ...this.bloomMap, heldDenoiseControls: true };
-      }
       // Background and scope work may sample a published map, but never
       // launch another prefix render into the shared foreground buffers.
       if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
@@ -13359,14 +13372,12 @@
       const valid = () => current() && generation === this.resourceGeneration && !options?.signal?.aborted
         && (!selector || (selector === this.denoiseSourceSelector && selector.controls === controls
           && selector.selected === "resolved" && selector.cache.grain === grain));
-      const plan = { geometry, identity, sourceLane, rendition: lane, selector, controls, grain, hslFrameMap };
+      const plan = { geometry, identity, sourceLane, rendition: lane, selector, controls: guideControls, grain, hslFrameMap };
       const flight = this.buildBloom(key, mapKey, proxy, creative, recipe, bloom, curveSampler, locals,
         editRevision, referenceWhiteNits, sourceSize, options, plan, valid);
       this.bloomFlight = flight;
       try {
-        const map = await flight;
-        if (map) map.dragKey = dragKey;
-        return map;
+        return await flight;
       } catch (error) {
         if (!valid() || error?.name === "AbortError") return null;
         throw error;
@@ -13390,8 +13401,7 @@
           const nativeEdge = nativeSize ? Math.max(nativeSize.width, nativeSize.height) : 0;
           const useGpuGrain = grain?.gpu && nativeEdge > BLOOM_EDGE && grain.width === nativeSize.width
             && grain.height === nativeSize.height;
-          const denoise = controls && !useGpuGrain ? Object.fromEntries(Object.entries(controls).map(([name, value]) =>
-            [name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`), value])) : null;
+          const denoise = controls && !useGpuGrain ? compactGuideControls(controls) : null;
           const geometryFixed = !window.HDRGeometryMath.geometryTransformIsNeutral(recipe.shared?.geometry);
           const compact = geometryFixed || denoise ? { controls: denoise } : undefined;
           const source = options?.deliveryGuide || await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
@@ -13404,7 +13414,7 @@
           if (useGpuGrain) {
             reduced = await this.ensureDenoiseGrainReduced({ ...source, lane: rendition }, revision, current, false,
               options?.signal, options?.action, undefined, undefined, undefined, selector,
-              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport, highIsoGuide: true });
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport, highIsoGuide: true, guideControls: controls });
             if (!reduced || !current()) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             prepared = { ...source, ...reduced };

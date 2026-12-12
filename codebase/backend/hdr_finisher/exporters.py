@@ -311,6 +311,40 @@ def delivery_denoise_inputs(session, kind, adjustments):
     return source, getattr(session, "sdr_reference_image", None), source_filter
 
 
+def _clean_grain_guides(session, adjustments, kind, color_context, locals_=None):
+    """Use the same compact, slider-independent inputs as CPU Grade.
+
+    Build before stripping geometry or replacing the source with a filtered
+    delivery frame. The native HSL weights and main grade still read that frame.
+    """
+    lane = denoise_settings_for_export(session, kind)
+    if lane is None or lane.controls.method != "clean_grain":
+        return {}
+    from .bloom import bloom_is_active
+    from .hsl_selection import frame_map_recipes
+    from .render_cache import SessionRenderCache, clean_grain_reference
+
+    # If the actual delivery frame is the reference, normal grade processing
+    # can form both guides directly from it without a second native solve.
+    if lane.controls == clean_grain_reference(lane.controls):
+        return {}
+    creative = PreviewKind.HDR if kind == PreviewKind.SDR and adjustments.sdr.linked_to_hdr else kind
+    branch = getattr(adjustments, creative.value)
+    if not frame_map_recipes(branch) and not bloom_is_active(branch):
+        return {}
+    cache = getattr(session, "render_cache", None)
+    reference = getattr(session, "sdr_reference_image", None)
+    if (not isinstance(cache, SessionRenderCache) or cache.image is not session.image
+            or cache.sdr_reference_image is not reference or cache.color_context != color_context):
+        cache = SessionRenderCache(session.image, reference, color_context=color_context, eager_peak_candidates=False,
+                                   pre_tca_noise_floor=getattr(cache, "pre_tca_noise_floor", None))
+    epoch = cache.source_epoch
+    hsl = cache._preview_hsl_map(adjustments, kind, epoch, None, denoise_controls=lane.controls)
+    bloom = cache._preview_bloom_map(adjustments, kind, locals_, epoch, None,
+        denoise_controls=lane.controls, hsl_map=hsl, frame=session)
+    return dict(hsl_map=hsl, bloom_map=bloom)
+
+
 def _render_export_branch(session, settings, kind, adjustments, *, denoise_source=None, allocate_output=None,
                           delivery_path=None):
     from .export_timing import lane
@@ -422,17 +456,18 @@ def _render_branch_pixels(
         from .cpu_strips import render_in_strips
         object.__setattr__(settings, "_last_cpu_strips", True)
         reference = getattr(session, "sdr_reference_image", None)
+        guides = _clean_grain_guides(session, adjustments, kind, color_context)
         source, strip_adjustments = session.image, adjustments
         if denoise_source is not None:
             source, reference, strip_adjustments = denoise_source(kind)
         if defer_output:
             return _finish_bounded_delivery(delivery_path, source, reference, strip_adjustments,
-                kind, settings, color_context, target_size, layout, session, finish)
+                kind, settings, color_context, target_size, layout, session, finish, guides)
         measure_delivery = avif_denoise and kind.value in settings.editing_measurements
         image, report = render_in_strips(source, strip_adjustments, kind,
             sdr_reference_image=reference, color_context=color_context,
             allocate_output=allocate_output,
-            parallel_sdr_output=True, measure_delivery=measure_delivery)
+            parallel_sdr_output=True, measure_delivery=measure_delivery, **guides)
         if kind.value in settings.editing_measurements:
             peak = report.scope_peak_value
             if kind == PreviewKind.HDR:
@@ -470,6 +505,7 @@ def _render_branch_pixels(
             source, state, kind, sdr_reference_image=reference, include_grain=True,
             include_output_highlight_compression=False, local_adjustments=locals_for_lane,
             color_context=color_context, source_filter=source_filter,
+            **_clean_grain_guides(session, state, kind, color_context, locals_for_lane),
         )
         # Resize and output sharpening belong before the final limiter.
         return apply_output_finishing(pixels, settings.output_finishing, kind,
@@ -554,14 +590,14 @@ def _delivery_finishing_plan(session, settings, adjustments):
 
 
 def _finish_bounded_delivery(path, source, reference, adjustments, kind, settings, color_context,
-                             target_size, layout, session, watermark):
+                             target_size, layout, session, watermark, guides):
     from .cpu_strips import render_in_strips
 
     with TemporaryDirectory(prefix="finishing-", dir=path.parent) as scratch:
         directory = Path(scratch)
         frame, _ = render_in_strips(
             source, adjustments, kind, sdr_reference_image=reference, color_context=color_context,
-            delivery_frame_path=directory / "grade.rgb")
+            delivery_frame_path=directory / "grade.rgb", **guides)
         return _finish_delivery_grade(path, frame, adjustments, kind, settings,
             color_context, target_size, layout, session, watermark, directory)
 
@@ -727,7 +763,8 @@ class _StagedDelivery:
         source, reference, _, masks = self._sources(kind, adjustments)
         with TemporaryDirectory(prefix="shoulder-", dir=directory) as scratch:
             frame = render_staged_grade(source, reference, clean, kind, Path(scratch),
-                local_adjustments=clean_locals, compiled_masks=masks, color_context=color_context)
+                local_adjustments=clean_locals, compiled_masks=masks, color_context=color_context,
+                **_clean_grain_guides(self.session, clean, kind, color_context, clean_locals))
             frame = finish_delivery_frame(frame, settings.output_finishing, kind, Path(scratch), target_size)
             with frame.map("r") as pixels:
                 return measure_output_highlight_peak(pixels, clean, kind)
@@ -747,7 +784,8 @@ class _StagedDelivery:
         retain = kind == PreviewKind.HDR and self.share_hdr
         frame = render_staged_grade(source, reference, adjustments, kind, directory,
             local_adjustments=locals_, compiled_masks=masks, color_context=color_context,
-            apply_output_clamp=not retain)
+            apply_output_clamp=not retain,
+            **_clean_grain_guides(self.session, adjustments, kind, color_context, locals_))
         if not retain:
             return frame
         retained_path = self.directory / "hdr_scene.rgb"

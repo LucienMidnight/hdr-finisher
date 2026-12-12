@@ -1790,3 +1790,32 @@ the two end pictures loses both the individual thresholds and the new
 colour decisions. Keep the unclamped inputs if testing reuse. At Fit a
 cache of all full-size bands would cost much more than the picture, so
 test that idea on visible windows first.
+
+### December 12 — Stable Clean Grain detail
+
+Steve accepts a small shift in existing grades to avoid a visible release
+change. On top of the visible-window work, use one native photo estimate
+and fixed Clean Grain reference strengths for the residual fit and wide
+guides across Grade, Proof and Export. Live strength changes on a prepared
+source can go straight to the next draw. The reference changes on a
+correction switch, Splotch Size or a new source. Keep bypass separate.
+
+The old finished Amount sample compared with the new one measured
+0.284 mean / 1.850 p99 ΔE ITP at 74%, 0.279 / 1.978 at 95%. Luminance
+measured 0.156 / 0.863 and 0.157 / 1.020 respectively. The drag limit is
+1 / 2. All 20 held and released samples were identical, including the
+fine noise controls. A separate Bloom 45 Amount test also matched at 95%.
+
+Fit exposed a second problem. With the guides stable, the old interactive
+fallback filtered already reduced pixels. It showed rapid changes, then
+jumped by 1.55 mean / 9.16 p99 ΔE 2000 on Amount and 1.46 / 8.89 on
+Luminance. Reject it. Keep full native reduction during slider movement.
+A held Amount value now gives the same Fit screenshot before and after
+release, but the short replay still fails the live-picture requirement.
+
+At 95% the measured native pass plus resize already exceeds 200 ms.
+The next experiment should target the roughly 149 ms wavelet and 114 ms
+colour work in the warm trace. Check repeated tile margins and any
+source-only intermediate that fits the existing memory allowance. Judge
+each change on the whole drag, release and delivered pictures.
+[Timings and checks](../performance-table.md#december-12-2026--stable-clean-grain-detail-macbook-neo).

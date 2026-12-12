@@ -1,3 +1,54 @@
+## December 12, 2026 — Stable Clean Grain detail (MacBook Neo)
+
+Local `fix/clean-grain-consistent` after `c7e0c43c`, based on
+`340e3848`. MacBook Neo A18 Pro, 8 GB, Electron 1408 × 794 at 2×.
+DSC05622, heavy HSL, Detail, Local and Film grade, scopes collapsed.
+The first three rows use immediate release. The remaining rows hold
+the last value for comparison and count pictures during motion only.
+
+| Action | Live changes | First / median gap | Release to final picture |
+|---|---:|---:|---:|
+| Amount at 95% | 3 | 551 / 427 ms | 1.24 s |
+| Amount at 74% | 2 | 586 / 582 ms | 0.87 s |
+| Amount at Fit | **0** | none | 3.43 s |
+| Eight main sliders at 95% with hold | 2–3 | 521–819 / 410–597 ms | 98–505 ms |
+| Eight main sliders at 74% with hold | 1–2 | 621–1276 / 567–636 ms where measurable | 99–505 ms |
+| Splotches and Evenness at 74% and 95% | 13–18 | 68–454 / 66–69 ms | 92–110 ms |
+| Splotches and Evenness at Fit | 31–47 | 15 / 34–35 ms | 0 ms |
+| Amount at 95% with Bloom 45 | 3 | 506 / 422 ms | 107 ms |
+| Amount at 100% and 124.1% | 5–8 | 502–829 / 389–479 ms | 84–91 ms |
+
+Use `tests/performance/grade-realtime-matrix.js --denoise-sliders`
+with `--filter '^(74|95)/clean-'`, `--release-samples --settled-hash`.
+All 20 rows had identical held and final HDR strips, no loading message
+and no fallback. The highest sampled app usage was 3.40 GB. At Fit the
+held and final Amount screenshots matched. The zero-picture assertion
+failed on both Fit Amount runs. Of 3433 ms after immediate release, 3418
+were in the full native solve and reduction. For release timings omit
+both capture flags and filter to `^(Fit|74|95)/clean-amount/`.
+
+Deep Clean, same Sony with Lensfun Auto. Twelve drags reached the exact
+picture with no loading message. Changes per drag were 25–39 at Fit,
+9–18 at 74% and 11–17 at 100%, release 0–93 ms.
+
+**Delivery.** Native IMG_0114.CR2, Ultra HDR JPEG Q95, full gain map,
+1000 nits. The unchanged `340e3848` and transfer-only trial had the same
+wide Feather HDR p99.9 ΔE ITP of 3.423. Using the CPU native estimate
+alone brought that to 0.365. With the shared reference, final HDR
+mean / p99.9 was 0.0525 / 0.3643 and SDR ΔE 2000 was 0.0198 / 0.1097.
+The CPU change from the original finished picture measured 0.0555 /
+0.6221 HDR and 0.0122 / 0.1720 SDR.
+
+With `HDR_FINISHER_GPU_GRAIN_DELIVERY=1`, the full
+`hsl-selection-delivery.js --clean-grain --wide-feather` check passed.
+Proof matched Export bytes on each renderer, neutral and wide. Neutral
+took 18.77 s GPU / 32.09 s CPU. Wide took 22.19 s GPU / 70.31 s CPU.
+The extra reference raised cold CPU time from 42.95 s to about 107 s
+before parallel tile processing. Wide peaks were 999.998 nits on GPU,
+1000 on CPU and 997.49 decoded. The compressed files still differed
+between renderers, HDR 1.018 / 9.504 neutral and 1.054 / 9.954 wide.
+These decoded JPEG comparisons are diagnostic. GPU delivery stays opt-in.
+
 ## December 12, 2026 — Clean Grain delivery investigation (MacBook Neo)
 
 On IMG_0114.CR2, full-size Ultra HDR JPEG, opt-in GPU Clean Grain and
@@ -13,7 +64,7 @@ decoded. The neutral peaks were 947.67, 954.76 and 967.67 respectively.
 was 0.136 / 2.084 neutral and 0.182 / 3.423 wide, exceeding 3.000
 with wide Feather. SDR mean rose from 0.063 to 0.264, more than the
 allowed 0.15 increase. The earlier transfer failure prevented a finished
-wide comparison on the original delivery route. Cause remains unconfirmed.
+wide comparison on the original delivery route. The later baseline and shared-estimate comparison above isolate the sampling difference.
 The December 4 numbers predate changes to HSL and the separate CPU and
 GPU noise estimates. No tolerance changed. The two local driver logs are
 `codebase/output/live-review/first-delivery.log` and

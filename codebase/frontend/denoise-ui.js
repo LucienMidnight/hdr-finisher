@@ -872,7 +872,8 @@ function clearGradeDenoiseGrainWarmupTimer() {
 
 function scheduleGradeDenoiseGrainWarmup(key, lane) {
   const renderer = state.gpuPreview;
-  if (!CLEAN_GRAIN_FIT_SLIDERS.has(key) || !state.previewScheduler?.interacting
+  if (renderer?.denoiseSourceSelector?.cache?.grain?.fit
+      || !CLEAN_GRAIN_FIT_SLIDERS.has(key) || !state.previewScheduler?.interacting
       || !renderer?.warmGradeDenoiseGrainFit || !state.session?.source
       || state.denoise.controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)) return;
   const request = gradeDenoiseGrainFitRequest(lane);
@@ -966,8 +967,17 @@ function liveGrainControl(key, lane) {
   if (state.denoise.controls.method === "high_iso") {
     return key.startsWith("high_iso_") && key !== "high_iso_stronger_halo_cleanup";
   }
-  return key === "grain_evenness" || (state.denoise.controls.method === "clean_grain"
-    && (key === "color_splotches" || key === "splotch_size"));
+  const controls = state.denoise.controls;
+  if (key === "grain_evenness") return true;
+  if (controls.method !== "clean_grain") return false;
+  if (key === "color_splotches" || key === "splotch_size") return true;
+  // A prepared reference is valid through a strength change. The caller
+  // also checks the photo, geometry and lane before reusing the selector.
+  // Crossing into bypass still takes the normal preparation path.
+  return Boolean(controls.amount && (controls.luminance || controls.color_noise)
+    && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit
+    && ["amount", "luminance", "color_noise", "detail_recovery", "finest_noise",
+        "fine_noise", "medium_noise", "coarse_noise"].includes(key));
 }
 
 async function commitDenoiseControl(key, value) {
@@ -1025,8 +1035,8 @@ async function commitDenoiseControl(key, value) {
       && state.acceptedPresentation.lane === lane
       && state.acceptedPresentation.schedulerTier === "settled"
       && state.acceptedPresentation.generation === state.previewGeneration[lane];
-    if ((!viewport && !exactBlend) || !settledExact || controls.grainEvenness !== current.grainEvenness
-      || controls.colorSplotches !== current.colorSplotches || controls.splotchSize !== current.splotchSize) {
+    if ((!viewport && !exactBlend) || !settledExact
+      || Object.entries(controls).some(([name, value]) => current[name] !== value)) {
       const render = { lane, sessionId, generation: runtime.generation, controls, liveGrainControl: key };
       const queue = denoiseInputQueue();
       if (!viewport && key === "splotch_size") {

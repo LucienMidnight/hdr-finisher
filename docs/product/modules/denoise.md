@@ -1,52 +1,37 @@
-## December 12 — Clean Grain below 100% on the MacBook Neo
+## December 12 — Stable Clean Grain detail across release
 
-At a stationary zoom above Fit and below native, changing Clean Grain now
-uses the visible rectangle from the first interactive frame. Grade keeps
-the compositor guard and each active filter's full reach. While shrinking
-the first view, it can copy the incoming native pixels into one unfiltered
-window per lane. Later values reuse them only while the source, repair,
-geometry, scale and coverage match. The window shares the existing source
-budget. If it does not fit, the normal strip upload continues. A cancelled
-reduction cannot publish a partial window.
+Steve accepts a small change to existing Clean Grain grades so that a
+held value and the released picture look the same. The previous preview
+trial could change individual pixels on release. The revised renderer
+uses one recipe for both. Existing project files need no conversion.
 
-**What still runs per edit**
+- Grade, Export and Proof share the native CPU estimate for Clean Grain.
+  The old WebGPU estimate sampled 16 windows where CPU used up to 64
+  and repeatedly picked the same columns for fine noise. The generic
+  WebGPU estimate, Library live scenes and Deep Clean stay separate.
+  The authored SDR base is measured after geometry. A scene estimate
+  retains its source noise floor.
+- Evenness now measures residual grain at reference strengths. The GPU
+  and CPU prepare the same reference for wide HSL Feather and Bloom.
+  Amount is 60, Color Noise 75, Luminance, Detail Recovery and all four
+  noise sizes 50, Evenness and enabled Color Splotches 100. Keep the
+  actual correction switches and Splotch Size. A new source, geometry,
+  repair or relevant guide recipe still invalidates the affected work.
+  Bypass remains untreated.
+- The displayed picture uses the actual sliders. Below native zoom the
+  viewer filters original pixels for the visible rectangle and margins
+  before shrinking on the final output grid. The padded source window
+  stays inside the existing allowance. Splotches and Evenness can reuse
+  the reduced channels directly. Fit covers the whole native photo.
+  The faster reduced-input Fit preview failed the release comparison.
 
-1. The adaptive noise model belongs to the photo. Grain Evenness uses a
-   second measurement of the grain left after filtering. Amount, Luminance,
-   Detail Recovery, Fine and Medium affect that measurement.
-2. The viewer reconstructs native detail, fixes colour, then shrinks the
-   result on the same grid as the released picture. The packed result
-   separates Color Splotches and Grain Evenness so those strengths can
-   change without repeating the filter.
-3. During a viewport drag, Clean Grain can use the last compatible
-   Evenness measurement, HSL Feather guide and Bloom guide. Release
-   checks the full recipe and replaces stale inputs. A guide built from
-   the unfiltered photo changed finished colours visibly in the trial.
-   Delivery and the HDR limit are unchanged.
-4. Fit covers the whole photo. A cold Fit result cannot use this window.
-   Deep Clean has its own sensor preparation and live controls.
-
-**Open work.** The heavy DSC05622 grade still exceeds the 100–200 ms goal.
-The next speed work for 74% and 95% is native reconstruction. At Fit,
-Amount still gives no feedback during a short drag. Keep the release
-comparison and the zero-picture failure in the replay.
-[Measurements](../../technical/performance-table.md#december-12-2026--clean-grain-source-reuse-macbook-neo)
-and [experiments](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-12--clean-grain-source-reuse).
-
-The second, preview-only trial used one reference cleaned at the default
-strengths. This kept the sampled 95% Amount and Luminance strips identical
-across release and close to the original settled picture. It helped
-release time, with little change to live feedback. Changing the reference
-would change the finished recipe. It has not been adopted.
-
-**Delivery investigation.** A separate opt-in GPU Ultra HDR check on
-IMG_0114 failed during a wide Feather transfer. Reusing the native
-source in the test branch let GPU Proof and Export finish with identical
-bytes. The CPU pair also matched, but the HDR comparison across renderers
-exceeded the p99.9 limit (3.423 versus 3.000). The measured peaks met
-the 1000-nit ceiling. The transfer trial remains separate on
-`investigation/clean-grain-wide-feather` pending a baseline comparison.
-The preview change leaves delivery code alone.
+**Open work.** The eight main controls still need faster native
+reconstruction for 100–200 ms feedback on the heavy grade. Fit still
+misses the short drag. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-12--stable-clean-grain-detail)
+and [action timings](../../technical/performance-table.md#december-12-2026--stable-clean-grain-detail-macbook-neo).
+The shared estimate corrects the IMG_0114 wide Feather comparison.
+The December 6 dark-photo and encoding limitations still apply to
+opt-in GPU delivery.
 
 ## December 12 — Prepared Clean Grain Amount at Fit and below native
 
