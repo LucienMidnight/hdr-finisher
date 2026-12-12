@@ -29,7 +29,8 @@ See [Import](import.md#pixel-cleanup-bayer-raw-only).
 ## Detail
 
 **Texture** adds or softens fine detail such as pores, fabric, foliage and stone
-grain. **Clarity** changes contrast at a broader size, such as the shape of a
+grain, about 2–10 pixels wide in the full-size photo. **Clarity** changes contrast
+at a broader size, about 10–100 pixels, such as the shape of a
 face, a rock surface or a cloud. Move either slider left to smooth or right to
 enhance. The middle is off. Judge edges at 100% when using strong settings.
 

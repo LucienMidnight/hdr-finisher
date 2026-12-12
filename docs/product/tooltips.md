@@ -442,8 +442,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | Detail | Enhance or smooth fine texture and broader shapes. Sharpen controls edge crispness separately. | fixed | codebase/frontend/index.html:1492 · [source](../../codebase/frontend/index.html#L1492) |
 | ◉ | Toggle Detail preview | name only (fallback) | codebase/frontend/index.html:1493 · [source](../../codebase/frontend/index.html#L1493) |
-| Texture | Bring out fine detail such as pores, fabric and foliage. Move left to smooth it. | fixed | codebase/frontend/index.html::for=detail-texture · [source](../../codebase/frontend/index.html#L1498) |
-| Clarity | Add contrast to surfaces and shapes such as faces, rocks and clouds. Move left to soften them. | fixed | codebase/frontend/index.html::for=detail-clarity · [source](../../codebase/frontend/index.html#L1499) |
+| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html::for=detail-texture · [source](../../codebase/frontend/index.html#L1498) |
+| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html::for=detail-clarity · [source](../../codebase/frontend/index.html#L1499) |
 | Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html::for=detail-sharpen · [source](../../codebase/frontend/index.html#L1501) |
 
 ### grade / film-look
@@ -682,8 +682,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Texture | Bring out fine detail such as pores, fabric and foliage. Move left to smooth it. | fixed | codebase/frontend/index.html:901 · [source](../../codebase/frontend/index.html#L901) |
-| Clarity | Add contrast to surfaces and shapes such as faces, rocks and clouds. Move left to soften them. | fixed | codebase/frontend/index.html:902 · [source](../../codebase/frontend/index.html#L902) |
+| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html:901 · [source](../../codebase/frontend/index.html#L901) |
+| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html:902 · [source](../../codebase/frontend/index.html#L902) |
 | Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html:903 · [source](../../codebase/frontend/index.html#L903) |
 
 ### local adjustments ui
