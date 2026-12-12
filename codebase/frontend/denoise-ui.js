@@ -930,12 +930,14 @@ async function updateLiveDenoiseControl(key, value) {
   // Section 5.6: reconstruction is coalesced to one in-flight run plus one
   // latest pending state, so dragging a control costs runs rather than input
   // events and the last value is the one that lands.
+  const liveCleanViewport = settings.controls.method === "clean_grain"
+    && state.previewScheduler?.interacting && nativeDenoiseViewport(lane) && liveGradeGrainSelected(lane);
   await denoiseInputQueue().submit({
     lane,
     sessionId: state.session?.session_id,
     generation: runtime.generation,
     controls: denoiseRendererControls(settings.controls),
-    liveGrainControl: liveGrainControl(key, lane) ? key : null,
+    liveGrainControl: liveCleanViewport || liveGrainControl(key, lane) ? key : null,
   });
 }
 
@@ -1056,6 +1058,8 @@ async function commitDenoiseControl(key, value) {
     return saved;
   }
   const releaseValue = settings.controls[key];
+  const keepGrainViewport = settings.controls.method === "clean_grain" && key !== "method"
+    && nativeDenoiseViewport(lane) && liveGradeGrainSelected(lane);
   const warmed = state.renderingMode !== "cpu" && state.gpuPreview?.pendingGradeDenoiseGrainFit && state.session.source && CLEAN_GRAIN_FIT_SLIDERS.has(key)
     ? state.gpuPreview.pendingGradeDenoiseGrainFit(gradeDenoiseGrainFitRequest(lane)) : null;
   const highIsoRecipeEdit = settings.controls.method === "high_iso"
@@ -1103,7 +1107,7 @@ async function commitDenoiseControl(key, value) {
   if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
   await recalculateDenoise(lane, {
     operation: key === "method" ? "choose_grain_method" : "release_grain_control",
-    preservePicture: highIsoRecipeEdit || highIsoMethodChange,
+    preservePicture: keepGrainViewport || highIsoRecipeEdit || highIsoMethodChange,
   });
 }
 
@@ -1197,8 +1201,9 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     // an exact-tier request is cancelled by every newer pointer value.
     const highIso = controls.method === "high_iso";
     const live = (provisional || interacting) && (clean || highIso || !viewport);
-    const displayGrain = ((highIso)) && gradeDisplayViewportActive();
-    const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayGrain),
+    const displayGrain = highIso && gradeDisplayViewportActive();
+    await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayGrain),
+      preservePicture: true,
       tier: live ? "interactive" : "settled",
       reason: viewport && (clean || highIso) ? liveGrainControl === "grain_evenness"
         ? "grade-grain-evenness" : "grade-grain-native-control" : "grade-grain-control" });

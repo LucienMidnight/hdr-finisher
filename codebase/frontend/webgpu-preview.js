@@ -5621,7 +5621,7 @@
       // pixels. Keep the Grade tile coordinates, but clip the input copy
       // and reduction to the written rectangle. Neighbourhood effects and
       // diagnostic consumers keep their declared halo reads.
-      const pointwiseHighIso = highIso && options.prepareDisplayGrain && cropPasses && !halo
+      const pointwiseHighIso = highIso && !noiseView && cropPasses && !halo
         && !detailActive && !localDetailActive && !activeLocals.length && !filmNeighbourhoodActive && !filmSpatialPlan;
       const displayRead = tile => pointwiseHighIso
         ? scaleContract.intersectPassRect(tile.haloRect, pictureRegion) : tile.haloRect;
@@ -6275,7 +6275,7 @@
       const corePins = [];
       const highIsoReads = [];
       const highIsoWindow = highIso && options.boundedPresentation && !options.roiCatchUp
-        ? upstreamTiles.map(tile=>tile.haloRect).reduce((a,b)=>a ? scaleContract.unionPassRect(a,b) : b, null)
+        ? upstreamTiles.map(displayRead).filter(Boolean).reduce((a,b)=>a ? scaleContract.unionPassRect(a,b) : b, null)
         : null;
       const tileAllocator = this.gpuAllocator;
       const nativeCores = nativePlan?.cores;
@@ -6519,6 +6519,7 @@
           cacheGrainEndpoints, cacheColourDelta)) : null;
         const extent = { width: region.width, height: region.height, depthOrArrayLayers: 1 };
         const origin = { x: 0, y: 0, z: 0 };
+        const graphOrigin = destinationOrigin || origin;
         const blend = () => validate(() => {
           const params = cacheColourDelta
             ? this.encodePreparedDenoise(encoder, kept, region, { texture: graph.denoiseResolvedTexture },
@@ -6533,7 +6534,7 @@
           denoiseTileHits += 1;
           if (cacheGrainEndpoints) return blend();
           return validate(() => encoder.copyTextureToTexture(
-            { texture: kept.texture, origin }, { texture: graph.sourceTexture, origin }, extent));
+            { texture: kept.texture, origin }, { texture: graph.sourceTexture, origin: graphOrigin }, extent));
         }
         if (kept && !kept.transient) {
           denoiseTilesCreated.push(key);
@@ -6543,13 +6544,13 @@
           const current = () => isCurrent() && denoiseSelector === this.denoiseSourceSelector;
           const tex = graph.denoiseResolvedTexture;
           const blended = !measureOnly && await highIso.writeNativeLens(region, highIsoWindow, denoiseControls, current, options.action,
-            write => validate(() => write(encoder)), tex);
+            write => validate(() => write(encoder)), tex, graphOrigin);
           if (blended) {
             highIsoReads.push(blended);
             denoiseParamBuffers.push(...blended.parameters);
             validate(() => {
-              encoder.copyTextureToTexture({ texture: tex }, { texture: graph.sourceTexture }, extent);
-              if (kept) encoder.copyTextureToTexture({ texture: tex }, { texture: kept.texture }, extent);
+              encoder.copyTextureToTexture({ texture: tex, origin: graphOrigin }, { texture: graph.sourceTexture, origin: graphOrigin }, extent);
+              if (kept) encoder.copyTextureToTexture({ texture: tex, origin: graphOrigin }, { texture: kept.texture }, extent);
             });
             if (blended.hit) denoiseTileHits += 1;
             this.denoiseCounters.resolveCalls++;
@@ -6560,7 +6561,7 @@
             current, options.action, measureOnly ? { signal: options.signal } : null);
           cleanGrainTransientTextures.push({ destroy: output.dispose });
           validate(() => {
-            encoder.copyTextureToTexture({ texture: output.texture }, { texture: graph.sourceTexture }, extent);
+            encoder.copyTextureToTexture({ texture: output.texture }, { texture: graph.sourceTexture, origin: graphOrigin }, extent);
             if (kept) encoder.copyTextureToTexture({ texture: output.texture }, { texture: kept.texture }, extent);
           });
           this.denoiseCounters.resolveCalls++;
@@ -7626,14 +7627,20 @@
       // The reduced Clean Grain picture is made from native strips, never
       // this level's unfiltered RGB. Local mask paths may bind the original
       // texture. Show Noise, Scopes, Before and fallback still own their sources.
-      const exactFit = sourceOptions?.gradeFitBase && sourceOptions.tier !== "interactive"
+      const fit = sourceOptions?.gradeFitBase
         && !sourceOptions.underlayerOnly && !backgroundUnderlayer;
-      const reductionFrame = (exactFit || displayGrainViewport)
+      let reductionFrame = (fit || displayGrainViewport)
         && sourceLane === lane && !sourceOptions.originalSource && !sourceOptions.noiseView
         && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
         && (displayGrainViewport ? !masksNeedSource : !activeLocals.length)
         ? this.reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize)
         : null;
+      // A cached Fit blend needs no unfiltered mip. A cache miss during a
+      // drag still needs the normal proxy for its existing provisional path.
+      if (reductionFrame && fit && sourceOptions.tier === "interactive"
+          && !this.denoiseGrainReduced.has(this.reducedGrainKey(reductionFrame, this.denoiseSourceSelector))) {
+        reductionFrame = null;
+      }
       const selector = this.denoiseSourceSelector;
       const highIsoFrame = region && foregroundGrade && sourceOptions?.boundedPresentation && sourceLane === lane
         && !sourceOptions.originalSource && !sourceOptions.noiseView && !sourceOptions.frameAnchor
@@ -7942,9 +7949,10 @@
       }
       const denoiseGrainReduced = cleanGrainBlend || reducedGrain;
       // Another view may retire levels for its tiles while this one waits.
-      const approximateDenoise = Boolean(reduceGrain && !boundedGrainReduction && sourceOptions?.tier === "interactive"
-        && cleanGrain?.gpu && !denoiseGrainReduced
-        && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
+      const approximateDenoise = Boolean(hslFrameMap?.heldDenoiseControls || bloomMap?.heldDenoiseControls
+        || (reduceGrain && !boundedGrainReduction && sourceOptions?.tier === "interactive"
+          && cleanGrain?.gpu && !denoiseGrainReduced
+          && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)));
       if (denoiseGrainReduced && (reductionFrame || plan.decision.mode !== "tiled")) sourceProxy = denoiseGrainReduced;
       else if (!backgroundUnderlayer && !cleanGrain?.highIso && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
         && await this.ensureDenoiseResolved(proxy, currentRender, sourceOptions?.signal, quickCpuGrain)) {
@@ -13062,10 +13070,20 @@
       const scale = Math.min(1, HSL_MAP_EDGE / nativeEdge);
       const prefix = buildParams(creative, adjustments, creative === "hdr" ? "acescg" : proxy.workingSpace,
         false, referenceWhiteNits, scale);
-      const baseKey = JSON.stringify([proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch, geometry,
-        native.width, native.height, denoiseKey]);
-      const key = JSON.stringify([baseKey, this.hslPrefixKey(prefix), channels]);
+      const sourceKey = [proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch, geometry, native.width, native.height];
+      const baseKey = JSON.stringify([...sourceKey, denoiseKey]);
+      const prefixKey = this.hslPrefixKey(prefix);
+      const key = JSON.stringify([baseKey, prefixKey, channels]);
       if (this.hslFrameMap?.key === key) return this.hslFrameMap;
+      // This whole-photo guide is too expensive to rebuild for each pointer
+      // value. Use the resident guide for this source and identical HSL recipe
+      // during a Denoise drag. The normal key still requires an exact release.
+      const dragKey = options?.gradePreview && grain?.gpu && controls.method === "clean_grain"
+        ? JSON.stringify([sourceKey, prefixKey, channels, grain.sourceKey]) : null;
+      if (dragKey && options.viewport && options.denoiseSliderControl && options.tier === "interactive"
+          && this.hslFrameMap?.dragKey === dragKey) {
+        return { ...this.hslFrameMap, heldDenoiseControls: true };
+      }
       if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
 
       while (this.hslFrameMapFlight) {
@@ -13078,7 +13096,7 @@
         && (!selector || (selector === this.denoiseSourceSelector && selector.selected === "resolved"
           && selector.controls === controls && selector.cache.grain === grain));
       const flight = (async () => {
-        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey };
+        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey, dragKey };
         const previous = this.hslFrameMap;
         const reusable = previous?.baseKey === baseKey && previous.base;
         let pin, reduced, reducedPin, resolved, encoded;
@@ -13237,10 +13255,17 @@
       const denoise = controls ? [lane, controls, grain?.fitKey || grain?.token || null] : null;
       const locals = linked ? localAdjustments.map(local => ({ ...local, hdr_grade: local.sdr_grade })) : localAdjustments;
       const { film_grain_seed, ...sharedPrefix } = adjustments.shared || {};
-      const key = JSON.stringify([proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch,
-        sharedPrefix, prefixKey, locals, referenceWhiteNits, denoise]);
+      const sourceKey = [proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch,
+        sharedPrefix, prefixKey, locals, referenceWhiteNits];
+      const key = JSON.stringify([...sourceKey, denoise]);
       const mapKey = JSON.stringify([key, bloom.threshold, bloom.radius]);
       if (this.bloomMap?.key === mapKey) return this.bloomMap;
+      const dragKey = options?.gradePreview && grain?.gpu && controls.method === "clean_grain"
+        ? JSON.stringify([sourceKey, bloom.threshold, bloom.radius, grain.sourceKey]) : null;
+      if (dragKey && options.viewport && options.denoiseSliderControl && options.tier === "interactive"
+          && this.bloomMap?.dragKey === dragKey) {
+        return { ...this.bloomMap, heldDenoiseControls: true };
+      }
       // Background and scope work may sample a published map, but never
       // launch another prefix render into the shared foreground buffers.
       if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
@@ -13258,7 +13283,9 @@
         editRevision, referenceWhiteNits, sourceSize, options, plan, valid);
       this.bloomFlight = flight;
       try {
-        return await flight;
+        const map = await flight;
+        if (map) map.dragKey = dragKey;
+        return map;
       } catch (error) {
         if (!valid() || error?.name === "AbortError") return null;
         throw error;

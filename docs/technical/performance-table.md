@@ -1,3 +1,90 @@
+## December 12, 2026 — Live Denoise sliders (MacBook Neo)
+
+DSC05622.ARW, MacBook Neo (A18 Pro, 8 GB), shared GPU lock, Electron
+1408 × 794 points at 2×. Clean Grain uses the heavy HSL, Detail, Local and
+Film grade. Deep Clean uses Lensfun Auto and its own ungraded RAW replay.
+Both tests count changed slider values at compositor refresh. The tables
+below label the time to an exact picture separately from the Clean Grain
+driver's full settle time, which can include other pending work.
+
+| Clean Grain Amount on the heavy grade | Dec 3, `319e380f` live count / first | Dec 10, `5d704454` live count | Merge base `b9ec2803` live count / settle |
+| --- | ---: | ---: | ---: |
+| Fit | 14 / 83 ms | 0 | 0 / 4.95 s |
+| 74% | 1 / 1.12 s | 0 | 0 / 2.43 s |
+| 100% | 7 / 532 ms | 0 | 0 / 1.65 s |
+| 124.1% | 6 / 427 ms | 0 | 0 / 1.34 s |
+| 165% | — | — | 0 / 0.93 s |
+
+The same Fit Amount replay on the two adjacent December 4 commits reproduced
+the break. `cf0e5efe` showed seven live pictures, first at 135 ms, and
+settled in 5.60 s. `3ad2c698` showed zero, with twelve HSL guide refusals
+and a 5.35 s settle. Both reached an exact final frame.
+
+At `b9ec2803`, Clean Grain Color Splotches gave 31,
+16, 16, 18 and 24 visible changes at the same five zooms. First pictures
+took about 16 ms at Fit and 50–105 ms above Fit. The baseline emitted a
+resolution loading message during both Amount and Splotches at every zoom.
+The same message appeared during the Deep Clean drags, including its fast
+Fit and 74% rows.
+
+On Deep Clean the `5d704454` comparison used the same Sony and Lensfun Auto,
+with Exposure and Clarity also run before the native rows. Fit showed 18–22
+live pictures per hold and settled in 12–47 ms. At 100% it resolved all 20
+Grade tiles per frame and showed zero live Denoise pictures, settling in
+599–1,101 ms. `b9ec2803` at 100% settled in 550–901 ms, with two changed
+values presented per slider. The wider native working rectangle
+already caused repeat work before the latest merge.
+
+**Clean Grain release comparison.** Hold the last Amount value until its
+provisional picture is visible, then release without moving the control.
+The rejected display-grid trial measured ΔE2000 1.57 mean / 9.46 p99 at Fit
+(SDR compositor capture), and ΔE ITP 1.35 / 7.22 at 74% (HDR presentation
+strips). At native zoom, reusing the fit and guides measured ΔE ITP
+0.14 / 0.60 at 100%, 0.16 / 0.66 at 124.1% and 0.16 / 0.68 at 165%.
+The provisional screen was tested against a mean of 1 and p99 of 2. The
+released native pictures also had to match the baseline bytes exactly.
+[Captured release comparison](../../codebase/output/live-denoise-sliders/release-jump/color-difference.json)
+
+| Clean Grain, zoom | Amount live pictures / first / release to exact, baseline → branch | Color Splotches live pictures / first / release to exact, baseline → branch |
+| --- | --- | --- |
+| Fit | 0 / — / 4.93 s → 0 / — / 5.06 s | 31 / 16 / 0 ms → 31 / 16 / 0 ms |
+| 74% | 0 / — / 1.70 s → 0 / — / 1.70 s | 16 / 104 / 143 ms → 6 / 848 / 165 ms |
+| 100% | 0 / — / 954 ms → 7 / 817 / 694 ms | 16 / 102 / 116 ms → 13 / 109 / 182 ms |
+| 124.1% | 0 / — / 614 ms → 8 / 636 / 903 ms | 18 / 66 / 84 ms → 21 / 66 / 97 ms |
+| 165% | 0 / — / 212 ms → 8 / 465 / 489 ms | 24 / 52 / 65 ms → 23 / 52 / 94 ms |
+
+The cold 74% Splotches take rebuilt the visible reduction for 752 ms before
+the first change. Two previous branch trials showed a 102–170 ms first
+picture. The final branch sampled 3.60 GB app and 1.58 GiB allocator peaks.
+All six complete visible native viewports matched `b9ec2803` byte for byte.
+The zero-picture gate failed for Fit and 74% Amount. Every sampled drag
+showed the Denoise update status without a resolution loading message.
+[Clean Grain replay](../../codebase/output/live-denoise-sliders/final-clean/matrix.json)
+
+The earlier branch trial also drew Clean Grain Luminance and Finest at
+100%, 124.1% and 165%. First Luminance was 510, 394 and 248 ms, with
+9–10 pictures per hold. First Finest was 484, 405 and 252 ms, with 7–9
+pictures per hold. Luminance still needed 4.28–4.84 s to display the exact
+released grade. These controls were outside the final paired hash replay.
+[Additional Clean Grain controls](../../codebase/output/live-denoise-sliders/qualified-clean/matrix.json)
+
+| Deep Clean, zoom | Luminance | Color | Grain | Shadow Color kept |
+| --- | --- | --- | --- | --- |
+| Fit | 38 / 34 / 48 → 38 / 34 / 53 | 36 / 17 / 44 → 33 / 36 / 43 | 25 / 17 / 0 → 25 / 34 / 0 | 39 / 18 / 46 → 35 / 36 / 46 |
+| 74% | 17 / 33 / 60 → 17 / 32 / 48 | 18 / 34 / 63 → 17 / 32 / 48 | 9 / 34 / 45 → 9 / 22 / 45 | 13 / 34 / 47 → 13 / 33 / 47 |
+| 100% | 2 / 432 / 550 → 16 / 128 / 83 | 2 / 467 / 901 → 17 / 133 / 44 | 2 / 369 / 570 → 11 / 34 / 66 | 2 / 367 / 799 → 12 / 32 / 65 |
+| 124.1% | 14 / 850 / 63 → 32 / 31 / 48 | 35 / 32 / 54 → 32 / 33 / 66 | 21 / 34 / 64 → 21 / 34 / 50 | 22 / 30 / 66 → 23 / 34 / 52 |
+| 165% | 12 / 346 / 64 → 17 / 33 / 49 | 18 / 18 / 43 → 18 / 32 / 59 | 9 / 34 / 56 → 9 / 34 / 56 | 13 / 32 / 47 → 13 / 34 / 48 |
+
+Deep Clean entries give changed pictures / first ms / release to exact ms,
+`b9ec2803` → branch. Cropping the exact pointwise working rectangle and using
+covering Lensfun terms across zooms removed the 100% repeat work and the
+first-drag wait at tighter zooms. All twenty slider rows drew live without a
+resolution loading message. Twelve complete visible native viewports matched
+the baseline bytes and sampled app memory peaked at 3.11 GB. Deep Clean
+with neighbourhood effects was outside this replay.
+[Deep Clean replay](../../codebase/output/live-denoise-sliders/final-deep.json)
+
 ## December 11, 2026 — Deep Clean delivery on the MacBook Neo
 
 Target: about 10 s per action, with ±5% run-to-run variation treated as

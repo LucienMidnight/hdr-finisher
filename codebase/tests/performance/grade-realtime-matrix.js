@@ -1,6 +1,9 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
  * --evenness-study runs Clean Grain and Film Grain on the same heavy grade.
+ * --denoise-sliders checks every Clean Grain slider over five zooms.
+ * --settled-hash hashes the exact tiled picture for filtered native rows.
+ * --release-samples keeps matching held/settled pixels for perceptual comparison.
  * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
  * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
  * --scope-study measures published live Scopes at Fit, 74%, and native zoom.
@@ -107,7 +110,61 @@ const evennessStudyMatrix = [
     range('film-grain-size', 'Film Grain Size', '#film-grain-size', 77),
   ].map(c => ({ ...c, zoom, scopes: 'collapsed' }))),
 ].map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
+const denoiseSliderMatrix = [...ZOOMS, '165'].flatMap(zoom => [
+  ...CONTROLS.filter(c => c.group === 'clean' && c.type === 'range'),
+  ...[['luminance', 'Luminance'], ['color', 'Color Noise'], ['detail', 'Detail Recovery'],
+    ['finest', 'Finest'], ['fine', 'Fine'], ['medium', 'Medium'], ['coarse', 'Coarse'], ['evenness', 'Grain Evenness']]
+    .map(([id, name]) => range('clean-' + id, name, '#denoise-' + id, .27, 'clean')),
+].map(c => ({ ...c, zoom, scopes: 'collapsed', key: `${zoom}/${c.id}/collapsed` })));
+const CLEAN_CONTROL_FIELDS = { amount: 'amount', splotches: 'colorSplotches', luminance: 'luminance', color: 'colorNoise',
+  detail: 'detailRecovery', finest: 'finestNoise', fine: 'fineNoise', medium: 'mediumNoise', coarse: 'coarseNoise', evenness: 'grainEvenness' };
 const sha = b => createHash('sha256').update(b).digest('hex');
+
+async function settledPictureHash(page) {
+  const picture = await page.evaluate(() => {
+    const target = state.gpuPreview.presentationTarget;
+    if (!target?.valid || state.acceptedPresentation?.execution !== 'tiled' || !state.acceptedPresentation.exact) {
+      throw Error('Hash requires a settled tiled picture');
+    }
+    const frame = els.previewCanvas.hdrFrameRegion;
+    const visible = frame && visibleOutputRect(frame.frameWidth, frame.frameHeight, { includeWhole: true });
+    const bounds = target.region ?? { x: 0, y: 0, width: target.width, height: target.height };
+    if (visible && !HDRViewportRequest.covers(bounds, visible)) throw Error('Settled target does not cover the view');
+    return { ...(visible || bounds), format: target.format };
+  });
+  const hash = createHash('sha256');
+  for (let row = 0; row < picture.height; row += 64) {
+    hash.update(await readPictureStrip(page, { ...picture, y: picture.y + row, height: Math.min(64, picture.height - row) }));
+  }
+  return { ...picture, sha256: hash.digest('hex') };
+}
+
+async function readPictureStrip(page, region) {
+  const encoded = await page.evaluate(async ({ x, y, width, height, format }) => {
+    const { device, presentationTarget: target } = state.gpuPreview;
+    if (!target?.valid || target.format !== format) throw Error('The presentation target changed during capture');
+    const origin = { x: x - (target.region?.x ?? 0), y: y - (target.region?.y ?? 0) };
+    if (origin.x < 0 || origin.y < 0 || origin.x + width > target.width || origin.y + height > target.height) {
+      throw Error('The selected presentation pixels are outside the target');
+    }
+    const rowBytes = width * (format === 'rgba16float' ? 8 : 4);
+    const stride = Math.ceil(rowBytes / 256) * 256;
+    const buffer = device.createBuffer({ size: stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    try {
+      const encoder = device.createCommandEncoder();
+      encoder.copyTextureToBuffer({ texture: target.texture, origin }, { buffer, bytesPerRow: stride }, { width, height });
+      device.queue.submit([encoder.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      const padded = new Uint8Array(buffer.getMappedRange());
+      const pixels = new Uint8Array(rowBytes * height);
+      for (let row = 0; row < height; row++) pixels.set(padded.subarray(row * stride, row * stride + rowBytes), row * rowBytes);
+      return pixels.toBase64();
+    } finally { buffer.destroy(); }
+  }, region);
+  const bytes = Buffer.from(encoded, 'base64');
+  assert.equal(bytes.length, region.width * region.height * (region.format === 'rgba16float' ? 8 : 4));
+  return bytes;
+}
 function comparableRecipe(recipe) {
   // A fresh disposable Local has new document and mask IDs. Compare its
   // authored contents and take defaults seriously, without comparing IDs.
@@ -260,7 +317,7 @@ async function reveal(page, selector) {
   return locator;
 }
 
-async function gesture(page, locator, control) {
+async function gesture(page, locator, control, beforeRelease) {
   if (control.type === 'click') return locator.click();
   if (control.type === 'select') {
     await locator.selectOption(control.target);
@@ -299,7 +356,36 @@ async function gesture(page, locator, control) {
       const f = .75 * progress + .25 * (1 - Math.cos(progress * Math.PI * 3)) / 2;
       await page.mouse.move(x + dx * f, y + dy * f);
     }
+    await beforeRelease?.();
   } finally { await page.mouse.up(); }
+}
+
+async function releaseSample(page, output, stem, side, previous = null) {
+  const region = previous?.region ?? await page.evaluate(() => {
+    const { presentationTarget: target } = state.gpuPreview;
+    const frame = els.previewCanvas.hdrFrameRegion;
+    if (!target?.valid || !frame || state.acceptedPresentation?.execution !== 'tiled') return null;
+    const view = visibleOutputRect(frame.frameWidth, frame.frameHeight, { includeWhole: true });
+    return view && { ...view, format: target.format };
+  });
+  if (!region) {
+    const clip = previous?.clip ?? await page.evaluate(() => {
+      const image = activePreviewElement().getBoundingClientRect(), view = els.dropzone.getBoundingClientRect();
+      const x = Math.ceil(Math.max(image.left, view.left)), y = Math.ceil(Math.max(image.top, view.top));
+      return { x, y, width: Math.floor(Math.min(image.right, view.right)) - x,
+        height: Math.floor(Math.min(image.bottom, view.bottom)) - y };
+    });
+    await page.screenshot({ path: path.join(output, `${stem}-${side}.png`), clip });
+    return { clip };
+  }
+  const height = Math.min(region.height, 32);
+  const tops = [.15, .5, .85].map(fraction => Math.floor((region.height - height) * fraction));
+  const strips = [];
+  for (const top of tops) strips.push(await readPictureStrip(page, { ...region, y: region.y + top, height }));
+  const file = path.join(output, `${stem}-${side}`);
+  fs.writeFileSync(`${file}.json`, JSON.stringify({ width: region.width, height: height * tops.length, format: region.format }));
+  fs.writeFileSync(`${file}.rgba`, Buffer.concat(strips));
+  return { region };
 }
 
 async function restore(page, control, recipe) {
@@ -413,9 +499,11 @@ async function main() {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
     baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
     pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' },
-    'scope-study': { type: 'boolean' }, 'display-transport': { type: 'boolean' }
+    'scope-study': { type: 'boolean' }, 'display-transport': { type: 'boolean' },
+    'denoise-sliders': { type: 'boolean' }, 'settled-hash': { type: 'boolean' }, 'release-samples': { type: 'boolean' },
   } });
-  assert.ok([values.pass1, values.pass2, values['evenness-study'], values['scope-study']].filter(Boolean).length <= 1, 'Choose one focused replay');
+  assert.ok([values.pass1, values.pass2, values['evenness-study'], values['scope-study'], values['denoise-sliders']]
+    .filter(Boolean).length <= 1, 'Choose one focused replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
   const passProbeCells = [];
@@ -425,9 +513,11 @@ async function main() {
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
   const study = values['evenness-study'];
   const cells = study ? evennessStudyMatrix : values['scope-study'] ? scopeStudyMatrix
-    : values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
+    : values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : values['denoise-sliders'] ? denoiseSliderMatrix : matrix;
   const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
+  if (values['release-samples']) assert.ok(filter && selected.every(c => c.group === 'clean' && c.type === 'range'),
+    'Release samples require a filtered Clean Grain slider run');
   const displayTransport = values['display-transport'];
   if (displayTransport) assert.ok(selected.every(c => c.zoom === '74' && c.group !== 'clean'),
     'Display transport requires a 74% non-Denoise filter');
@@ -509,11 +599,18 @@ async function main() {
         hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0),
         resolves: state.gpuPreview.denoiseCounters.resolveCalls,
       }));
-      await page.evaluate(c => __realtimeMatrix.start(c), { ...c, scopeStudy: Boolean(values['scope-study']) });
+      await page.evaluate(c => __realtimeMatrix.start(c), { ...c, scopeStudy: Boolean(values['scope-study']),
+        denoiseControl: c.group === 'clean' && c.type === 'range' ? CLEAN_CONTROL_FIELDS[c.id.slice('clean-'.length)] : null });
       if (passProbePath) await page.evaluate(() => __gpuPassProbe.start());
       let failure = null;
+      let sample = null;
+      const stem = `${c.zoom}-${c.id}`;
       try {
-        await gesture(page, locator, c);
+        await gesture(page, locator, c, values['release-samples'] ? async () => {
+          await page.waitForFunction(() => state.acceptedPresentation?.gradeKey === currentWholeFrameKey('hdr')
+            && state.acceptedPresentation.schedulerTier === 'interactive' && !state.gpuDraftInFlight, null, { timeout: 8000 });
+          sample = await releaseSample(page, output, stem, 'held');
+        } : null);
         await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: CELL_LIMIT });
         if (values['scope-study'] && c.scopes !== 'collapsed') {
           await page.waitForFunction(() => __realtimeMatrix.settledScopeOnFrame(), null, { timeout: CELL_LIMIT });
@@ -534,7 +631,10 @@ async function main() {
           scopeRequests: raw.spans.filter(span => span.kind === 'GPU scope request/readback') });
       }
       const afterValue = beforeValue === null ? null : await locator.inputValue();
-      const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue] };
+      const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue],
+        loadingDuringDrag: raw.loadingDuringDrag };
+      if (sample && !failure) await releaseSample(page, output, stem, 'settled', sample);
+      if (values['settled-hash'] && !failure && Number(c.zoom) >= 100) cell.settledPicture = await settledPictureHash(page);
       if ((values.pass2 || study) && !failure && c.scopes === 'histogram') {
         await page.waitForFunction(() => scopePresentationMatches(state.scopeResultPresentation, 'hdr')
           && els.scopeFreshness.textContent === 'Settled', null, { timeout: CELL_LIMIT });
@@ -566,6 +666,9 @@ async function main() {
     report.baselineEligible = baselineEligible(report);
     save();
     assert.deepEqual(report.errors, [], 'Grade renderer errors');
+    assert.deepEqual(report.cells.filter(c => c.control.startsWith('clean-') && c.type === 'range'
+      && (!c.liveDraws || c.loadingDuringDrag.length)).map(c => [c.key, c.liveDraws, c.loadingDuringDrag]), [],
+    'Clean Grain sliders must draw during the gesture without a loading message');
     if (displayTransport) {
       const { peakBytes, peakAllocatorBytes } = report.memoryObserver;
       assert.ok(peakBytes > 0 && peakBytes <= 4e9 && peakAllocatorBytes <= 2 ** 31);
@@ -590,7 +693,7 @@ async function main() {
   } finally { await browser.close(); }
 }
 
-module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready,
+module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready, settledPictureHash,
   exposure: CONTROLS.find(control => control.id === 'exposure'),
   filmFinishControls: CONTROLS.filter(control => ['print', 'bloom', 'halation'].includes(control.id)),
   filmGrain: CONTROLS.find(control => control.id === 'film-grain') };

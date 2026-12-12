@@ -8,14 +8,14 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { chromium } = require('playwright');
-const { gesture, matrixSource } = require('./grade-realtime-matrix.js');
+const { gesture, matrixSource, settledPictureHash, ZOOMS } = require('./grade-realtime-matrix.js');
 
 const PHOTOS = ['DSC05622.ARW', '_DSC7970.ARW'];
 const SLIDERS = [
-  ['Luminance', '#denoise-high-iso-luminance', .62],
-  ['Color', '#denoise-high-iso-color', .63],
-  ['Grain', '#denoise-high-iso-grain', .38],
-  ['Shadow Color kept', '#denoise-high-iso-shadow-color', .43],
+  ['Luminance', '#denoise-high-iso-luminance', .62, 'highIsoLuminance'],
+  ['Color', '#denoise-high-iso-color', .63, 'highIsoColor'],
+  ['Grain', '#denoise-high-iso-grain', .38, 'highIsoGrain'],
+  ['Shadow Color kept', '#denoise-high-iso-shadow-color', .43, 'highIsoShadowColor'],
   ['Exposure', '#hdr-exposure', .6],
   ['Clarity', '#detail-clarity', 38],
 ];
@@ -93,7 +93,18 @@ function installProbe() {
     row.frames.push({ ...frame, at: detail.presentedAt });
   });
   probe.start = action => {
-    const row = probe.row = { ...action, before: evidence(), stageStart: probe.stages.length, inputs: [], frames: [], release: null };
+    const row = probe.row = { ...action, before: evidence(), stageStart: probe.stages.length, inputs: [], frames: [], release: null,
+      loadingDuringDrag: [] };
+    if (row.kind === 'range') requestAnimationFrame(function sampleDrag() {
+      if (probe.row !== row || row.release !== null) return;
+      if (row.inputs.length) {
+        const frame = evidence();
+        if (frame.key && frame.key !== row.frames.at(-1)?.key) row.frames.push({ ...frame, at: performance.now() });
+        const message = (state.previewStatusEntry || state.viewerTierStatusEntry)?.message;
+        if (message && /^Loading/i.test(message) && !row.loadingDuringDrag.includes(message)) row.loadingDuringDrag.push(message);
+      }
+      requestAnimationFrame(sampleDrag);
+    });
     if (row.kind === 'view') requestAnimationFrame(function sampleView() {
       if (probe.row !== row) return;
       if (row.release !== null && zoom() === row.zoom) {
@@ -139,10 +150,13 @@ function installProbe() {
 function summarize(row) {
   const { inputs, frames, release, before, final } = row;
   const first = inputs[0];
+  const value = frame => row.denoiseControl && frame.key
+    ? JSON.parse(frame.key).find(part => part?.method === 'high_iso')?.[row.denoiseControl] : frame.key;
+  const beforeValue = value(before);
   const visible = frames.filter(f => (f.shown || f.covered) && (!row.method || f.route?.method === row.method)
-    && (row.kind !== 'range' || f.key !== before.key));
+    && (row.kind !== 'range' || (value(f) != null && value(f) !== beforeValue)));
   const live = visible.filter(f => f.at >= first && f.at <= release);
-  const changed = live.filter((f, i) => !i || f.key !== live[i - 1].key || f.edge !== live[i - 1].edge).length;
+  const changed = live.filter((f, i) => !i || value(f) !== value(live[i - 1]) || f.edge !== live[i - 1].edge).length;
   const duration = release - first;
   const elapsed = (end, start) => Number.isFinite(end) && Number.isFinite(start)
     ? Math.round(Math.max(0, end - start) * 10) / 10 : null;
@@ -166,13 +180,19 @@ async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/performance/high-iso-matrix.json' },
     photo: { type: 'string' },
+    zooms: { type: 'string', default: [...ZOOMS, '165'].join(',') },
+    filter: { type: 'string' }, 'settled-hash': { type: 'boolean' },
   } });
   assert.ok(!values.photo || PHOTOS.includes(values.photo), 'Choose a curated matrix photo');
+  const zooms = values.zooms.split(',');
+  assert.ok(zooms.every(zoom => [...ZOOMS, '165'].includes(zoom)), 'Choose zooms from Fit,74,100,124.1,165');
+  const filter = new RegExp(values.filter ?? '.');
+  assert.ok(SLIDERS.some(([label]) => filter.test(label)), 'No matching slider');
   const fixtures = (values.photo ? [values.photo] : PHOTOS).map(name => ({ name, ...matrixSource(name) }));
   const output = path.resolve(values.output);
   const report = { schema: 1, date: new Date().toISOString(), revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     machine: { platform: process.platform, chip: os.cpus()[0].model.trim(), ramGiB: os.totalmem() / 2**30 },
-    protocol: 'HDR Grade, Lensfun Auto, no sidecar, collapsed scopes, shipped Grade response. Cold first High ISO enable after normal Fit. Trusted 60-step/25 ms pointer drags; changed WebGPU pictures observed at refresh, not display scanout. One DOM scroll step at 100%.',
+    protocol: 'HDR Grade, Lensfun Auto, no sidecar, collapsed scopes. Cold first Deep Clean enable after normal Fit. Trusted 60-step/25 ms pointer drags; changed WebGPU pictures observed at refresh. One DOM scroll step at 100%.',
     photos: [], errors: [] };
   fs.mkdirSync(path.dirname(output), { recursive: true });
   const save = () => fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
@@ -195,11 +215,17 @@ async function main() {
       async function run(action, act) {
         const spec = { method: 'high_iso', zoom: 'Fit', ...action };
         await page.evaluate(spec => __highIsoMatrix.start(spec), spec);
+        let completed = false;
         try {
           await act();
           await page.waitForFunction(spec => __highIsoMatrix.done(spec), spec, { timeout: 75_000 });
+          completed = true;
         } finally {
           const result = summarize(await page.evaluate(() => __highIsoMatrix.finish()));
+          if (completed && values['settled-hash'] && Number(spec.zoom) >= 100 && spec.kind === 'range'
+              && spec.selector?.startsWith('#denoise-high-iso-')) {
+            result.settledPicture = await settledPictureHash(page);
+          }
           photo.rows.push(result);
           const { settleMs, liveFps, readyMs, actionToPictureMs, last } = result;
           console.log(JSON.stringify({ name, action: spec.name, zoom: spec.zoom, settleMs, liveFps,
@@ -222,29 +248,43 @@ async function main() {
       const click = (name, selector, fields) => run({ name, selector, kind: 'click', ...fields },
         () => page.locator(selector).click());
       await click('Cold High ISO enable to Fit', '#denoise-bypass');
-      for (const zoom of ['Fit', '100']) {
+      for (const [index, zoom] of zooms.entries()) {
         if (zoom === '100') {
-          await click('Fit → 100%', '#zoom-actual', { zoom });
+          await click('Zoom to 100%', '#zoom-actual', { zoom });
           await run({ name: 'Pan at 100%', kind: 'pan', zoom }, () => page.evaluate(() => {
             const pane = els.dropzone;
             __highIsoMatrix.mark();
             pane.scrollLeft += pane.scrollLeft > 560 ? -560 : 560;
           }));
+        } else if (zoom !== 'Fit') {
+          await run({ name: `Zoom to ${zoom}%`, kind: 'view', zoom }, () => page.evaluate(zoom => {
+            __highIsoMatrix.mark();
+            setCustomZoom(Number(zoom));
+          }, zoom));
+        } else if (index > 0) {
+          await click('Return to Fit', '#zoom-fit', { kind: 'view' });
         }
-        for (const [label, selector, target] of SLIDERS) {
+        for (const [label, selector, target, denoiseControl] of SLIDERS.filter(([label]) => filter.test(label))) {
           const slider = await reveal(page, selector), value = Number(await slider.inputValue());
           assert.ok(await slider.isEnabled(), selector);
-          await run({ name: label, selector, kind: 'range', zoom }, () =>
-            gesture(page, slider, { id: selector, type: 'range', target: zoom === 'Fit' ? target : (label === 'Clarity' ? 12 : target * .5) }));
+          const zoomTarget = zoom === '100' ? (label === 'Clarity' ? 12 : target * .5)
+            : zoom === '74' || zoom === '165' ? target * .75 : target;
+          const next = Math.abs(value - zoomTarget) < Math.abs(target) * .05 ? target * .4 : zoomTarget;
+          await run({ name: label, selector, kind: 'range', zoom, denoiseControl }, () =>
+            gesture(page, slider, { id: selector, type: 'range', target: next }));
           assert.notEqual(Number(await slider.inputValue()), value, selector);
         }
       }
-      await click('100% → Fit', '#zoom-fit', { kind: 'view' });
+      if (zooms.at(-1) !== 'Fit') await click('Return to Fit', '#zoom-fit', { kind: 'view' });
       await reveal(page, HALO);
       await click('Stronger light-halo cleanup on', HALO, { halo: true });
       await click('Stronger light-halo cleanup off', HALO, { halo: false });
     }
     assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.photos.flatMap(photo => photo.rows.filter(row => row.kind === 'range'
+      && row.selector.startsWith('#denoise-high-iso-') && (!row.livePictures || row.loadingDuringDrag.length))
+      .map(row => [photo.name, row.zoom, row.name, row.livePictures, row.loadingDuringDrag])), [],
+    'Deep Clean sliders must draw during the gesture without a loading message');
     report.complete = true;
   } catch (error) {
     report.errors.push(error.stack ?? String(error));

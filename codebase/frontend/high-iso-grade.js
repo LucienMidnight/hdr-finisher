@@ -578,13 +578,16 @@
         } catch (error) { out.release(); throw error; }
       },Boolean(probeSignal));
     }
-    function writeNativeLens(area, viewport, controls, current, action, encode, destination) {
+    function writeNativeLens(area, viewport, controls, current, action, encode, destination, destinationOrigin) {
       return run(current, async check => {
         releaseFit(displayed);
         displayed = null;
         await prepareDevelop(action);
         check();
         if (!header.lens || !viewport || fields(intersect(area,viewport)).some((x,i)=>x!==fields(area)[i])) return null;
+        // A disk-only Fit reopen can reach the native view before coreAt
+        // or keepFiltered has initialized the shared tile budget.
+        limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
         const windowKey = String(fields(viewport));
         const lattice = [width/2,height/2];
         if (remapWindow?.key !== windowKey) {
@@ -595,7 +598,7 @@
         }
         // Do not thrash the cache if the entire working view is too large.
         if (!remapWindow.fits) return null;
-        const tiles = [...compiled.cores(lattice,fields(area))].map(core=>intersect(rect(...core),viewport));
+        const tiles = compiled.cores(lattice,fields(area));
         const reads = [];
         const release = () => {
           for (const {entry} of reads) {
@@ -608,9 +611,14 @@
           // Cache on the native lattice. Adjacent Grade tiles overlap at
           // their halo, so caching their individual remaps spends much of
           // the existing budget on duplicate corrected pixels.
-          for (const bounds of tiles) {
-            const key = String(fields(bounds));
+          for (const core of tiles) {
+            const key = String(core);
+            const bounds = intersect(rect(...core),viewport);
             let entry = nativeRemaps.get(key);
+            if (entry && !covers(entry.bounds,bounds)) {
+              forgetRemap(key,entry);
+              entry = null;
+            }
             if (entry) {
               nativeRemaps.delete(key);
               nativeRemaps.set(key,entry);
@@ -621,7 +629,7 @@
               try {
                 await onNative(bounds,check,action,(_source,_bounds,take) => {
                   makeRemapRoom(bytes,remapWindow.budget);
-                  entry = { owner:take(), bytes, readers:0, forgotten:false };
+                  entry = { owner:take(), bounds, bytes, readers:0, forgotten:false };
                   nativeRemaps.set(key,entry);
                   remapBytes += bytes;
                 },null,{fitScratch:scratch},false,true);
@@ -630,11 +638,12 @@
             }
             check();
             entry.readers++;
-            reads.push({entry,bounds,part:intersect(area,bounds)});
+            reads.push({entry,part:intersect(area,bounds)});
           }
-          const parameters = encode(encoder => reads.map(({entry,bounds,part}) => dispatch(encoder,
+          const origin = { x: area.x - (destinationOrigin?.x || 0), y: area.y - (destinationOrigin?.y || 0) };
+          const parameters = encode(encoder => reads.map(({entry,part}) => dispatch(encoder,
             "native",part,{0:view(entry.owner.resource),2:destination.createView()},
-            blendParams(bounds,part,area,controls))));
+            blendParams(entry.bounds,part,origin,controls))));
           handedOff = true;
           return { parameters, hit:misses===0, release };
         } finally {
