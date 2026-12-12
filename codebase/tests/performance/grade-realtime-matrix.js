@@ -3,7 +3,7 @@
  * --evenness-study runs Clean Grain and Film Grain on the same heavy grade.
  * --denoise-sliders checks every Clean Grain slider over six zooms.
  * --light-grade uses a typical global-only grade in the Clean Grain replay.
- * --settled-hash hashes the exact tiled picture for filtered native rows.
+ * --settled-hash hashes the exact tiled picture for filtered zoomed rows.
  * --release-samples keeps matching held/settled pixels for perceptual comparison.
  * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
  * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
@@ -304,6 +304,9 @@ async function prepare(page, control) {
     if (await advanced.getAttribute('aria-expanded') === 'false') await advanced.click();
   }
   const locator = await reveal(page, control.selector);
+  // After the Advanced rows the sticky header can cover Evenness even
+  // though Playwright considers it in view. Keep the actual pointer test.
+  if (control.id === 'clean-evenness') await locator.evaluate(el => el.scrollIntoView({ block: 'center' }));
   assert.ok(await locator.isEnabled(), `Disabled control: ${control.selector}`);
   await ready(page);
   return locator;
@@ -644,7 +647,8 @@ async function main() {
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue],
         loadingDuringDrag: raw.loadingDuringDrag };
       if (sample && !failure) await releaseSample(page, output, stem, 'settled', sample);
-      if (values['settled-hash'] && !failure && Number(c.zoom) >= 100) cell.settledPicture = await settledPictureHash(page);
+      if (values['settled-hash'] && !failure && (Number(c.zoom) >= 100
+          || (values['denoise-sliders'] && Number(c.zoom) > 0))) cell.settledPicture = await settledPictureHash(page);
       if ((values.pass2 || study) && !failure && c.scopes === 'histogram') {
         await page.waitForFunction(() => scopePresentationMatches(state.scopeResultPresentation, 'hdr')
           && els.scopeFreshness.textContent === 'Settled', null, { timeout: CELL_LIMIT });
@@ -654,7 +658,7 @@ async function main() {
           resolves: state.gpuPreview.denoiseCounters.resolveCalls - before.resolves,
         }), grainBefore);
       }
-      if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key}`);
+      if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key} ${failure ?? ''}`);
       assert.ok(raw.inputs > 0, `No intended control input for ${c.key}: ${failure || 'not observed'}`);
       report.cells.push(cell);
       console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, firstLive: cell.firstLiveMs,

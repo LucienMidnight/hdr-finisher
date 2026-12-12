@@ -10014,6 +10014,28 @@
     }
 
 
+    // Reuse the unfiltered native pixels across slider values. The single
+    // window per lane belongs to the ordinary, evictable source cache.
+    cleanGrainSourceWindow(proxy, grain, rect, margin) {
+      if (!Number.isSafeInteger(grain.sourceEpoch) || !grain.sourceKey || grain.pixelFormat !== "rgba16float") return null;
+      const { width, height } = grain;
+      const sx = width / proxy.width, sy = height / proxy.height;
+      const x = Math.floor(rect.x * sx), y = Math.floor(rect.y * sy);
+      // Match the outermost chunk cuts, including Lanczos and native halos.
+      const region = splitGrainPad({ x, y,
+        width: Math.ceil((rect.x + rect.width) * sx) - x,
+        height: Math.ceil((rect.y + rect.height) * sy) - y,
+      }, { x: 0, y: 0, width, height }, margin);
+      const key = `${proxy.sessionId}:${proxy.lane}:clean-grain-window`;
+      const previous = this.proxies.get(key);
+      const held = previous && previous.grainSourceKey === grain.sourceKey
+        && previous.sourceEpoch === grain.sourceEpoch && previous.sourceIdentity === proxy.sourceIdentity
+        && previous.geometrySignature === proxy.geometrySignature && previous.longEdge === grain.nativeEdge
+        && previous.width === width && previous.height === height && previous.workingSpace === grain.workingSpace
+        && window.HDRViewportRequest.covers(previous.region, region) ? previous : null;
+      return { key, region, previous, held };
+    }
+
     async resizeNativeDenoiseGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
         resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid,
@@ -10127,12 +10149,21 @@
         uploadAndResponses: 2 * stripUpload.slots * stripUpload.chunkBytes,
         ...(fitTile ? { fitTileScratch: fitScratchBytes } : {}),
       };
+      const windowPlan = clean && displayRegion && grain.split && !beforeSubmit && this.gpuAllocator
+        ? this.cleanGrainSourceWindow(proxy, grain, outputRect, margin + resizeMargin) : null;
+      const { key: sourceKey, region: sourceRegion, previous, held } = windowPlan || {};
+      if (held) {
+        allocations.sourceStrip = 0;
+        allocations.uploadAndResponses = 0;
+      }
+      const sourcePin = held && this.gpuAllocator.pin(held.allocatorEntry);
       let reservation;
       try {
         // An optional faster plan must not evict a working picture to grow
         // scratch. Refusal happens before any upload, allocation or dispatch.
         reservation = await this.reserveDenoiseGpu("denoise-grain-resize", allocations, action, { reclaim: !fitTile });
       } catch (error) {
+        if (sourcePin) this.gpuAllocator.unpin(sourcePin);
         if (!fitTile || !error.grainReason) throw error;
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
         if (checkpoint?.wideTile) this.releaseDenoiseGrainReduced(checkpointKey);
@@ -10160,9 +10191,23 @@
         sourceLanes: new Set([proxy.lane]),
         ...(displayRegion ? { displayRegion, displayLevelKey: levelKey } : {}),
         sourceFrame: { width: frame.width, height: frame.height, workingSpace: proxy.workingSpace, longEdge: frame.longEdge } });
-      let result, nextChunk = 0;
+      let result, windowReservation, nextChunk = 0;
       try {
         assertCurrent();
+        let windowTexture, windowBytes;
+        // Copy strips already in flight only if the window fits alongside
+        // all the admitted work. A miss must never displace the wide tile.
+        if (sourceRegion && !held && !previous?.allocatorEntry?.pins
+            && sourceRegion.width * sourceRegion.height < width * height
+            && Math.max(sourceRegion.width, sourceRegion.height) <= textureLimit) {
+          windowBytes = sourceRegion.width * sourceRegion.height * 8;
+          if (HDRGrainRoute.headroom(this.grainMemorySnapshot(windowBytes)) >= windowBytes) {
+            windowReservation = this.gpuAllocator.reserve({ kind: "grain-window", bytes: windowBytes });
+            windowTexture = own(device.createTexture({ label: "grain-window",
+              size: [sourceRegion.width, sourceRegion.height], format: "rgba16float",
+              usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC }));
+          }
+        }
         let fitSelector = selector;
         if (fitTile) {
           const adaptiveScratch = this.createSplitCleanGrainScratch(margin, fitTile);
@@ -10230,11 +10275,11 @@
             const sourceRect = grain.split ? splitGrainPad(target, { x: 0, y: 0, width, height }, margin)
               : { x: left, y: top, width: Math.min(width, right + margin) - left,
                 height: Math.min(height, bottom + margin) - top };
-            const source = (await this.loadProxyRegion(proxy.sessionId, proxy.lane, grain.nativeEdge,
+            const source = held || (await this.loadProxyRegion(proxy.sessionId, proxy.lane, grain.nativeEdge,
               proxy.geometrySignature, revision, proxy.sourceIdentity, null, sourceRect,
               { signal: denoiseDeadline(signal, 15000), isCurrent: current, transient: true, stripUpload, beforeSubmit,
                 headers: globalThis.HDRDiagnostics?.headers?.(action) }));
-            if ((!source || source.width !== width || source.height !== height
+            if (!held && (!source || source.width !== width || source.height !== height
                 || source.region.x !== sourceRect.x || source.region.y !== sourceRect.y
                 || source.region.width !== sourceRect.width || source.region.height !== sourceRect.height)) {
               throw grainWorkRefused("gpu_validation_error", "Incomplete native Grain source for reduction.", {
@@ -10249,7 +10294,12 @@
               let validation;
               try {
                 const encoder = device.createCommandEncoder();
-                if (source) encoded = this.encodeAdaptiveDenoise(encoder, fitSelector, weights, sizes, target, native, target, source);
+                if (windowTexture) {
+                  encoder.copyTextureToTexture({ texture: source.texture }, { texture: windowTexture,
+                    origin: [sourceRect.x - sourceRegion.x, sourceRect.y - sourceRegion.y] },
+                    [sourceRect.width, sourceRect.height]);
+                }
+                encoded = this.encodeAdaptiveDenoise(encoder, fitSelector, weights, sizes, target, native, target, source);
                 // Every output divides the photo at this chunk's own edges, so
                 // neighbouring chunks meet without a gap or an overlap.
                 const span = (from, amount, ratio, total, outputRatio, outputTotal) => {
@@ -10303,6 +10353,19 @@
         const fault = await completion;
         if (fault) throw fault;
         assertCurrent();
+        // Only a completed, still-current reduction has filled every pixel.
+        if (windowTexture && stripUpload.metadata?.sourceEpoch === grain.sourceEpoch
+            && this.proxies.get(sourceKey) === previous && !previous?.allocatorEntry?.pins) {
+          this.gpuAllocator.releaseReservation(windowReservation);
+          windowReservation = null;
+          this.proxies.set(sourceKey, { texture: windowTexture, region: sourceRegion, width, height,
+            sessionId: proxy.sessionId, lane: proxy.lane, identity: sourceKey, byteSize: windowBytes,
+            longEdge: grain.nativeEdge, grainSourceKey: grain.sourceKey, sourceEpoch: grain.sourceEpoch, sourceIdentity: proxy.sourceIdentity,
+            geometrySignature: proxy.geometrySignature, workingSpace: grain.workingSpace, pixelFormat: "rgba16float",
+            bindGroups: new Map() });
+          owned.splice(owned.indexOf(windowTexture), 1);
+          this.trimProxyLevels(proxy.sessionId, proxy.lane);
+        }
         const entry = outputEntry(result);
         entry.measurementOnly = measurementOnly;
         const budget = this.denoiseTileBudget();
@@ -10372,6 +10435,8 @@
       } finally {
         await Promise.all(inFlight);
         owned.forEach(resource => resource.destroy());
+        if (sourcePin) this.gpuAllocator.unpin(sourcePin);
+        if (windowReservation) this.gpuAllocator.releaseReservation(windowReservation);
         await this.releaseDenoiseGrainStrip(stripUpload);
         if (reservation) this.gpuAllocator.releaseReservation(reservation);
       }

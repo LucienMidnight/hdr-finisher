@@ -1,3 +1,59 @@
+## December 12, 2026 — Clean Grain source reuse (MacBook Neo)
+
+MacBook Neo A18 Pro, 8 GB, Electron 1408 × 794 at 2×. Local
+`fix/clean-grain-live-review` after `fff2525c` (renderer base
+`340e3848`). Same DSC05622, wide HSL Feather, Detail, Local and Film.
+The capture replay holds the last value before mouse-up to compare three
+HDR strips. Only changes during motion count. The hold can shorten the
+release wait. Immediate mouse-up probes at 95% took 5.78–7.22 s
+with GPU timestamps enabled.
+
+| Action on MacBook Neo | Changed pictures | First / median gap | Release to exact |
+| --- | ---: | ---: | ---: |
+| Amount at 74%, with capture | 2 | 674–718 / 602–612 ms | 5.66–6.24 s |
+| Amount at 95%, with capture | 2–3 | 517–575 / 424–444 ms | 0.59–6.27 s |
+| Amount at 95%, also Bloom 45, with capture | 2 | 470 / 661 ms | 5.88 s |
+| Amount at Fit, immediate release | 0 | — | 4.95 s |
+| Color Splotches / Evenness at Fit | 31 / 47 | 16–17 / 33–35 ms | 0–5 ms |
+
+All eight main controls drew at least once at both intermediate zooms.
+The 74% sample showed 1–2 changes each and the 95% sample 2–3.
+On this Mac, the original `340e3848` Amount capture showed none at 74%
+and one at 95%, first at 1.30 s. The full
+visible released Amount picture matched the corresponding original bytes
+at both zooms. For the same final value, Amount's held versus released
+ΔE ITP was 0.139 mean / 0.583 p99 at 74% and 0.136 / 0.540 at 95%.
+With Bloom at 95% it was 0.135 / 0.513. Luminance had the largest
+difference at 0.364 / 1.811 at 74% and 0.355 / 1.716 at 95%.
+The paired Amount run peaked at 3.59 GB app and 1.30 GiB GPU allocator.
+At Fit, the drag cancelled 17 HSL guide attempts. Release spent 1.33 s
+on calibration and 3.47 s on native reduction and its guide companion.
+
+The separate fixed-measurement, unfiltered-guide trial showed three
+Amount pictures and two Luminance pictures at 95%, first at 500 and
+550 ms. It reached exact 216 and 579 ms after capture, but changed
+finished colour beyond the visual limit.
+[Findings](briefs/realtime-drag-ledger-2026-12-04.md#december-12--clean-grain-source-reuse).
+
+Using a fixed cleaned HSL reference instead gave two to three changed
+pictures at 95%, first in 485–553 ms, median gap 467–469 ms. Release
+after capture took 213–242 ms. This was a single-photo preview trial
+with unchanged HSL and no Bloom. Neither trial is enabled.
+
+The split GPU trace at 95% showed two changes, first at 550 ms then
+450 ms later, with an immediate release wait of 5.78 s. Rebuilding
+detail took about 149 ms on the second picture. Colour cleanup and
+packing took about 114 ms and shrinking another 23 ms. The three sampled
+strips for each of ten sliders at each zoom stayed inside the drag limits.
+The Advanced controls could leave Evenness behind a sticky header in
+the replay. Centring that slider before dragging gave nine changes at
+74% and 18 at 95% after Coarse, with no loading notices.
+
+Deep Clean, DSC05622 with Lensfun Auto, 12 slider drags on the same Mac.
+Fit showed 25–39 changes, 74% showed 9–17 and 100% showed 11–17.
+First pictures took 16–35, 31–34 and 32–448 ms respectively. All reached
+the exact picture and none displayed a loading notice.
+
 ## December 12, 2026 — Prepared Clean Grain Amount (MacBook Neo)
 
 DSC05622.ARW on the MacBook Neo (A18 Pro, 8 GB, Electron 1408 × 794

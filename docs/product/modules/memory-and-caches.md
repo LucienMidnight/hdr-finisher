@@ -1,3 +1,12 @@
+## December 12 — Clean Grain visible source
+
+The viewer may save one padded, full-resolution input window per lane
+while shrinking Clean Grain for a zoom between Fit and 100%. The window
+costs eight bytes per native pixel. It must fit after the working textures
+and uploads have been admitted. It shares the evictable source cache and
+is pinned while in use. It holds no slider results. Full-photo windows
+are skipped. All existing budgets and level limits stay in effect.
+
 ## December 12: Fixed-scale Detail
 The old separate, whole-frame Clarity field is no longer allocated. Texture
 uses the existing two half-grid working planes, and Clarity adds two quarter-grid

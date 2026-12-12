@@ -1708,3 +1708,85 @@ The expanded replay covers 95% and a light Exposure and Shadows grade.
 Its zero-picture gate now excludes frames drawn only while the test waits
 on the held colour capture. See the
 [performance table](../performance-table.md#december-12-2026--prepared-clean-grain-amount-macbook-neo).
+
+### December 12 — Clean Grain source reuse
+
+MacBook Neo, DSC05622, heavy grade. The old 74% first draw reduced
+3,108 × 2,056 display pixels, then 2,372 × 1,600 for the same view.
+The padded first draw alone took 1.51 s. Reuse the visible edit bounds
+from the first frame. Save the padded native input while copying the
+existing strips. On a hit the viewer needs zero source transfers. It
+still runs the full native filter and the same downsampling. At 95%,
+three strips in a warm GPU trace spent about 310 ms reconstructing the
+picture and 30 ms shrinking it, before Detail, Local and Film. These
+times exclude the first frame's setup. Making the whole-photo inputs
+constant cannot by itself meet 200 ms.
+
+Holding the previous fit and guides changed the sampled finished picture
+by less than the current mean 1 / p99 2 ΔE ITP limits on this grade.
+Luminance came closest to the limit. A separate Amount run with Bloom at
+45 also passed. The released Amount hashes at 74% and 95% matched the original. A hold for strip capture may warm a calibration, so report
+release times from those runs separately from an immediate mouse-up.
+
+**Trial only.** At 95%, using the same measurement at the default slider
+values and deriving the guides from unfiltered pixels made the held and
+released strips identical. It changed the finished picture relative to
+the old release by 2.31 mean / 10.35 p99 ΔE ITP on Amount and 2.30 /
+10.12 on Luminance. Reject that shortcut. At Fit the exact renderer was
+still cancelling HSL guide work on each new value. Its final whole-photo
+reduction alone took 3.47 s. Avoid returning to the previously rejected
+display-grid solution.
+
+See [the timed actions](../performance-table.md#december-12-2026--clean-grain-source-reuse-macbook-neo).
+
+**Second preview trial only.** Build the HSL guide from one cleaned
+reference and hold the residual calibration at the same settings. Use
+Amount 60, Luminance 50, Detail Recovery 50, Color Noise 75, the four
+sizes at 50, Evenness and Splotches at 100 with the same switches.
+For one source with HSL unchanged, the three held and released strips
+matched exactly for both edits at 95%. Against the original finished
+picture, Amount measured 0.154 / 0.628 and Luminance 0.152 / 0.608
+(mean / p99 ΔE ITP). This avoids rebuilding the guide on release. It
+does little for the native filter during motion. Broader testing would
+need new HSL settings, Bloom, other sources, extreme strengths and the
+same rule in the CPU and GPU renderers for Preview, Proof and Export.
+The finished recipe remains unchanged in this branch.
+
+**Limits on reuse.** The raw wavelet inputs, low passes and noise variance are independent
+of slider strengths. The gains and colour repair depend on the new
+strength, so check the memory cost of reusing only those earlier passes
+before preparing more inputs. The native pass would have to fall
+to roughly 90 ms to leave enough time for the rest of a 200 ms
+picture at 95%. Test on the same visible rectangle and retain the
+released-picture comparison.
+
+**Native breakdown.** A separate timestamp run split the existing GPU
+pass into six parts at its current dispatch boundaries. For the second
+95% Amount picture the three strips spent about 93 ms on the first two
+bands and inputs, 45 ms on wavelet guides and coarser bands, 11 ms
+combining them, 78 ms building the colour inputs, 30 ms on colour and
+fringe repair, and 5 ms packing. The resize took 23 ms. Times are
+approximate because splitting a pass can change scheduling. Even free
+colour repair would leave almost the entire 200 ms allowance spent
+before applying the rest of the grade. Start by measuring reuse of the
+early, strength-independent wavelet work and how much overlapping tile
+work can be removed without moving filter boundaries.
+
+For a separate fine-detail diagnostic, convert each 32-row strip to
+ICtCp and subtract each pixel's 3 × 3 mean on both sides of release.
+Keep only pixels with a complete neighbourhood within their strip.
+The mean / p99 ΔE ITP of those residuals was 0.090 / 0.263 for Amount
+at 74% and 0.086 / 0.235 at 95%. The largest was 0.160 / 0.660 for
+Luminance at 74%. This measures local detail in the sampled strips.
+It cannot establish identity everywhere or replace a visual review.
+
+**Why two finished strengths cannot reproduce the middle.** The GPU's
+`splitStoreBand` subtracts noise proportional to squared strength from
+local band power, then clamps gain separately at each pixel. Different
+pixels cross the clamp at different slider positions. Evenness then
+averages gains. The colour pass reads the new wavelet RGB, including
+its new luminance, before working out which colours to repair. Caching
+the two end pictures loses both the individual thresholds and the new
+colour decisions. Keep the unclamped inputs if testing reuse. At Fit a
+cache of all full-size bands would cost much more than the picture, so
+test that idea on visible windows first.

@@ -1,3 +1,53 @@
+## December 12 — Clean Grain below 100% on the MacBook Neo
+
+At a stationary zoom above Fit and below native, changing Clean Grain now
+uses the visible rectangle from the first interactive frame. Grade keeps
+the compositor guard and each active filter's full reach. While shrinking
+the first view, it can copy the incoming native pixels into one unfiltered
+window per lane. Later values reuse them only while the source, repair,
+geometry, scale and coverage match. The window shares the existing source
+budget. If it does not fit, the normal strip upload continues. A cancelled
+reduction cannot publish a partial window.
+
+**What still runs per edit**
+
+1. The adaptive noise model belongs to the photo. Grain Evenness uses a
+   second measurement of the grain left after filtering. Amount, Luminance,
+   Detail Recovery, Fine and Medium affect that measurement.
+2. The viewer reconstructs native detail, fixes colour, then shrinks the
+   result on the same grid as the released picture. The packed result
+   separates Color Splotches and Grain Evenness so those strengths can
+   change without repeating the filter.
+3. During a viewport drag, Clean Grain can use the last compatible
+   Evenness measurement, HSL Feather guide and Bloom guide. Release
+   checks the full recipe and replaces stale inputs. A guide built from
+   the unfiltered photo changed finished colours visibly in the trial.
+   Delivery and the HDR limit are unchanged.
+4. Fit covers the whole photo. A cold Fit result cannot use this window.
+   Deep Clean has its own sensor preparation and live controls.
+
+**Open work.** The heavy DSC05622 grade still exceeds the 100–200 ms goal.
+The next speed work for 74% and 95% is native reconstruction. At Fit,
+Amount still gives no feedback during a short drag. Keep the release
+comparison and the zero-picture failure in the replay.
+[Measurements](../../technical/performance-table.md#december-12-2026--clean-grain-source-reuse-macbook-neo)
+and [experiments](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-12--clean-grain-source-reuse).
+
+The second, preview-only trial used one reference cleaned at the default
+strengths. This kept the sampled 95% Amount and Luminance strips identical
+across release and close to the original settled picture. It helped
+release time, with little change to live feedback. Changing the reference
+would change the finished recipe. It has not been adopted.
+
+**Delivery investigation.** A separate opt-in GPU Ultra HDR check on
+IMG_0114 failed during a wide Feather transfer. Reusing the native
+source in the test branch let GPU Proof and Export finish with identical
+bytes. The CPU pair also matched, but the HDR comparison across renderers
+exceeded the p99.9 limit (3.423 versus 3.000). The measured peaks met
+the 1000-nit ceiling. The transfer trial remains separate on
+`investigation/clean-grain-wide-feather` pending a baseline comparison.
+The preview change leaves delivery code alone.
+
 ## December 12 — Prepared Clean Grain Amount at Fit and below native
 
 The target also applies at 95%, near Steve's editing zoom. On DSC05622,

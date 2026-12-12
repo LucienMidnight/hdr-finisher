@@ -1422,7 +1422,8 @@ async function renderGpuDraftForView(lane, request) {
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
     && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
     && canvas.width > 1 && canvas.style.display !== "none"
-    && (liveEdit || (canvas.hdrFrameRegion?.processingEdge === longEdge
+    && (liveEdit || (stationaryGrainEdit && reducedCleanGrainZoom && tier === "interactive")
+      || (canvas.hdrFrameRegion?.processingEdge === longEdge
       && window.HDRViewportRequest.sameRect(canvas.hdrFrameRegion?.requestedViewport, viewport)));
   const sharpKey = !allowInactive && denoiseViewport && !nativeGeometryViewport && denoiseMethod === "clean_grain"
     && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane, longEdge, generation) : null;

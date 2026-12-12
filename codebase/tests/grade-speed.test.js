@@ -884,3 +884,29 @@ test("an odd tile charges and retires both compact Detail scales", () => {
   assert.ok(planes.every(texture => texture.releases === 1));
   assert.equal(preview.tileGraph, null);
 });
+
+test('Clean Grain borrows native pixels only when the entire padded edit is current and covered', () => {
+  const preview = new Preview(null);
+  const frame = { sessionId: 'sony', lane: 'hdr', geometrySignature: '{}', sourceIdentity: 'source',
+    width: 3000, height: 2000 };
+  const grain = { width: 4000, height: 2667, nativeEdge: 4000, sourceEpoch: 3, sourceKey: 'repair-1',
+    workingSpace: 'acescg', pixelFormat: 'rgba16float', fitKey: 'first' };
+  const view = { x: 600, y: 300, width: 1500, height: 1200 };
+  const plan = preview.cleanGrainSourceWindow(frame, grain, view, 151);
+  assert.deepEqual({ ...plan.region }, { x: 648, y: 248, width: 2304, height: 1904 });
+  const source = { ...frame, ...grain, longEdge: grain.nativeEdge, region: plan.region, grainSourceKey: grain.sourceKey };
+  preview.proxies.set(plan.key, source);
+  const borrow = (g = {}, f = {}, region = view, margin = 151) =>
+    preview.cleanGrainSourceWindow({ ...frame, ...f }, { ...grain, ...g }, region, margin)?.held;
+  assert.equal(borrow({ fitKey: 'new-strength' }), source);
+  assert.equal(borrow({}, {}, { ...view, width: 1000 }), source);
+  assert.equal(borrow({}, {}, view, 155), null);
+  assert.equal(borrow({}, {}, { ...view, x: 610 }), null);
+  for (const change of [{ sourceEpoch: 4 }, { sourceKey: 'repair-2' }, { workingSpace: 'linear-srgb' }])
+    assert.equal(borrow(change), null);
+  for (const change of [{ geometrySignature: 'crop' }, { lane: 'sdr' }, { sessionId: 'canon' }, { sourceIdentity: 'authored-sdr' }])
+    assert.equal(borrow({}, change), null);
+  assert.deepEqual({ ...preview.cleanGrainSourceWindow(frame, grain,
+    { x: 0, y: 0, width: frame.width, height: frame.height }, 151).region },
+    { x: 0, y: 0, width: 4000, height: 2667 });
+});
