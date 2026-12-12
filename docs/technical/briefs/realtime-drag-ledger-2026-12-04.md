@@ -1819,3 +1819,32 @@ colour work in the warm trace. Check repeated tile margins and any
 source-only intermediate that fits the existing memory allowance. Judge
 each change on the whole drag, release and delivered pictures.
 [Timings and checks](../performance-table.md#december-12-2026--stable-clean-grain-detail-macbook-neo).
+
+### December 13 — Native Clean Grain calculations
+
+On the MacBook Neo, five instrumented Amount pictures at 95% each used
+three strips and nine native tiles. Before this change, the box filters
+took about 99 ms per picture, pooling 54 ms, wavelet blur 48 ms, gain
+calculation 37 ms and residuals 26 ms. The probe separates dispatches
+and adds overhead. Judge speed on the ordinary drag.
+
+- Keep native variance in the last blur's spare channel and reduce both
+  together. Combine brightness averaging with wavelet guidance. Share the
+  neighbourhood for the 3×3 and 5×5 colour guides and reduce the colour
+  residual inside the same workgroup. Preserve both rounding steps. An
+  earlier version changed nine packed samples in the small-spot check.
+- Larger tiles reduced overlap at 95% but cost more memory and slowed
+  74%. Sharing the half and quarter guide reductions gave mixed results.
+  Combining both blur axes first changed packed values. A second version
+  kept the bits but slowed Luminance while helping Amount. Leave these out.
+
+The colour corrections still depend on the reconstructed wavelet image.
+Next, measure how much of the wait remains with those corrections
+disabled, including the smaller tile margins. If large enough, compare
+preparing the colour correction at fixed strengths against the current
+recipe on fine coloured edges and low-light photos. The December 3
+spot fixture already rules out a fixed delta as an exact replacement.
+Treat that experiment as a possible recipe change. It would need one
+shared definition across drag, release, Proof and Export, with a memory
+estimate before adding any retained data.
+[Timings and checks](../performance-table.md#december-13-2026--native-clean-grain-calculations-macbook-neo).

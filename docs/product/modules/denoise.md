@@ -1,3 +1,22 @@
+## December 13 — Native Clean Grain calculations
+
+The GPU combines neighbourhood calculations for the brightness and
+colour guides and stores variance with the second native blur. The
+separate-pass path remains available on smaller devices and acts as the
+exact reference in the tile test. These changes keep the December 12
+recipe, tile dimensions, memory limits and Deep Clean unchanged.
+
+Larger tiles, a combined guide reduction and a single-pass two-axis blur
+gave mixed results at Steve's zooms. Keep the separate blur axes and
+preserve float32 rounding before subtracting the local mean. All 16
+slider and zoom combinations matched the previous finished viewport
+and showed identical sampled pixels before and after release.
+
+**Open work.** Feedback on the heavy grade still takes more than
+100–200 ms. Fit needed 4.68 s for its first change. See the [native calculation
+trials](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-13--native-clean-grain-calculations)
+and [timings](../../technical/performance-table.md#december-13-2026--native-clean-grain-calculations-macbook-neo).
+
 ## December 12 — Stable Clean Grain detail across release
 
 Steve accepts a small change to existing Clean Grain grades so that a

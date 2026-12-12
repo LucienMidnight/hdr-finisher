@@ -80,7 +80,7 @@ async function checkSplitGrainSeams(page) {
     device.queue.writeTexture({ texture }, image, { bytesPerRow: pitch * 16, rowsPerImage: height }, [width, height]);
     const pipelines = renderer.adaptiveDenoisePipelines;
     const fused = pipelines.split;
-    const separate = { ...fused, boxXY: null, bandXY: null };
+    const separate = { ...fused, boxXY: null, bandXY: null, colourBoxes: null };
     async function capture(tile, regions, stages = fused) {
       pipelines.split = stages;
       const scratch = renderer.createSplitCleanGrainScratch(228, tile);

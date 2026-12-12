@@ -1,3 +1,47 @@
+## December 13, 2026 — Native Clean Grain calculations (MacBook Neo)
+
+Local `fix/clean-grain-consistent` against `447fb303`. DSC05622 on the
+8 GB A18 Pro, 1408 × 794 at 2×, heavy HSL, Detail, Local and Film grade,
+scopes collapsed. Same-day replays of the eight main controls at each
+zoom. Typical gap is the median of the sliders' median gaps during
+motion. Color Noise had only one live picture in the old 74% run.
+
+| Zoom | Live pictures per drag | First change | Typical gap, old → new | New gap range |
+|---|---:|---:|---:|---:|
+| 95% | 2–3 | 417–766 ms | 452 → 449 ms | 383–482 ms |
+| 74% | 2 | 515–754 ms | 602 → 518 ms | 498–667 ms |
+
+Amount improved from 465 to 421 ms at 95% and from 589 to 498 ms
+at 74%. Coarse Noise slowed from 604 to 667 ms at 74%. The 95%
+overall change is within run variation. Release after a comparison
+hold took 110–594 ms across both zooms. All 16 held HDR strips were
+byte-identical to their released samples. All 16 settled viewport
+hashes matched the prior build. No loading messages during motion or
+CPU fallbacks. Peak reported app use was 3.42 GB and GPU use 1,139 MiB.
+
+Separate Amount replay with immediate release, same machine and grade.
+
+| Zoom | Live changes | First / median gap | Release to final picture |
+|---|---:|---:|---:|
+| 95% | 3 | 461 / 446 ms | 0.65 s |
+| 74% | 2 | 635 / 499 ms | 0.75 s |
+| Fit | 1 | 4.68 s / no second change | 4.36 s |
+
+The same 31 inputs took 5.96 s at Fit and 1.45 s at both intermediate
+zooms. Fit passed the live-picture count but still missed a normal
+short drag. The full-photo calculation remains on the critical path.
+
+The odd-size tile test matched all 921,041 packed pixels, including
+the alternate workgroup path. CPU agreement and Fit comparisons passed
+with and without colour cleaning. On IMG_0114.CR2 with opt-in GPU
+Ultra HDR delivery, Proof matched Export bytes on each renderer, with
+neutral and wide Feather. GPU / CPU export took 21.29 / 34.29 s neutral
+and 23.28 / 76.55 s wide. Wide HDR ΔE ITP mean / p99.9 stayed at
+0.0525 / 0.3643 and SDR ΔE 2000 at 0.0198 / 0.1097. The respective
+GPU, CPU and decoded HDR peaks were 999.998, 1000 and 997.49 nits.
+The known decoded JPEG pair diagnostic remained outside its HDR target
+at 1.054 / 9.954 with wide Feather.
+
 ## December 12, 2026 — Stable Clean Grain detail (MacBook Neo)
 
 Local `fix/clean-grain-consistent` after `c7e0c43c`, based on

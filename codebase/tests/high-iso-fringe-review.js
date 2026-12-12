@@ -717,7 +717,7 @@ async function installBaselineGpuTrace(page) {
       let color = false, mottle = false;
       for (const [i,params] of dispatches.entries()) {
         const name = names.get(params[0]);
-        if (name === "luma") color = true;
+        if (name === "luma" || name === "colourBoxes") color = true;
         if (name === "mottleEndpoint") mottle = true;
         if (name === "mottleCNNlm") stage = "chroma patch matching";
         else if (mottle) stage = "mottle preparation";

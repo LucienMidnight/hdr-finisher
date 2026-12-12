@@ -1144,6 +1144,10 @@ fn splitB3Main(@builtin(global_invocation_id) id: vec3u) {
     let at = vec2i(cleanReflect(q.x, dims.x), cleanReflect(q.y, dims.y));
     sum += B3[tap+2] * textureLoad(srcTex, at, 0);
   }
+  if (ap.frame.w > 1.5) {
+    let y = max(sum.w, 0.);
+    sum.w = max(ap.model.z * y * y + ap.model.x * y + ap.model.y, 1e-20);
+  }
   textureStore(dstTex, p, sum);
 }
 
@@ -1221,7 +1225,8 @@ fn splitPoolMain(@builtin(global_invocation_id) id: vec3u) {
   if (ap.frame.w > 1.5) {
     // The variance plane retains x. WaveGuide and SpotGuides also read
     // the same pooled variance's standard deviation in z.
-    textureStore(dstTex, p, vec4f(mean.x,0.,sqrt(mean.x),0.));
+    let variance = select(mean.x, mean.w, ap.frame.w > 2.5);
+    textureStore(dstTex, p, vec4f(variance,0.,sqrt(variance),0.));
   } else {
     textureStore(dstTex, p, vec4f(mean.xyz, select(mean.w, peak, ap.frame.w > .5)));
   }
@@ -1258,7 +1263,8 @@ fn splitBandMain(@builtin(global_invocation_id) id: vec3u) {
 }
 
 fn splitStoreBand(p: vec2i, power: vec3f) {
-  let variance = textureLoad(aux3Tex, p, 0).x;
+  let sample = textureLoad(aux3Tex, p, 0);
+  let variance = select(sample.x, sample.w, ap.sigma.w > .5);
   let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
   let noise = s * s * variance;
   let gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
@@ -1325,12 +1331,32 @@ fn splitDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,p,previous + vec4f(band * (gain - 1.), endpoint));
 }
 
+var<workgroup> guideLight: array<f32, 100>;
+var<workgroup> guideRows: array<f32, 80>;
 @compute @workgroup_size(8, 8)
-fn splitWaveGuideMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
+fn splitWaveGuideMain(@builtin(global_invocation_id) id: vec3u,
+                      @builtin(local_invocation_id) local: vec3u,
+                      @builtin(local_invocation_index) index: u32) {
   let p = vec2i(id.xy);
+  if (ap.frame.w > .5) {
+    // Only the Y channel of the 3x3 box feeds the wavelet guide.
+    let origin = p - vec2i(local.xy) - 1;
+    for (var i = index; i < 100u; i += 64u) {
+      guideLight[i] = splitHere(srcTex,origin + vec2i(i32(i % 10u),i32(i / 10u))).w;
+    }
+    workgroupBarrier();
+    for (var i = index; i < 80u; i += 64u) {
+      let k = i / 8u * 10u + i % 8u;
+      guideRows[i] = (guideLight[k] + guideLight[k+1u] + guideLight[k+2u]) / 3.;
+    }
+    workgroupBarrier();
+    guideLight[index] = (guideRows[index] + guideRows[index+8u] + guideRows[index+16u]) / 3.;
+    workgroupBarrier();
+  }
+  if (!inScratch(id)) { return; }
   let v = textureLoad(srcTex,p,0);
-  let localY = textureLoad(auxTex,p,0).w;
+  var localY = guideLight[index];
+  if (ap.frame.w < .5) { localY = textureLoad(auxTex,p,0).w; }
   // Interpolate standard deviation, not variance.
   let sigma = splitSample(aux2Tex,p,splitCoarseSize(),4.).z;
   let light = max(localY,0.) + 2. * sigma + 1e-7;
@@ -1400,6 +1426,65 @@ fn splitGuideNoiseMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,p,vec4f(g,max(noise,ap.model.w)));
 }
 
+// Luma needs a 3x3 guide and a 5x5 residual. Chroma uses a 5x5
+// residual on each channel, then pools its length on the quarter grid.
+// One workgroup owns 8x8 native samples plus the two-pixel box support.
+var<workgroup> colourSamples: array<vec2f, 144>;
+var<workgroup> colourRows: array<vec2f, 96>;
+var<workgroup> colourMeans: array<vec2f, 64>;
+var<workgroup> colourError: array<f32, 64>;
+@compute @workgroup_size(8, 8)
+fn splitColourBoxesMain(@builtin(global_invocation_id) id: vec3u,
+                        @builtin(local_invocation_id) local: vec3u,
+                        @builtin(local_invocation_index) index: u32) {
+  let chroma = ap.frame.w > .5;
+  let divisor = vec2f(select(3., 5., chroma), 5.);
+  let origin = vec2i(id.xy) - vec2i(local.xy);
+  for (var i = index; i < 144u; i += 64u) {
+    let v = splitHere(srcTex, origin + vec2i(i32(i % 12u), i32(i / 12u)) - 2);
+    colourSamples[i] = select(vec2f(dot(v.rgb,ACES_LUMA)), v.xy, chroma);
+  }
+  workgroupBarrier();
+  for (var i = index; i < 96u; i += 64u) {
+    let first = i / 8u * 12u + i % 8u;
+    var sum = vec2f(0.);
+    for (var k = 0u; k < 5u; k++) {
+      let v = colourSamples[first + k];
+      if (chroma || (k > 0u && k < 4u)) { sum.x += v.x; }
+      sum.y += v.y;
+    }
+    colourRows[i] = sum / divisor;
+  }
+  workgroupBarrier();
+  var sum = vec2f(0.);
+  for (var k = 0u; k < 5u; k++) {
+    let v = colourRows[index + k * 8u];
+    if (chroma || (k > 0u && k < 4u)) { sum.x += v.x; }
+    sum.y += v.y;
+  }
+  // Round both means before subtracting, as in the separate passes.
+  colourMeans[index] = sum / divisor;
+  workgroupBarrier();
+  let pixel = colourSamples[(local.y + 2u) * 12u + local.x + 2u];
+  let mean = colourMeans[index];
+  if (chroma) {
+    colourError[index] = length(pixel - mean);
+    workgroupBarrier();
+    if (!inScratch(id) || (local.x % 4u + local.y % 4u) != 0u) { return; }
+    let last = scratchSize() - 1 - origin;
+    var total = 0.;
+    for (var y = 0; y < 4; y++) {
+      for (var x = 0; x < 4; x++) {
+        let p = min(vec2i(local.xy) + vec2i(x,y), last);
+        total += colourError[p.y * 8 + p.x];
+      }
+    }
+    textureStore(dstTex,vec2i(id.xy / 4u),vec4f(total * .0625,0.,0.,0.));
+  } else if (inScratch(id)) {
+    textureStore(dstTex,vec2i(id.xy),vec4f(mean.x, abs(pixel.y - mean.y), 0., 0.));
+  }
+}
+
 @compute @workgroup_size(8, 8)
 fn splitLumaMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
@@ -1413,7 +1498,8 @@ fn splitNormaliseMain(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
   let rgb = textureLoad(srcTex,p,0).rgb;
   let localY = textureLoad(auxTex,p,0).x;
-  let light = max(localY,0.) + 2.*max(1.25 * textureLoad(aux2Tex,p,0).x,1e-7);
+  let residual = textureLoad(aux2Tex,p,0);
+  let light = max(localY,0.) + 2.*max(1.25 * select(residual.x, residual.y, ap.frame.w > .5),1e-7);
   textureStore(dstTex,p,vec4f(toOpponent(rgb).yz/light,dot(rgb,ACES_LUMA),light));
 }
 

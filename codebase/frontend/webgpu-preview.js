@@ -9116,7 +9116,7 @@
             "Pairs", "Relative", "Repair", "AfterSmall", "Fringe", "SpotLift", "Output", "Pack"]
             .map(name => [name[0].toLowerCase() + name.slice(1), `split${name}Main`]);
           if (supportsGrainWorkgroupFusion(device)) {
-            entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"]);
+            entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"], ["colourBoxes", "splitColourBoxesMain"]);
           }
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
@@ -11443,6 +11443,9 @@
           destination.x, destination.y, ...offset, ...noise, ...strength, ...sigma,
         ], size);
       };
+      // The last native blur no longer needs scene Y afterwards. Store
+      // variance in w so the half-size lowpass and variance share one pool.
+      const packedVariance = Boolean(stages.bandXY);
       const blur = (domain, input, tmp, out, step) => {
         run("b3", domain, input, tmp, { step });
         run("b3", domain, tmp, out, { step, axis: 1 });
@@ -11470,7 +11473,7 @@
           step, from, offset: origin(domain), axis: gainOnly ? 0 : sum ? 2 : 1,
           strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier * coarseColour,
             0, level < 2 ? strengths.fineFloor : 0],
-          sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(0),
+          sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(packedVariance && level <= 2 ? 1 : 0),
         });
       };
       const delta = (domain, input, low, g, dst, sum, avg, from, step, band) => {
@@ -11484,12 +11487,19 @@
 
       run("load", region, source.texture, n[0], { offset: origin(held) });
       blur(region, n[0], n[4], n[1], 1);
-      blur(region, n[1], n[4], n[2], 2);
-      run("noise", region, n[2], n[3], { noise: [model.a, model.b, model.c, 0] });
+      const variance = packedVariance ? n[2] : n[3];
+      const halfVariance = packedVariance ? h[0] : h[1];
+      if (packedVariance) {
+        run("b3", region, n[1], n[4], { step: 2 });
+        run("b3", region, n[4], n[2], { step: 2, axis: 2, noise: [model.a, model.b, model.c, 0] });
+      } else {
+        blur(region, n[1], n[4], n[2], 2);
+        run("noise", region, n[2], n[3], { noise: [model.a, model.b, model.c, 0] });
+        pool(region, half, n[3], h[1], 2);
+      }
       pool(region, half, n[2], h[0], 2);
-      pool(region, half, n[3], h[1], 2);
-      run("pool", quarter, n[3], q[2], { from: region, step: 4, axis: 2 });
-      band(fine, region, n[0], n[1], n[3], n[4], n[6], 0);
+      run("pool", quarter, variance, q[2], { from: region, step: 4, axis: packedVariance ? 3 : 2 });
+      band(fine, region, n[0], n[1], variance, n[4], n[6], 0);
       let fineDelta = n[5];
       if (evenness) {
         // Quarter-grid bilinear taps for the native area, plus the four
@@ -11507,7 +11517,7 @@
         const gx = cells.x * 4, gy = cells.y * 4;
         const gainRect = { x: gx, y: gy, width: Math.min(region.width - gx, cells.width * 4),
           height: Math.min(region.height - gy, cells.height * 4) };
-        band(gainRect, region, n[1], n[2], n[3], n[4], n[5], 1, true);
+        band(gainRect, region, n[1], n[2], variance, n[4], n[5], 1, true);
         run("pool", cells, n[5], q[3], { from: region, step: 4, offset: origin(cells) });
         if (stages.boxXY) {
           run("boxXY", averages, q[3], q[4], { from: quarter, step: 4, offset: origin(averages) });
@@ -11518,11 +11528,12 @@
         delta(fine, n[1], n[2], n[5], n[3], n[6], q[4], quarter, 4, 0);
         fineDelta = n[3];
       } else {
-        band(fine, region, n[1], n[2], n[3], n[4], n[5], 1, false, n[6]);
+        band(fine, region, n[1], n[2], variance, n[4], n[5], 1, false, n[6]);
       }
 
-      box(region, n[0], n[1], n[2], 1);
-      run("waveGuide", region, n[0], n[6], { from: quarter, bindings: { aux: n[2], aux2: q[2] } });
+      if (!stages.boxXY) box(region, n[0], n[1], n[2], 1);
+      run("waveGuide", region, n[0], n[6], { axis: stages.boxXY ? 1 : 0, from: quarter,
+        bindings: { aux: stages.boxXY ? null : n[2], aux2: q[2] } });
       pool(region, half, n[6], h[2], 2);
       pool(region, quarter, n[6], q[0], 4, true);
       box(quarter, q[0], q[5], q[3], 1);
@@ -11533,11 +11544,11 @@
 
       blur(half, h[0], h[5], h[4], 2);
       if (evenness) {
-        band(half, half, h[0], h[4], h[1], h[6], h[5], 2, true);
+        band(half, half, h[0], h[4], halfVariance, h[6], h[5], 2, true);
         box(half, h[5], h[7], h[6], 9);
         delta(half, h[0], h[4], h[5], h[7], null, h[6], half, 1, 1);
       } else {
-        band(half, half, h[0], h[4], h[1], h[6], h[7], 2);
+        band(half, half, h[0], h[4], halfVariance, h[6], h[7], 2);
       }
 
       pool(half, quarter, h[4], q[5], 2);
@@ -11553,21 +11564,31 @@
 
       let fringe, spots;
       if (plan.colour) {
-        run("luma", area, n[0], n[1]);
-        box(area, n[1], n[3], n[2], 2);
-        run("residual", area, n[1], n[4], { step: 1, bindings: { aux: n[2] } });
         // A 33-tap native box uses the existing rolling box kernel.
         const rolling = (input, output, axis) => run("rollingBox", area, input, output, {
           step: 16, axis, size: axis ? { width: area.width, height: Math.ceil((area.height + area.y % 16) / 16) }
             : { width: Math.ceil((area.width + area.x % 16) / 16), height: area.height },
         });
-        rolling(n[4], n[3], 0);
-        rolling(n[3], n[2], 1);
-        box(area, n[1], n[4], n[3], 1);
-        run("normalise", area, n[0], n[4], { bindings: { aux: n[3], aux2: n[2] } });
-        box(area, n[4], n[1], n[2], 2);
-        run("residual", area, n[4], n[5], { bindings: { aux: n[2] } });
-        pool(area, areaQuarter, n[5], q[3], 4);
+        if (stages.colourBoxes) {
+          run("colourBoxes", area, n[0], n[3]);
+          rolling(n[3], n[1], 0);
+          rolling(n[1], n[2], 1);
+        } else {
+          run("luma", area, n[0], n[1]);
+          box(area, n[1], n[3], n[2], 2);
+          run("residual", area, n[1], n[4], { step: 1, bindings: { aux: n[2] } });
+          rolling(n[4], n[3], 0);
+          rolling(n[3], n[2], 1);
+          box(area, n[1], n[4], n[3], 1);
+        }
+        run("normalise", area, n[0], n[4], { axis: stages.colourBoxes ? 1 : 0, bindings: { aux: n[3], aux2: n[2] } });
+        if (stages.colourBoxes) {
+          run("colourBoxes", area, n[4], q[3], { axis: 1 });
+        } else {
+          box(area, n[4], n[1], n[2], 2);
+          run("residual", area, n[4], n[5], { bindings: { aux: n[2] } });
+          pool(area, areaQuarter, n[5], q[3], 4);
+        }
         box(areaQuarter, q[3], q[6], q[5], 4);
         pool(area, areaHalf, n[4], h[0], 2);
         run("quarterColour", areaQuarter, n[4], q[1], { from: area, bindings: { aux: h[0] } });
