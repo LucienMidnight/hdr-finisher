@@ -1,3 +1,13 @@
+## December 12 — Clean Grain guide inputs
+
+A GPU delivery worker building a reduced guide can read the native
+half-float source it already has for this rendition. The source must
+still be resident and match the job, lane, geometry, identity, epoch,
+working space and native dimensions. A miss uses the existing strip
+requests. This removes a redundant transfer that failed in a wide
+Feather export on IMG_0114. It keeps the same filter, permits, CPU
+fallback and HDR ceiling.
+
 ## December 11 — Deep Clean in Export and Proof
 
 Deep Clean renders from native signed Bayer on the existing delivery GPU

@@ -910,3 +910,19 @@ test('Clean Grain borrows native pixels only when the entire padded edit is curr
     { x: 0, y: 0, width: frame.width, height: frame.height }, 151).region },
     { x: 0, y: 0, width: 4000, height: 2667 });
 });
+
+test('delivery can reuse only the resident native half-float source of the guide rendition', () => {
+  const preview = new Preview(null);
+  const proxy = { sessionId: 'job', lane: 'sdr', geometrySignature: '{}', sourceIdentity: 'source', longEdge: 1024 };
+  const grain = { width: 3464, height: 5202, nativeEdge: 5202, sourceEpoch: 5, workingSpace: 'acescg' };
+  const original = { ...proxy, ...grain, texture: { destroy() {} }, identity: "job:sdr", longEdge: 5202, pixelFormat: 'rgba16float' };
+  const read = changes => {
+    const source = { ...original, ...changes };
+    preview.proxies.set(source.identity, source);
+    return preview.cleanGrainDeliverySource(proxy, { original: source, cache: { grain } });
+  };
+  assert.equal(read({}).texture, original.texture);
+  for (const change of [{ lane: 'hdr' }, { sourceIdentity: 'authored-sdr' }, { sessionId: 'old' },
+    { width: 1024 }, { region: {} }, { sourceEpoch: 4 }, { pixelFormat: 'rgba32float' }]) assert.equal(read(change), null);
+  assert.equal(preview.cleanGrainDeliverySource(proxy, { original, cache: { grain } }), null);
+});

@@ -1,3 +1,26 @@
+## December 12, 2026 — Clean Grain delivery investigation (MacBook Neo)
+
+On IMG_0114.CR2, full-size Ultra HDR JPEG, opt-in GPU Clean Grain and
+wide HSL Feather, a native strip transfer failed on the SDR guide. The
+worker fell back to CPU, failing the Mac check. A separate trial reusing
+the matching native half-float input completed on the GPU. Neutral HSL
+took 16.68 s on GPU and 34.01 s on CPU. Wide Feather took 23.83 s on GPU
+and 42.95 s on CPU. Proof matched Export bytes on each renderer for both
+settings. Wide Feather peaked at 999.998 nits GPU, 1000 CPU and 988.32
+decoded. The neutral peaks were 947.67, 954.76 and 967.67 respectively.
+
+**Failed agreement.** HDR mean / p99.9 ΔE ITP on the finished images
+was 0.136 / 2.084 neutral and 0.182 / 3.423 wide, exceeding 3.000
+with wide Feather. SDR mean rose from 0.063 to 0.264, more than the
+allowed 0.15 increase. The earlier transfer failure prevented a finished
+wide comparison on the original delivery route. Cause remains unconfirmed.
+The December 4 numbers predate changes to HSL and the separate CPU and
+GPU noise estimates. No tolerance changed. The two local driver logs are
+`codebase/output/live-review/first-delivery.log` and
+`codebase/output/live-review/delivery.log` in the review worktree.
+Run `tests/hsl-selection-delivery.js --clean-grain --wide-feather`
+through the locked Electron runner with `HDR_FINISHER_GPU_GRAIN_DELIVERY=1`.
+
 ## December 12, 2026 — Clean Grain source reuse (MacBook Neo)
 
 MacBook Neo A18 Pro, 8 GB, Electron 1408 × 794 at 2×. Local

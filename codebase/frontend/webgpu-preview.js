@@ -10036,6 +10036,20 @@
       return { key, region, previous, held };
     }
 
+    // Delivery already uploaded the native pixels for this rendition. Use
+    // that exact half-float source for its compact guide instead of streaming
+    // it again. A regional or full-float texture cannot replace half strips.
+    cleanGrainDeliverySource(proxy, selector) {
+      const source = selector.original, grain = selector.cache.grain;
+      return source?.texture && !source.region && source.pixelFormat === "rgba16float"
+        && this.proxies.get(source.identity) === source && source.sessionId === proxy.sessionId
+        && source.lane === proxy.lane && source.geometrySignature === proxy.geometrySignature
+        && source.sourceIdentity === proxy.sourceIdentity && source.workingSpace === grain.workingSpace
+        && Number.isSafeInteger(source.sourceEpoch) && source.sourceEpoch === grain.sourceEpoch
+        && source.width === grain.width && source.height === grain.height && source.longEdge === grain.nativeEdge
+        ? source : null;
+    }
+
     async resizeNativeDenoiseGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
         resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid,
@@ -10151,7 +10165,9 @@
       };
       const windowPlan = clean && displayRegion && grain.split && !beforeSubmit && this.gpuAllocator
         ? this.cleanGrainSourceWindow(proxy, grain, outputRect, margin + resizeMargin) : null;
-      const { key: sourceKey, region: sourceRegion, previous, held } = windowPlan || {};
+      const { key: sourceKey, region: sourceRegion, previous } = windowPlan || {};
+      const held = clean && grain.split && beforeSubmit && this.gpuAllocator
+        ? this.cleanGrainDeliverySource(proxy, selector) : windowPlan?.held;
       if (held) {
         allocations.sourceStrip = 0;
         allocations.uploadAndResponses = 0;
