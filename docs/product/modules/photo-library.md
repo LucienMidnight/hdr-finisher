@@ -6350,10 +6350,11 @@ previews, codecs and Prepare/Build previews remain separate work. Stop at Step 3
 2. **RAW picture agreement** (Import and RAW module): zero Exposure and
    plain-number paste and the shared Single/full-screen development are
    implemented; Steve's comparison-sheet review remains open.
-3. **Batch export metadata (slice 8 follow-ups):** bundled ExifTool (lens
-   names from maker notes, the Focus and drive group), title and caption,
-   a creator/copyright/usage template written into exports, privacy
-   options, "Set name" for an unknown lens. Not built.
+3. **Batch export metadata (slice 8 follow-ups).** [Export and Proof](export-and-proof.md#october-27-source-metadata-and-reusable-templates)
+   records the October 27 build of bundled ExifTool, title, caption, creator,
+   copyright and privacy filters. V1-027 checked cancellation and reopened
+   presets with separate public and archive settings on December 14. This
+   check did not cover lens naming, Focus and drive or usage terms.
 4. **Leftovers:**
    - Comfort cap for the HDR grid (1000 nits default, adjustable). Not built.
      **V2 (Steve, November 6, 2026):** not needed in v1, since unedited

@@ -3736,10 +3736,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Metadata changes must leave delivery-owned bytes and privacy intact.",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 7.6778,
-        "mac": 1.4024
+        "mac": 1.7182
       },
       "markers": [
         "needs_native_helper",

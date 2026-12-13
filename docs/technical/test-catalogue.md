@@ -280,7 +280,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 34 | 49.8137 | 1.9959 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 16 | 0.0494 | 0.0139 | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
 | tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 104 | 74.5145 | 37.3127 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
-| tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 12 | 7.6778 | 1.4024 | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
+| tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 13 | 7.6778 | 1.7182 | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
 | tests/test_export_parallel.py | Checks export parallel behavior and regression contracts. | 9 | 1.8806 | 0.972 |  |
 | tests/test_export_parity.py | Unit and end-to-end tests for the export/reference parity file-side check. | 21 | 0.5234 | 0.1038 | needs_native_helper; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; pytest.skip(capability.detail) |
 | tests/test_export_preset_writes.py | Independent API preset stores must not share a temporary filename. | 2 | 0.0164 | 0.0021 |  |
@@ -1856,6 +1856,15 @@ Stage A: immediate marks/Undo and Details states. Disposable photo copies only. 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/library-build-previews.js`
+
+Build on disposable PNG photos, cancel after one photo, check published counts and complete the selection. Reload the Library, draw stored HDR and SDR for both, discard one pair and verify isolation, GPU use and unchanged originals.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. tests/fixtures/library_photo.png copied into the disposable profile. Requires WebGPU and the native JPEG XL preview codec.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/library-compare.js`

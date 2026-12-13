@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 32 · P2 5 · P3 1. 25 blocked across all phases.
+**Outstanding** — P0 3 · P1 32 · P2 5 · P3 1. 26 blocked across all phases.
 
-**Next · V1-027** — Exercise Build Previews and batch-export metadata with disposable copies. Include cancellation, titles, captions, creator, copyright and privacy. Keep Steve’s hands-on trial in V1-052.
+**Next · V1-029** — Compare the original SDR rendition and generated SDR presentation in Grade and Library on the same unedited HDR photo. Capture the current behaviour before asking about the intended picture.
 
-**Finish when** — Report completed, cancelled and reopened outcomes. Split any file defects. Keep long-open memory in V1-023.
+**Finish when** — Record Steve’s choice if the discrepancy persists. Require evidence on both screens before changing output.
 
-Neo coordinator at bff553de. Use disposable fixture photos, stored previews and tagged batch output. Verify the built controls against the newer Export and Proof record.
+Neo coordinator on e5d504ad. Test the unedited 5M071612_finished.avif in Grade and Library against the authored and generated SDR pictures. Check the later November 6 decision in fab7a178.
 
 ## Current work
 

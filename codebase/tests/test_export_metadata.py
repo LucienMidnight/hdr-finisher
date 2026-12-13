@@ -58,6 +58,54 @@ def test_policies_templates_and_delivery_bytes(source,tmp_path,format,policy):
     assert set(tags)=={"SourceFile"}
 
 
+@pytest.mark.slow
+@pytest.mark.needs_native_helper
+def test_batch_preset_keeps_privacy_per_version_after_cancel_and_reopen(source, tmp_path):
+    from hdr_finisher.batch_export import export_photo
+
+    original = source.read_bytes()
+    photo = {"path": str(source), "source_path": str(source), "copy_name": ""}
+    versions = []
+    for name, private in (("Public", True), ("Archive", False)):
+        settings = ExportSettings(
+            format="sdr_png", metadata_policy="all_including_location",
+            metadata_template={"title": "{filename} {sequence}", "caption": "Taken {capture_date}",
+                               "creator": "Photographer", "copyright": "Studio"},
+            metadata_strip_location=private, metadata_strip_serials=private,
+        )
+        versions.append(ExportVersion(name=name, settings=settings))
+    library = tmp_path / "presets"
+    ExportPresets(library).save(ExportPreset(name="Print", versions=versions))
+
+    def run(directory, sequence, stop):
+        directory.mkdir()
+        [preset] = ExportPresets(library).list()
+        published = []
+        results = export_photo(photo, preset, directory, sequence,
+                               progress=lambda rows: published.append(len(rows)),
+                               cancelled=lambda: stop and bool(published))
+        assert [r["version"] for r in results] == (["Public"] if stop else ["Public", "Archive"])
+        assert all(r["outcome"] == "exported" for r in results), results
+        assert sorted(directory.iterdir()) == sorted(Path(r["output_path"]) for r in results)
+        for row in results:
+            [tags] = json.loads(metadata.helper().execute(
+                "-j", "-Title", "-Description", "-Artist", "-Copyright", "-GPS:all",
+                "-SerialNumber", "-LensSerialNumber", "-OwnerName", "-City", row["output_path"]))
+            assert tags["Title"] == f"source {sequence}"
+            assert tags["Description"] == "Taken 2020-01-02"
+            assert tags["Artist"] == "Photographer"
+            assert tags["Copyright"] == "Studio"
+            if row["version"] == "Public":
+                assert set(tags) == {"SourceFile", "Title", "Description", "Artist", "Copyright"}
+            else:
+                assert {"GPSLatitude", "GPSLongitude", "SerialNumber", "LensSerialNumber",
+                        "OwnerName", "City"} <= tags.keys()
+        assert source.read_bytes() == original
+
+    run(tmp_path / "interrupted", 3, True)
+    run(tmp_path / "completed", 4, False)
+
+
 def test_template_privacy_preset_roundtrip(tmp_path):
     settings=ExportSettings(metadata_policy="all_including_location",metadata_template={"title":"{filename} {sequence}","caption":"{capture_date}"},metadata_strip_location=True,metadata_strip_serials=True)
     presets=ExportPresets(tmp_path);preset=ExportPreset(name="Metadata",versions=[ExportVersion(settings=settings)])
