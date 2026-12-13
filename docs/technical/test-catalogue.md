@@ -2056,6 +2056,15 @@ Slice 2: details, filter rules, tag management, albums and background indexing. 
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/unedited-gainmap.js`
+
+Open an unedited HDR AVIF without a sidecar. Read finished Grade SDR and live Library HDR and SDR. Compare against the original SDR picture, an automatic conversion and a separate CPU HDR render. The automatic conversion must be distinguishable on this fixture.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated 5M071612_finished.avif, AVIF gain-map helper, WebGPU and tests/helpers/unedited_gainmap.py. Reuses the existing Library ISO working copy.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 ### library / diagnostic
 
 #### `desktop/library-thumbnail-memory-check.cjs`
@@ -4256,6 +4265,15 @@ Regression driver for the abandoned-stream connection-pool exhaustion. Runs asse
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/unedited-gainmap.js`
+
+Open an unedited HDR AVIF without a sidecar. Read finished Grade SDR and live Library HDR and SDR. Compare against the original SDR picture, an automatic conversion and a separate CPU HDR render. The automatic conversion must be distinguishable on this fixture.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated 5M071612_finished.avif, AVIF gain-map helper, WebGPU and tests/helpers/unedited_gainmap.py. Reuses the existing Library ISO working copy.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/zebra-overlay-live.js`

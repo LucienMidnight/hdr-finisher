@@ -260,8 +260,10 @@ for remaining reviews.
   acceptance was already completed November 5. Batch 5b true cold/heavy-grade
   acceptance and 4b hand-off speed remain partial; the long idle scope wait
   is removed but some modes still miss 500 ms. The 8 GB Mac acceptance is
-  Steve's to run. Unedited HDR-source SDR behavior needs Steve's decision;
-  the source audit found a mismatch and did not change what is shown.
+  Steve's to run. [Steve clarified the display rule on November 6](modules/photo-library.md#november-6-unedited-raws-stay-sdr-after-development).
+  Unedited RAWs stay in SDR. An HDR file follows the Library switch. On
+  December 14, V1-029 confirmed that both Grade and Library used the
+  embedded SDR picture of the same unedited gain-map AVIF in SDR mode.
 
 **Status, November 6, 2026.** Every v1 feature except Retouch is built.
 What remains: Retouch, the Match fault, the Library loose ends above and

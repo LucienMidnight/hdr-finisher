@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 32 · P2 5 · P3 1. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 30 · P2 5 · P3 1. 24 blocked across all phases.
 
 **Next · V1-029** — Compare the original SDR rendition and generated SDR presentation in Grade and Library on the same unedited HDR photo. Capture the current behaviour before asking about the intended picture.
 
@@ -24,8 +24,8 @@ Neo coordinator on e5d504ad. Test the unedited 5M071612_finished.avif in Grade a
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-012 · 14cca8e8 · Neo. Nine replays, seven passes and three open product issues. Early Proof cancellation, Compare and Navigate remain V1-062–064. [Results and fast suites](../briefs/v1-stabilization.md#v1-012--recovered-checks-on-the-neo).
-- V1-016 · a55f240b · Neo. Three fresh full-size CPU Proof and Export pairs had identical HDR and SDR frames and files. Ceilings and fast suites passed. [Lossy encoding observations](../briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws) remain in V1-008.
+- V1-026 · e5d504ad · Neo. Keyboard navigation, single and paired exports, name clashes, rename, Update and built-ins passed. [Results](../briefs/v1-stabilization.md#v1-026--preset-files-and-keyboard-controls).
+- V1-027 · a26ceb2d · Neo. Protected HDR and SDR draws after cancellation and reload, selective discard and public versus archive file tags passed. [Results](../briefs/v1-stabilization.md#v1-027--protected-previews-and-export-privacy).
 - V1-028 · ce7d8895 · Neo CPU crops. Sony row reduction matched the independent reference, fine edges held and both ISO 100 Sony and Canon controls were identical. [Evidence](../briefs/v1-stabilization.md#v1-028--sony-row-correction-in-deep-clean).
 - V1-020 · a55f240b · Neo. Both save conflict choices, Quit and Manage Grades passed. All 167 focused Python checks passed. [Interrupted saves, copy identity and outside writers](../briefs/v1-stabilization.md#v1-020--protect-photographs-and-edits).
 - V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.

@@ -485,6 +485,56 @@ No device was attempted. No timing claims during indexing.
   in `codebase/output/v1-028/`. This checks the current Sony-only rule.
   Changing camera support still needs Steve’s review.
 
+### V1-026 · Preset files and keyboard controls
+
+Neo, December 14, `e5d504ad`. Two different Tone settings survived search,
+arrow navigation, Enter, the two Escapes, single and paired JSON exports
+and duplicate imports. The test verified values on disk, both import suffixes,
+rename, cancelled and confirmed Update, reopened settings, Denoise built-in
+protection and original photo bytes. The first setup expected a custom
+exposure shortcut that only the desktop smoke test assigns. The completed
+run set the exposure slider in a disposable profile. Local log in
+`codebase/output/v1-026/`. Steve’s hands-on trial remains V1-052.
+
+### V1-027 · Protected previews and export privacy
+
+Neo, December 14, `a26ceb2d`. Build Previews cancelled after the first
+photo with its two renditions saved. Rebuilding both photos left four,
+all drawn from storage after reloading the Library. Discarding the first
+pair left the other usable. No CPU retry or change to originals. The first
+test attempt supplied the macOS /var alias instead of the indexed /private/var
+path. The app correctly rejected an unindexed upload. The driver now uses
+the canonical folder.
+
+The PNG test used a tagged JPEG, real batch publication and a saved two-version
+preset. Cancellation after Public left just that file. Reopening the preset
+and exporting both kept the requested title, sequence, date in the caption,
+creator and copyright. Only Archive kept GPS, city, camera and lens serials
+and owner. The source bytes were intact. All 53 focused Python cases passed.
+The wrapper returned 5 on the subsequent empty serial selection. Both phases
+of the complete suite passed. Logs in `codebase/output/v1-027/`. Long-open
+memory and hands-on trials remain V1-023 and V1-052.
+
+### V1-029 · Original SDR picture in an unedited HDR file
+
+The initial audit at `618beb07` predates [Steve’s November 6 clarification](../../product/modules/photo-library.md#november-6-unedited-raws-stay-sdr-after-development)
+in `fab7a178`. Unedited RAWs stay in SDR. An HDR file follows the Library
+display setting. No change to display policy.
+
+Neo, December 14 on `a26ceb2d` plus the new driver. On the unedited
+`5M071612_finished.avif`, finished GPU pixels from Grade and Library matched
+the authored SDR base (both ΔE 2000 mean 0.007, p99.9 0.038). A generated
+conversion of the same HDR source was clearly distinguishable (4.48 and
+16.78). Library HDR matched independent CPU finishing (ΔE ITP 0.021 and
+0.066). Original bytes matched and no sidecar was created. Local log in
+`codebase/output/v1-029/`. This covers a gain-map AVIF on the Neo.
+
+Grouped checks for V1-026, 027 and 029 passed. Main Node 1,930 passed
+with one Windows-only skip, desktop 73 passed, Python 5,564 passed with
+129 skips, the existing unexpected pass on interrupted scanning and the
+FastAPI deprecation warning. New app checks are full-tier. Performance
+measurements remained on hold during system indexing.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from
