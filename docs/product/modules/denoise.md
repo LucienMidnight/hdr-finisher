@@ -1,3 +1,12 @@
+## December 14 — Denoise comparisons stay offline
+
+V1-043. Launching with either old QUAL-1 variable now gives the standard
+colour protection, RAW cleanup and cache keys. Only the offline crop
+review can substitute the trial thresholds. Its comparison has a separate
+RAW cache identity and restores the default even after an interruption.
+The [three fresh dark RAW comparisons](../../technical/briefs/v1-stabilization.md#v1-043--isolate-denoise-research)
+matched the normal Proofs and exported files exactly.
+
 ## December 13 — Clean Grain for v1
 
 Steve chose prepared Clean Grain for its live controls on the Neo.
@@ -1462,7 +1471,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 | High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. December 11 adds delivery without changing this Grade path. Grade's own CPU fallback remains open. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
 | Export reuse | **On hold.** Export and Proof can share their GPU delivery result when admitted. Matching HDR and generated SDR share the Grain fit; an authored SDR base is measured separately. The CPU still has its existing Fine-to-Clean and identical-rendition reuse. Keep the trial off by default until a shorter whole delivery wait is measured under 4 GB. [GPU delivery design](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | Library colour and experimental acceptance | **Open.** Isolate the mismatch with Off as a control. Compare exact saved thumbnails when a native render already exists. Review the fixed crop set and Steve's marks before accepting either Grain method for release. [Library trials](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) · [Clean Grain acceptance](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) |
-| Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [QUAL-1 results and switches](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |
+| Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [Historical QUAL-1 results](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |
 | Noise measurement: CPU and GPU agreement | **Later, after v1 (Steve, November 21).** A CPU export of a photo not opened in Grade on this machine measures noise on the CPU (up to 64 windows, full tail scan). After Grade, export reuses Grade's GPU measurement (4×4 windows, 16,384-sample tail). The Sony Clean Grain AVIF differs by HDR ΔE ITP 0.669 / 2.075 (mean / p99), within limits. On one machine, Grade, Proof and export already share one measurement. Fix by measuring the same windows on both. That is an output change for one of the two paths. Do not store models in grades. [Sprint brief R2-7](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md) |
 
 ## 8. Document map

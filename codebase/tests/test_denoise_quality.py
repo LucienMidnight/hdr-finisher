@@ -7,13 +7,8 @@ import numpy as np
 import pytest
 
 from hdr_finisher import denoise_grain, loader, raw_pixel_cleanup, raw_speck_cleanup
+from tools.denoise_eval.quality_review import candidate
 from test_raw_pixel_cleanup import config, metadata
-
-
-@pytest.fixture(autouse=True)
-def switches_off(monkeypatch):
-    for candidate in ('COLOUR_LEVELS', 'RAW_LEVELS'):
-        monkeypatch.delenv(f'HDR_FINISHER_QUAL_{candidate}', raising=False)
 
 
 def previous(module, monkeypatch):
@@ -31,6 +26,8 @@ def previous(module, monkeypatch):
 
 
 def test_off_threshold_candidates_match_pre_qualification_bytes_with_the_same_fit(monkeypatch):
+    monkeypatch.setenv("HDR_FINISHER_QUAL_COLOUR_LEVELS", "1")
+    monkeypatch.setenv("HDR_FINISHER_QUAL_RAW_LEVELS", "1")
     rng = np.random.default_rng(306)
     sensor = rng.integers(980, 1020, (128, 160), dtype=np.uint16) + np.arange(160, dtype=np.uint16)
     sensor[35, 37] = 5100
@@ -59,10 +56,26 @@ def test_raw_excess_tracks_read_noise_and_separates_cache(monkeypatch):
     settings = config()
     assert raw_pixel_cleanup.filter_sensor(image, settings)[16, 16] == image[16, 16]
     original = loader.source_decoder_version(True, bayer_cleanup=True)
-    monkeypatch.setenv('HDR_FINISHER_QUAL_RAW_LEVELS', '1')
-    settings['thresholds'] = raw_pixel_cleanup.cleanup_thresholds()
-    assert raw_pixel_cleanup.filter_sensor(image, settings)[16, 16] == 0
-    assert loader.source_decoder_version(True, bayer_cleanup=True) != original
+    monkeypatch.setenv("HDR_FINISHER_QUAL_RAW_LEVELS", "1")
+    assert raw_pixel_cleanup.cleanup_thresholds() == settings["thresholds"]
+    assert loader.source_decoder_version(True, bayer_cleanup=True) == original
+    with candidate("RAW_LEVELS"):
+        settings["thresholds"] = raw_pixel_cleanup.cleanup_thresholds()
+        assert raw_pixel_cleanup.filter_sensor(image, settings)[16, 16] == 0
+        assert loader.source_decoder_version(True, bayer_cleanup=True) != original
+    assert loader.source_decoder_version(True, bayer_cleanup=True) == original
+
+
+def test_offline_colour_comparison_survives_interruption_and_ignores_launch_flags(monkeypatch):
+    rng = np.random.default_rng(5)
+    rgb = rng.normal(.04, .028, (173, 149, 3)).astype(np.float32)
+    baseline = denoise_grain.colour_delta(rgb, False).tobytes()
+    monkeypatch.setenv("HDR_FINISHER_QUAL_COLOUR_LEVELS", "1")
+    assert denoise_grain.colour_delta(rgb, False).tobytes() == baseline
+    with pytest.raises(InterruptedError), candidate("COLOUR_LEVELS"):
+        assert denoise_grain.colour_delta(rgb, False).tobytes() != baseline
+        raise InterruptedError
+    assert denoise_grain.colour_delta(rgb, False).tobytes() == baseline
 
 
 def test_weighted_fit_keeps_deep_shadow_observations():

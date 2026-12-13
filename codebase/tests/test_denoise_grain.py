@@ -547,16 +547,17 @@ def test_native_colour_correction_matches_numpy_bytes(monkeypatch):
     image = rng.normal(.04, .028, (173, 149, 3)).astype(np.float32)
     image[20:38, 12:28] *= 20
     image[60:68, 80:95] *= .1
-    for enabled in ("0", "1"):
-        monkeypatch.setenv("HDR_FINISHER_QUAL_COLOUR_LEVELS", enabled)
-        if enabled == "1" and not hasattr(native, "colour_guides_relative"):
+    from tools.denoise_eval.quality_review import candidate
+    for variant in (None, "COLOUR_LEVELS"):
+        if variant and not hasattr(native, "colour_guides_relative"):
             pytest.skip("Run machine setup to rebuild the optional native filters.")
-        for broad in (False, True):
-            actual = denoise_grain.colour_delta(image, broad)
-            with monkeypatch.context() as fallback:
-                fallback.setattr(denoise_filters, "library", lambda: None)
-                expected = denoise_grain.colour_delta(image, broad)
-            assert actual.tobytes() == expected.tobytes()
+        with candidate(variant):
+            for broad in (False, True):
+                actual = denoise_grain.colour_delta(image, broad)
+                with monkeypatch.context() as fallback:
+                    fallback.setattr(denoise_filters, "library", lambda: None)
+                    expected = denoise_grain.colour_delta(image, broad)
+                assert actual.tobytes() == expected.tobytes()
 
 
 def test_colour_shader_uses_the_cpu_offsets_and_ramp_bounds():
@@ -689,6 +690,7 @@ def test_wide_feather_guide_leaves_room_for_gpu_proof_on_neo(monkeypatch):
     from hdr_finisher.render_cache import SessionRenderCache, StaleRender
 
     monkeypatch.setenv("HDR_FINISHER_MEMORY_PROFILE", "unified-8gb")
+    monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
     monkeypatch.setenv("HDR_FINISHER_GPU_GRAIN_DELIVERY", "1")
     monkeypatch.setattr(cpu_budget, "logical_cpus", lambda: 6)
     cache = SessionRenderCache(np.zeros((8, 8, 3), dtype=np.float32), None)

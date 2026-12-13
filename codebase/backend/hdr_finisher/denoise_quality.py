@@ -1,6 +1,8 @@
-"""Clean Grain layout and developer-only QUAL-1 experiments."""
+"""Production Denoise defaults. Offline comparisons never use launch settings."""
 
-import os
+# Only the isolated quality review process substitutes a candidate here.
+# Its worker threads must see the same choice as the main calculation.
+OFFLINE_CANDIDATE = None
 
 
 # One layout for Grade, Library and delivery, independent of launch settings.
@@ -11,7 +13,7 @@ BAYER_NOISE_REFERENCE = 0.001
 
 
 def enabled(candidate):
-    return os.environ.get(f"HDR_FINISHER_QUAL_{candidate}") == "1"
+    return OFFLINE_CANDIDATE == candidate
 
 
 def colour_reference():

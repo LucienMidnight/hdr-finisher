@@ -26,9 +26,10 @@ undefined, never a pass. All measurements, controls, crop coordinates, mask
 recipe, ISO, noise fits, clipping fractions and RNG seeds are recorded.
 
 The QUAL-1 crop review (`tools.denoise_eval.quality_review`) compares
-`HDR_FINISHER_QUAL_COLOUR_LEVELS` and
-`HDR_FINISHER_QUAL_RAW_LEVELS` against the current defaults. The baseline
-and both comparisons use the weighted Bayer noise estimate.
+`COLOUR_LEVELS` and `RAW_LEVELS` inside its own offline process. Run it
+separately from the editor. It restores the baseline after each candidate.
+The obsolete launch variables are ignored. The baseline and both comparisons
+use the weighted Bayer noise estimate.
 
 ## Steve's fixed-area baseline marking page
 

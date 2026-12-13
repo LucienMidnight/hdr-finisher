@@ -2,13 +2,14 @@
 
 from contextlib import contextmanager
 from html import escape
-import os
+from unittest.mock import patch
 
 import cv2
 import numpy as np
 from PIL import Image
 
 from hdr_finisher import denoise_adaptive as adaptive, denoise_grain as grain, denoise_bayer as bayer
+from hdr_finisher import denoise_quality
 from hdr_finisher.color import acescg_to_linear_srgb
 from hdr_finisher.models import RawImportSettings
 from tools.denoise_eval import colour_speck_marks as marked, marking_page as marking
@@ -31,18 +32,11 @@ CLEAN = adaptive.AdaptiveControls(method="clean_grain", grain_evenness=0)
 
 @contextmanager
 def candidate(name=None):
-    keys = {f"HDR_FINISHER_QUAL_{value}": value == name for value in CANDIDATES}
-    before = {key: os.environ.get(key) for key in keys}
-    try:
-        for key, active in keys.items():
-            os.environ[key] = "1" if active else "0"
+    """Scope the comparison to this offline process, including its worker threads."""
+    if name is not None and name not in CANDIDATES:
+        raise ValueError(f"Unknown Denoise comparison: {name}")
+    with patch.object(denoise_quality, "OFFLINE_CANDIDATE", name):
         yield
-    finally:
-        for key, value in before.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
 
 
 def regions(path, shape, flip, areas, marks):

@@ -190,8 +190,16 @@ def reuse_proof_delivery(owner, signature, renderer, fallback_reason):
         return True
 
 
+def _test_trial(name):
+    return os.environ.get("HDR_FINISHER_TEST_MODE") == "1" and os.environ.get(name) == "1"
+
+
+def grain_delivery_trial():
+    return _test_trial(GRAIN_TRIAL_ENV)
+
+
 def grain_delivery_enabled(frame):
-    return os.environ.get(GRAIN_TRIAL_ENV) == "1" and _uses_grain_reconstruction(frame)
+    return grain_delivery_trial() and _uses_grain_reconstruction(frame)
 
 
 def streamed_delivery_enabled(frame, settings, adjustments):
@@ -214,7 +222,7 @@ def streamed_delivery_enabled(frame, settings, adjustments):
     if watermark.mode != "off" and watermark.opacity and (watermark.text.strip() or watermark.mode == "rendition_test"):
         return False
     height, width = frame.image.shape[:2]
-    if os.environ.get(STREAMED_TRIAL_ENV) != "1":
+    if not _test_trial(STREAMED_TRIAL_ENV):
         if width * height > STREAMED_DEFAULT_MAX_PIXELS:
             return False
         if settings.format == "jpeg_ultrahdr":
@@ -226,7 +234,7 @@ def streamed_delivery_enabled(frame, settings, adjustments):
             # shared arrays leave the process footprint.
             methods = {lane.controls.method for kind in (PreviewKind.HDR, PreviewKind.SDR)
                        if (lane := denoise_settings_for_export(frame, kind)) is not None}
-            clean_trial = methods == {"clean_grain"} and os.environ.get(GRAIN_TRIAL_ENV) == "1"
+            clean_trial = methods == {"clean_grain"} and grain_delivery_trial()
             if (not app_memory.unified_memory() or app_memory.machine_memory() > app_memory.NEO_RAM
                     or (methods and not clean_trial)):
                 return False
@@ -398,7 +406,7 @@ def _render_pair(frame, owner, settings, adjustments):
     deep_clean = deep_clean_delivery(frame) is not None
     grain_reconstruction = _uses_grain_reconstruction(frame)
     streamed = streamed_delivery_enabled(frame, settings, adjustments)
-    grain_trial = grain_reconstruction and (streamed or os.environ.get(GRAIN_TRIAL_ENV) == "1")
+    grain_trial = grain_reconstruction and (streamed or grain_delivery_trial())
     sdr_only = settings.format in {"sdr_jpeg", "sdr_png", "sdr_jpegxl"} if deep_clean else (
         streamed and settings.format == "sdr_jpeg")
     lanes = ("sdr",) if sdr_only else ("hdr", "sdr")

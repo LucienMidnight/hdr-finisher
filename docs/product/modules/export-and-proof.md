@@ -7,7 +7,10 @@ Ultra HDR). Sony used bounded CPU under the existing admission check.
 No GPU job was submitted. All ceilings held. The compressed HDR files
 exceeded the advisory own-source targets, as did Sony’s SDR tail.
 [Measurements and settings](../../technical/briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws).
-Keep the experimental GPU route excluded.
+Keep the experimental GPU route excluded. V1-043 restricts the Clean Grain
+and extended streamed GPU delivery overrides to explicit test mode.
+Normal launches retain the existing bounded streaming rules and CPU
+admission. The experimental worker limit uses the same test condition.
 
 ## December 14 — Resized GPU delivery on the Neo
 

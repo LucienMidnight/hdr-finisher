@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 28 · P2 4 · P3 0. 25 blocked across all phases.
+**Outstanding** — P0 3 · P1 28 · P2 5 · P3 0. 25 blocked across all phases.
 
 **Next · V1-043** — Trace HDR_FINISHER_QUAL_COLOUR_LEVELS and RAW_LEVELS through colour, RAW cleanup and caches. Inventory research adapters and test-only Clean Grain paths. Retain isolated reference coverage.
 

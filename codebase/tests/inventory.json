@@ -3252,7 +3252,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 8.5325,
-        "mac": 21.4043
+        "mac": 21.8264
       },
       "markers": [
         "needs_native_helper",
@@ -3263,8 +3263,8 @@
         "needs_native_helper"
       ],
       "platform_notes": [
-        "Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative'))",
         "Conditional skip: not hasattr(native, 'colour_guides')",
+        "Conditional skip: variant and (not hasattr(native, 'colour_guides_relative'))",
         "pytest.skip(\"Run machine setup to build the optional native filters.\")",
         "pytest.skip(\"Run machine setup to rebuild the optional native filters.\")"
       ]
@@ -3414,10 +3414,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise quality behavior and regression contracts.",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.3924,
-        "mac": 0.0936
+        "mac": 0.1079
       },
       "markers": [],
       "requirements": [],
@@ -4305,10 +4305,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 77,
+      "test_count": 78,
       "seconds": {
         "windows": 11.2226,
-        "mac": 5.4727
+        "mac": 5.4128
       },
       "markers": [
         "parametrize",
@@ -4489,7 +4489,7 @@
       "test_count": 8,
       "seconds": {
         "windows": null,
-        "mac": 0.3241
+        "mac": 0.2186
       },
       "markers": [],
       "requirements": [],

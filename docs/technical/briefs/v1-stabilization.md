@@ -264,7 +264,7 @@ Record fixes against it. A release candidate still needs separate qualification.
 
 | Requirement | Evidence or remaining work |
 | --- | --- |
-| Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 covers shadow appearance and V1-016 delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels still read the process environment. The upgrade trial is test-only. Audit these and the remaining research adapters in V1-043. |
+| Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 covers shadow appearance and V1-016 delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels are offline only. Delivery overrides and the upgrade trial are test-only. See V1-043. |
 | Retouch, hue selection and Grade | Inpaint, Heal, Clone and hue selection exist. V1-024 covers the unresolved Retouch experience. V1-026 covers presets. V1-056–059 cover Desaturation, Tone, Black & White and HSL. Sharpen was accepted at 100%. |
 | Match | Main tones approved November 27 at 0.985 reference white with a shoulder from 0.75. Three of nine Windows examples refused safely. Separate the PC check (V1-019), missing fault report (V1-025) and highlight appearance (V1-055). |
 | Library and original files | V1-020–023 cover interruptions, platform safety, workspace and minimum memory. V1-027 covers preview building and batch metadata. V1-029 checks unedited HDR sources in SDR. V1-060 covers exposure review. Exclusive publication landed in `f1f394c0`. |
@@ -576,6 +576,38 @@ forced CPU runs. Reusing a forced CPU patch in GPU finishing retained its
 disclosure. No unexpected fallback. V1-022 covers saving and reopening.
 Local logs in `codebase/output/v1-024/`. Steve’s judgement of the brush
 workflow and result is still required.
+
+### V1-043 · Isolate Denoise research
+
+December 14, Neo, `0e9352c7` plus this change. Neither
+`HDR_FINISHER_QUAL_COLOUR_LEVELS` nor `HDR_FINISHER_QUAL_RAW_LEVELS`
+can change a normal launch. The offline review selects a candidate
+inside one process for all its workers. Checked colour, RAW pixel and
+speck thresholds, cache separation, restoration after interruption and
+the earlier reference. No change to the shared estimate, decoder version
+for normal use, Deep Clean Fit or lens checkpoints.
+
+- The offline adapter loader in `tools/denoise_eval/adapters.py` covers
+  identity, default and custom Denoise V2 and local module factories.
+  Its candidate directory includes RawNIND, LMMSE, signed AHD, Galosh,
+  profiled darktable, Bayer and colour trials. No application import.
+- The retired split renderer is confined to the delivery capture harness.
+  The upgrade switch in the desktop shell is test-only. Forcing GPU Grain
+  delivery or extended streaming now requires `HDR_FINISHER_TEST_MODE=1`,
+  including the associated worker cap. Neither override bypasses normal
+  admission on a regular launch.
+
+Both QUAL variables were set to 1 for the two serial locked runs.
+[GPU delivery](../../../codebase/output/v1-043/v043-smoke.log) passed,
+including deliberate rejection and recovery. [Fresh RAW results](../../../codebase/output/v1-043/v043-dark.log)
+matched every recorded V1-016 field for IMG_0790, DSC08360 and IMG_0114,
+including all six source, finished HDR/SDR and file comparisons, routes
+and decoded peaks. These were correctness checks during indexing.
+No unexpected GPU fallback or change of limit. Output stayed at 33.8 GB.
+Focused Python passed 121 with two Windows skips. Full Python passed 5,566
+with 129 skips and the interrupted scan unexpected pass. Main Node passed
+1,930 with one Windows skip and desktop passed 73. See V1-041 for the
+test client warning and V1-068 for a premature worker shutdown in a test.
 
 ## How to operate the queue
 

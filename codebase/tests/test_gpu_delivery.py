@@ -30,6 +30,7 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
     if mode == "grain":
         frame.denoise.enabled = True
         frame.denoise.controls.method = "clean_grain"
+        monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
         monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
         monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     settings=ExportSettings()
@@ -399,7 +400,23 @@ def test_denoise_off_ultrahdr_streams_on_the_minimum_unified_host(
     ) is expected
 
 
+def test_normal_launch_ignores_experimental_delivery_overrides(monkeypatch):
+    monkeypatch.delenv("HDR_FINISHER_TEST_MODE", raising=False)
+    monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
+    monkeypatch.setenv(gpu_delivery.STREAMED_TRIAL_ENV, "1")
+    frame = _frame()
+    frame.denoise.enabled = True
+    frame.denoise.controls.method = "clean_grain"
+    settings = ExportSettings(format="jpeg_ultrahdr")
+    assert not gpu_delivery.grain_delivery_enabled(frame)
+    assert not gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
+    monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
+    assert gpu_delivery.grain_delivery_enabled(frame)
+    assert gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
+
+
 def test_opt_in_native_clean_grain_gain_map_uses_bounded_transfer(monkeypatch):
+    monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
     monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
     monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
     monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
@@ -1006,6 +1023,7 @@ def test_full_size_denoise_does_not_measure_on_cpu_before_the_gpu_turn(tmp_path,
     def forbidden(*args, **kwargs):
         raise AssertionError("GPU delivery measured noise on the CPU")
     monkeypatch.setattr(denoise_adaptive, "estimate_adaptive_model", forbidden)
+    monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
     monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
     monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     from hdr_finisher.render_cache import SessionRenderCache

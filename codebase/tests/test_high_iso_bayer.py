@@ -54,11 +54,13 @@ def test_packed_source_reads_absolute_phase_and_row_index_at_odd_sensor_extent()
 def test_fit_cache_recipe_distinguishes_raw_levels(monkeypatch):
     from hdr_finisher.denoise_high_iso_cache import recipe
 
-    monkeypatch.delenv("HDR_FINISHER_QUAL_RAW_LEVELS", raising=False)
+    from tools.denoise_eval.quality_review import candidate
+
     normal = recipe()
     monkeypatch.setenv("HDR_FINISHER_QUAL_RAW_LEVELS", "1")
-    assert recipe() != normal
-    monkeypatch.delenv("HDR_FINISHER_QUAL_RAW_LEVELS")
+    assert recipe() == normal
+    with candidate("RAW_LEVELS"):
+        assert recipe() != normal
     assert recipe() == normal
 
 
