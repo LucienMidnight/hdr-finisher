@@ -920,6 +920,15 @@ Checks exact full-size Proof/export byte identity on a real read-only project, i
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. Broad full-size real-project file identity; synthetic exact identity remains in every fast Python suite.
 
+#### `tests/workspace-roundtrip.js`
+
+Cancel two RAW opens. Apply Clean Grain, crop, perspective and Inpaint. Simulate a rejected save, retry, switch to Library mid-zoom, eject and reopen. Check the saved settings and full Ultra HDR Proof against export before opening another photo.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated IMG_0790.CR2, tests/fixtures/library_photo.png, private profile, writable working copy, native JPEG gain-map encoder and WebGPU. The injected HTTP error only affects Save.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 ### export-proof / diagnostic
 
 #### `tests/clean-grain-dark-delivery.js`
@@ -2063,6 +2072,15 @@ Open an unedited HDR AVIF without a sidecar. Read finished Grade SDR and live Li
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated 5M071612_finished.avif, AVIF gain-map helper, WebGPU and tests/helpers/unedited_gainmap.py. Reuses the existing Library ISO working copy.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/workspace-roundtrip.js`
+
+Cancel two RAW opens. Apply Clean Grain, crop, perspective and Inpaint. Simulate a rejected save, retry, switch to Library mid-zoom, eject and reopen. Check the saved settings and full Ultra HDR Proof against export before opening another photo.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated IMG_0790.CR2, tests/fixtures/library_photo.png, private profile, writable working copy, native JPEG gain-map encoder and WebGPU. The injected HTTP error only affects Save.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 ### library / diagnostic
@@ -3460,6 +3478,15 @@ Above 100% each source pixel is a sharp square; at and below 100% the view stays
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/workspace-roundtrip.js`
+
+Cancel two RAW opens. Apply Clean Grain, crop, perspective and Inpaint. Simulate a rejected save, retry, switch to Library mid-zoom, eject and reopen. Check the saved settings and full Ultra HDR Proof against export before opening another photo.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated IMG_0790.CR2, tests/fixtures/library_photo.png, private profile, writable working copy, native JPEG gain-map encoder and WebGPU. The injected HTTP error only affects Save.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 ### preview / core
 
 #### `tests/electron-initial-load.js`
@@ -4274,6 +4301,15 @@ Open an unedited HDR AVIF without a sidecar. Read finished Grade SDR and live Li
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated 5M071612_finished.avif, AVIF gain-map helper, WebGPU and tests/helpers/unedited_gainmap.py. Reuses the existing Library ISO working copy.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/workspace-roundtrip.js`
+
+Cancel two RAW opens. Apply Clean Grain, crop, perspective and Inpaint. Simulate a rejected save, retry, switch to Library mid-zoom, eject and reopen. Check the saved settings and full Ultra HDR Proof against export before opening another photo.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated IMG_0790.CR2, tests/fixtures/library_photo.png, private profile, writable working copy, native JPEG gain-map encoder and WebGPU. The injected HTTP error only affects Save.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/zebra-overlay-live.js`

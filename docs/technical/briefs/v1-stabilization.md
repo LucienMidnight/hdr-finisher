@@ -535,6 +535,42 @@ with one Windows-only skip, desktop 73 passed, Python 5,564 passed with
 FastAPI deprecation warning. New app checks are full-tier. Performance
 measurements remained on hold during system indexing.
 
+### V1-022 · Interrupted RAW workflow and desktop lifecycle
+
+Neo on December 14 at `10c63f8c` with the new driver. Ten healthy
+launches and exits under the lifecycle tool’s intentional CPU load plus
+a missing-backend launch passed. No orphaned processes. This is shutdown
+evidence only. Spotlight was indexing during these checks.
+
+In the app, leaving during two RAW opens returned to Library. On a fresh
+IMG_0790, applied Clean Grain, exposure, a half-width crop, Perspective
+and GPU Inpaint. A simulated rejected save left the edit dirty and the
+sidecar absent. Retrying wrote the expected edits. During a pending zoom
+to 95%, five seconds in Library produced no new Grade draws or source,
+preview or Denoise requests for the open session. The initial probe also
+counted the Library’s own live sessions. The final probe tracks the Grade
+session and its renderer separately.
+
+Grade returned to an exact picture. Eject and reopen restored the complete
+adjustments, Denoise settings and repairs. Full Ultra HDR Proof and Export
+on the standard CPU Clean Grain route produced identical files. These
+jobs can share cached work. V1-016 separately tested fresh sessions.
+The next photo had no repairs and the RAW sidecar bytes stayed unchanged.
+See `codebase/output/v1-022/` and V1-020 for shutdown with competing edits.
+
+### V1-024 · Retouch checks before owner review
+
+Neo, `10c63f8c`, December 14. Inpaint stroke, retry, cancel, undo and
+removal passed. Clone and Heal source selection, moving repairs, opacity
+and history passed. Bounded refresh matched full reload. The saved
+DSC04375 RAW developed on the GPU in Library. Four uploads were accepted
+and original hashes held. Inpaint, Clone and Heal each passed full Proof
+versus Export byte equality and batch delivery on ordinary and deliberately
+forced CPU runs. Reusing a forced CPU patch in GPU finishing retained its
+disclosure. No unexpected fallback. V1-022 covers saving and reopening.
+Local logs in `codebase/output/v1-024/`. Steve’s judgement of the brush
+workflow and result is still required.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

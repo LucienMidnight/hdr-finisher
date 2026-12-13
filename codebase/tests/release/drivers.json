@@ -6802,6 +6802,46 @@
       }
     },
     {
+      "path": "tests/workspace-roundtrip.js",
+      "areas": [
+        "library",
+        "preview",
+        "geometry",
+        "export-proof"
+      ],
+      "tier": "full",
+      "protects": "Cancel RAW opens, retry an interrupted save, leave Grade during zoom and compare the reopened grade and delivery",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Cancel two RAW opens. Apply Clean Grain, crop, perspective and Inpaint. Simulate a rejected save, retry, switch to Library mid-zoom, eject and reopen. Check the saved settings and full Ultra HDR Proof against export before opening another photo.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Python virtual environment and pinned backend dependencies.",
+        "Curated IMG_0790.CR2, tests/fixtures/library_photo.png, private profile, writable working copy, native JPEG gain-map encoder and WebGPU. The injected HTTP error only affects Save."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
       "path": "tests/library-slice4-a.js",
       "areas": [
         "library"
