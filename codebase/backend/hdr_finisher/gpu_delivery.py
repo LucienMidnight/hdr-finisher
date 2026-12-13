@@ -8,6 +8,7 @@ from __future__ import annotations
 import atexit
 import asyncio
 from collections import OrderedDict
+from contextlib import ExitStack
 import hashlib
 import json
 import math
@@ -464,7 +465,7 @@ def _render_pair(frame, owner, settings, adjustments):
             cacheable = False
             raise RuntimeError("The GPU delivery renderer is unavailable.")
         reference = getattr(frame, "sdr_reference_image", None)
-        from .delivery_frames import SOURCE_SPILL_BYTES
+        from .delivery_frames import DeliveryFrame, SOURCE_SPILL_BYTES
         from .finishing import resolve_output_dimensions
         height, width = frame.image.shape[:2]
         native = geometry_output_dimensions(width, height, adjustments.shared.geometry)
@@ -530,20 +531,31 @@ def _render_pair(frame, owner, settings, adjustments):
             if _router_pid == os.getpid():
                 with _lock:
                     _deep_clean_fit_sources[identity] = kept
-        if streamed:
-            if _router_pid == os.getpid():
-                with _lock: _borrowed_sources[identity] = (frame.image, reference)
-            else:
-                file_sources = [_stage_delivery_source(image, resources) for image in (frame.image, reference)]
+        # Resizing happens after the native creative grade. Keep Grade's
+        # immutable, file-backed source alive until both uploads are done
+        # instead of copying a 42 MP image into 509 MB of shared memory.
+        # Raw development needs a writable destination. Separate workers
+        # still need a cross-process transfer.
+        borrow = _router_pid == os.getpid() and (streamed or (
+            resized and not raw and reference is None
+            and DeliveryFrame.grade_source_frame(frame.image) is not None
+            and frame.image.dtype == np.float32 and not frame.image.flags.writeable))
+        if borrow:
+            with _lock: _borrowed_sources[identity] = (frame.image, reference)
             source_memory = reference_memory = None
+        elif streamed:
+            file_sources = [_stage_delivery_source(image, resources) for image in (frame.image, reference)]
+            source_memory = reference_memory = None
+        else:
+            source_memory, _ = memory.allocate(frame.image.shape, None if raw else frame.image)
+            reference_memory = memory.allocate(reference.shape, reference)[0] if reference is not None else None
+        if streamed:
             lane_memory = {}
             for lane in lanes:
                 lane_memory[lane], _, release = _open_delivery_file((output[1], output[0], 3))
                 resources.append(release)
                 output_releases[lane] = release
         else:
-            source_memory, _ = memory.allocate(frame.image.shape, None if raw else frame.image)
-            reference_memory = memory.allocate(reference.shape, reference)[0] if reference is not None else None
             lane_memory = {lane: memory.allocate((output[1], output[0], 4))[0] for lane in lanes}
         raw_memory = None
         if raw:
@@ -578,6 +590,9 @@ def _render_pair(frame, owner, settings, adjustments):
             # Do not allocate another full final-size RGBA array for browser
             # readback and upload while a resized job holds finishing buffers.
             "row_upload": grain_trial or deep_clean or resized,
+            # Electron can retain a full lane of Blob bodies between uploads.
+            # Only the transport changes. Validate the shared RGBA result as usual.
+            "socket_rows": borrow and not streamed,
             "retire_before_finish": resized and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
             "priority": getattr(frame, "delivery_priority", 20), "created": time.time()}
@@ -969,13 +984,15 @@ def create_gpu_delivery_router():
             value["budget"] = max(0, _activity["budget"] - _activity["bytes"])
             return {key: item for key, item in value.items() if key != "memory"}
         memory = DeliveryMemory()
-        if value.get("streamed"):
-            with _lock: borrowed = _borrowed_sources.get(value["id"])
-            if borrowed is not None:
-                image, reference = borrowed
-            else:
+        if value["memory"]["source"] is None:
+            if value.get("file_sources"):
                 image, reference = (np.memmap(source["file"], mode="r", dtype="<f4", shape=tuple(source["shape"]))
                                     if source else None for source in value["file_sources"])
+            else:
+                with _lock: borrowed = _borrowed_sources.get(value["id"])
+                if borrowed is None:  # Cancelled between selection and claim.
+                    return None
+                image, reference = borrowed
         else:
             image = memory.attach(value["memory"]["source"])
             reference = memory.attach(value["memory"]["reference"]) if value["memory"]["reference"] else None
@@ -1152,7 +1169,7 @@ def create_gpu_delivery_router():
         frame = session(identity)
         if ((secret and not secret_matches(socket.headers.get("x-hdr-finisher-token"), secret))
                 or (origin and origin.split("://", 1)[-1] != socket.headers.get("host"))
-                or not item or frame is None or not item[1].get("streamed")
+                or not item or frame is None or not (item[1].get("streamed") or item[1].get("socket_rows"))
                 or item[1].get("row_file_upload") or lane not in item[1]["lanes"]):
             await socket.close(code=1008)
             return
@@ -1169,7 +1186,12 @@ def create_gpu_delivery_router():
             deep_clean = value.get("deep_clean")
             max_rows = DEEP_CLEAN_STREAM_ROWS if deep_clean else STREAMED_WRITE_ROWS
             channels = 3 if deep_clean else 4
-            with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
+            with ExitStack() as stack:
+                if value.get("socket_rows"):
+                    memory = stack.enter_context(DeliveryMemory())
+                    output = memory.attach(value["memory"][lane])
+                else:
+                    stream = stack.enter_context(open(value["memory"][lane]["file"], "r+b", buffering=0))
                 while next_row < height:
                     body = await asyncio.wait_for(socket.receive_bytes(), timeout=20)
                     rows, remainder = divmod(len(body) - 4, width * channels * 4)
@@ -1177,7 +1199,10 @@ def create_gpu_delivery_router():
                     if (identity not in active or remainder or row != next_row
                             or not 1 <= rows <= max_rows or row + rows > height):
                         raise ValueError("Incorrect delivery pixel rows.")
-                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4, channels=channels)
+                    if value.get("socket_rows"):
+                        output[row:row + rows] = np.frombuffer(body, dtype="<f4", offset=4).reshape(rows, width, 4)
+                    else:
+                        _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4, channels=channels)
                     next_row += rows
                     if next_row == height:
                         received.append(lane)
@@ -1267,7 +1292,7 @@ def create_gpu_delivery_router():
             finally:
                 value["uploading"] = None
             return Response(status_code=204)
-        if value.get("streamed") or lane not in value["memory"]:
+        if value.get("streamed") or value.get("socket_rows") or lane not in value["memory"]:
             raise HTTPException(400, "Unexpected delivery lane.")
         if (row is not None or rows is not None) != bool(value.get("row_upload")):
             raise HTTPException(400, "Incorrect delivery pixel transport.")

@@ -1,3 +1,18 @@
+## December 14 — Resized GPU delivery on the Neo
+
+V1-011. The first request for a full 42 MP source could fail the host
+reserve before rendering. Sharing Grade’s existing immutable mapping
+fixed the initial export. A subsequent Proof could still fail on its
+second rendition after browser uploads accumulated. For these local,
+resized jobs, reuse the existing authenticated strip connection with one
+acknowledgement per band. Both lanes still arrive as RGBA in the ordinary
+job buffers and pass the same checks before encoding. No change to the
+grade, compression, renderer policy, pre-encode or decoded ceiling.
+
+The saved Sony and curves tests delivered identical bytes across the two
+transports on the Neo. Full-size Proof matched export on both renderers.
+Review the cost of the extra waits under V1-033. See [delivery checks](../../technical/briefs/v1-stabilization.md#v1-011--large-raw-delivery).
+
 ## December 13 — Saved Clean Grain colour repair
 
 Steve chose prepared Clean Grain for v1 in V1-004. Both renditions

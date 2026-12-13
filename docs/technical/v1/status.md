@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 5 · P1 29 · P2 4 · P3 1. 17 blocked across all phases.
+**Outstanding** — P0 5 · P1 29 · P2 5 · P3 1. 17 blocked across all phases.
 
 **Next · V1-011** — Replay gpu-delivery-ceiling.js plain and --curves, hdr-ceiling-delivery.js --native-source and gpu-delivery-repeat.js --cpu. Reproduce full-size RAW Proof admission separately.
 
 **Finish when** — All reach their output assertions under budget, with exact pre-encode ceiling and unchanged encoded checks. Separate harness defects from product refusals.
 
-Neo coordinator on d3fd7d53. Replay the four historical commands using only the matched DSC04375 and DSC00264 originals and isolated copies. V1-006 and V1-010 remain open for backup and fixtures.
+Neo coordinator on 4c6f043e. All four GPU refusals reproduced. Shared source and acknowledged row delivery passed all four rechecks and full-size Canon Detail. Finish fast checks and record the revision.
 
 ## Current work
 

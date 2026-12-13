@@ -81,6 +81,95 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
         assert client.get("/api/delivery/gpu/next").json() is None
 
 
+@pytest.mark.parametrize("input_kind", ["grade", "mutable", "other_process", "authored"])
+def test_resized_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, monkeypatch, input_kind):
+    from hdr_finisher import delivery_frames
+
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    if input_kind != "mutable":
+        monkeypatch.setattr(delivery_frames, "SOURCE_SPILL_BYTES", 1)
+        frame.image = delivery_frames.DeliveryFrame.spill_grade_source(frame.image)
+    if input_kind == "other_process":
+        monkeypatch.setattr(gpu_delivery, "_router_pid", None)
+    if input_kind == "authored":
+        frame.sdr_reference_image = np.full_like(frame.image, .35)
+    settings = ExportSettings(output_finishing=OutputFinishingSettings(resize_mode="long_edge", long_edge=3))
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        identity = job["id"]
+        try:
+            assert not job["streamed"]
+            assert {"file_sources", "memory"}.isdisjoint(job)
+            session = gpu_delivery.session(identity)
+            assert (session.image is frame.image) == (input_kind == "grade")
+            np.testing.assert_array_equal(session.image, frame.image)
+            if input_kind == "grade":
+                assert not session.image.flags.writeable
+                original = frame.image
+                frame.image = np.zeros_like(original)
+                np.testing.assert_array_equal(session.image, original)
+            if input_kind == "authored":
+                np.testing.assert_array_equal(session.sdr_reference_image, frame.sdr_reference_image)
+        finally:
+            client.post(f"/api/delivery/gpu/{identity}/complete", json={"error": "test rejection"})
+        assert pending.result(timeout=5) is None
+        assert gpu_delivery.session(identity) is None
+        assert identity not in gpu_delivery._borrowed_sources
+
+
+@pytest.mark.parametrize("bad", [False, True])
+def test_resized_socket_rows_reassemble_exact_rgba_and_keep_validation(tmp_path, monkeypatch, bad):
+    from hdr_finisher import delivery_frames
+
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(delivery_frames, "SOURCE_SPILL_BYTES", 1)
+    monkeypatch.setenv("HDR_FINISHER_DESKTOP_SECRET", "delivery-test-secret")
+    frame = _frame()
+    frame.image = delivery_frames.DeliveryFrame.spill_grade_source(frame.image)
+    settings = ExportSettings(output_finishing=OutputFinishingSettings(resize_mode="long_edge", long_edge=3))
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        assert job["socket_rows"]
+        url = f"/api/delivery/gpu/{job['id']}"
+        headers = {"x-hdr-finisher-token": "delivery-test-secret"}
+        expected = {}
+        for index, lane in enumerate(job["lanes"]):
+            path = f"{url}/rows/{lane}"
+            data = np.arange(24, dtype="<f4").reshape(2, 3, 4) / 100 + index * .1
+            if bad and lane == "sdr":
+                data[-1, -1, 1] = np.nan
+            expected[lane] = data[..., :3]
+            assert client.post(f"{url}/pixels/{lane}?row=0&rows=2", content=data.tobytes()).status_code == 400
+            with pytest.raises(WebSocketDisconnect), client.websocket_connect(path):
+                pytest.fail("Accepted an unauthenticated stream")
+            with client.websocket_connect(path, headers=headers) as socket:
+                socket.send_bytes((1).to_bytes(4, "little") + data[1].tobytes())
+                assert socket.receive()["type"] == "websocket.close"
+            with client.websocket_connect(path, headers=headers) as socket:
+                for row, band in enumerate(data):
+                    socket.send_bytes(row.to_bytes(4, "little") + band.tobytes())
+                    assert socket.receive_text() == ""
+        assert client.post(f"{url}/complete", json={}).status_code == 200
+        pair = pending.result(timeout=5)
+        if bad:
+            assert pair is None and "invalid SDR" in frame._delivery_record["fallback_reason"]
+        else:
+            for lane in expected:
+                np.testing.assert_array_equal(pair[lane], expected[lane])
+        assert job["id"] not in gpu_delivery._borrowed_sources
+
+
 def test_a_submitted_gpu_failure_is_not_retried(tmp_path, monkeypatch):
     monkeypatch.setattr(delivery, "PREFERENCES_PATH", tmp_path / "policy.json")
     monkeypatch.delenv(delivery.FORCE_CPU_ENV, raising=False)

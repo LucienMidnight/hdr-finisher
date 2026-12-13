@@ -304,6 +304,50 @@ The Library interruption test still carries a non-strict macOS expected
 failure from 0.9.1 CI. It passed locally. Retain the marker pending CI
 evidence. The focused release run and installer work remain outstanding.
 
+### V1-011 · Large RAW delivery
+
+On December 14 the Neo reproduced all four GPU refusals at `4c6f043e`.
+Native source transfer needed 0.28 GiB beyond the unchanged reserve.
+Only 0–0.20 GiB was available at the failed requests. The CPU completed
+the exports. The tests correctly failed because they required the GPU.
+[Local failure logs and final receipts](../../../codebase/output/v1-011/)
+include the per-upload trace. The first fix removed a duplicate mapped
+source. Repeating the job could still fail on the SDR upload in Proof.
+Electron’s main process grew from 100 to 632 MB over three uploads.
+The final change bounds outstanding requests by acknowledging each strip.
+See [memory ownership](../../product/modules/memory-and-caches.md) and
+[time cost](../performance-table.md#december-14-2026--resized-delivery-on-the-macbook-neo).
+
+Final checks used the shared lock on the 8 GB Neo at 1408 × 794.
+
+- DSC04375 plain and `--curves` GPU and forced CPU, at 4000 px. Full-size
+  Proof matched each export exactly. Both transports produced matching
+  hashes on the successful pairs. The independent `--cpu` repeat run
+  under 3 and 2 GiB caps produced the same GPU file twice. Finished
+  HDR and SDR differences were zero between the GPU jobs and p99.9
+  below 0.034 against CPU. Maximum decoded peak across those cases
+  was 993.37 nits.
+- DSC00264 `--native-source` with a 1600 px output passed all three
+  codecs, both renderers and Proof sizes, including full-size identity.
+  Worst decoded peak 1005.10 of 1010 nits. The output here is resized.
+- The separate `hsl-selection-delivery.js --detail` full-size IMG_0114
+  case from `a7f4950e` reached both neutral and active Global/Local Detail.
+  Both renderers passed, with exact Proof identity. Maximum finished peak
+  1000 of 1000 nits. Worst finished HDR p99.9 0.5008, SDR 0.0852. JPEG
+  compression diagnostics remain outside advisory targets. A [fresh
+  Proof first](../../../codebase/output/open-export-baseline/v1-011-cold.json)
+  with the saved Canon edit and 1000-nit cap also passed on GPU, 999.9981
+  nits before encoding and 999.841 decoded.
+- Delivery smoke, result guard with deliberate bad results and Deep Clean
+  on P7310446 all passed. Intentional fault injection checked one GPU try
+  and CPU recovery. No unexpected fallback on these final runs. All three
+  protected hashes matched. Scratch ended at 33.7 GB. Windows and Linux
+  still require their own confirmation.
+
+Main Node passed 1,930 with one Windows skip, desktop 73, Python 5,563
+with 129 skips and one unexpected pass on the interrupted Library scan.
+The refreshed catalogue and runner subset passed 37 with one skip.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

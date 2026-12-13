@@ -1,3 +1,16 @@
+## December 14 — Local resized delivery source
+
+For a resize in the same process, the GPU queue can hold Grade’s existing
+read-only, file-backed float32 source until the job ends. Avoid a second
+509 MB source at 7968 × 5320. Keep the ordinary copy for mutable sources,
+separate worker processes, RAW development requiring a writable target and
+jobs with a separate SDR reference. The existing native streaming path
+still owns its own transfer rules. The source reference is released on
+success, cancellation or failure. Shared output jobs using the borrowed
+source send at most 32 RGBA rows and wait for acknowledgement before
+sending the next strip. Reuse the packet buffer. Preserve the full existing
+admission estimates, 4 GB Neo cap, 2 GiB host reserve and GPU budget.
+
 ## December 13 — Clean Grain colour repair
 
 V1-004 selects prepared Clean Grain at every launch. Finished thumbnails

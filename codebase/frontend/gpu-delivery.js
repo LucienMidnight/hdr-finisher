@@ -72,9 +72,12 @@
         if(!response.ok)throw Error("GPU encoder strip handoff failed.");
       },timing);
     }
+    return sendSocketRows(job,lane,send=>finishing.finishRows(capture,job,lane,send,timing));
+  }
+  async function sendSocketRows(job,lane,read){
     let socket,packet,reply;
     try{
-      await finishing.finishRows(capture,job,lane,async(row,rows,pixels)=>{
+      await read(async(row,rows,pixels)=>{
         if(!socket){
           const url=new URL(`/api/delivery/gpu/${job.id}/rows/${lane}`,location.href);
           url.protocol=url.protocol==="https:"?"wss:":"ws:";
@@ -97,7 +100,7 @@
           socket.send(job.deep_clean?pixels:packet.subarray(0,pixels.byteLength+4));
         });
         reply=null;
-      },timing);
+      });
     }finally{socket?.close();}
   }
   // Finish this async frame before polling again: a suspended polling frame
@@ -395,7 +398,8 @@
           };
           const texture=await finishing.finish(capture,job,lane);stamp("finishing_ms",lane);
           if(job.row_upload){
-            await finishing.read(texture,sendRows);
+            if(job.socket_rows)await sendSocketRows(job,lane,send=>finishing.read(texture,send));
+            else await finishing.read(texture,sendRows);
             stamp("readback_and_handoff_ms",lane);
             continue;
           }

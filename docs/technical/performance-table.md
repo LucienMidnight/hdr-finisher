@@ -1,3 +1,26 @@
+## December 14, 2026 — Resized delivery on the MacBook Neo
+
+V1-011 on `4c6f043e`, with local changes. One run per condition, 8 GB,
+1408 × 794, isolated app, existing limits. Original 42 MP RAW attempts
+fell back before measurement. Sharing the mapped source alone still
+failed the repeat case at Proof. In the saved DSC04375 test with 4000 px
+Ultra HDR output, adding acknowledged row transfer took GPU export from
+8.59 to 12.07 s plain and 7.67 to 10.79 s with curves. The full export,
+Proof and decode checks took 26.47 and 24.86 s on GPU, 20.71 and 25.56 s
+on forced CPU. These are single correctness samples. The [independent
+repeats](../../codebase/output/v1-011/repeat.json) under the two test caps
+took 26.23 and 27.28 s. V1-033 tracks the cost before further changes.
+
+On the same Neo [native-source DSC00264](../../codebase/output/v1-011/native.json)
+to 1600 px took GPU / CPU 4.63 / 3.37 s for Ultra HDR, 8.72 / 7.86 s
+for AVIF and 5.81 / 3.89 s for JPEG XL. [Canon cold Proof](../../codebase/output/open-export-baseline/v1-011-cold.json)
+on IMG_0114 reached exact Fit in 2.82 s, full-size delivered Ultra HDR
+Proof in 24.88 s, peak 2.415 GB. The separate neutral and Global/Local
+Detail checks measured GPU exports at 5.81 and 13.05 s and forced CPU
+at 10.91 and 30.13 s. Highest sampled footprint 3.145 GB. Olympus
+P7310446 Deep Clean GPU export took 19.10 s in the backend, 33.03 s to
+driver return, Proof 18.80 s. No attempt to qualify a speed baseline.
+
 ## December 14, 2026 — Clean Grain brightness on the MacBook Neo
 
 V1-009 on `d8a1751e` with the colour fix, 8 GB, 1408 × 794 at 2×.
