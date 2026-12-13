@@ -8,24 +8,20 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 27 · P2 5 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 27 · P2 4 · P3 0. 34 blocked across all phases.
 
-**Next · V1-041** — Check main JavaScript, desktop JavaScript and portable Python coverage on changes. Separate checks needing private media, native builds or real GPU.
-
-**Finish when** — A non-publishing check reports what actually ran and detects failures in both JavaScript suites. No private media leaves the machine.
-
-Neo coordinator on 12be77db. Check both JavaScript commands and portable Python in a tracked-only source snapshot. Keep publishing separate.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
-- **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, blocked) — Steve must authorise the branch backup of d3fd7d53 and subsequent local commits. Confirm remote ancestry and zero divergence before closing phase 0.
+- **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, blocked) — Steve to authorise the local backup on stabilization/v1. See the [morning report](../briefs/v1-stabilization.md#december-14-morning-report). Confirm remote ancestry and zero divergence, then inspect the new non-publishing checks.
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-020 · a55f240b · Neo. Both save conflict choices, Quit and Manage Grades passed. All 167 focused Python checks passed. [Interrupted saves, copy identity and outside writers](../briefs/v1-stabilization.md#v1-020--protect-photographs-and-edits).
 - V1-022 · 7510da01 · Neo. Ten launches and missing backend, two cancels, rejected save and retry, mid-zoom switch, reopen, full Proof/Export and next photo passed. [Receipts](../briefs/v1-stabilization.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
 - V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.
 - V1-043 · 4d823f85 · Neo. Old launch variables ignored. [Locked GPU check and three paired dark RAW renders](../briefs/v1-stabilization.md#v1-043--isolate-denoise-research) matched V1-016. Fast suites passed.
+- V1-068 · 12c3e8a9 · Neo. [Both real map replies and the folder result](../briefs/v1-stabilization.md#v1-041-and-v1-068--checks-on-changes) arrived within the original deadline. No worker error.
 - V1-042 · ba344ed5 · Neo. [Clean Grain ownership review](../code-map.md#clean-grain-upload-ownership-v1-042-december-14-2026) and passing cancellation, staging, scale reuse and pinning checks. Keep current ownership for v1.

@@ -13,6 +13,63 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 morning report
+
+**First decision for Steve** — approve backing up the local commits on
+`stabilization/v1`. The earlier five commits are on GitHub through
+`31677ca1`. This next push will run the new read-only GitHub checks.
+It will leave main, installers and published versions alone. All review
+pictures and example files remain on the Neo.
+
+**What changed.** Prepared Clean Grain keeps the shared measurement and
+now protects brightness in Grade, Proof and Export. At Fit both controls
+displayed all 31 changes per drag, about 29 frames per second. Six held
+frames matched the settled frames. Existing enabled grades and presets
+can look and export differently. Stronger mottle removal stays saved but
+inactive. Colour grain is still visible on the camera body. Keep the
+[corrected comparisons](../../../codebase/output/v1-004/corrected.html)
+and both earlier versions for Steve. Check the camera at 100% first.
+The three dark RAW Proofs matched the exports exactly. Lossy compression
+exceeded the advisory HDR difference target on all three. The brightness
+and delivery limits held.
+
+**Reliability.** Four large RAW delivery failures were reproduced and
+fixed without increasing the memory allowance. The safer transfer cost
+about 3–3.5 seconds per 4000 px Sony GPU export in the recorded checks.
+Interrupted saves, retry, reopen, Proof, export and switching to the next
+photo passed on disposable copies. At `12c3e8a9` the grouped checks passed
+5,567 Python, 1,930 editor and 73 desktop tests, with 129 Python and one
+Windows JavaScript skip. No expected-failure exception remains for the
+Mac interrupted scan. No full release or package run.
+
+**Later review, one item at a time.** These are pending, with no change
+to the affected behaviour overnight.
+
+- V1-061. All 61 expected files and the three protected projects matched.
+  Two additional saved edits belong to IMG_0790 and _DSC7970. Keep them
+  in place until Steve chooses where to preserve them.
+- V1-062. A Build Proof request can be cancelled as the last highlight
+  measurement arrives. The proposed fix waits for the current edit and
+  still cancels on a real edit, photo change or user cancellation.
+- V1-063. Compare can lose both pictures at 100%. Use each original’s
+  native colour settings when Fit settings are absent.
+- V1-064. Navigate in Always mode can disappear on the next import.
+  Restore it only when the current import completes.
+- V1-008, 031 and 033. Judge the shadows, initial Amount response at
+  100% (410 ms in one check) and the Sony export wait. Retouch, Film
+  Grain, Bloom and the remaining visual reviews are still open.
+- V1-040. Confirm the first public save promise before freezing examples.
+
+**Qualification remains open.** The Library showed all nine eligible
+pictures in view. System indexing returned at launch, so exclude the
+timing and memory numbers. Repeat on a quiet Neo, including Single,
+heavy editing and 50 MP export. The [scorecard](../v1/scorecard.md)
+and [PC handover](../pc-followups.md) retain the platform gaps. Physical
+Windows, a known-good GPU, Linux and packaged builds still need evidence.
+No limit was relaxed. Local output finished at 33.8 GB. Retain the
+[diagnostic logs](../../../codebase/output/v1-004/diagnostic-logs.zip)
+and review folders until the open decisions are resolved.
+
 ## When to move on
 
 | Phase | Exit evidence |
@@ -300,9 +357,10 @@ included all areas. No release driver ran as part of the plan.
 | Delivery worker and Grade | Result Guard selected and has a later handshake pass at `ce42f493`. Tiled Direct selected. Reconcile fixed Detail against the historical Windows pass count in V1-017. |
 | Other audit gaps | V1-020–023 retain case-sensitive Library pins, external changes, native lifecycle, forced CPU/SDR and long sessions. V1-051 retains physical HDR and OS checks. The Windows audit’s retry passes, 12 targeted recoveries and later changes do not replace its failed focused run. V1-013–017 and 021 keep the platform work separate. |
 
-The Library interruption test still carries a non-strict macOS expected
-failure from 0.9.1 CI. It passed locally. Retain the marker pending CI
-evidence. The focused release run and installer work remain outstanding.
+The baseline Library interruption test passed with an old non-strict
+macOS expected failure from 0.9.1 CI. V1-041 subsequently removed the
+marker. The hosted check, focused release run and installer work remain
+outstanding.
 
 ### V1-011 · Large RAW delivery
 
@@ -389,8 +447,7 @@ Neo. These are baseline findings. No product changes or guard waivers.
   Navigate stays parked after the next import (V1-064). Later assertions
   remain unverified. Neither scenario counts as a pass.
 
-The release checklist still needs V1-041 to review the interrupted scan
-marker on CI. Scratch began and ended at 33.7 GB. Main Node passed 1,930
+V1-041 follows the interrupted scan marker through hosted verification. Scratch began and ended at 33.7 GB. Main Node passed 1,930
 with one Windows-only skip, desktop 73. Python passed 5,563 with 129
 skips and one unexpected pass. Inventory refreshed. The catalogue and
 runner subset passed 37 with the same Node skip.
@@ -645,6 +702,30 @@ the existing three seconds. No application change or related GPU driver.
 Grouped Neo verification passed 5,567 Python with 129 skips, 1,930 editor
 JavaScript with one Windows skip, and 73 desktop JavaScript. All six
 codec-dependent cases ran and passed. [Local check logs](../../../codebase/output/v1-041/).
+
+### V1-040 · Reopening sample edits
+
+December 14 on the Neo, `12c3e8a9`. The [October 28 Grade decision](../../product/modules/grade.md#october-28-graceful-handling-of-old-damaged-and-newer-grades-steve-v1)
+already protects newer saves, readable sections and backups. After 1.0
+it calls for converting changed values where possible and warning when
+a look will change. Proposed public scope covers .hdrf sidecars,
+.hdrfinisher projects and portable grading presets. The project still
+needs its original photo. Confirm the release promise before adopting
+the fixtures. The current writer reports 0.9.4.
+
+[Local examples and expected values](../../../codebase/output/v1-040/expected.json)
+use a 64 × 32 synthetic RGB ramp. Removed machine paths from the project,
+sidecar, starting grade and defaults. Relinked to identical source bytes
+in a different directory. In separate stores the project (schema 4) and
+sidecar (schema 1) reopened with matching edit documents, HDR exposure
++1.25, SDR −0.25 and the central 80% crop. The sidecar retained four
+stars and the sample tag. Save As and reopen matched again. A different
+source was refused. The four original sample files have recorded hashes.
+The portable Detail preset (file version 1) re-encoded exactly with amount
+42, radius 1.2 and threshold 3. A future file version was refused.
+Full local tests also cover protection of newer grades against autosave
+and stale choices. Repeat with the named 1.0 writer and check in those
+public examples when ready. No migration or compatibility branch added.
 
 ## How to operate the queue
 
