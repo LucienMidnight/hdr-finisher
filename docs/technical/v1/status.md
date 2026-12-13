@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 28 · P2 5 · P3 1. 24 blocked across all phases.
+**Outstanding** — P0 3 · P1 28 · P2 4 · P3 0. 25 blocked across all phases.
 
-**Next · V1-017** — Check retired Clarity Radius against the new Detail path. Triage the exFAT picker fixture, older platform cases and missing media.
+**Next · V1-043** — Trace HDR_FINISHER_QUAL_COLOUR_LEVELS and RAW_LEVELS through colour, RAW cleanup and caches. Inventory research adapters and test-only Clean Grain paths. Retain isolated reference coverage.
 
-**Finish when** — Document current guard coverage, keep active limits, split unresolved checks and remove completed follow-ups only with evidence.
+**Finish when** — No production launch setting selects a research picture. Verify default pixels, cache separation, Proof and export with the original limits.
 
-Neo coordinator on 7510da01. Tiled and the full untimed picker matrix passed. Record the revision after commit. Windows remains in V1-065–067.
+Neo coordinator on ba344ed5. Isolate QUAL-1 in offline tooling and the opt-in delivery paths in test mode. Compare default frames against V1-016 and preserve diagnostic coverage.
 
 ## Current work
 
@@ -24,8 +24,8 @@ Neo coordinator on 7510da01. Tiled and the full untimed picker matrix passed. Re
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-028 · ce7d8895 · Neo CPU crops. Sony row reduction matched the independent reference, fine edges held and both ISO 100 Sony and Canon controls were identical. [Evidence](../briefs/v1-stabilization.md#v1-028--sony-row-correction-in-deep-clean).
 - V1-029 · 10c63f8c · Neo. Unedited gain-map AVIF used the original SDR base on both screens. Library HDR matched CPU. [Results and November 6 clarification](../briefs/v1-stabilization.md#v1-029--original-sdr-picture-in-an-unedited-hdr-file).
 - V1-020 · a55f240b · Neo. Both save conflict choices, Quit and Manage Grades passed. All 167 focused Python checks passed. [Interrupted saves, copy identity and outside writers](../briefs/v1-stabilization.md#v1-020--protect-photographs-and-edits).
 - V1-022 · 7510da01 · Neo. Ten launches and missing backend, two cancels, rejected save and retry, mid-zoom switch, reopen, full Proof/Export and next photo passed. [Receipts](../briefs/v1-stabilization.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
 - V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.
+- V1-042 · ba344ed5 · Neo. [Clean Grain ownership review](../code-map.md#clean-grain-upload-ownership-v1-042-december-14-2026) and passing cancellation, staging, scale reuse and pinning checks. Keep current ownership for v1.

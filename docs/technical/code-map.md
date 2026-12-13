@@ -16,6 +16,38 @@ The November 28 cleanup audit deferred splitting `webgpu-preview.js`,
 They still span multiple responsibilities. Assess seams and the targeted
 behaviour checks for each in separate work.
 
+## Clean Grain upload ownership (V1-042, December 14, 2026)
+
+`frontend/webgpu-preview.js` owns the prepared textures. The preparation
+token identifies the calculation. The renderer also checks the active source,
+generation and cancellation before using a result. An expired token (409)
+invalidates that preparation. A cancelled draw can leave another valid owner.
+
+- `preparedGrainTile` shares a pending Fit texture by token, frame and region.
+  A failed producer drops its own cache entry or destroys its uncached texture.
+  For a bounded Fit upload, keep the response and queue copy charged until
+  the GPU finishes. The allocation and the upload accounting are separate.
+- `loadPreparedGrainCores` takes at most two native cores per group. Both
+  reads settle and the queue drains before staging credit is returned.
+  The tile caller pins completed cores for assembly. A zoom change can
+  keep those native cores even when a partial pair was cancelled.
+- A successful uncached texture passes to the encoder. The immediate draw,
+  shared tile submission and HSL frame-map paths each own retirement of
+  their texture after submission. The cancelled batch also releases unused
+  textures. Keep allocator retirement and the memory report in sync.
+
+**Decision at `ba344ed5`.** Keep these responsibilities together for v1.
+Moving the fetch alone would still need access to the current selector,
+cache ownership, pinned resources and GPU queue. Moving retirement too
+would affect all three consumers. No observed fault or measurable benefit
+justifies that change. If this boundary changes, check a rejected second
+upload and a replacement during a shared read as well as the existing
+`denoise-ownership.test.js`, `grain-route.test.js` and
+`source-transport.test.js` cases. On the Neo those tests passed expiration,
+bounds, mid-pair cancellation, stale readback, scale reuse and pinning.
+The real workspace switch and reopen check is in
+[V1-022](briefs/v1-stabilization.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
+
 ## Tooltip editing catalogue (November 16, 2026)
 
 `codebase/tools/tooltip-catalogue.cjs` reads frontend and desktop HTML/JavaScript
