@@ -72,6 +72,60 @@ comparison. This is separate from edge fringe repair and the
    The opt-in renderer currently depends on the launch environment. An edit
    must reopen predictably on the shipping path.
 
+### V1-002 implementation and evidence on the Neo
+
+Local `55ae0756` integrates the saved switch and the later corrections.
+The independent review traced edit ownership and found three risks. The
+port now invalidates old CN screens and thumbnails even with fixed guides
+at zero slider strength, applies the production stock bounds in the CPU
+comparison and guards against overwriting references. The half-strength
+checks compare CPU and GPU directly. The prepared layer trial remains
+separate. Denoise starts off. An enabled Clean Grain edit or preset that
+omits the new switch now uses it. Explicit off keeps the previous recipe.
+
+On December 13 Steve approved the shared noise estimate and [new pictures](../../../codebase/output/clean-grain-cn/index.html)
+from `55ae0756` with unchanged limits. Ten December 10 comparisons
+failed before this decision. A diagnostic replay with only the earlier
+measurement restored all ten. The earbud rim check also failed against
+earlier stock, while the same-measurement pair had zero cool gain.
+Keep the [original set](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html).
+The separate historical mode is diagnostic only.
+
+For the new check, use the shared lock and the Neo window with
+`node tests/run-in-electron.js tests/high-iso-fringe-review.js --cn-quality`.
+The [manifest](../../../codebase/tests/fixtures/clean-grain-cn-neo.json)
+pins the 16 views and three matching stock controls. The PNGs stay in
+`codebase/output/clean-grain-cn` on this Mac. A different checkout needs
+those files via `HDR_FINISHER_CN_APPROVED`. Fresh results go in
+`verification/`. Never regenerate references from the pictures being tested.
+
+The same local folder holds the stock and toggle receipts, initial
+comparison failures, `reference-model/`, `reference-logo/` and
+`delivery.json`. Serial tests exercised normal and prepared parity,
+real Grade, both Library renditions, signed shadows, partial strength,
+zero Evenness, tile joins, reduced zoom, fused and unfused passes,
+9000-pixel calibration, forced CPU and GPU delivery, full Proof, wide
+Feather, standalone SDR and the three-codec ceiling. No unexpected Neo
+fallback. The [delivery results](../performance-table.md#december-13-2026--v1-002-clean-grain-delivery-macbook-neo)
+record the JPEG advisory results, timing exclusion and V1-018 reporting
+fix. Repeat the standalone Canon reading in V1-016.
+
+
+**Verification.** On `832511fc` the fresh render passed with zero changed
+picture pixels in all 16 views. All 16 native comparisons passed. The
+worst mean and p99 across the CPU/GPU comparisons were 0.015 and 0.044
+ΔE 2000, rounded up. The upper earbud rim had zero measured cool gain.
+The approved extra replay completed under the shared lock. No test
+processes remain. Keep the reference PNGs and the verification JSON on
+the Neo. The Git branch contains hashes and framing, not the photos.
+
+Fast checks including the V1-018 fix passed on the Neo. Main Node had
+1,930 passes and one skip, desktop 73 passes, Python 5,552 passes,
+129 skips and one unexpected pass for Library scan interruption. After
+pinning the pictures the catalogue and runner subset passed 40 with one
+skip. Scratch usage ended at 33.6 GB of 100 GB. V1-004 is next.
+This is a local checkpoint. There is no frozen release candidate.
+
 ### V1-003 · Preserve and classify side work
 
 Census before branch creation, excluding internal checkpoints and remote HEAD:

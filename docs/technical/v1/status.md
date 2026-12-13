@@ -8,25 +8,24 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 6 · P1 13 · P2 4 · P3 1. 5 blocked across all phases.
+**Outstanding** — P0 5 · P1 13 · P2 4 · P3 1. 4 blocked across all phases.
 
-**Next · V1-002** — Compare the saved mottle control on a8a5d7bc with the current Clean Grain renderer. Follow the port checklist in the brief, beginning with the saved-setting and image checks.
+**Next · V1-004** — Compare default and opt-in on the same edits with Steve. Include the mottle decision, release jump, relaunch, cache identity and exported look.
 
-**Finish when** — The approved setting survives save, reopen and paste, and renders consistently through Grade, Library, Proof and Export, or Steve explicitly changes scope. Preserve later fixes.
+**Finish when** — Record his choice. A saved edit has an unambiguous rendering path in a normal packaged launch. Remove obsolete developer switches before release.
 
-Neo coordinator at 17a31f0c. Steve approved the shared measurement, all 16 views and one fresh serial replay. Verify the checksummed 55ae0756 Neo references at unchanged limits before closing.
+Neo at 832511fc. The shared measurement and 55ae0756 views are approved. Keep the normal saved switch while comparing the separate prepared trial with Steve. The trial keeps a fixed colour recipe and hides the switch. Plan the next slow checks under AGENTS.md. No tests left running, push permission outstanding.
 
 ## Current work
 
-- **V1-002 · Reconcile the saved Stronger mottle removal setting** (P0, Neo, active)
-- **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, blocked) — First reconcile the saved mottle option. Steve judges the look.
+- **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, open)
 - **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-001 · 9703b209 · Mac inventory identified the missing mottle setting, preserved worktree changes and selected the local integration base. No release qualification.
+- V1-002 · 832511fc · MacBook Neo. Saved control in 55ae0756. Projects, sidecars, presets, paste, Library caches and live HDR/SDR passed. Fit off/on/off restored the original exactly. Steve approved the shared measurement. Fresh replay passed all 16 Grade views and 16 CPU/GPU samples, including the earbud check. [Local review](../../../codebase/output/clean-grain-cn/index.html) and verification JSON. Proof/export, memory and ceiling checks passed. See the release brief for scope and skips.
 - V1-018 · 57d4ab1e · MacBook Neo. A real grey JPEG measured 0.091 instead of 0.503 because the test read the HDR-scaled scene. Corrected helper and tested the decoded file and wrong-pixel control in tests/test_delivery_comparison.py. Full Node 1930, desktop 73 and Python 5552 passed, one Node skip, 129 Python skips and one unexpected pass. No production change. Repeat the Canon advisory reading in V1-016.
 - V1-003 · 17a31f0c · MacBook Neo. Rechecked ancestry, git cherry and content of the 37 side commits, nine detached commits, three dirty trees and stash. See the [branch reconciliation](../briefs/v1-stabilization.md#december-13-reconciliation-on-the-neo). No further required port found. Preserve separate local work.
 - V1-005 · 9703b209 · Steve approved the branch backup. Verified the matching upstream on GitHub. This covers the integration history only.
