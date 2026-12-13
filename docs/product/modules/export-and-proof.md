@@ -6,8 +6,8 @@ delivery. The shared noise estimate and fixed wide Feather and Bloom
 guides remain in force. GPU calibration uses the actual resident texture
 dimensions, including widths above 8192 where supported. Device limits,
 renderer eligibility, fallback rules and HDR ceilings are unchanged.
-[Appearance review](denoise.md#december-13--stronger-mottle-removal-on-the-v1-branch)
-is still open.
+Steve [approved the shared measurement](denoise.md#december-13--stronger-mottle-removal-on-the-v1-branch)
+and the new reference pictures on December 13.
 
 **Standalone SDR verification (V1-018).** Compare the finished display-linear
 pixels with the file’s decoded SDR rendition when available. The scene used

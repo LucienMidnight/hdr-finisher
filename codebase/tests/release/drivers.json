@@ -3803,7 +3803,7 @@
         "Colour mottle: --clean-grain-mottle uses the same test gate and full-device Grade capture at 100% and 200%. Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=dd186525 for stock identity. Add --timing for paired stock/Broad Mottle replay on DSC00264.",
         "Stronger colour mottle: --clean-grain-mottle2 compares AW and CN with stock/High ISO, using c653e190 for stock identity. Native CPU and GPU samples check both DSC00512 earbud rim marks, DSC00786 red T* gaps and stroke, blue S ring colour and ink, and hue and patchiness on the chair, seat and camera body. CN must not increase per-pixel chroma over stock, including at half Splotches. The 200% Grade chair must keep its warmth without blue patches. On the T* plate, the 100% Grade background must meet the 25-pixel red-mottle p99 check, and Grade and native readbacks must pass seam checks, including continuous versus tiled output. --cn-only refreshes only CN screenshots. --timing rotates stock/AW/CN on DSC00264, or measures the complete loaded CN recipe with --cn-only.",
         "Use --clean-grain-cn for the presented off/on/off crop and saved switch checks. Record the pre-change crop with --record-cn-stock on the pre-integration revision.",
-        "Use --cn-quality with HDR_FINISHER_CN_APPROVED pointing to the 2ff5d868 mottle2 capture directory and its captures.json. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Also renders synthetic signed-shadow blends at native and Fit resolution, a synthetic tile join, a cold wide resident delivery calibration, and the unfused GPU route. Use --cn-synthetic-only for just the procedural fixtures. Add --cn-reference-model only to diagnose changes since the shared noise estimate. This diagnostic defaults to a separate reference-model folder. The chair, plate and rim compare to same-run stock alongside the fixed approved CN checks."
+        "Use --cn-quality with the 19 approved Neo PNGs from 55ae0756 in output/clean-grain-cn or HDR_FINISHER_CN_APPROVED. The fixture pins their SHA-256 hashes and framing. Fresh captures go in verification/. Checks six curated RAWs, native CPU/GPU, seams and subtractive colour. Also renders synthetic signed-shadow blends at native and Fit resolution, a synthetic tile join, a cold wide resident delivery calibration, and the unfused GPU route. Use --cn-synthetic-only for just the procedural fixtures. Add --cn-reference-model only to diagnose the pre-shared noise estimate against the December 10 mottle2 originals. This diagnostic defaults to a separate reference-model folder. The chair, plate and rim compare to same-run stock alongside the fixed approved CN checks."
       ],
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
     },
@@ -3817,7 +3817,7 @@
       "expectedMinutes": {"win": null, "mac": null},
       "deadlineMinutes": null,
       "deadlinePolicy": "Parent attempt deadline applies.",
-      "requirements": ["Approved 2ff5d868 mottle2 captures and curated RAWs, under the parent driver's GPU lock."],
+      "requirements": ["Approved 55ae0756 Neo pictures listed in tests/fixtures/clean-grain-cn-neo.json and curated RAWs, under the parent driver's GPU lock."],
       "platforms": {"os": ["mac"], "notes": ["Registration uses the parent driver's Mac window."]}
     },
     {

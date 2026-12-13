@@ -1,0 +1,25 @@
+{
+  "revision": "55ae07568e0d438f5329682d48eaabd54283842f",
+  "approved": "2026-12-13",
+  "captures": [
+    {"id":"chair","zoom":100,"variant":"cn","image":[44,-1953,3984,2660],"picture":[88,168,2142,1026],"file":"DSC05293-chair-100-cn.png","sha256":"a3c2ff04e4dcc687ccf2c33da8b11b1c97fe7bb3d4245e28610550338b6889ff"},
+    {"id":"chair","zoom":200,"variant":"cn","image":[-210,-4197,7968,5320],"picture":[88,168,2142,1026],"file":"DSC05293-chair-200-cn.png","sha256":"429316e831649c17a48cd808de855a42429feb6bbe950400bcdd37bb012164dd"},
+    {"id":"chair","zoom":200,"variant":"current","image":[-210,-4197,7968,5320],"picture":[88,168,2142,1026],"file":"DSC05293-chair-200-current.png","sha256":"6d2070966a5e9fc8a1e52b1f67c3300f1957ef789afd09aeb9fbe0df2a6f86bb"},
+    {"id":"table","zoom":100,"variant":"cn","image":[-1078,-2077,3984,2660],"picture":[88,168,2142,1026],"file":"DSC05293-table-100-cn.png","sha256":"9da8df9d33564331b18268081c98d380f85b23d2f6e7bd953ced46d3f6c6378a"},
+    {"id":"table","zoom":200,"variant":"cn","image":[-2706,-4445,7968,5320],"picture":[88,168,2142,1026],"file":"DSC05293-table-200-cn.png","sha256":"1322678a5943a747e943bab0215c33cbd20560621397c3c4433a5ddf765772a5"},
+    {"id":"seat","zoom":100,"variant":"cn","image":[-2538,-1573,3984,2660],"picture":[88,168,2142,1026],"file":"DSC05293-seat-100-cn.png","sha256":"d87b81512826bb3666ad4ed4b9ce26618f2ca89cdd21615cea0d604f7889f07d"},
+    {"id":"seat","zoom":200,"variant":"cn","image":[-5626,-3437,7968,5320],"picture":[88,168,2142,1026],"file":"DSC05293-seat-200-cn.png","sha256":"eb8291e8d7f973ceb441230e54595c807689354d7ecce191b1b0699ff5121d0a"},
+    {"id":"body","zoom":100,"variant":"cn","image":[-1162,75,3984,2660],"picture":[88,168,2142,1026],"file":"DSC00786-body-100-cn.png","sha256":"db2f8720637d317ba065ff6baf45f13af173ca8a57fdecf2d9af27517018d36a"},
+    {"id":"body","zoom":200,"variant":"cn","image":[-2874,-141,7968,5320],"picture":[88,168,2142,1026],"file":"DSC00786-body-200-cn.png","sha256":"14b2f520dd845aaa3b29ea1ef53206b32a7369734eb5182708fb6880bc05149f"},
+    {"id":"s7","zoom":100,"variant":"cn","image":[-1986,-903,3984,2660],"picture":[88,168,2142,1026],"file":"DSC00786-s7-100-cn.png","sha256":"f65ce21a8adfa9c0982b405058dc14f8cc93efb27e30494ffbd3e09e88dbe9c5"},
+    {"id":"s7","zoom":200,"variant":"cn","image":[-4522,-2097,7968,5320],"picture":[88,168,2142,1026],"file":"DSC00786-s7-200-cn.png","sha256":"52cb69f1df348df9c43c2c1f41c0e26ed02f60a2335d1534aa157c2735e1c213"},
+    {"id":"redT","zoom":100,"variant":"cn","image":[-2238,63,3984,2660],"picture":[88,168,2142,1026],"file":"DSC00786-redT-100-cn.png","sha256":"04e86bf1540521d177d748b7ff049d06ab72da9c895d9a132276504853e4f900"},
+    {"id":"redT","zoom":100,"variant":"current","image":[-2238,63,3984,2660],"picture":[88,168,2142,1026],"file":"DSC00786-redT-100-current.png","sha256":"9083376ab1ec3fc89493b6cb2b75822625f86ba345aa8993c0b020c149274e06"},
+    {"id":"redT","zoom":200,"variant":"cn","image":[-5026,-165,7968,5320],"picture":[88,168,2142,1026],"file":"DSC00786-redT-200-cn.png","sha256":"3267cc117ff6a49fe11492b6f1dc9cfd95b4ff27a3bf1b1daebd7c6e0d3af557"},
+    {"id":"body-wide","zoom":100,"variant":"cn","image":[-1114,84,3984,2660],"picture":[88,168,2142,1026],"file":"DSC00786-body-wide-100-cn.png","sha256":"fac71ac81c964998d1ee286cde2820abf1893b738d9d798ff4f2e9decb5d120b"},
+    {"id":"body-wide","zoom":200,"variant":"cn","image":[-2778,-93,7968,5320],"picture":[88,168,2142,1026],"file":"DSC00786-body-wide-200-cn.png","sha256":"bd8ed367e116b9374d7a8a8db959739d0412a50636778e7aaef21e0f50cbe8a2"},
+    {"id":"logo","zoom":100,"variant":"cn","image":[-680,-693,1968,1324],"picture":[88,168,2142,1026],"file":"DSC00512-logo-100-cn.png","sha256":"124fa6fc4dcb6b827ca6665cdb8c8f35d05a0b84d533c865d02c2bbd30cdc2fc"},
+    {"id":"logo","zoom":200,"variant":"cn","image":[-1910,-1677,3936,2648],"picture":[88,168,2142,1026],"file":"DSC00512-logo-200-cn.png","sha256":"c3932215179a200402b804378716bde7dcb8b02205fb95f7fcc3166d07159bc7"},
+    {"id":"logo","zoom":200,"variant":"current","image":[-1910,-1677,3936,2648],"picture":[88,168,2142,1026],"file":"DSC00512-logo-200-current.png","sha256":"be0dff42f9924073dddb9d9ec7c1d78f7842b59704c067ebec78bc9497851df8"}
+  ]
+}

@@ -403,10 +403,36 @@ async function syntheticCn(page) {
   });
 }
 
-async function run({page,output,only,python,openPhoto,ready,frame}) {
-  for (const ref of [process.env.HDR_FINISHER_CN_APPROVED, process.env.HDR_FINISHER_CN_REVIEW_BASELINE]) {
-    if (ref) assert.notEqual(fs.realpathSync(output),fs.realpathSync(ref),"Never overwrite CN reference pictures");
+function references(output, historical) {
+  const shared = path.resolve(__dirname,"../../output/clean-grain-cn");
+  const original = path.resolve(__dirname,"../../output/review/clean-grain-upgrade/mottle2");
+  const approved = process.env.HDR_FINISHER_CN_APPROVED || (historical ? original : shared);
+  const baseline = process.env.HDR_FINISHER_CN_REVIEW_BASELINE;
+  for (const ref of [shared,original,approved,baseline]) {
+    if (ref && fs.existsSync(ref)) {
+      assert.notEqual(fs.realpathSync(output),fs.realpathSync(ref),"Never overwrite CN reference pictures");
+    }
   }
+  const rows = directory => JSON.parse(fs.readFileSync(path.join(directory,"captures.json"),"utf8"));
+  if (historical) return {approved,approvedRows:rows(approved),baseline};
+  // Never generate a reference from the run under test. The approved
+  // pictures stay on the Neo and the exact framing and hashes travel in Git.
+  const {captures:approvedRows,revision} = require("../fixtures/clean-grain-cn-neo.json");
+  const {createHash} = require("node:crypto");
+  for (const {file,sha256} of approvedRows) {
+    const picture = path.join(approved,file);
+    assert.ok(fs.existsSync(picture),`Missing approved picture ${picture}. Set HDR_FINISHER_CN_APPROVED to the Neo set from ${revision}`);
+    assert.equal(createHash("sha256").update(fs.readFileSync(picture)).digest("hex"),sha256,
+      `Changed CN reference ${file}`);
+  }
+  console.log("Verified approved Clean Grain reference set",revision,approvedRows.length);
+  return {approved,approvedRows,baseline};
+}
+
+async function run({page,output,only,python,openPhoto,ready,frame}) {
+  const historical = process.argv.includes("--cn-reference-model");
+  const syntheticOnly = process.argv.includes("--cn-synthetic-only");
+  const refs = syntheticOnly ? null : references(output,historical);
   const {fitNative,...synthetic} = await syntheticCn(page);
   const check = (args, input) => JSON.parse(execFileSync(python,[path.join(__dirname,"clean_grain_cn_metrics.py"),...args],
     {encoding:"utf8",input,env:{...process.env,PYTHONPATH:path.resolve(__dirname,"../../backend")}}));
@@ -426,19 +452,14 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
     assert.ok(synthetic.wideCalibration.fit?.length === 2
       && synthetic.wideCalibration.fit.some(([scale,offset])=>scale<1 || offset>0), JSON.stringify(synthetic.wideCalibration));
   }
-  if (process.argv.includes("--cn-synthetic-only")) return;
-  const approved = process.env.HDR_FINISHER_CN_APPROVED;
-  assert.ok(approved && fs.existsSync(path.join(approved,"captures.json")),
-    "Set HDR_FINISHER_CN_APPROVED to the approved 2ff5d868 mottle2 directory");
-  const approvedRows = JSON.parse(fs.readFileSync(path.join(approved,"captures.json"),"utf8"));
-  const baseline = process.env.HDR_FINISHER_CN_REVIEW_BASELINE;
+  if (syntheticOnly) return;
+  const {approved,approvedRows,baseline} = refs;
   const baselineRows = baseline && JSON.parse(fs.readFileSync(path.join(baseline,"captures.json"),"utf8"));
   const photos = [...new Set([...spots,...controls].map(([name])=>name))];
   assert.ok(!only || photos.includes(only), `Unknown CN photo ${only}`);
   const rows = [], scores = [], mismatches = [], sampleErrors = [];
   // Only for isolating the change in noise measurement since the reference
   // captures. This diagnostic must never stand in for the shipping check.
-  const historical = process.argv.includes("--cn-reference-model");
   if (historical) {
     console.log("Diagnostic only: pre-447fb303 Grade measurement");
     await page.evaluate(() => {
@@ -475,6 +496,7 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
         const captured = await capture(page,output,spot,"cn",zoom);
         const ref = approvedRows.find(r => r.id===id && r.zoom===zoom && r.variant==="cn");
         assert.deepEqual(captured.image,ref.image,`${name}/${id}: capture must stay registered`);
+        if (!historical) assert.deepEqual(captured.picture,ref.picture,"Grade comparison area changed");
         const parity = check(["png",path.join(output,captured.file),path.join(approved,ref.file),JSON.stringify(captured.picture)]);
         if (!(parity.mean < .3 && parity.p99 < 1.5)) {
           mismatches.push({name,id,zoom,...parity});
@@ -558,4 +580,4 @@ async function run({page,output,only,python,openPhoto,ready,frame}) {
   console.log(`${rows.length} approved Grade comparisons, ${scores.length} same-input CPU/GPU samples`);
 }
 
-module.exports={run};
+module.exports={run,references};

@@ -22,7 +22,8 @@ const mottleReview = strongerMottle || process.argv.includes("--clean-grain-mott
 const edgeReview = process.argv.includes("--clean-grain-edges");
 const strongerCheck = process.argv.includes("--stronger-fringe-check");
 const output = process.env.HDR_FINISHER_CLEAN_GRAIN_REVIEW_OUTPUT || path.resolve(__dirname, cnQuality && process.argv.includes("--cn-reference-model")
-  ? "../output/clean-grain-cn/reference-model" : cnCheck || cnQuality ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
+  ? "../output/clean-grain-cn/reference-model" : cnQuality ? "../output/clean-grain-cn/verification"
+  : cnCheck ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
   : mottleReview ? "../output/review/clean-grain-upgrade/" + (strongerMottle ? "mottle2-replay" : "mottle")
   : edgeReview ? "../output/review/clean-grain-upgrade/stronger-edges"
   : upgradeReview ? "../output/review/clean-grain-upgrade/colour-trials"

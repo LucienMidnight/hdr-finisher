@@ -18,13 +18,16 @@ from representing that blend, keep the stock pixel. Reduced zoom carries
 the stock bound through resizing. Moving Splotches blends the prepared
 results without repeating the patch search.
 
-**Open review · V1-002.** Keep the December 12 shared noise estimate and
-the fixed Feather and Bloom guides. Ten of 16 Grade views exceed the
-December 10 comparison limits on the Neo. The eight camera views and two
-logo views pass with the earlier estimate in a diagnostic replay. Keep
-the approved captures and limits until Steve reviews the
-[registered pairs](../../../codebase/output/clean-grain-cn/index.html).
-The prepared trial below remains a separate V1-004 decision.
+**December 13 decision · V1-002.** Steve approved keeping the December 12
+shared noise measurement and using the [new reference pictures](../../../codebase/output/clean-grain-cn/index.html)
+from `55ae0756` with all limits unchanged. Ten of the 16 views differed
+from December 10. The eight camera and two logo views passed against
+the old pictures when only the old measurement was restored. The upper
+earbud rim showed no cool gain against stock with the same measurement.
+Retain the December 10 pictures for diagnosis. The normal comparison
+pins the new 16 Grade images and three matching stock controls by
+checksum. Keep mean ΔE 2000 below 0.3 and p99 below 1.5 on each view.
+The prepared trial is a separate V1-004 decision.
 
 ## December 13 — Deep Clean with Perspective and Crop
 
