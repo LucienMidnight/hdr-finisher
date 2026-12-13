@@ -241,7 +241,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_cpu_strips_api.py | Phase 4: the bounded CPU path has to be reachable, and honest when it is not. | 6 | 2.5543 | 1.0574 |  |
 | tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 189 | 9.2183 | 5.0462 |  |
 | tests/test_delivery_colour.py | Checks delivery colour behavior and regression contracts. | 7 | 0.0298 | 0.0142 |  |
-| tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 7 | 1.4389 | 0.0683 |  |
+| tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 8 | 1.4389 | 0.278 |  |
 | tests/test_delivery_policy.py | Checks delivery policy behavior and regression contracts. | 8 | 0.7899 | 0.2338 |  |
 | tests/test_denoise_adaptive.py | Adaptive denoise: the contracts the preview and export both rely on. | 21 | 2.3868 | 1.2494 | needs_native_helper; Conditional skip: native is None; pytest.skip("Native Denoise filters have not been built") |
 | tests/test_denoise_chroma_cleanup.py | Behaviour checks for non-shipping colour-cleanup research. | 12 | 0.1315 | 0.0326 |  |

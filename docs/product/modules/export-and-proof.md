@@ -9,6 +9,12 @@ renderer eligibility, fallback rules and HDR ceilings are unchanged.
 [Appearance review](denoise.md#december-13--stronger-mottle-removal-on-the-v1-branch)
 is still open.
 
+**Standalone SDR verification (V1-018).** Compare the finished display-linear
+pixels with the file’s decoded SDR rendition when available. The scene used
+for HDR viewing scales file white to 0.18 and gave misleading JPEG loss
+figures. This correction affects test reports only. Renderer comparisons,
+codec requirements and all ceiling checks are unchanged.
+
 ## December 13 — Deep Clean delivery after geometry edits
 
 Deep Clean reads the original Bayer dimensions. The creative grade,

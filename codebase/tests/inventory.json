@@ -3080,10 +3080,10 @@
       "suite": "python",
       "area": "delivery",
       "purpose": "Checks delivery comparison behavior and regression contracts.",
-      "test_count": 7,
+      "test_count": 8,
       "seconds": {
         "windows": 1.4389,
-        "mac": 0.0683
+        "mac": 0.278
       },
       "markers": [],
       "requirements": [],

@@ -92,6 +92,17 @@ def test_stale_capture_and_exact_finished_ceiling_are_not_waived(captured_pair):
         finished_capture(files[0])
 
 
+def test_standalone_jpeg_fidelity_uses_file_white(tmp_path):
+    from hdr_finisher.exporters import _write_sdr_jpeg
+
+    pixels = np.full((32, 32, 3), .5, np.float32)
+    path = tmp_path / "mid-grey.jpg"
+    _write_sdr_jpeg(path, pixels, quality=95, chroma_subsampling="444")
+    decoded = decoded_lanes(path, "sdr_jpeg", 203)["sdr"]
+    assert metric(pixels, decoded, "sdr")["passed"]
+    assert not metric(pixels * .18, decoded, "sdr")["passed"]
+
+
 def test_report_uses_unchanged_metric_limits():
     pixels = np.full((3, 4, 3), .18, np.float32)
     assert metric(pixels, pixels, "hdr")["passed"]
