@@ -1884,3 +1884,14 @@ overlap. Three guide workers on the 8 GB Mac kept Proof on GPU in
 the rerun. Next review photographic texture, dark colour edges and
 extreme slider combinations on both machines.
 [Timing and delivery checks](../performance-table.md#december-13-2026--prepared-clean-grain-macbook-neo).
+
+### December 13 — Clean Grain bypass
+
+The slide-only replay missed a whole canvas allocation while comparing
+the original at 95.765%. Switching back with Bloom immediately sent
+the preview to CPU. A later recalculation asked for a second copy of
+the active 93 MB workspace. Keeping bypass on the visible patch and
+transferring compatible workspace fixed both reproductions. Off/on
+still costs about 1.5–1.9 s with Bloom. Check the original comparison
+and rapid zoom together when judging changes to the prepared path.
+[Replay and timings](../performance-table.md#december-13-2026--clean-grain-bypass-macbook-neo).

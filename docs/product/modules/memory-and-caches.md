@@ -1,3 +1,13 @@
+## December 13 — Clean Grain bypass and recalculation
+
+When the GPU Clean Grain result is parked in Grade, automatic display
+zoom now keeps the bypassed photo on a visible patch. An unbounded
+7631 × 5095 canvas cost 933 MB of swap buffers alone. On a new Grade
+calculation, transfer compatible native split scratch to the new
+selector on the same device. Retire the old resolved image separately.
+Count the scratch once. Grow it through normal admission when the new
+margin requires it. Limits and delivery paths are unchanged.
+
 ## December 13 — Prepared Clean Grain trial
 
 The optional GPU preparation fits the same 16 bytes per pixel as the

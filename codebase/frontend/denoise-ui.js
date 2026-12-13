@@ -481,6 +481,12 @@ function grainZoomPolicy(lane) {
 }
 
 function nativeDenoiseViewport(lane) {
+  // Bypass parks the prepared result. Keep the original on a visible
+  // patch too, or a near-native canvas can crowd out Bloom on re-enable.
+  const parked = state.gpuPreview?.denoiseSourceSelector;
+  if (!state.denoise?.enabled && lane === state.currentView
+      && state.denoise?.controls?.method === "clean_grain" && parked?.selected === "original"
+      && parked.cache?.grain?.split && gradeDisplayViewportActive() && gradeGrainGpuPreferred(lane)) return true;
   // Keep the original picture bounded at native zoom too. It can stay on
   // screen while Grain starts, without keeping a native-sized canvas alive.
   // Below 100%, display sizing can still choose the native processing step.

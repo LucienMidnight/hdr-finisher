@@ -550,10 +550,10 @@
       "suite": "node",
       "area": "display",
       "purpose": "Fit uses the source scale needed by the displayed aspect and crop",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 2.5244,
-        "mac": 4.9184
+        "mac": 6.1469
       },
       "markers": [],
       "requirements": [],
@@ -2598,10 +2598,10 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 68,
+      "test_count": 69,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.6943
+        "mac": 0.7645
       },
       "markers": [],
       "requirements": [],

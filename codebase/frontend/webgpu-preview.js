@@ -11099,13 +11099,21 @@
       await this.ensureAdaptiveDenoisePipelines();
       if (!current()) return false;
       const settings = { name: "Adaptive", algorithm: ADAPTIVE_DENOISE_ALGORITHM_VERSION, levels: grain?.split ? 2 : 1 };
-      const reservation = grain?.split ? await this.reserveDenoiseGpu("split-clean-grain-scratch", {
+      // Recalculate replaces the measurement and picture. The split planes
+      // are temporary workspace, overwritten by each tile on the same queue.
+      // Transfer them without requesting a second set under memory pressure.
+      const activeScratch = previous?.cache?.adaptiveScratch;
+      const reuseScratch = gradeGpuGrain && !deliveryGrainSource && grain?.split
+        && previous === this.denoiseSourceSelector && activeScratch?.split
+        && !activeScratch.tile && activeScratch.margin >= cleanMargin;
+      const reservation = grain?.split && !reuseScratch ? await this.reserveDenoiseGpu("split-clean-grain-scratch", {
         planes: this.splitCleanGrainScratchBytes(cleanMargin),
       }, action) : null;
       let scratch;
       try {
         if (!current()) return false;
-        scratch = grain?.split ? this.createSplitCleanGrainScratch(cleanMargin) : this.createAdaptiveDenoiseScratch(cleanMargin);
+        scratch = reuseScratch ? activeScratch
+          : grain?.split ? this.createSplitCleanGrainScratch(cleanMargin) : this.createAdaptiveDenoiseScratch(cleanMargin);
       } catch (error) {
         for (const texture of Object.values(scratch?.textures || {})) texture.destroy();
         throw error;
@@ -11140,13 +11148,20 @@
         generation,
       };
       this.setDenoiseControls(controls);
-      this.retireDenoiseSelector(previous);
-      this.denoiseCounters.allocations += cache.textureCount;
-      this.denoiseCounters.allocatedBytes += cache.byteSize;
+      if (reuseScratch) {
+        // Retire the old resolved image and its buffers only. Leave any
+        // in-flight encoder's view of the previous selector intact.
+        this.retireDenoiseSelector({ ...previous, cache: { ...previous.cache,
+          adaptiveScratch: null, byteSize: previous.cache.byteSize - scratch.byteSize } });
+      } else {
+        this.retireDenoiseSelector(previous);
+        this.denoiseCounters.allocations += cache.textureCount;
+        this.denoiseCounters.allocatedBytes += cache.byteSize;
+        this.recordAllocation("denoise-adaptive-scratch", scratch.byteSize, { textures: scratch.textureCount, longEdge });
+      }
       this.denoiseCounters.evidenceBytes = 0;
       this.denoiseCounters.analysisScratchBytes = 0;
       this.denoiseCounters.resolveScratchBytes = scratch.byteSize;
-      this.recordAllocation("denoise-adaptive-scratch", scratch.byteSize, { textures: scratch.textureCount, longEdge });
       this.recordStage("denoise-analysis", {
         state: "ready", generation, durationMs: performance.now() - startedAt, algorithm: ADAPTIVE_DENOISE_ALGORITHM_VERSION,
       });

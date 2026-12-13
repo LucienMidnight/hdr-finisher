@@ -1914,6 +1914,44 @@ test("Clean Grain calibration matches the whole-width fit when GPU readback forc
 });
 
 
+test("Grade can recalculate Clean Grain without room for a second scratch set", async () => {
+  const Renderer = loadPreview();
+  const r = new Renderer(null);
+  const sizes = [];
+  let freed = 0, retired = 0;
+  Object.assign(r, {
+    available: true, sessionId: "photo", device: { createTexture() { return { destroy() { freed++; } }; } },
+    fetchDenoiseModel: async () => ({ a: .01, b: 0 }),
+    runGrainAttempt: async (_key, _action, _current, run) => run(),
+    gradeDenoiseGrainFit: async request => ({ fit: { revision: request.refresh } }),
+    ensureAdaptiveDenoisePipelines: async () => {},
+    retireGpuResource: (_bytes, destroy) => destroy(),
+    reserveDenoiseGpu: async (_stage, { planes }) => {
+      sizes.push(planes);
+      if (sizes.length > 1) throw Error("No room for duplicate scratch");
+      return {};
+    },
+    gpuAllocator: { releaseReservation() {} },
+  });
+  const prepare = refresh => r.analyzeDenoiseProxy("photo", "hdr", {}, 7631, refresh, "source",
+    { method: "clean_grain", amount: .7 }, refresh, 7968, { gradeGpuGrain: true });
+  assert.equal(await prepare(0), true);
+  const first = r.denoiseSourceSelector;
+  const scratch = first.cache.adaptiveScratch;
+  first.resolved = { texture: { destroy() { retired++; } }, byteSize: 1024 };
+  assert.equal(await prepare(1), true);
+  const next = r.denoiseSourceSelector;
+  assert.equal(next.cache.grain.fit.revision, 1);
+  assert.equal(next.cache.adaptiveScratch, scratch);
+  assert.equal(next.resolved, null);
+  assert.equal(retired, 1);
+  assert.equal(freed, 0);
+  assert.equal(sizes.length, 1);
+  assert.equal(r.denoiseCounters.allocatedBytes, scratch.byteSize);
+  r.destroyDenoiseSelector(next);
+  assert.equal(freed, scratch.textureCount);
+});
+
 test("Clean Grain scratch growth reserves, reuses and retires all three scales", async () => {
   const Renderer = loadPreview(async () => { throw Error("Unexpected network request"); });
   const r = new Renderer(null);

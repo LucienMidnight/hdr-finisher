@@ -1,3 +1,15 @@
+## December 13 — Clean Grain off/on at display zoom
+
+Steve reported a stuck “Loading fit resolution” at about 96% after
+comparing Denoise off and on. With a prepared GPU Clean Grain result
+parked, keep the original picture on a visible patch above Fit and
+below 100% in automatic Grade zoom. This keeps enough room for Bloom
+when turning Denoise back on. When recalculating, carry the existing
+GPU workspace across if large enough. Replace the calibration and
+invalidate the prior rendered pixels as usual. The heavy DSC05622
+replay restored the exact denoised view after the toggle.
+[Measurements](../../technical/performance-table.md#december-13-2026--clean-grain-bypass-macbook-neo).
+
 ## December 13 — Prepared Clean Grain trial
 
 Steve wants live control over fine detail with colour correction enabled.

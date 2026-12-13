@@ -67,7 +67,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0009 |  |
 | tests/diagnostics.test.js | concurrent actions carry separate ids and preserve request headers | 4 | 0.0307 | 0.0194 |  |
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0742 | 0.0225 |  |
-| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 10 | 2.5244 | 4.9184 |  |
+| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 11 | 2.5244 | 6.1469 |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0101 | 0.0021 |  |
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.8471 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.005 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0097 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0033 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0021 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 68 | 1.8664 | 0.6943 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.7645 |  |
 | tests/status-manager.test.js | one activity wins at any width and the marker counts and names the others | 2 | unknown | 0.0039 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 1.3399 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.4384 |  |

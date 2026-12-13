@@ -10,6 +10,7 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     activeWorkflow: "grade", currentView: "hdr", denoise: denoise  };
   const context = vm.createContext({ state, window: { devicePixelRatio: 1 },
     els: { dropzone: { getBoundingClientRect: () => view } },
+    gradeGrainGpuPreferred: () => true, nativeGeometryViewportActive: () => false,
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise?.enabled)
       && (state.denoise.controls.method !== "high_iso" || !context.highIsoUnavailable(lane)),
     gradeSourceIdentity: () => "source",
@@ -18,8 +19,8 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     highIsoSourceOptions: () => ({ highIsoLensKey: state.lensKey }) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
     "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "grainZoomPolicy",
-    "highIsoUnavailable"), context);
-  return { edge: () => context.requiredProcessingLongEdge(),
+    "highIsoUnavailable", "nativeDenoiseViewport"), context);
+  return { edge: () => context.requiredProcessingLongEdge(), bounded: () => Boolean(context.nativeDenoiseViewport("hdr")),
     displayViewport: () => context.gradeDisplayViewportActive(), state, view, window: context.window };
 }
 
@@ -40,6 +41,22 @@ test("Clean Grain and the original picture use one display lattice below 100%", 
     assert.equal(scaleFor(7968, 5320, {}, "custom", percent, { ...clean, enabled: false }), expected);
   }
   assert.equal(scaleFor(7968, 5320, {}, "fit", 60.6, clean), 1198);
+});
+
+test("Clean Grain bypass keeps a visible patch at display zoom while its GPU result is parked", () => {
+  const f = scaleFixture(7968, 5320, {}, "custom", 95.765, { enabled: false, controls: { method: "clean_grain" } });
+  f.window.devicePixelRatio = 2;
+  assert.equal(f.bounded(), false);
+  f.state.gpuPreview = { denoiseSourceSelector: { selected: "original", cache: { grain: { gpu: true, split: true } } } };
+  assert.equal(f.edge(), 7631);
+  assert.equal(f.bounded(), true);
+  f.state.zoomPercent = 74;
+  assert.equal(f.bounded(), true);
+  f.state.previewResolutionOverride = true;
+  assert.equal(f.bounded(), false);
+  f.state.previewResolutionOverride = false;
+  f.state.zoomMode = "fit";
+  assert.equal(f.bounded(), false);
 });
 
 test("Fit shares an edge across panel layouts and at or below Fit", () => {

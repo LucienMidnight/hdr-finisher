@@ -1,3 +1,29 @@
+## December 13, 2026 — Clean Grain bypass (MacBook Neo)
+
+Local `fix/clean-grain-consistent` after `92fb17be`. Steve's DSC05622
+log showed a successful zoom to 95.765%, a CPU preview after
+`bloom-map-unavailable` at 14:29:43, then a failed 92,890,880-byte
+scratch request at 14:30:32 with only 24,673,992 bytes of app headroom.
+That second preparation stopped on close after 42.37 s. The original
+CPU preview was still outstanding.
+
+Replayed the heavy DSC05622 grade with Bloom (42/25/63), small Splotches,
+Protect Color Edges off and scopes collapsed, 1408 × 794 at 2× on the
+8 GB A18 Pro. Visited 109.3%, 346.9%, 52.1%, 27.3% then 95.765%.
+Before bounding bypass, off took 2.28 s and swap buffers reached
+933 MB. On hit the same Bloom refusal. Stopped the test after more
+than three minutes waiting on CPU. After bounding bypass, off took
+1.47 s with 134 MB of swap buffers. On took 1.71 s and restored the
+same full visible pixel hash. Off at 74% took 1.57 s. On with a zoom
+to 95.765% 90 ms later took 1.90 s. All times through exact idle.
+No CPU preview request on either fixed toggle.
+
+A separate forced recalculation at 95.765% on the heavy grade reached
+exact GPU idle in 6.69 s with a second scratch allocation blocked.
+The renderer made no second request. Amount and Color Noise at Fit,
+74% and 95% gave median gaps of 33–35, 65–68 and 61–90 ms respectively,
+with live changes and equal held/released samples in all six cases.
+
 ## December 13, 2026 — Prepared Clean Grain (MacBook Neo)
 
 Local `fix/clean-grain-consistent` after `a9d60be7` with
