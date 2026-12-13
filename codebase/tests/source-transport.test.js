@@ -454,8 +454,14 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
   grain.controls.guardedFringes = true;
   await draw({ ...controls, colorSplotches: 0.3, guardedFringes: true });
   await draw({ ...controls, colorSplotches: 0.3 });
+  grain.controls.guardedFringes = false;
+  await draw({ ...controls, colorSplotches: 0.3, strongerMottleRemoval: false });
+  grain.controls.strongerMottleRemoval = false;
+  await draw({ ...controls, colorSplotches: 0.3, strongerMottleRemoval: false });
+  await draw({ ...controls, colorSplotches: 0.3 });
   assert.deepEqual(routes, [
     ["prepared", 0.3, 1], ["prepared", 0.3, 0], ["wavelet"],
+    ["wavelet"], ["prepared", 0.3, 1], ["wavelet"],
     ["wavelet"], ["prepared", 0.3, 1], ["wavelet"],
   ]);
 });
@@ -1924,6 +1930,7 @@ test("Grade can recalculate Clean Grain without room for a second scratch set", 
     fetchDenoiseModel: async () => ({ a: .01, b: 0 }),
     runGrainAttempt: async (_key, _action, _current, run) => run(),
     gradeDenoiseGrainFit: async request => ({ fit: { revision: request.refresh } }),
+    ensureCleanGrainMottlePipelines: async variant => assert.equal(variant, 3),
     ensureAdaptiveDenoisePipelines: async () => {},
     retireGpuResource: (_bytes, destroy) => destroy(),
     reserveDenoiseGpu: async (_stage, { planes }) => {

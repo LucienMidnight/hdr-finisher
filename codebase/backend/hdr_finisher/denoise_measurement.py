@@ -568,6 +568,8 @@ def create_router(store):
                 options["prepared_grain"] = True
         if not (controls.method == "clean_grain" and controls.clean_fringes and controls.stronger_fringe_repair):
             options.pop("stronger_fringe_repair")
+        if not (controls.method == "clean_grain" and controls.clean_splotches and controls.stronger_mottle_removal):
+            options.pop("stronger_mottle_removal")
         model_signature = json.dumps(cached_model["model"], sort_keys=True) if cached_model else None
         base_signature = (key, epoch, geometry.model_dump_json(), refresh, model_signature)
         signature = (*base_signature, tuple(options.items()))

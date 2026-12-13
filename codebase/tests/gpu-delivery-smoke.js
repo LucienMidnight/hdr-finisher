@@ -2,13 +2,16 @@ const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{execFileSync}=require("node:child_process");
 const { createHash } = require("node:crypto");
+const { verifyCnDeliveryInputs } = require("./helpers/cn-delivery-inputs.cjs");
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"hdr-gpu-smoke-"));
 const python=require('../tools/lib/platform.cjs').pythonExecutable();
 const helper=path.join(__dirname,"helpers/gpu_delivery_fixture.py");
 const env={...process.env,PYTHONPATH:path.resolve(__dirname,"../backend")};
 const strongerOnly=process.argv.includes("--stronger-fringe-only");
 
-function verifyGuardedDelivery(exported, proof, renderer, proofSha) {
+const cnOnly=process.argv.includes("--cn-only");
+
+function verifyIndependentDelivery(exported, proof, renderer, proofSha) {
   assert.equal(exported.kind,"export");
   assert.equal(proof.kind,"proof");
   for (const row of [exported,proof]) {
@@ -28,7 +31,7 @@ function verifyGuardedDelivery(exported, proof, renderer, proofSha) {
   assert.deepEqual(proof.attempts,exported.attempts,"Proof changed the finished pixels or codec inputs");
   assert.equal(proofSha,exported.file_sha256);
   assert.equal(proof.file_sha256,exported.file_sha256);
-  console.log("Stronger fringe delivery",JSON.stringify({renderer, fallback:false,
+  console.log("Independent Clean Grain delivery",JSON.stringify({renderer, fallback:false,
     finishedPeak:Math.max(...exported.attempts.map(a=>a.hdr.peak_nits)),
     decodedPeak:exported.attempts.at(-1).decoded_peak_nits,proofEqual:true}));
 }
@@ -150,12 +153,17 @@ async function authoredSdr(page, api) {
   try{
     await page.goto(process.env.HDR_FINISHER_URL||"http://127.0.0.1:8765");
     await require("./helpers/wait-delivery-worker.cjs")(page);
-    const upload=await page.request.post(api("/api/session"),{multipart:{file:{name:"fixture.tiff",mimeType:"image/tiff",buffer:fs.readFileSync(path.join(root,"fixture.tiff"))}}});
-    if(!upload.ok())throw Error(await upload.text());
-    console.log("fixture uploaded");
-    const session=(await upload.json()).session;
+    const upload = async name => {
+      const response=await page.request.post(api("/api/session"),{multipart:{
+        file:{name,mimeType:"image/tiff",buffer:fs.readFileSync(path.join(root,name))}}});
+      if(!response.ok())throw Error(await response.text());
+      return (await response.json()).session;
+    };
+    let stockSession, cnSession;
     const guardedCase = ["clean_grain", "large", true, true, true, 0, true];
-    const cases = strongerOnly ? [guardedCase] : [
+    const cnPair = [false, true].map(on => ["clean_grain", "small", true, true, false, 0, false, on]);
+    const cnBoundaries = new Map();
+    const cases = cnOnly ? cnPair : strongerOnly ? [guardedCase] : [
       ["standard", "small", true, true, false, 1], // Saved Simple with the default Clean Grain passes.
       ["clean_grain", "small", false, false],
       ["clean_grain", "small", true, false],
@@ -163,10 +171,18 @@ async function authoredSdr(page, api) {
       ["clean_grain", "small", true, true],
       ["clean_grain", "small", true, true, false],
       ["clean_grain", "large", true, true],
-      guardedCase,
+      guardedCase, ...cnPair,
     ];
-    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false] of cases) {
-      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}`);
+    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false, cnOption] of cases) {
+      const cn = cnOption === true;
+      const cnPaired = cnOption !== undefined;
+      const independent = guarded || cnPaired;
+      if (cnPaired && !cnSession) {
+        execFileSync(python,[helper,"make",path.join(root,"cn-shadow.tiff"),"denoise-cn"],{env});
+        cnSession = await upload("cn-shadow.tiff");
+      }
+      const session = cnPaired ? cnSession : (stockSession ??= await upload("fixture.tiff"));
+      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}${cnPaired ? `-cn-${cn}` : ""}`);
       fs.mkdirSync(output);
       console.log("Denoise delivery", method, size, { splotches, fringes, protectEdges });
       // Use the renderer's normal authenticated request path for the
@@ -186,6 +202,8 @@ async function authoredSdr(page, api) {
         editState.document.denoise.controls.clean_splotches = splotches;
         editState.document.denoise.controls.clean_fringes = fringes;
         editState.document.denoise.controls.stronger_fringe_repair = guarded;
+        editState.document.denoise.controls.stronger_mottle_removal = cn;
+        editState.document.denoise.controls.color_splotches = cnPaired ? .5 : 1;
         editState.document.denoise.controls.protect_color_edges = protectEdges;
       }
       // The clipped calibration fixture exceeds 1000 nits without an authored cap.
@@ -195,10 +213,11 @@ async function authoredSdr(page, api) {
       const applied = await changed.json();
       for (const lane of ["hdr", "sdr"]) assert.equal(applied.document.denoise.controls.method, "clean_grain");
       assert.equal(applied.document.denoise.controls.stronger_fringe_repair,guarded);
+      assert.equal(applied.document.denoise.controls.stronger_mottle_removal,cn);
       const boundary = () => JSON.parse(fs.readFileSync(process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES,"utf8").trim().split("\n").at(-1));
       const settings = {format:"jpeg_ultrahdr",quality:95,jpeg_chroma_subsampling:"444",
         jpeg_gain_map_quality:95,jpeg_gain_map_scale:"full",dithering:"off",guarantee_hdr_peak:true,
-        output_finishing:guarded ? {sharpening:"off"} : {resize_mode:"long_edge",long_edge:72,sharpening:"standard"}};
+        output_finishing:independent ? {sharpening:"off"} : {resize_mode:"long_edge",long_edge:72,sharpening:"standard"}};
       for(const forced of [false,true]){
         const policy=await page.request.post(api("/api/delivery/preferences"),{data:{force_cpu:forced}});
         assert.ok(policy.ok(),await policy.text());
@@ -213,7 +232,7 @@ async function authoredSdr(page, api) {
           output_path:target,path_grant:grant.grant},timeout:240000});
         const result=await response.json();console.log(JSON.stringify(result));
         if(!result.accepted || result.renderer!==(forced?"cpu":"gpu"))throw Error(`Wrong renderer: ${JSON.stringify(result)}`);
-        const exportBoundary=guarded ? boundary() : null;
+        const exportBoundary=independent ? boundary() : null;
         if(!forced){
           const events=fs.readFileSync(backendLog,"utf8").slice(logStart).split("\n").filter(Boolean);
           assert.ok(events.some(line=>line.includes("gpu_delivery_rendered")
@@ -222,17 +241,27 @@ async function authoredSdr(page, api) {
           assert.ok(!events.some(line=>line.includes("denoise_grain_prepared")), "GPU Grain used CPU preparation");
         }
         const proofResponse=await page.request.post(api(`/api/session/${session.session_id}/proof/artifact`),{data:{
-          ...settings,full_size:true,force:guarded,
+          ...settings,full_size:true,force:independent,
           // Same native pixels, different cache key so Proof also runs the worker.
-          ...(guarded ? {output_finishing:{resize_mode:"long_edge",long_edge:192,sharpening:"off"}} : {}),
+          ...(independent ? {output_finishing:{resize_mode:"long_edge",long_edge:192,sharpening:"off"}} : {}),
         },timeout:240000});
         const proof=await proofResponse.json();
-        const [width,height]=guarded ? [192,128] : [72,48];
+        const [width,height]=independent ? [192,128] : [72,48];
         if(!proofResponse.ok()||proof.renderer!==result.renderer||proof.width!==width||proof.height!==height)
           throw Error(`Proof did not share delivery: ${JSON.stringify(proof)}`);
         console.log("Proof shares",proof.renderer,"delivery");
-        if (guarded) {
-          verifyGuardedDelivery(exportBoundary,boundary(),result.renderer,proof.sha256);
+        if (independent) {
+          verifyIndependentDelivery(exportBoundary,boundary(),result.renderer,proof.sha256);
+          if (cnPaired) {
+            // Fingerprint the encoder inputs, not just files or the saved checkbox.
+            const {hdr_f16, sdr_jpeg} = exportBoundary.attempts.at(-1);
+            assert.ok(hdr_f16 && sdr_jpeg,JSON.stringify(exportBoundary.attempts.at(-1)));
+            const inputs = {hdr_f16, sdr_jpeg};
+            if (cn) {
+              verifyCnDeliveryInputs(result.renderer, inputs, cnBoundaries.get(result.renderer));
+              console.log("CN changed HDR and SDR encoder inputs",result.renderer);
+            } else cnBoundaries.set(result.renderer,inputs);
+          }
           continue;
         }
         const markedPath=path.join(output,forced?"cpu-marked.jpg":"gpu-marked.jpg");
@@ -257,6 +286,6 @@ async function authoredSdr(page, api) {
       if(!result.hdr.passed||!result.sdr.passed)throw Error("Finished renderer agreement exceeds mean < 1 / P99.9 <= 3.");
       if(!result.hdr.denoise_passed||!result.sdr.denoise_passed)throw Error("Denoise delivery perceptual limits exceeded.");
     }
-    if (!strongerOnly) await authoredSdr(page,api);
+    if (!strongerOnly && !cnOnly) await authoredSdr(page,api);
   }finally{await page.request.post(api("/api/delivery/preferences"),{data:{force_cpu:false}}).catch(()=>{});await browser.close();fs.rmSync(root,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

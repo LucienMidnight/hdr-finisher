@@ -159,6 +159,42 @@ def test_split_clean_grain_invalidates_both_finished_renditions(tmp_path, monkey
         assert new[2] == old[2]
 
 
+@pytest.mark.parametrize("amount", [0, 1])
+@pytest.mark.parametrize("explicit", [None, False, True])
+def test_old_cn_indexed_surfaces_are_invalidated_only_if_cn_is_on(tmp_path, monkeypatch, amount, explicit):
+    from hdr_finisher import library_finished_thumbnails, library_screen_previews
+    from hdr_finisher.models import EditDocument
+
+    photo, marks, thumbnails, _ = setup_cache(tmp_path, "photo.ARW")
+    document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
+    document.denoise.enabled = True
+    grade = document.model_dump(mode="json")
+    controls = grade["denoise"]["controls"]
+    controls["color_splotches"] = amount
+    if explicit is None:
+        controls.pop("stronger_mottle_removal")
+    else:
+        controls["stronger_mottle_removal"] = explicit
+    with marks._connect() as db:
+        db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=grade))))
+    screens = library_screen_previews.StoredScreenPreviews(thumbnails.live.root, lambda _: grade)
+
+    def identities():
+        return [(thumbnails.current(photo, lane, "bgra8unorm")[0]["key"],
+                 screens.identity(photo, 2560, 2560, lane)["key"]) for lane in ("hdr", "sdr")]
+
+    current = identities()
+    for suffix in ("", ":cn-v2", ":cn-v3"):
+        with monkeypatch.context() as old:
+            for module in (library_finished_thumbnails, library_screen_previews):
+                old.setattr(module, "finished_clean_grain_suffix",
+                            lambda _: ":clean-grain-split-v2" + (suffix if explicit is not False else ""))
+            previous = identities()
+        for before, after in zip(previous, current, strict=True):
+            assert [a != b for a, b in zip(before, after, strict=True)] == [explicit is not False] * 2
+
+
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):
     source, marks, cache, meta = setup_cache(tmp_path)
     body=bytes(512)

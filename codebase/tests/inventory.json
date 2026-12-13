@@ -452,10 +452,10 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 35,
+      "test_count": 40,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.0862
+        "mac": 1.2032
       },
       "markers": [],
       "requirements": [],
@@ -2601,7 +2601,7 @@
       "test_count": 69,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.7645
+        "mac": 0.7167
       },
       "markers": [],
       "requirements": [],
@@ -3203,10 +3203,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise document behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 14,
       "seconds": {
         "windows": 0.2526,
-        "mac": 0.1451
+        "mac": 0.1883
       },
       "markers": [
         "parametrize"
@@ -3249,10 +3249,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 21,
+      "test_count": 28,
       "seconds": {
         "windows": 8.5325,
-        "mac": 15.6079
+        "mac": 19.2867
       },
       "markers": [
         "needs_native_helper",
@@ -5101,10 +5101,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 22,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.351
+        "mac": 0.5383
       },
       "markers": [
         "parametrize"
@@ -5455,7 +5455,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 14.7613,
-        "mac": 7.0902
+        "mac": 7.2522
       },
       "markers": [
         "parametrize"

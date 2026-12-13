@@ -1,12 +1,47 @@
-if(process.platform!=='win32'){console.log('Skipped: PC-only personal-library / very-large-file check (see docs/technical/test-photos.md).');process.exit(0);}
+const cnOnly=process.argv.includes('--cn-only');
+if(!cnOnly && process.platform!=='win32'){console.log('Skipped: PC-only personal-library / very-large-file check (see docs/technical/test-photos.md).');process.exit(0);}
 const reusePhoto=require('./helpers/reuse-test-photo.cjs');
 /* Compare live finished pixels with Grade's numerical renderer before any file codec. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),folder=path.join(root,'output/library-live-picture',String(Date.now()));
 fs.mkdirSync(folder,{recursive:true});
+const photos=[];
+function preparePictures(){
+if(cnOnly){
+ const python=require('../tools/lib/platform.cjs').pythonExecutable();
+ const fixture=path.join(folder,'off.tiff');
+ execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',fixture,'denoise-cn'],
+   {cwd:root,env:{...process.env,PYTHONPATH:path.join(root,'backend')}});
+ for(const variant of ['off','on','omitted']){
+  const file=path.join(folder,variant+'.tiff');
+  if(file!==fixture)fs.copyFileSync(fixture,file);
+  photos.push(file);
+ }
+ execFileSync(python,['-c',`
+import sys,json
+from pathlib import Path
+sys.path.insert(0,'backend')
+from hdr_finisher.sessions import SessionStore
+store=SessionStore()
+for p in map(Path,sys.argv[1:]):
+    frame=store.prepare_session(p,owns_source_path=False)
+    grade=frame.edit_document().model_dump(mode='json')
+    grade['denoise']['enabled']=True
+    controls=grade['denoise']['controls']
+    controls.update(color_splotches=.5,grain_evenness=0.)
+    if p.stem=='omitted':
+        del controls['stronger_mottle_removal']
+    else:
+        controls['stronger_mottle_removal']=p.stem=='on'
+    sidecar={'format':'HDR Finisher Photo','schema_version':1,'photo_id':p.stem,
+             'marks':{},'albums':[],'grade':grade,'grade_default':frame.edit_document().model_dump(mode='json')}
+    Path(str(p)+'.hdrf').write_text(json.dumps(sidecar),encoding='utf8')
+`,...photos],{cwd:root});
+ return;
+}
 const sources=[reusePhoto.source('DSC06615.ARW'),path.join(root,'tests/fixtures/sdr_gradient.png')];
-const photos=sources.map(source=>{const p=path.join(folder,path.basename(source));return reusePhoto(source,p);});
+photos.push(...sources.map(source=>{const p=path.join(folder,path.basename(source));return reusePhoto(source,p);}));
 const edited=path.join(folder,'edited.png');fs.copyFileSync(sources[1],edited);photos.push(edited);
 const stageVariants=process.argv.includes('--stages')
  ? ['exposure','geometry','local','denoise','halation','grain'].map(stage=>path.join(folder,stage+'.png')) : [];
@@ -45,7 +80,10 @@ for variant in map(Path,sys.argv[2:]):
   elif step<5: film['grain_enabled']=False
  sidecar(variant,grade)
 `,edited,...stageVariants],{cwd:root});
-(async()=>{const browser=await chromium.launch();try{
+}
+(async()=>{let browser;try{
+ preparePictures();
+ browser=await chromium.launch();
  const page=await browser.newPage();await page.goto(process.env.HDR_FINISHER_URL);await page.evaluate(()=>activateWorkflowTab('import'));
  const result=await page.locator('#library-frame').evaluate(async(element,photos)=>{
   const w=element.contentWindow,gpu=await w.HDRLibraryPictures.initialize(),original=gpu.renderTo,rows=[];
@@ -83,10 +121,21 @@ for variant in map(Path,sys.argv[2:]):
   }
   gpu.renderTo=original;return {location,rows};
  },photos);
+ if(cnOnly){
+  const [off,on,omitted]=result.rows;
+  for(const row of result.rows)assert.ok(row.meta.denoise.enabled && !row.meta.denoise_notice);
+  for(const lane of ['hdr','sdr']){
+   assert.ok(on.lanes[lane]!==off.lanes[lane],lane+" ignored the saved switch");
+   assert.ok(omitted.lanes[lane]===on.lanes[lane],lane+" did not default to on");
+  }
+ }
  const file=path.join(folder,'pixels.json');fs.writeFileSync(file,JSON.stringify(result));
  const output=execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),[path.join(root,'tests/helpers/library_live_compare.py'),file],{cwd:root,encoding:'utf8',maxBuffer:1<<24});
  const report=JSON.parse(output.trim().split('\n').at(-1));console.log(JSON.stringify(report));
  for(const row of report)for(const check of row.checks)assert.ok(check.passed,JSON.stringify({photo:row.photo,...check}));
  // Optional real-photo extension; the saved synthetic Film Look fixture above always runs.
  if(process.env.HDR_FINISHER_FILM_PHOTOS)await require('./helpers/library-film-look')({page,folder});
-}finally{await browser.close();reusePhoto.cleanup();fs.rmSync(folder,{recursive:true,force:true});}})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>reusePhoto.cleanup());
+}finally{
+ try{await browser?.close();}
+ finally{reusePhoto.cleanup();fs.rmSync(folder,{recursive:true,force:true});}
+}})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>reusePhoto.cleanup());

@@ -1,3 +1,38 @@
+## December 13, 2026 — V1-002 Clean Grain delivery (MacBook Neo)
+
+Local changes on `c8d68ab7`, A18 Pro, 8 GB, 1408 × 794 at 2×.
+One serial correctness run per case. IMG_0114.CR2, native size, Large
+Splotches at 80%, Stronger mottle removal on, JPEG quality 95, 4:4:4.
+The optional GPU route and forced CPU each exported and made a byte-identical
+full-size Ultra HDR Proof. Standalone SDR has no Proof. Times are export
+requests only. Peak footprint covers each pair where applicable.
+
+| Case | GPU / CPU export (s) | GPU / CPU peak (GB) |
+| --- | --- | --- |
+| Neutral Ultra HDR | 23.89 / 59.73 | 2.59 / 2.53 |
+| Wide HSL Feather | 26.07 / 142.73 | 2.63 / 2.62 |
+| Standalone SDR | 7.48 / 48.46 | 1.99 / 2.44 |
+
+macOS indexing was active during wide Feather CPU delivery. Exclude
+that run from speed comparisons. The CPU result warrants a quiet repeat
+during V1-016. The 4 GB limit held. Worst finished HDR and SDR p99.9
+differences were 0.365 ΔE ITP and 0.110 ΔE 2000 respectively. Peaks
+were at most 1000 nits before encoding and 997.49 decoded. Ordinary
+Ultra HDR JPEG compression exceeded the advisory own-source targets
+on both renderers. Standalone SDR own-source readings from this run
+are invalid because the helper used the scene rendition (V1-018).
+
+The separate 1068 × 1600 ceiling fixture exported in 1.42–1.67 s for
+Ultra HDR JPEG, 6.05–6.21 s for AVIF gain maps and 8.68–8.76 s for HDR
+JPEG XL across the two renderers. All six full-size Proofs matched
+exactly. The small Proofs and full-size files passed their ceiling checks.
+The highest decoded AVIF sample was 1003.23 nits, inside the 1% codec allowance.
+
+The 1500 × 1000 synthetic parity driver measured 3.91–3.94 s for
+preparation plus readback and 1.85–1.89 s for blend plus readback across
+the normal and prepared launches. These include test readback, so keep
+them separate from slider feedback measurements.
+
 ## December 13, 2026 — Deep Clean with Perspective and Crop (MacBook Neo)
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794 at 2×, local changes to

@@ -393,13 +393,14 @@ def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(set
     saved(setup)
     before = session.edit_document().model_dump(mode='json')
     before['denoise']['enabled'] = not enabled
+    before['denoise']['controls']['stronger_mottle_removal'] = not enabled
     store.replace_edit_document(str(session.session_id), EditDocument.model_validate(before), session.edit_revision)
     grades.save(str(session.session_id)); marks.writer.drain()
     before = settings(photo)["grade"]
     paste = LibraryPaste(grades); paste.copy(str(photo))
     paste.clipboard['grade']['denoise']['enabled'] = enabled
     controls = dict(method='clean_grain', grain_evenness=.7, color_splotches=.3,
-                    splotch_size='large', stronger_fringe_repair=True)
+                    splotch_size='large', stronger_fringe_repair=True, stronger_mottle_removal=enabled)
     paste.clipboard['grade']['denoise']['controls'].update(controls)
     # Denoise is shared by both renditions, so it pastes with no side ticked.
     selection = {'lanes': [], 'settings': ['denoise.enabled',
@@ -412,6 +413,10 @@ def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(set
     after = settings(photo)['grade']
     assert same_saved_snapshot(after, expected)
     assert grade_saved_at(after) > grade_saved_at(before)
+    from hdr_finisher.projects import open_document
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    assert reopened.denoise.controls.stronger_mottle_removal is enabled
+    assert reopened.denoise.controls.stronger_fringe_repair
     assert paste.paste([str(photo)], selection, preview=True)['count'] == 0
     marks.undo(); marks.writer.drain()
     assert settings(photo)['grade'] == before

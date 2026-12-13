@@ -12,14 +12,18 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
-const baseline = process.argv.includes("--clean-grain-baseline");
+const recordCnStock = process.argv.includes("--record-cn-stock");
+const cnCheck = process.argv.includes("--clean-grain-cn") || recordCnStock;
+const cnQuality = process.argv.includes("--cn-quality") || process.argv.includes("--cn-synthetic-only");
+const baseline = cnCheck || cnQuality || process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
 const strongerMottle = process.argv.includes("--clean-grain-mottle2");
 const mottleReview = strongerMottle || process.argv.includes("--clean-grain-mottle");
 const edgeReview = process.argv.includes("--clean-grain-edges");
 const strongerCheck = process.argv.includes("--stronger-fringe-check");
-const output = process.env.HDR_FINISHER_CLEAN_GRAIN_REVIEW_OUTPUT || path.resolve(__dirname, strongerCheck ? "../output/clean-grain-stronger-fringe"
-  : mottleReview ? "../output/review/clean-grain-upgrade/" + (strongerMottle ? "mottle2" : "mottle")
+const output = process.env.HDR_FINISHER_CLEAN_GRAIN_REVIEW_OUTPUT || path.resolve(__dirname, cnQuality && process.argv.includes("--cn-reference-model")
+  ? "../output/clean-grain-cn/reference-model" : cnCheck || cnQuality ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
+  : mottleReview ? "../output/review/clean-grain-upgrade/" + (strongerMottle ? "mottle2-replay" : "mottle")
   : edgeReview ? "../output/review/clean-grain-upgrade/stronger-edges"
   : upgradeReview ? "../output/review/clean-grain-upgrade/colour-trials"
   : baseline ? "../output/review/clean-grain-upgrade/baseline"
@@ -33,8 +37,8 @@ const shots = [
   ["P7310465.ORF", ["lighthouse",260,1652,1174,890,700]],
 ];
 
-function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false, upgrade = 0 } = {}) {
-  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded,upgrade}) => {
+function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false, upgrade = 0, cn = null } = {}) {
+  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded,upgrade,cn}) => {
     const runtime = state.denoiseRuntime[state.currentView];
     if (method && (runtime.error)) throw Error(runtime.error || "GPU fell back to CPU");
     const f = state.acceptedPresentation;
@@ -49,8 +53,9 @@ function ready(page, { method = null, zoom = null, after = -1, cleanFringes = tr
     const selector = state.gpuPreview.denoiseSourceSelector;
     if (selector.controls.cleanFringes !== cleanFringes) return false;
     return method === "high_iso" ? selector.controls.highIsoColor === 1
-      : Boolean(selector.controls.guardedFringes) === guarded && (selector.controls.cleanGrainUpgrade || 0) === upgrade;
-  }, {method,zoom,after,cleanFringes,guarded,upgrade}, wait).catch(async error => {
+      : Boolean(selector.controls.guardedFringes) === guarded && (selector.controls.cleanGrainUpgrade || 0) === upgrade
+        && (cn === null || selector.controls.strongerMottleRemoval === cn);
+  }, {method,zoom,after,cleanFringes,guarded,upgrade,cn}, wait).catch(async error => {
     const details = await page.evaluate(() => ({ zoom:state.zoomPercent, held:Boolean(pendingCustomZoom()),
       status:state.denoiseRuntime[state.currentView]?.status, accepted:state.acceptedPresentation,
       controls:state.gpuPreview?.denoiseSourceSelector?.controls }));
@@ -168,6 +173,10 @@ async function openBaselinePhoto(page, name) {
     source:state.session.source, mode:state.denoise.controls.method, exposure:state.adjustments.hdr.exposure,
     lane:state.currentView, width:innerWidth, height:innerHeight,
   }));
+  if (strongerCheck || mottleReview || upgradeReview || edgeReview) {
+    // Historical controls and fringe-only comparisons isolate their own switch.
+    await page.evaluate(() => commitDenoiseControl("stronger_mottle_removal", false));
+  }
   assert.equal(session.mode,"clean_grain");
   assert.equal(session.exposure,0);
   assert.equal(session.lane,"hdr");
@@ -991,8 +1000,68 @@ async function verifyStrongerFringe(page) {
   }
 }
 
+async function verifyCnToggle(page) {
+  const name = "DSC00786.ARW";
+  await openBaselinePhoto(page,name);
+  const header = page.locator('[data-group="denoise"] .group-toggle');
+  if (await header.getAttribute("aria-expanded") === "false") await header.click();
+  const box = page.locator("#denoise-stronger-mottle-removal");
+  const stockFile = path.join(output,"stock-receipt.json");
+  await page.evaluate(async () => {
+    await commitDenoiseControl("amount",.60);
+    await commitDenoiseControl("color_noise",.75);
+  });
+  await page.locator("#denoise-bypass").click();
+  const capture = async variant => {
+    const crop = await baselineScreenshot(page,name,null,variant);
+    return {file:crop.file, clip:crop.clip,
+      hash:createHash("sha256").update(fs.readFileSync(path.join(output,crop.file))).digest("hex")};
+  };
+  if (recordCnStock) {
+    assert.equal(await box.count(),0,"Capture stock on the pre-CN app");
+    await ready(page,{zoom:"fit",...expectedClean(false)});
+    const stock = await capture("stock");
+    const revision = execFileSync("git",["rev-parse","HEAD"],{cwd:path.resolve(__dirname,"../.."),encoding:"utf8"}).trim();
+    fs.writeFileSync(stockFile,JSON.stringify({revision,...stock},null,2)+"\n");
+    console.log(JSON.stringify({revision,...stock}));
+    return;
+  }
+  assert.equal(await box.isChecked(),true,"CN defaults on");
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:true});
+  await box.uncheck();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:false});
+  const savedChoice = async expected => {
+    const values = await page.evaluate(() => [
+      state.editDocument.denoise.controls.stronger_mottle_removal,
+      currentGroupPresetValues({group:"denoise",paths:groupPresetPaths("denoise")})["denoise.controls"]
+        .stronger_mottle_removal,
+    ]);
+    assert.deepEqual(values,[expected,expected],"Edit and preset must retain the exact toggle value");
+  };
+  const before = await capture("before");
+  await savedChoice(false);
+  await box.check();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:true});
+  const on = await capture("on");
+  await savedChoice(true);
+  await box.uncheck();
+  await ready(page,{zoom:"fit",...expectedClean(false),cn:false});
+  const off = await capture("off-again");
+  await savedChoice(false);
+  assert.deepEqual([on.clip,off.clip],[before.clip,before.clip]);
+  assert.notEqual(before.hash,on.hash);
+  assert.equal(before.hash,off.hash);
+  if (fs.existsSync(stockFile)) {
+    const stock = JSON.parse(fs.readFileSync(stockFile));
+    assert.deepEqual([before.clip,before.hash],[stock.clip,stock.hash],`The off crop differs from ${stock.revision}`);
+  }
+  const receipt = {before,on,off};
+  fs.writeFileSync(path.join(output,"toggle-receipt.json"),JSON.stringify(receipt,null,2)+"\n");
+  console.log(JSON.stringify(receipt));
+}
+
 async function runBaseline(page) {
-  assert.ok(edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  assert.ok(cnQuality || edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
   page.on("console", msg => {
     if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
@@ -1001,6 +1070,10 @@ async function runBaseline(page) {
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+  if (cnCheck) return verifyCnToggle(page);
+  if (cnQuality) return require("./helpers/clean-grain-cn-review.cjs").run({
+    page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,
+  });
   if (strongerCheck) return verifyStrongerFringe(page);
   if (upgradeReview || mottleReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
     "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");

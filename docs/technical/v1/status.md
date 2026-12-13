@@ -8,15 +8,18 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 6 · P1 14 · P2 4 · P3 1. 5 blocked across all phases.
+**Outstanding** — P0 6 · P1 15 · P2 4 · P3 1. 5 blocked across all phases.
 
 **Next · V1-002** — Compare the saved mottle control on a8a5d7bc with the current Clean Grain renderer. Follow the port checklist in the brief, beginning with the saved-setting and image checks.
 
 **Finish when** — The approved setting survives save, reopen and paste, and renders consistently through Grade, Library, Proof and Export, or Steve explicitly changes scope. Preserve later fixes.
 
+Neo coordinator on stabilization/v1 at c8d68ab7. Compare a8a5d7bc with the current renderer and verify saved behaviour and output.
+
 ## Current work
 
-- **V1-002 · Reconcile the saved Stronger mottle removal setting** (P0, Neo, open)
+- **V1-002 · Reconcile the saved Stronger mottle removal setting** (P0, Neo, active)
+- **V1-018 · Compare standalone SDR exports to the decoded SDR picture** (P1, Neo, open)
 - **V1-003 · Resolve remaining branch exceptions** (P1, Neo, open)
 - **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, blocked) — First reconcile the saved mottle option. Steve judges the look.
 - **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)

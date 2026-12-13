@@ -1,3 +1,14 @@
+## December 13 — Saved Clean Grain colour repair
+
+Normal Proof and Export use the saved Stronger mottle removal setting
+for both renditions, including the native CPU path and eligible GPU
+delivery. The shared noise estimate and fixed wide Feather and Bloom
+guides remain in force. GPU calibration uses the actual resident texture
+dimensions, including widths above 8192 where supported. Device limits,
+renderer eligibility, fallback rules and HDR ceilings are unchanged.
+[Appearance review](denoise.md#december-13--stronger-mottle-removal-on-the-v1-branch)
+is still open.
+
 ## December 13 — Deep Clean delivery after geometry edits
 
 Deep Clean reads the original Bayer dimensions. The creative grade,

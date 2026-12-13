@@ -70,6 +70,7 @@ async function checkSplitGrainSeams(page) {
     const model = { a: .00029, b: .000016, c: .001, band_sigmas: Array.from({ length: 3 }, () => [1, .6, .36, .21, .12]) };
     const controls = { method: "clean_grain", grainEvenness: .65, cleanFringes: true,
       cleanSplotches: true, protectColorEdges: true, splotchSize: "large", colorSplotches: .83,
+      strongerMottleRemoval: false,
       finestNoise: .55, fineNoise: .67, mediumNoise: .35, coarseNoise: .5 };
     const weights = [.7, .8, .5, .62];
     const grain = { split: true, fit: [[.87, .13], [.93, .07]] };
@@ -372,7 +373,8 @@ for lane, pair in (("hdr", images), ("sdr", [_hdr_to_sdr_display(rgb) for rgb in
     channel: argument("--channel", "msedge"),
     args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,UseSkiaRenderer"],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage(process.env.HDR_FINISHER_ELECTRON_WINDOW_SIZE
+    ? {} : { viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-finisher-adaptive-parity-"));
@@ -401,6 +403,7 @@ for lane, pair in (("hdr", images), ("sdr", [_hdr_to_sdr_display(rgb) for rgb in
     // With optional corrections disabled, Clean Grain still uses the same
     // native split wavelet as the full recipe.
     await page.evaluate(async () => {
+      await commitDenoiseControl("stronger_mottle_removal", false);
       await commitDenoiseControl("grain_evenness", 0);
       await commitDenoiseControl("clean_splotches", false);
       await commitDenoiseControl("clean_fringes", false);
@@ -535,7 +538,7 @@ model = da.AdaptiveNoiseModel(a=spec["a"], b=spec["b"], c=spec["c"], band_sigmas
 c = spec["controls"]
 controls = da.AdaptiveControls(amount=c["amount"], luminance=c["luminance"], color_noise=c["colorNoise"], detail_recovery=c["detailRecovery"], finest_noise=c["finestNoise"], fine_noise=c["fineNoise"], medium_noise=c["mediumNoise"], coarse_noise=c["coarseNoise"],
   method=c["method"], grain_evenness=c.get("grainEvenness",1), clean_fringes=c.get("cleanFringes",True),
-  clean_splotches=c.get("cleanSplotches",True),
+  clean_splotches=c.get("cleanSplotches",True), stronger_mottle_removal=c.get("strongerMottleRemoval",False),
   color_splotches=c.get("colorSplotches",1), splotch_size=c.get("splotchSize","small"))
 result = da.resolve_adaptive(image, model, controls)
 downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.float32).tofile(${JSON.stringify(outputPath)})

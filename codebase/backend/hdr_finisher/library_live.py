@@ -96,7 +96,15 @@ def finished_clean_grain_suffix(document):
             or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
         return ""
     from .denoise_quality import prepared_grain
-    return ":clean-grain-prepared-v1" if prepared_grain() else ":clean-grain-split-v2"
+    from .denoise_defaults import CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT
+
+    if prepared_grain():
+        return ":clean-grain-prepared-v1"
+    # Fixed Feather and Bloom guides still use enabled Splotches at full
+    # strength when the visible slider is zero. v3 predates the shared fit.
+    cn = (controls.get("clean_splotches", True)
+          and controls.get("stronger_mottle_removal", CLEAN_GRAIN_STRONGER_MOTTLE_DEFAULT))
+    return ":clean-grain-split-v2:cn-v4" if cn else ":clean-grain-split-v2"
 
 
 def _quality(inputs, *, bayer_cleanup=False, raw_document=False):

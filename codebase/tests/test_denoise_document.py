@@ -50,6 +50,7 @@ def test_denoise_settings_are_versioned_undoable_and_project_persistent(
     settings.controls.method = "clean_grain"
     settings.controls.clean_splotches = amount <= .5
     settings.controls.clean_fringes = amount <= .5
+    settings.controls.stronger_mottle_removal = amount > .5
     settings.controls.grain_evenness = .77
     settings.controls.color_splotches = .39
     settings.controls.splotch_size = "small"
@@ -127,10 +128,13 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
                     detail_recovery=0.5, finest_noise=0.5, fine_noise=0.5,
                     medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True,
-                    stronger_fringe_repair=False, protect_color_edges=False, color_splotches=1, splotch_size="small")
+                    stronger_fringe_repair=False, stronger_mottle_removal=True, protect_color_edges=False,
+                    color_splotches=1, splotch_size="small")
     expected |= dict(high_iso_luminance=1.0, high_iso_color=1.0, high_iso_grain=0.15, high_iso_shadow_color=0.0,
                      high_iso_stronger_halo_cleanup=False)
     assert DenoiseLiveControls().model_dump() == expected
+    from hdr_finisher.main import root
+    assert 'data-default-stronger-mottle-removal="true"' in root().body.decode()
     # The low-level Standard controls are used by the historical research baseline, not as the authored Clean Grain default.
     assert asdict(AdaptiveControls()) == {**expected, "method": "standard", "amount": 0.75}
     assert asdict(AppDefault().controls) == asdict(AdaptiveControls())
@@ -139,7 +143,8 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
     assert settings.controls.model_dump() == expected
 
 
-def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mottle", [None, False, True])
+def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path, mottle) -> None:
     import json
     from zipfile import ZipFile
     from hdr_finisher.exporters import denoise_settings_for_export
@@ -162,6 +167,8 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
     data["denoise"] = {"enabled": True, "controls": {
         "method": "standard", "amount": 0.65, "luminance": 0.41, "color_noise": 0.21, "detail_recovery": 0.82,
     }}
+    if mottle is not None:
+        data["denoise"]["controls"]["stronger_mottle_removal"] = mottle
     entries[PROJECT_STATE_NAME] = json.dumps(data)
     with ZipFile(path, "w") as archive:
         for name, body in entries.items():
@@ -175,6 +182,8 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
     assert path.read_bytes() == original
     preset = read_saved_grade({"model": "denoise", "value": data["denoise"]})
     assert not preset["notice"]
+    assert preset["value"]["controls"]["stronger_mottle_removal"] is (mottle is not False)
+    assert reopened.denoise.controls.stronger_mottle_removal is (mottle is not False)
     assert preset["value"] == saved.denoise.model_dump(mode="json")
     for lane in (PreviewKind.HDR, PreviewKind.SDR):
         assert denoise_settings_for_export(reopened, lane).controls.method == "clean_grain"

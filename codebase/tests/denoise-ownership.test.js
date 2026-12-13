@@ -25,6 +25,7 @@ function harness() {
       resolveDenoiseProxy: async controls => { calls.resolves.push(controls); return true; } },
   };
   const context = vm.createContext({ state, HDRGrainRoute, els: {}, console, performance, structuredClone, AbortController,
+    document: { documentElement: { dataset: { defaultStrongerMottleRemoval: "true" } } },
     window: { HDRLatestWorkQueue, setTimeout, clearTimeout },
     refinementProxyLongEdge: () => 1024, geometrySignature: () => '',
     renderGpuDraft: async lane => { calls.renders.push(lane); return true; },
@@ -524,7 +525,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   };
   Object.assign(h.context.els, Object.fromEntries([
     'Bypass', 'Method', 'GrainControls', 'Amount', 'Detail', 'AdvancedToggle',
-    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
+    'CleanControls', 'CleanFringes', 'StrongerFringeRepair', 'StrongerMottleRemoval', 'HighIsoStrongerHaloCleanup', 'ProtectEdges', 'SplotchSize', 'Luminance', 'Color', 'Finest', 'Fine', 'Medium', 'Coarse',
     'Evenness', 'Splotches', 'Recalculate', 'Status', 'AmountValue', 'LuminanceValue', 'ColorValue',
     'DetailValue', 'FinestValue', 'FineValue', 'MediumValue', 'CoarseValue', 'EvennessValue', 'SplotchesValue',
   ].map(name => ['denoise' + name, element()])), { denoiseMicroSliders: [] });
@@ -558,6 +559,8 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   assert.equal(h.context.els.denoiseProtectEdges.checked, false);
   assert.equal(h.context.els.denoiseSplotchSize.disabled, true);
   assert.equal(h.context.els.denoiseProtectEdges.disabled, true);
+  assert.equal(h.context.els.denoiseStrongerMottleRemoval.checked, true);
+  assert.equal(h.context.els.denoiseStrongerMottleRemoval.disabled, true);
   // An older grade saved with splotch cleanup off shows the slider at 0%.
   assert.equal(h.context.els.denoiseSplotches.value, '0');
   assert.equal(h.context.els.denoiseSplotches.disabled, false);
@@ -579,6 +582,43 @@ test('Native CPU Clean Grain tiles only match the same fringe recipe', () => {
     const grain = { ...frame, token: 'prepared', controls: controls(stronger) };
     assert.equal(gpu.nativePreparedGrain(frame, grain, controls(stronger)), true);
     assert.equal(gpu.nativePreparedGrain(frame, grain, controls(!stronger)), false);
+  }
+});
+
+test('Native CPU Clean Grain tiles can never serve the opposite mottle recipe', () => {
+  const h = harness(), gpu = renderer();
+  vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
+  const saved = vm.runInContext('defaultDenoiseDocument().controls', h.context);
+  assert.equal(saved.stronger_mottle_removal, true);
+  const controls = enabled => h.context.denoiseRendererControls({ ...saved, stronger_mottle_removal: enabled });
+  const frame = { width: 1280, height: 720 };
+  for (const enabled of [false, true]) {
+    const grain = { ...frame, token: 'prepared', controls: controls(enabled) };
+    assert.equal(grain.controls.strongerMottleRemoval, enabled);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(enabled)), true);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, controls(!enabled)), false);
+  }
+});
+
+test('Missing mottle settings resolve to on in Grade, options and the native recipe match', async () => {
+  const h = harness(), gpu = renderer();
+  vm.runInContext(declarations('adaptiveDenoiseSizes', 'adaptiveResolveOptions'), h.context);
+  const omitted = { method: 'clean_grain' };
+  const on = h.context.denoiseRendererControls(omitted);
+  assert.equal(on.strongerMottleRemoval, true);
+  gpu.available = true;
+  gpu.analyzeAdaptiveDenoise = async (...args) => args[7].strongerMottleRemoval;
+  assert.equal(await gpu.analyzeDenoiseProxy("photo", "hdr", {}, 700, 0, "source", omitted), true);
+  assert.equal(await gpu.analyzeDenoiseProxy("photo", "hdr", {}, 700, 0, "source",
+    { ...omitted, stronger_mottle_removal: false }), false);
+  for (const [value, expected] of [[undefined, true], [false, false], [true, true]]) {
+    const controls = { ...on, strongerMottleRemoval: value };
+    const options = h.context.window.adaptiveResolveOptions || vm.runInContext('adaptiveResolveOptions', h.context);
+    assert.equal(options(controls).strongerMottleRemoval, expected);
+    const frame = { width: 1280, height: 720 };
+    const grain = { ...frame, token: 'mottle', controls };
+    assert.equal(gpu.nativePreparedGrain(frame, grain, { ...on, strongerMottleRemoval: expected }), true);
+    assert.equal(gpu.nativePreparedGrain(frame, grain, { ...on, strongerMottleRemoval: !expected }), false);
   }
 });
 
@@ -1001,4 +1041,118 @@ test("HDR -> SDR -> HDR round-trip during a pending shared Denoise save still re
   assert.deepEqual(drawn, [{ lane: "sdr", rev: 2 }]);
   assert.equal(state.comparisonRenderedLane, "sdr");
   assert.equal(state.comparisonRenderedGeneration, state.previewGeneration.sdr);
+});
+
+test("cold 9000×512 resident Clean Grain delivery calibrates CN at zero Evenness", async () => {
+  const calls = {targets: [], reserved: [], submitted: 0, uploads: 0};
+  const gpu = renderer(null, {
+    GPUBufferUsage: {STORAGE: 1, COPY_SRC: 2, MAP_READ: 4, COPY_DST: 8},
+    GPUMapMode: {READ: 1},
+  });
+  gpu.device = {
+    limits: {maxTextureDimension2D: 16384, maxBufferSize: 524288, maxStorageBufferBindingSize: 524288},
+    createBuffer: ({size}) => ({size, destroy() {}, async mapAsync() {}, getMappedRange() {
+      const statistics = new Float32Array(size / 4);
+      for (let i = 0; i < statistics.length; i += 4) statistics.set([1, 2, 1, 1], i);
+      return statistics.buffer;
+    }}),
+    createCommandEncoder: () => ({copyBufferToBuffer() {}, finish() {}}),
+    queue: {submit: () => calls.submitted++},
+    pushErrorScope() {}, async popErrorScope() {},
+  };
+  gpu.denoiseGrainFits = new Map();
+  gpu.ensureSplitCleanGrainPipelines = gpu.ensureGrainFitPipeline = async () => ({});
+  gpu.createAdaptiveDenoiseScratch = () => ({textures: {}});
+  gpu.reserveDenoiseGpu = async (_key, allocations) => { calls.reserved.push(allocations); };
+  gpu.loadProxyRegion = async () => { calls.uploads++; throw Error("Delivery already owns its native texture"); };
+  const source = {width: 9000, height: 512, pixelFormat: "rgba16float", workingSpace: "acescg", texture: {}};
+  const controls = {method: "clean_grain", amount: .6, luminance: .5, colorNoise: .5, detailRecovery: .5,
+    grainEvenness: 0, colorSplotches: .5, strongerMottleRemoval: true};
+  const request = {sessionId: "wide", lane: "hdr", native: source.width, model: {}, controls,
+    current: () => true};
+  gpu.encodeAdaptiveDenoise = (_encoder, _selector, _weights, _sizes, target, _out, _origin, resident) => {
+    assert.equal(resident, source);
+    calls.targets.push([target.x, target.y, target.width, target.height]);
+    return {paramBuffer: {destroy() {}}};
+  };
+  const calibration = await gpu.calibrateDenoiseGrain(request, {deliveryGrainSource: source});
+  assert.equal(calibration.width, 9000);
+  assert.equal(calibration.height, 512);
+  assert.equal(calibration.fit.length, 2);
+  assert.ok(calibration.fit.every(([scale, offset]) => scale > .7 && scale < .71 && offset === 0));
+  // This deliberately small readback limit admits the real strip, not a 9000² estimate.
+  assert.deepEqual(calls.targets, [[0, 0, 9000, 512]]);
+  assert.equal(calls.reserved[0].sourceStrip, 0);
+  assert.equal(calls.reserved[0].uploadAndResponses, 0);
+  assert.equal(calls.submitted, 1);
+  assert.equal(calls.uploads, 0);
+  const withoutCn = await gpu.calibrateDenoiseGrain({...request, controls: {...controls, strongerMottleRemoval: false}},
+    {deliveryGrainSource: source});
+  // The later shared reference calibration is also used with CN off.
+  assert.deepEqual(withoutCn.fit, calibration.fit);
+  assert.equal(calls.submitted, 2);
+});
+
+test("unfused Clean Grain dispatches fit their slots and retain the zero-Evenness CN guide", () => {
+  const gpu = renderer(null, {GPUBufferUsage: {UNIFORM: 1, COPY_DST: 2}});
+  const texture = {createView: () => ({})};
+  const stages = new Proxy({}, {get: (_, name) => name === "boxXY" || name === "bandXY" ? undefined : name});
+  gpu.adaptiveDenoisePipelines = {
+    split: stages, splitLayouts: {}, dummySampled: texture, dummyStorage32: texture, dummyStorage16: texture,
+  };
+  for (const guardedFringes of [false, true]) {
+    const invoked = [];
+    let slot, stage, uniform;
+    gpu.device = {
+      limits: {maxBufferSize: 1 << 20},
+      createBindGroup: descriptor => descriptor,
+      createBuffer: ({size}) => ({size}),
+      queue: {writeBuffer: (buffer, start, values) => {
+        assert.equal(start, 0);
+        assert.equal(buffer.size, values.byteLength);
+        uniform = values;
+      }},
+    };
+    const encoder = {beginComputePass: () => ({
+      setPipeline: value => { stage = value; },
+      setBindGroup: (_index, group, [offset]) => {
+        const {buffer, size} = group.entries.find(({binding}) => binding === 6).resource;
+        assert.ok(offset + size <= buffer.size);
+        slot = offset / 4;
+      },
+      dispatchWorkgroups: (x, y) => {
+        assert.ok(x > 0 && y > 0);
+        invoked.push({stage, slot});
+      },
+      end() {},
+    })};
+    const fit = [[.7, .2], [.8, .3]];
+    const rect = {x: 0, y: 0, width: 144, height: 128};
+    const planes = Object.fromEntries(["n", "h", "q", "cn"].map(name => [name, Array(32).fill(texture)]));
+    const grain = {split: true, fit};
+    const model = {a: .001, b: .001, c: 0, band_sigmas: Array(3).fill([1, .6, .36, .21, .12])};
+    const {dispatches, tiles} = gpu.encodeAdaptiveDenoise(encoder,
+      {cache: {grain, model, adaptiveScratch: {margin: 384, planes}}}, [.6, .5, .5, .5],
+      {method: "clean_grain", grainEvenness: 0, colorSplotches: .5, cleanSplotches: true, cleanFringes: true,
+        strongerMottleRemoval: true, protectColorEdges: true, splotchSize: "large", guardedFringes},
+      rect, {texture}, rect, {...rect, texture});
+    assert.equal(tiles, 1);
+    assert.equal(dispatches, invoked.length);
+    const deltas = invoked.filter(row => row.stage === "delta").map(({slot}) => [
+      uniform[slot + 20], uniform[slot + 19], uniform[slot + 27],
+    ]);
+    assert.deepEqual(deltas, fit.map(([scale, offset]) => [-1, Math.fround(scale), Math.fround(offset)]));
+    assert.ok(invoked.some(({stage, slot}) => stage === "mottleOutput" && uniform[slot + 21] === 0));
+  }
+});
+
+test("the Clean Grain delivery smoke rejects a bypass of either encoder rendition", () => {
+  const {verifyCnDeliveryInputs} = require("./helpers/cn-delivery-inputs.cjs");
+  const off = {hdr_f16: "hdr off", sdr_jpeg: "sdr off"};
+  const on = {hdr_f16: "hdr on", sdr_jpeg: "sdr on"};
+  for (const renderer of ["gpu", "cpu"]) {
+    verifyCnDeliveryInputs(renderer, on, off);
+    assert.throws(() => verifyCnDeliveryInputs(renderer, {...on, hdr_f16: off.hdr_f16}, off), /HDR delivery/);
+    assert.throws(() => verifyCnDeliveryInputs(renderer, {...on, sdr_jpeg: off.sdr_jpeg}, off), /SDR delivery/);
+  }
 });
