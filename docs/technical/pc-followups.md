@@ -13,10 +13,11 @@ speed comparison is finished. Still open:
    with 55 and 54 invalid GPU pixels in Library development; the safety check
    rejects them and uses the CPU. Matches Steve's November 13 decision 7 (PC
    card suspected); keep until he decides.
-2. HSL picker timing on the PC: `tests/performance/hsl-picker-speed.js`
-   cannot run because its same-volume hardlinks fail on the exFAT D: drive
-   (`EISDIR` on `link`). Needs a tooling fix that still avoids per-run RAW
-   copies.
+2. V1-065. Verify the HSL picker on the PC exFAT drive, including
+   the stacked grade. The driver now reuses a cached working RAW without
+   hard links. Check the original grade bytes and the restored working
+   folder on Windows. Track the following media and legacy items in
+   V1-066 and V1-067.
 
 **Test photos added on the Mac (November 18):** copy `DSC00512.ARW`,
 `DSC00786.ARW`, `DSC05293.ARW`, `DSC05622.ARW`, `DSC08360.ARW`, `_DSC7970.ARW`,
@@ -65,9 +66,12 @@ Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery
 Smoke and Library Live Picture. The original release verdict is unchanged.
 Control Panel Polish now passes with the approved permanent track. The December 6
 Windows recheck also passed both Library Grade Saving variants, Overlay
-Backlog and the unified-scrollbar Workspace Panel Alignment check. Tiled
-Direct Parity matches the rendered bytes, but still
-needs exact batching or fusion to bring the 60 passes down to 24. The focused
+Backlog and the unified-scrollbar Workspace Panel Alignment check. In the December 5 run Tiled
+Direct Parity matched the rendered bytes but took 60 analysis passes
+against 24 for Clarity Radius. The fixed-size replacement in `a7f4950e`
+removed that control and the corresponding test. V1-065 requires the PC
+to pass the current Sharpen Radius and zero-analysis drag checks.
+[Neo evidence](briefs/v1-stabilization.md#v1-017--current-detail-and-hsl-checks). The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
 The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW still fails
 the Sony Proof/Export encoded identity check in Round B. Three fresh

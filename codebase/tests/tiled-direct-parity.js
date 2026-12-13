@@ -498,11 +498,8 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     //                         Detail composite is their input. Asserting the
     //                         two scopes apart is what distinguishes correct
     //                         downstream invalidation from a broken cache.
-    //  5. radius change    -- the global Clarity radius. Clarity reads its own
-    //                         brightness map, not a packed band, so the global
-    //                         bands are reused and the map is only re-blurred:
-    //                         its pre-pass fills nothing. The local bands below
-    //                         regenerate, because their input changed.
+    //  5. Sharpen Radius changes the global bands and the input to both
+    //     local stacks. Each tile must rebuild all three stacks.
     const cacheTrace = await page.evaluate(async (size) => {
       const render = async () => window.HDRFinisherPerformance.renderTiledTier(
         requiredProcessingLongEdge(), { tileSize: size },
@@ -582,8 +579,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
 `
       + `  global amount drag global ${metrics.globalDrag.detailGlobalCacheHits} hits, local ${metrics.globalDrag.detailLocalCacheMisses} rebuilt  PASS
 `
-      + `  global radius      global ${metrics.radius.detailGlobalCacheHits} hits, local ${metrics.radius.detailLocalCacheMisses} rebuilt, `
-      + `Clarity field replaced  PASS`,
+      + `  Sharpen Radius     global ${metrics.radius.detailGlobalCacheMisses} rebuilt, local ${metrics.radius.detailLocalCacheMisses} rebuilt  PASS`,
     );
 
     const failures = results.filter((entry) => !entry.passed);

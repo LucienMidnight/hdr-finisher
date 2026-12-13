@@ -4,6 +4,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { runInNewContext } = require('node:vm');
 const { chromium } = require('playwright');
+const reusePhoto = require('../helpers/reuse-test-photo.cjs');
 const option = (name, fallback) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback;
 const output = path.resolve(option('--output', 'output/performance/hsl-mac/current.json'));
 const input = option('--input', 'output/test-photos/DSC00264.ARW');
@@ -22,19 +23,36 @@ async function ready(page) {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  let folder;
   page.on('pageerror', error => report.errors.push(String(error)));
-  page.on('response', async response => {
-    if (!response.url().endsWith('/hsl-sample')) return;
-    try {
-      const result = await response.json();
-      if (result.selection_overlay) result.selection_overlay = `[PNG ${result.selection_overlay.length} characters]`;
-      report.requests.push({ status: response.status(), request: response.request().postDataJSON(), result });
-    } catch (error) { report.errors.push(String(error)); }
-  });
+  const collectSamples = async count => {
+    const samples = await page.evaluate(() => window.hslTestSamples.splice(0));
+    report.requests.push(...samples);
+    if (!process.argv.includes('--observe')) assert.equal(samples.length, count, 'Every HSL sample must have a recorded response');
+    for (const sample of samples) assert.equal(sample.status, 200, JSON.stringify(sample.result));
+  };
   try {
     await page.goto(process.env.HDR_FINISHER_URL);
     await page.waitForFunction(() => state.gpuPreview?.available);
+    // DevTools can evict large PNG responses before response.json() reaches
+    // the driver. Observe the app's own parse without decoding a second copy.
+    await page.evaluate(() => {
+      const original = window.fetch.bind(window);
+      window.hslTestSamples = [];
+      window.fetch = async (url, options) => {
+        const response = await original(url, options);
+        if (response.url.endsWith('/hsl-sample')) {
+          const read = response.json.bind(response);
+          response.json = async () => {
+            const result = await read();
+            const copy = { ...result };
+            if (copy.selection_overlay) copy.selection_overlay = '[PNG ' + copy.selection_overlay.length + ' characters]';
+            window.hslTestSamples.push({ status: response.status, request: JSON.parse(options.body), result: copy });
+            return result;
+          };
+        }
+        return response;
+      };
+    });
     if (process.argv.includes('--observe')) {
       const reference = option('--picker-ref', 'HEAD');
       const original = execFileSync('git', ['show', `${reference}:codebase/frontend/hsl-panel.js`], { encoding: 'utf8' });
@@ -48,18 +66,24 @@ async function ready(page) {
       report.pickerReference = reference;
       report.selectionFullFrame = true;
     }
-    const cached = path.resolve('output/test-photos', path.basename(input));
-    fs.mkdirSync(path.dirname(cached), { recursive: true });
-    if (!fs.existsSync(cached)) fs.copyFileSync(path.resolve(input), cached, fs.constants.COPYFILE_EXCL);
-    folder = fs.mkdtempSync(path.join(path.dirname(cached), 'test-hsl-grade-'));
+    // Snapshot the grade before reusePhoto hides any existing working sidecar.
+    const sidecar = stacked ? fs.readFileSync(stacked) : null;
+    const photo = reusePhoto(path.resolve(input), path.resolve('output/hsl-picker-speed', path.basename(input)));
     const grades = [['plain', null]];
-    if (stacked) grades.push(['stacked', JSON.parse(fs.readFileSync(stacked)).grade]);
+    if (stacked) grades.push(['stacked', JSON.parse(sidecar).grade]);
     for (const [name, saved] of grades) {
-      const directory = path.join(folder, name);
-      fs.mkdirSync(directory);
-      const photo = path.join(directory, path.basename(cached));
-      fs.linkSync(cached, photo);
-      if (saved) fs.copyFileSync(stacked, photo + '.hdrf');
+      if (saved) {
+        // Reopen the same working RAW. Do not change its sidecar under a live session.
+        await page.evaluate(async () => {
+          const choose = HDRDialogs.choose;
+          HDRDialogs.choose = (message, choices, options) => options?.title === 'Unsaved changes'
+            ? Promise.resolve('discard') : choose(message, choices, options);
+          try { await ejectCurrentSession(); }
+          finally { HDRDialogs.choose = choose; }
+          if (state.session) throw Error('Plain grade did not close');
+        });
+        fs.writeFileSync(photo + '.hdrf', sidecar);
+      }
       await page.evaluate(async photo => {
         state.appPreferences.gradeAutosave = false;
         hslUI.picker = null;
@@ -125,6 +149,7 @@ async function ready(page) {
               hslClearSelection();
               return { ms, dpr: devicePixelRatio, width: image.width, height: image.height, region: image.hslRegion };
             });
+            await collectSamples(1);
             report.rows.push({ grade: name, lane, zoom, trial, rangeEdit: trial === 4, ...timing,
               backend: report.requests.at(-1)?.result.timings_ms });
             console.log('SELECTION', report.rows.at(-1));
@@ -150,6 +175,7 @@ async function ready(page) {
           }, { capture: true, once: true }));
           await page.mouse.click(pick.point.x, pick.point.y);
           await page.waitForFunction(() => !hslUI.stroke && !hslUI.panels[0].sampling);
+          await collectSamples(2); // Colour search, then the actual pointer sample.
           report.rows.push({ grade: name, lane, zoom, picker: await page.evaluate(() => ({
             notice: hslUI.panels[0].host.querySelector('.hsl-notice').textContent,
             ranges: hslChannel(hslUI.panels[0]).recipe.ranges,
@@ -172,6 +198,6 @@ async function ready(page) {
     fs.mkdirSync(path.dirname(output), { recursive: true });
     fs.writeFileSync(output, JSON.stringify(report, null, 2));
     try { await browser.close(); }
-    finally { if (folder) fs.rmSync(folder, { recursive: true, force: true }); }
+    finally { reusePhoto.cleanup(); }
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

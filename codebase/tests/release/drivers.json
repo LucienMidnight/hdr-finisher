@@ -2366,7 +2366,7 @@
       "protects": "HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection whole-wait and backend stage timings on plain and optional stacked grades.",
       "launch": {
         "method": "electron",
-        "requires": "--input RAW path; --stacked accepts a read-only .hdrf copy. Temporary same-volume hardlinks reuse output/test-photos bytes. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code."
+        "requires": "--input RAW path; --stacked accepts a read-only .hdrf copy. One reusable working RAW under output/test-photos. Close the plain grade before loading a working sidecar and restore any previous sidecar on exit. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code."
       },
       "brief": "HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection whole-wait and backend stage timings on plain and optional stacked grades. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
       "expectedMinutes": {
@@ -2382,7 +2382,7 @@
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
         "Source inputs/fixtures referenced by driver (originals read-only): output/test-photos/DSC00264.ARW.",
-        "--input RAW path; --stacked accepts a read-only .hdrf copy. Temporary same-volume hardlinks reuse output/test-photos bytes. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code."
+        "--input RAW path; --stacked accepts a read-only .hdrf copy. One reusable working RAW under output/test-photos. Close the plain grade before loading a working sidecar and restore any previous sidecar on exit. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code."
       ],
       "platforms": {
         "os": [
@@ -12540,7 +12540,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Phase 4 exit gate 1: Direct and Tiled pointwise results meet parity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Compare Direct and Tiled pixels. Check band cache hits, zero repeat and local drag analysis, and exact rebuild counts for global and local stacks when Sharpen Radius changes. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

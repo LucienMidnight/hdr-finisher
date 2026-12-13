@@ -425,6 +425,24 @@ and the owner review in V1-008. Pre-encode peaks met the exact limit
 and decoded peaks met the 1% allowance. Scratch stayed at 33.7 GB.
 No change to the historical December 6 GPU verdict.
 
+### V1-017 · Current Detail and HSL checks
+
+Neo on December 14, product at `14cca8e8` plus test changes. The former
+Clarity Radius check (60 analysis passes against 24 on December 5) belonged
+to the control retired in `a7f4950e`. The current six-tile, three-stack
+check passed Direct versus Tiled parity. Repeats and last-local drags reused
+all 18 analyses. Global Amount reused six and rebuilt 12 downstream. Sharpen
+Radius rebuilt six plus 12. The active limits are unchanged.
+
+The picker now reuses one working RAW, ejecting the plain session before the
+stacked test. It needs no hard link. The original DSC00264 sidecar SHA-256
+matched after the run. The two grades in HDR and SDR at Fit and 100% finished,
+but DevTools lost one of 56 response bodies. The revised recorder reads each
+result with the app and requires the expected sample counts. Spotlight
+indexing precludes a timing comparison. Keep V1-017 open for a quiet run.
+Physical Windows checks, missing media and legacy follow-ups are V1-065–067.
+Local receipt in `codebase/output/v1-017/v017-tiled.log`.
+
 ### V1-020 · Protect photographs and edits
 
 Neo, December 14 at `a55f240b`. All three real-app checks passed with
