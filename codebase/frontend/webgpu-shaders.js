@@ -519,7 +519,58 @@ fn ${name}(@builtin(global_invocation_id) id: vec3u,
   textureStore(dstTex, p, ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'});
 }`;
 
-  const CLEAN_GRAIN_RECORD_WGSL = `
+  // Experimental prepared grain keeps the existing 16 bytes per pixel.
+  // Store a half-strength reference as half floats. Share a scale across the
+  // nine signed corrections. Square-root encoding protects subtle texture.
+  const PREPARED_GRAIN_FIELDS = `
+struct GrainLayers {
+  source: vec4f, // original RGB and Evenness shift
+  bands: vec4f,  // four brightness corrections
+  colour: vec4f, // wavelet + fringe UV, spot UV
+};
+fn grainPeak(v: vec4f) -> f32 {
+  let pair = max(abs(v.xy),abs(v.zw));
+  return max(pair.x,pair.y);
+}
+fn grainCompress(v: vec4f, scale: f32) -> u32 {
+  return pack4x8snorm(sign(v) * sqrt(abs(v) / scale));
+}
+// Centre the encoding between bypass and the fixed clean image so
+// quantisation errors stay small at both ends of the slider.
+fn grainReference(y: vec4f, uv: vec2f) -> vec3f {
+  let u = uv.x * 0.7071067811865476;
+  let v = uv.y * 0.4082482904638631;
+  return .5*(vec3f(u+v,-2.*v,v-u) + dot(y,vec4f(1.)));
+}
+fn packGrainLayers(layers: GrainLayers) -> vec4u {
+  let reference = layers.source.rgb + grainReference(layers.bands,layers.colour.xy);
+  let peak = max(abs(layers.source.w),max(grainPeak(layers.bands),grainPeak(layers.colour)));
+  let exponent = clamp(ceil(6.*log2(max(peak,exp2(-26.))))+156.,0.,255.);
+  let scale = exp2((exponent-156.)/6.);
+  let shift = grainCompress(vec4f(layers.source.w),scale) & 255u;
+  return vec4u(pack2x16float(reference.rg),
+    pack2x16float(vec2f(reference.b,0.)) | (u32(exponent)<<16u) | (shift<<24u),
+    grainCompress(layers.bands,scale),grainCompress(layers.colour,scale));
+}
+fn unpackGrainLayers(fields: vec4u) -> GrainLayers {
+  let scale = exp2((f32((fields.y>>16u)&255u)-156.)/6.);
+  let shift = unpack4x8snorm(fields.y).w;
+  let y = unpack4x8snorm(fields.z);
+  let uv = unpack4x8snorm(fields.w);
+  let reference = vec3f(unpack2x16float(fields.x),unpack2x16float(fields.y & 65535u).x);
+  let bands = y*abs(y)*scale;
+  let colour = uv*abs(uv)*scale;
+  return GrainLayers(vec4f(reference-grainReference(bands,colour.xy),shift*abs(shift)*scale),bands,colour);
+}
+`;
+
+  const CLEAN_GRAIN_RECORD_WGSL = PREPARED_GRAIN_FIELDS + `
+fn mixGrainLayers(layers: GrainLayers) -> vec4f {
+  let uv = (layers.colour.xy + ap.strength.x*layers.colour.zw)*ap.strength.w;
+  let rgb = layers.source.rgb + dot(layers.bands,ap.model) + fromOpponent(vec3f(0.,uv));
+  return vec4f(rgb,layers.source.w*.5*(ap.model.y+ap.model.z));
+}
+
 // A Clean Grain record is 16 bytes, like the legacy prepared record.
 // Base RGB (after fringes), the Evenness Y shift and the bounded spot
 // endpoint are independently rounded once before entering the live composite.
@@ -542,7 +593,10 @@ fn cleanGrainMix(fields: vec4u, spots: f32) -> vec4f {
   // Stronger test endpoints already constrained chroma during preparation.
   // Their signed shadows need a direct blend, not a second per-channel clamp.
   var mixed: vec3f;
-  if (fields.w == 1u) {
+  if (fields.w == 2u) {
+    // The prepared CPU fallback has already bounded and weighted colour.
+    mixed = base + fromOpponent(vec3f(0.,uv));
+  } else if (fields.w == 1u) {
     let delta = fromOpponent(vec3f(0.,uv));
     mixed = base + (delta-vec3f(dot(delta,ACES_LUMA)));
   } else {
@@ -758,7 +812,9 @@ fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
   let fields = textureLoad(preparedTex, p + vec2i(ap.scratch.xy), 0);
   let storeAt = vec2i(ap.tile.xy) + p - vec2i(ap.dest.xy);
   if (ap.strength.z > .5) {
-    let mix = cleanGrainMix(fields,ap.strength.x);
+    var mix: vec4f;
+    if (ap.strength.z > 1.5) { mix = mixGrainLayers(unpackGrainLayers(fields)); }
+    else { mix = cleanGrainMix(fields,ap.strength.x); }
     textureStore(outTex,storeAt,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.));
     return;
   }
@@ -1649,7 +1705,43 @@ fn splitSpotLiftMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,vec2i(id.xy),vec4f(previous+correction,0.,0.));
 }
 
+// Keep the fine contributions before the wave guide reuses their plane.
+@compute @workgroup_size(8,8)
+fn splitSaveFineMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = splitShifted(id);
+  let first = textureLoad(srcTex,p,0).x;
+  let both = textureLoad(auxTex,p,0).x;
+  textureStore(dstTex,vec2i(id.xy),vec4f(first,both-first,0.,0.));
+}
+@compute @workgroup_size(8,8)
+fn splitSaveBandsMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = splitShifted(id);
+  let fine = textureLoad(srcTex,vec2i(id.xy),0).xy;
+  let medium = splitSample(auxTex,p,splitCoarseSize(),2.).x;
+  let broad = splitSample(aux2Tex,p,vec2i(ap.model.zw),4.).x;
+  textureStore(dstTex,vec2i(id.xy),vec4f(fine,medium,broad)*INV_SQRT3);
+}
+fn splitGrainLayers(id: vec3u) -> GrainLayers {
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let p = at - scratchOrigin();
+  let rgb = textureLoad(sumTex,at - vec2i(ap.dest.zw),0).rgb;
+  let wave = textureLoad(srcTex,p,0);
+  var base = wave.rgb;
+  var spot = vec2f(0.);
+  if (ap.frame.z > .5) {
+    let fringe = textureLoad(auxTex,vec2i(id.xy),0).xy;
+    base = cleanGrainBound(wave.rgb,fringe);
+    let end = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,vec2i(id.xy),0).xy);
+    spot = toOpponent(end-base).yz;
+  }
+  return GrainLayers(vec4f(rgb,wave.w),textureLoad(aux3Tex,p,0),
+    vec4f(toOpponent(base-rgb).yz,spot));
+}
+
 fn splitCleanRecord(id: vec3u) -> vec4u {
+  if (ap.strength.z > 1.5) { return packGrainLayers(splitGrainLayers(id)); }
   let at = vec2i(ap.tile.xy) + vec2i(id.xy);
   let wave = textureLoad(srcTex,at-scratchOrigin(),0);
   if (ap.frame.z < .5) { return cleanGrainRecord(wave.rgb,wave.w,vec2f(0.)); }
@@ -1663,7 +1755,9 @@ fn splitCleanRecord(id: vec3u) -> vec4u {
 fn splitOutputMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
   let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
-  let mix = cleanGrainMix(splitCleanRecord(id),ap.strength.x);
+  var mix: vec4f;
+  if (ap.strength.z > 1.5) { mix = mixGrainLayers(splitGrainLayers(id)); }
+  else { mix = cleanGrainMix(splitCleanRecord(id),ap.strength.x); }
   if (ap.frame.w > .5) { textureStore(outTex,at,mix); }
   else { textureStore(outTex,at,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.)); }
 }
@@ -2222,7 +2316,7 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
 
 `;
 
-  const CLEAN_GRAIN_RESIZE_SHADER_SOURCE = `
+  const CLEAN_GRAIN_RESIZE_SHADER_SOURCE = PREPARED_GRAIN_FIELDS + `
 struct Resize {
   sizes: vec4f,
   strip: vec4f,
@@ -2268,15 +2362,21 @@ fn denoiseGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
   let center = (resize.block.z + f32(id.x) + 0.5) * ratio;
   let taps = support(center, max(1.0, ratio), resize.sizes.x);
   let bounds = rangeWindow(center, resize.sizes.x);
-  var sum = vec3f(0.0);
+  var sum = vec4f(0.0);
   var weightSum = 0.0;
-  var minimum = vec3f(65504.0);
-  var maximum = vec3f(-65504.0);
+  var minimum = vec4f(65504.0);
+  var maximum = vec4f(-65504.0);
   for (var col = min(taps.x, bounds.x); col < max(taps.y, bounds.y); col++) {
     let fields = textureLoad(nativeFields, vec2i(col - i32(resize.source.x), row), 0);
     let by = unpack2x16float(fields.y);
-    let value = select(vec3f(unpack2x16float(fields.x),by.x),
-      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);
+    var value: vec4f;
+    if (resize.source.w > .5) {
+      let layers = unpackGrainLayers(fields);
+      value = select(layers.source,select(layers.bands,layers.colour,resize.block.y > 1.5),resize.block.y > .5);
+    } else {
+      value = select(vec4f(unpack2x16float(fields.x),by.x,0.),
+        vec4f(unpack2x16float(fields.z),by.y,0.), resize.block.y > 0.5);
+    }
     if (col >= taps.x && col < taps.y) {
       let weight = lanczos((f32(col) + 0.5 - center) / max(1.0, ratio));
       sum += value * weight;
@@ -2288,30 +2388,30 @@ fn denoiseGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   let dst = vec2i(id.xy);
-  textureStore(sampled, dst, vec4f(sum / weightSum, 1.0));
-  textureStore(minValues, dst, vec4f(minimum, 1.0));
-  textureStore(maxValues, dst, vec4f(maximum, 1.0));
+  textureStore(sampled, dst, sum / weightSum);
+  textureStore(minValues, dst, minimum);
+  textureStore(maxValues, dst, maximum);
 }
 
-fn resizeVertical(destination: vec2i) -> vec3f {
+fn resizeVertical(destination: vec2i) -> vec4f {
   let ratio = resize.sizes.y / resize.sizes.w;
   let center = (f32(destination.y) + 0.5) * ratio;
   let taps = support(center, max(1.0, ratio), resize.sizes.y);
   let bounds = rangeWindow(center, resize.sizes.y);
-  var sum = vec3f(0.0);
+  var sum = vec4f(0.0);
   var weightSum = 0.0;
-  var minimum = vec3f(65504.0);
-  var maximum = vec3f(-65504.0);
+  var minimum = vec4f(65504.0);
+  var maximum = vec4f(-65504.0);
   for (var row = min(taps.x, bounds.x); row < max(taps.y, bounds.y); row++) {
     let sourcePoint = vec2i(destination.x, row - i32(resize.strip.x));
     if (row >= taps.x && row < taps.y) {
       let weight = lanczos((f32(row) + 0.5 - center) / max(1.0, ratio));
-      sum += textureLoad(pixels, sourcePoint, 0).rgb * weight;
+      sum += textureLoad(pixels, sourcePoint, 0) * weight;
       weightSum += weight;
     }
     if (row >= bounds.x && row < bounds.y) {
-      minimum = min(minimum, textureLoad(low, sourcePoint, 0).rgb);
-      maximum = max(maximum, textureLoad(high, sourcePoint, 0).rgb);
+      minimum = min(minimum, textureLoad(low, sourcePoint, 0));
+      maximum = max(maximum, textureLoad(high, sourcePoint, 0));
     }
   }
   return clamp(sum / weightSum, minimum, maximum);
@@ -2324,6 +2424,12 @@ fn denoiseGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
   let value = resizeVertical(destination);
   // The taps are always in frame coordinates, even for a bounded output.
   let outputPoint = destination + vec2i(i32(resize.block.z), 0) - vec2i(resize.source.yz);
+  if (resize.source.w > .5) {
+    let first = vec2i(id.xy * vec2u(1,2));
+    textureStore(resizedFields,outputPoint,packGrainLayers(GrainLayers(
+      textureLoad(baseStrip,first,0),textureLoad(baseStrip,first+vec2i(0,1),0),value)));
+    return;
+  }
   let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
   textureStore(resizedFields, outputPoint, vec4u(pack2x16float(base.rg),
     pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));
@@ -2333,7 +2439,9 @@ fn denoiseGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
 fn denoiseGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(resize.block.w) || id.y >= u32(resize.strip.w)) { return; }
   let destination = vec2i(i32(id.x), i32(resize.strip.z) + i32(id.y));
-  textureStore(baseStripOut, vec2i(id.xy), vec4f(resizeVertical(destination), 1.0));
+  var row = i32(id.y);
+  if (resize.source.w > .5) { row = row*2 + i32(resize.block.y); }
+  textureStore(baseStripOut, vec2i(i32(id.x),row), resizeVertical(destination));
 }
 `;
 

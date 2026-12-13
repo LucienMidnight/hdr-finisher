@@ -194,7 +194,11 @@ async function checkSplitGrainSeams(page) {
         strips.forEach(strip => strip.destroy());
       }
     }
-    async function checkPackedCrop(fields) {
+    const layerComparisons = [];
+    async function checkPackedCrop(fields, settings = weights) {
+      const preparedBands = window.HDRDenoiseQuality?.preparedGrain === true;
+      const [amount, luminance, colorNoise, detailRecovery] = settings;
+      const live = { ...controls, amount, luminance, colorNoise, detailRecovery };
       const packed = device.createTexture({ size: [width, height], format: "rgba32uint",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
       const crop = { x: 491, y: 479, width: 113, height: 89 };
@@ -202,24 +206,33 @@ async function checkSplitGrainSeams(page) {
       const direct = renderer.createDenoiseTexture(crop.width, crop.height, "cropped-packed-blend-test");
       const rowBytes = Math.ceil(crop.width * 8 / 256) * 256;
       const bytes = rowBytes * crop.height;
-      const readback = device.createBuffer({ size: bytes * 2, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const scratch = preparedBands && renderer.createSplitCleanGrainScratch(228, wideTile);
+      const readback = device.createBuffer({ size: bytes * (preparedBands ? 3 : 2), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
       const uniforms = [];
       try {
         device.queue.writeTexture({ texture: packed }, fields, { bytesPerRow: pitch * 16 }, [width, height]);
         const encode = () => {
           const encoder = device.createCommandEncoder();
-          uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, full, result,
-            full, controls).paramBuffer);
+          uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed, preparedBands }, full, result,
+            full, live).paramBuffer);
           // Two partial writes cover the view. Neither shares the packed source
           // origin with the output, just like clipping native cache cores.
           const left = { ...crop, width: 512 - crop.x };
           const right = { ...crop, x: 512, width: crop.width - left.width };
           for (const rect of [left, right]) {
-            uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, rect, direct,
-              crop, controls, rect).paramBuffer);
+            uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed, preparedBands }, rect, direct,
+              crop, live, rect).paramBuffer);
           }
           for (const [texture, origin, offset] of [[result.texture, crop, 0], [direct.texture, full, bytes]]) {
             encoder.copyTextureToBuffer({ texture, origin }, { buffer: readback, bytesPerRow: rowBytes, offset }, [crop.width, crop.height]);
+          }
+          if (preparedBands) {
+            // The same layers without cache compression, as used for delivery.
+            const selector = { cache: { model, grain, adaptiveScratch: scratch } };
+            uniforms.push(renderer.encodeAdaptiveDenoise(encoder, selector, settings, controls, crop,
+              { texture: direct.texture }, crop, source).paramBuffer);
+            encoder.copyTextureToBuffer({ texture: direct.texture },
+              { buffer: readback, bytesPerRow: rowBytes, offset: 2 * bytes }, [crop.width, crop.height]);
           }
           device.queue.submit([encoder.finish()]);
         };
@@ -230,12 +243,19 @@ async function checkSplitGrainSeams(page) {
         }
         await readback.mapAsync(GPUMapMode.READ);
         const pixels = new Uint16Array(readback.getMappedRange());
+        if (preparedBands) {
+          const pair = new Uint8Array(bytes * 2);
+          pair.set(new Uint8Array(pixels.buffer, 0, bytes));
+          pair.set(new Uint8Array(pixels.buffer, 2 * bytes, bytes), bytes);
+          layerComparisons.push({ amount, width: crop.width, height: crop.height, rowBytes, data: pair.toBase64() });
+        }
         for (let y = 0; y < crop.height; y++) for (let x = 0; x < crop.width * 4; x++) {
           const i = y * rowBytes / 2 + x;
           if (pixels[i] !== pixels[bytes / 2 + i]) return false;
         }
         return true;
       } finally {
+        if (scratch) Object.values(scratch.textures).forEach(texture => texture.destroy());
         readback.destroy();
         packed.destroy();
         result.texture.destroy();
@@ -246,6 +266,11 @@ async function checkSplitGrainSeams(page) {
     try {
       const baseline = await capture(undefined, [full]);
       const packedCropExact = await checkPackedCrop(baseline.fields);
+      if (window.HDRDenoiseQuality?.preparedGrain) {
+        for (const live of [[.15, .45, .45, .85], [1, 1, 1, .1]]) {
+          if (!await checkPackedCrop(baseline.fields, live)) throw Error("Layer weights changed a crop boundary");
+        }
+      }
       const wide = await capture(wideTile, [full]);
       const streamed = await capture(wideTile, strips);
       const reference = await capture(wideTile, strips, separate);
@@ -301,7 +326,7 @@ async function checkSplitGrainSeams(page) {
       } finally {
         renderer.denoiseGrainFits.delete(request.fitKey);
       }
-      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact, packedCropExact,
+      return { layerComparisons, different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact, packedCropExact,
         coefficients, warmFitHitMs, workgroupStorageLimit: device.limits.maxComputeWorkgroupStorageSize,
         dispatches: {
           large: { fused: streamed.dispatches / streamed.tiles, separate: reference.dispatches / reference.tiles },
@@ -311,6 +336,23 @@ async function checkSplitGrainSeams(page) {
       texture.destroy();
     }
   });
+  const comparisons = result.layerComparisons;
+  delete result.layerComparisons;
+  for (const { amount, width, height, rowBytes, data } of comparisons) {
+    execFileSync(PYTHON, ["-c", `
+import sys
+import numpy as np
+sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "backend"))})
+from hdr_finisher.delivery_colour import compare_finished_pixels
+from hdr_finisher.preview import _hdr_to_sdr_display
+images = np.frombuffer(sys.stdin.buffer.read(), "<f2").reshape(2, ${height}, ${rowBytes / 8}, 4)[:, :, :${width}, :3].astype(np.float32)
+assert np.isfinite(images).all()
+for lane, pair in (("hdr", images), ("sdr", [_hdr_to_sdr_display(rgb) for rgb in images])):
+    difference = compare_finished_pixels(*pair, lane)
+    print(f"Prepared cache at ${amount} vs direct {lane} {difference.metric}, mean {difference.mean:.4f}, p99.9 {difference.p999:.4f}")
+    assert difference.passed
+`], { input: Buffer.from(data, "base64"), stdio: ["pipe", "inherit", "inherit"] });
+  }
   assert(result.tiles[1] < result.tiles[0] && result.tiles[2] >= result.tiles[1], JSON.stringify(result));
   assert(result.different.every(count => count === 0), "Wide Clean Grain tile or strip is not byte-identical: " + JSON.stringify(result));
   assert(result.resumedFitExact === true, "Resuming wide Fit changed the picture");

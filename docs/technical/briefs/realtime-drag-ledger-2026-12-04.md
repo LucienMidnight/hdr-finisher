@@ -1848,3 +1848,39 @@ Treat that experiment as a possible recipe change. It would need one
 shared definition across drag, release, Proof and Export, with a memory
 estimate before adding any retained data.
 [Timings and checks](../performance-table.md#december-13-2026--native-clean-grain-calculations-macbook-neo).
+
+### December 13 — Prepared Clean Grain
+
+Steve accepts a different denoising recipe to keep the dragged and
+released detail identical. [darktable’s wavelet processing](https://github.com/darktable-org/darktable/blob/master/src/iop/denoiseprofile.c)
+selects scales for its input resolution. HDRF keeps the native input
+for detail consistency and reuses its corrections across slider edits.
+Removing Splotches and Fringes from the old heavy grade cut the
+interval for Amount from 421 to 235 ms at 95% and from
+498 to 313 ms at 74%. The remaining brightness and wavelet colour
+work alone exceeded the target. Move the entire solve ahead of slider
+interaction, as with Deep Clean. Keep colour cleanup enabled.
+
+The GPU reduces the original picture, four brightness contributions,
+two colour vectors and the Evenness correction separately, then mixes
+the compact fields on each draw. Render the final weights directly
+in native delivery. An early 95% drag needed 696 ms to start, including
+511 ms preparing missing layers. An old display rectangle could displace
+the current scope, then a background analysis could lose the new
+rectangle. Prefer retaining the latest prepared view and replace
+superseded crops first. Keep the existing hard limits.
+
+A signed dark-edge fixture exposed visible compression error. Storing
+the input as half floats gave HDR ΔE ITP p99.9 of 4.15 at Amount 70.
+Storing the fully corrected reference gave 1.33 but raised the low
+strength test to 3.66. Centre the encoding at half correction. At Amount
+15, 70 and 100 the resulting HDR p99.9 values are 1.44, 1.71 and 2.00.
+Check SDR and HDR against direct rendering and keep the byte comparison
+between held and released samples.
+
+Across ten controls the typical picture interval was 68 ms at 95%,
+67 ms at 74% and 42 ms at Fit. The CPU guide and GPU Proof could
+overlap. Three guide workers on the 8 GB Mac kept Proof on GPU in
+the rerun. Next review photographic texture, dark colour edges and
+extreme slider combinations on both machines.
+[Timing and delivery checks](../performance-table.md#december-13-2026--prepared-clean-grain-macbook-neo).

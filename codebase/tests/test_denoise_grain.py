@@ -449,3 +449,105 @@ def test_colour_shader_uses_the_cpu_offsets_and_ramp_bounds():
             for low, span in native_bounds} == {
                 (.065, .125), (.045, .15), (.004, .015), (.006, .014), (.06, .24), (3., 8.)
             }
+
+
+def test_prepared_grain_brightness_bands_and_bypass(monkeypatch):
+    from hdr_finisher import denoise_clean_split as split
+
+    source = np.random.default_rng(147).normal(.025, .008, (71, 97, 3)).astype(np.float32)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85,
+                                          color_noise=0, grain_evenness=0)
+    fixed = replace(controls, color_noise=.9)
+    wave, _, _ = split.wavelet(source, model, fixed, None)
+    monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", "1")
+    all_sizes = adaptive.resolve_adaptive(source, model, controls)
+    np.testing.assert_allclose(all_sizes, source + (wave - source).mean(axis=-1, keepdims=True),
+                               rtol=5e-7, atol=1e-8)
+    off = dict(finest_noise=0, fine_noise=0, medium_noise=0, coarse_noise=0)
+    np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, replace(controls, **off)), source)
+    contributions = []
+    for size in off:
+        single = replace(controls, **{**off, size: .5})
+        delta = adaptive.resolve_adaptive(source, model, single) - source
+        assert np.any(delta)
+        contributions.append(delta)
+        half = adaptive.resolve_adaptive(source, model, replace(single, amount=.4))
+        weight = (1 - np.exp(-1)) / (1 - np.exp(-2))
+        np.testing.assert_allclose(half, source + delta * weight, rtol=5e-7, atol=1e-8)
+    np.testing.assert_allclose(all_sizes, source + sum(contributions), rtol=5e-7, atol=1e-8)
+    np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, replace(fixed, amount=0)), source)
+    np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, replace(fixed, method="high_iso")), source)
+
+
+def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_path):
+    from hdr_finisher.library_cache import LibraryCache
+    from hdr_finisher.library_live import finished_clean_grain_suffix
+
+    h, w = 69, adaptive.TILE_SIZE + 29
+    source = np.random.default_rng(178).normal(.021, .007, (h, w, 4)).astype(np.float32)
+    source[23:31, 509:516, 2] += .02
+    source[15:50, 120:180, :3] += .16  # A hard edge makes the Evenness correction nonzero.
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", amount=.60, detail_recovery=.76,
+        splotch_size="large", protect_color_edges=True, stronger_fringe_repair=True,
+        grain_evenness=.43, color_splotches=.67)
+    document = {"denoise": {"enabled": True, "controls": {"method": "clean_grain"}}}
+    monkeypatch.delenv("HDR_FINISHER_PREPARED_GRAIN", raising=False)
+    original = adaptive.resolve_adaptive(source, model, controls)
+    key = finished_clean_grain_suffix(document)
+    monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", "1")
+    assert key != finished_clean_grain_suffix(document)
+    delivery = adaptive.resolve_adaptive(source, model, controls)
+    assert np.any(original != delivery)
+    np.testing.assert_array_equal(delivery[..., 3], source[..., 3])
+    bands = grain.resolve_grain_bands(source, model, controls, check=lambda: None, workers=2)
+    np.testing.assert_array_equal(np.concatenate([band.copy() for band in bands]), delivery)
+
+    read = lambda y, x, b, r: source[y:b, x:r]
+    fit = grain.fit_grain(h, w, read, model, controls)
+    preview = grain.GrainPreparation(h, w, read, model, controls, fit, lambda: True, LibraryCache(tmp_path))
+    try:
+        for rows, cols in ((h, w), (h // 2, w // 2)):
+            data = preview.region(0, 0, rows, cols, rows, cols)
+            fields = np.frombuffer(data, "<u4").reshape(rows, cols, 4)
+            assert np.all(fields[..., 3] == 2)
+            if rows == h:
+                half = fields.view("<f2").astype(np.float32)
+                assert np.any(half[..., 4:6]) and np.any(half[..., 3])
+                base, shift, spots = half[..., :3], half[..., 3:4], half[..., 4:6]
+                mixed = base + shift * controls.grain_evenness + (spots * controls.color_splotches) @ grain.CHROMA
+                # Each of the six transmitted values rounds independently to binary16.
+                rounding = np.spacing(np.abs(half).astype(np.float16)).astype(np.float32)
+                bound = rounding[..., :3] + rounding[..., 3:4] + rounding[..., 4:6] @ np.abs(grain.CHROMA)
+                assert np.all(np.abs(mixed - delivery[..., :3]) <= bound)
+    finally:
+        preview.close()
+
+
+def test_wide_feather_guide_leaves_room_for_gpu_proof_on_neo(monkeypatch):
+    from hdr_finisher import app_memory, cpu_budget
+    from hdr_finisher.models import GeometryAdjustments
+    from hdr_finisher.render_cache import SessionRenderCache, StaleRender
+
+    monkeypatch.setenv("HDR_FINISHER_MEMORY_PROFILE", "unified-8gb")
+    monkeypatch.setenv("HDR_FINISHER_GPU_GRAIN_DELIVERY", "1")
+    monkeypatch.setattr(cpu_budget, "logical_cpus", lambda: 6)
+    cache = SessionRenderCache(np.zeros((8, 8, 3), dtype=np.float32), None)
+    photo = np.broadcast_to(np.float32(.1), (5202, 3464, 3))
+    controls = DenoiseDocumentSettings(controls=dict(
+        method="clean_grain", clean_splotches=True, clean_fringes=True, splotch_size="large")).controls
+    requests = []
+
+    def capture(key, size, **kwargs):
+        requests.append(size)
+        return {"granted": False}
+
+    monkeypatch.setattr(app_memory, "admit", capture)
+    # Stop at admission. No full-sized image or GPU needed for the sizing test.
+    with pytest.raises(StaleRender):
+        cache._compact_grain_base(photo, GeometryAdjustments(), controls, False,
+                                  (cache.source_epoch,), None, long_edge=1024)
+    # IMG_0114 with wide Feather. Proof needed at least 617 MB including
+    # the transfer when 1.97 GB was resident immediately after Export.
+    assert 1_970_000_000 + requests[0] + 617_000_000 <= 4_000_000_000

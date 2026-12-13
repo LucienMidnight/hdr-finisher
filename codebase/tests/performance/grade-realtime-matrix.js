@@ -582,6 +582,8 @@ async function main() {
     // Match an explicitly compared receipt's Grain pattern as well as its controls.
     const grainSeed = before?.authored?.adjustments?.shared?.film_grain_seed ?? (values['denoise-sliders'] ? 5678 : null);
     const recipe = await openAndAuthor(page, copy, values.pass1, false, grainSeed, values['light-grade']);
+    const checkLayers = values['release-samples'] && process.env.HDR_FINISHER_PREPARED_GRAIN === '1';
+    if (checkLayers) assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain), true);
     report.authored = recipe;
     if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(baselineRecipe(before.authored)), 'Incompatible applied grade recipe');
     Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,
@@ -606,6 +608,8 @@ async function main() {
         block = c.zoom + c.scopes;
       }
       const locator = await prepare(page, c);
+      const stem = `${c.zoom}-${c.id}`;
+      if (checkLayers) await releaseSample(page, output, stem, 'before');
       const beforeValue = ['range','select'].includes(c.type) ? await locator.inputValue() : null;
       const grainBefore = (values.pass2 || study) && await page.evaluate(() => ({
         hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0),
@@ -616,7 +620,6 @@ async function main() {
       if (passProbePath) await page.evaluate(() => __gpuPassProbe.start());
       let failure = null;
       let sample = null;
-      const stem = `${c.zoom}-${c.id}`;
       try {
         await gesture(page, locator, c, values['release-samples'] ? async () => {
           await page.evaluate(() => { __realtimeMatrix.row.sampleHoldAt = performance.now(); });
@@ -647,6 +650,12 @@ async function main() {
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue],
         loadingDuringDrag: raw.loadingDuringDrag };
       if (sample && !failure) await releaseSample(page, output, stem, 'settled', sample);
+      if (checkLayers && sample && !failure) {
+        const read = side => fs.readFileSync(path.join(output, `${stem}-${side}.${sample.region ? 'rgba' : 'png'}`));
+        const held = read('held');
+        assert(!held.equals(read('before')), `Prepared slider left the picture unchanged at ${c.key}`);
+        assert(held.equals(read('settled')), `Prepared slider changed pixels on release at ${c.key}`);
+      }
       if (values['settled-hash'] && !failure && (Number(c.zoom) >= 100
           || (values['denoise-sliders'] && Number(c.zoom) > 0))) cell.settledPicture = await settledPictureHash(page);
       if ((values.pass2 || study) && !failure && c.scopes === 'histogram') {

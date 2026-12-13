@@ -108,7 +108,7 @@ def _bounded(rgb, total, protect):
     return rgb + scale[..., None] * total
 
 
-def wavelet(rgb, model, controls, fit, *, separate_evenness=False):
+def wavelet(rgb, model, controls, fit, *, separate_evenness=False, band_core=None):
     rgb = np.ascontiguousarray(rgb, dtype=np.float32)
     values = rgb @ ad.OPPONENT.T
     y = rgb @ LUMA
@@ -162,17 +162,28 @@ def wavelet(rgb, model, controls, fit, *, separate_evenness=False):
 
     l = g2 - 1
     half_fix = band * l
-    native_luma_delta = (
-        fine[..., 0] + sample(half_fix[..., 0], shape, 2) + sample(coarse[..., 0], shape, 4)
-    ) * np.float32(1 / np.sqrt(3))
     native_chroma_delta = (fine[..., 1:] + _lift(
         half_fix[..., 1:], y, native_c, hy, hc, hnoise, 2
     ) + _lift(coarse[..., 1:], y, native_c, qy, qc, noise, 4))
+    half_y = sample(half_fix[..., 0], shape, 2)
+    coarse_y = sample(coarse[..., 0], shape, 4)
+    native_luma_delta = (fine[..., 0] + half_y + coarse_y) * np.float32(1 / np.sqrt(3))
     # Start spot cleanup on the wavelet result, not on the raw noisy signal.
     # Shipping adaptive reconstruction is signed. Presence of a near-zero
     # channel must not veto the brightness correction. Bound only the subsequent
     # zero-Y correction, relative to its actual (possibly signed) input.
     base = rgb + native_luma_delta[..., None] + native_chroma_delta @ CHROMA
+    if band_core is not None:
+        # Only the colour analysis needs the fixed solve's halo. Keep four
+        # independent brightness corrections for the output core alone.
+        bands = np.stack((
+            first[..., 0][band_core] * (g0[..., 0][band_core] - 1),
+            second[..., 0][band_core] * (g1[..., 0][band_core] - 1),
+            half_y[band_core],
+            coarse_y[band_core],
+        ), axis=-1)
+        bands *= np.float32(1 / np.sqrt(3))
+        return base, y, qvar, y_shift, bands
     return (base, y, qvar, y_shift) if separate_evenness else (base, y, qvar)
 
 

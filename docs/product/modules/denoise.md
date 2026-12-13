@@ -1,3 +1,54 @@
+## December 13 — Prepared Clean Grain trial
+
+Steve wants live control over fine detail with colour correction enabled.
+He accepts a new look and a one-time wait when enabling Denoise. The
+existing Clean Grain picture is a visual reference. A visible change
+when releasing a slider is unacceptable.
+
+**Trying it.** The Mac launcher [try-prepared-grain.command](../../../codebase/tools/try-prepared-grain.command)
+sets `HDR_FINISHER_PREPARED_GRAIN=1` for one app session. The usual launch
+selects the original algorithm. The trial uses the same Clean Grain
+controls and project values. The choice of renderer is local to the
+launch, so use the trial for the entire edit, Proof and Export. Opening
+the same settings in a normal launch gives the original rendering.
+Library finished previews have separate cache identities. Deep Clean
+and the optional GPU Export switch are unchanged.
+
+**What gets prepared.** Reuse the existing shared noise model and
+Evenness fit. Work on native pixels with the existing margins. Compute
+one wavelet result at Amount 80, Luminance 85, Color Noise 90, Detail
+Recovery 50 and all four sizes 50. Keep four separate brightness
+corrections. Run bounded fringe and splotch cleanup against that fixed
+result, including edge protection. Keep the two colour corrections
+and the Evenness shift separate. The GPU caches the layers for the
+current window or Fit. A new source, new view outside coverage, eviction,
+recalculation, correction switch or Splotch Size change can require work.
+
+**What stays live.** Amount drives both brightness and colour. Detail
+Recovery changes the two finest brightness bands. The four size controls
+now affect brightness only. Color Noise weights the combined wavelet
+colour and fringe correction and scales the Splotches contribution.
+Evenness follows the Fine and Medium brightness weights. At a given
+slider value the same mix applies during motion and on release. CPU
+delivery rebuilds the same layers by tile with full precision. CPU
+fallback retains its existing packed transfer with the other strengths
+applied before transfer. Only the GPU layer cache targets live feedback.
+
+**Results.** With the optional GPU delivery path, the first wide HSL
+Feather Proof fell back to CPU. The concurrent CPU guide calculation
+reserved 1.57 GB. Limiting it to three workers on the 8 GB unified
+host allowed GPU Proof to complete. The final CPU and GPU checks
+passed for neutral and wide Feather at the exact 1000-nit limit.
+All 39 Grade drags on the Mac changed the picture and held the same
+sampled pixels on release. The earlier two-result blend, reduced
+input and screen-sized correction trials failed the detail requirement.
+This version applies the same prepared corrections to both pictures.
+
+**Open work.** Steve should judge texture, colour edges and slider
+response on his photos before any default change. Check the PC and
+other GPU drivers. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-13--prepared-clean-grain)
+and [measurements](../../technical/performance-table.md#december-13-2026--prepared-clean-grain-macbook-neo).
+
 ## December 13 — Native Clean Grain calculations
 
 The GPU combines neighbourhood calculations for the brightness and

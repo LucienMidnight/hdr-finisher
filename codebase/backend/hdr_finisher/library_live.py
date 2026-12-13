@@ -95,7 +95,8 @@ def finished_clean_grain_suffix(document):
             or controls.get("method") not in (None, "standard", "clean_grain") or not controls.get("amount", 1)
             or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
         return ""
-    return ":clean-grain-split-v2"
+    from .denoise_quality import prepared_grain
+    return ":clean-grain-prepared-v1" if prepared_grain() else ":clean-grain-split-v2"
 
 
 def _quality(inputs, *, bayer_cleanup=False, raw_document=False):

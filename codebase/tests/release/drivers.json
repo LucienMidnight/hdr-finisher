@@ -3695,7 +3695,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Clean Grain preview against the split CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Clean Grain preview against the split CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. With HDR_FINISHER_PREPARED_GRAIN=1 also compare cached and direct HDR and SDR on a dark colour edge at three strengths. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15993,7 +15993,7 @@
           "{output}/grade-realtime-matrix"
         ]
       },
-      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --denoise-sliders for all Clean Grain ranges at Fit, 74%, 95%, 100%, 124.1% and 165%. Add --light-grade for a global-only exposure and shadows grade with the same Clean Grain settings. Zero changed pictures or a loading message during a Clean Grain drag fails the driver. The optional settled-pixel hashes include 74% and 95% in the Denoise slider replay. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing. A finished collection may write a baseline only after all exact-picture, live-drag and memory checks pass.",
+      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --denoise-sliders for all Clean Grain ranges at Fit, 74%, 95%, 100%, 124.1% and 165%. Add --light-grade for a global-only exposure and shadows grade with the same Clean Grain settings. Zero changed pictures or a loading message during a Clean Grain drag fails the driver. The optional settled-pixel hashes include 74% and 95% in the Denoise slider replay. With HDR_FINISHER_PREPARED_GRAIN=1 and --release-samples, require a changed picture during each drag and identical samples on release. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing. A finished collection may write a baseline only after all exact-picture, live-drag and memory checks pass.",
       "expectedMinutes": {
         "win": null,
         "mac": null

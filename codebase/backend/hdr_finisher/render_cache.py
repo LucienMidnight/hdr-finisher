@@ -1833,6 +1833,13 @@ class SessionRenderCache:
             # must fit a complete tile's scratch inside this same lease.
             columns = (width + TILE_SIZE - 1) // TILE_SIZE
             workers = min(columns, logical_cpus())
+            # A wide Feather guide can overlap both GPU Export and Proof.
+            # Six large-colour tiles held 1.57 GB through Proof on the Neo.
+            # Share the machine while the GPU delivery experiment is on.
+            from .gpu_delivery import GRAIN_TRIAL_ENV
+            if (os.environ.get(GRAIN_TRIAL_ENV) == "1" and app_memory.unified_memory()
+                    and app_memory.machine_memory() <= app_memory.NEO_RAM):
+                workers = min(workers, 3)
             reservation = app_memory.admit(lease, scratch_bytes + (workers - 1) * tile_bytes,
                                            minimum=scratch_bytes, refresh=True, scoped=True)
             if not reservation["granted"]:

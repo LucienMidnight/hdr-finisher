@@ -1,3 +1,73 @@
+## December 13, 2026 — Prepared Clean Grain (MacBook Neo)
+
+Local `fix/clean-grain-consistent` after `a9d60be7` with
+`HDR_FINISHER_PREPARED_GRAIN=1`. DSC05622, 8 GB A18 Pro, 1408 × 794
+at 2×, heavy HSL, Detail, Local and Film grade, scopes collapsed.
+Prepared views. Typical gap is the median of each slider's median
+interval between live pictures. All ten controls through 95%, Amount,
+Color Noise and Fine Noise above that. Release measured after holding
+the last input to read the displayed picture.
+
+| Zoom | Pictures per drag | First picture | Typical gap (range of medians) | Release to final picture |
+|---|---:|---:|---:|---:|
+| 95% | 8–16 | 83–238 ms | 68 (63–117) ms | 85–483 ms |
+| 74% | 8–19 | 82–213 ms | 67 (64–118) ms | 92–117 ms |
+| Fit | 8–47 | 15–129 ms | 42 (32–133) ms | Already shown |
+| 100% | 12–17 | 82–432 ms | 67 (64–70) ms | 95–128 ms |
+| 124.1% | 17–23 | 67–98 ms | 51 (49–51) ms | 94–207 ms |
+| 165% | 18–27 | 36–101 ms | 50 (35–50) ms | 68–110 ms |
+
+Across the same eight main sliders as the previous run, typical gaps
+fell from 449 to 79 ms at 95% and 518 to 68 ms at 74%. All 39 samples
+changed during the drag and matched the released samples byte
+for byte (Fit screenshots and three half-float strips per zoomed view). No loading messages or CPU fallbacks. Peak reported
+app use was 2.98 GB and GPU use 1,072 MiB. Input spacing varies by
+control. Detail Recovery had fewer steps than Amount or Color Noise.
+Individual pauses can exceed 200 ms. First change exceeded that mark
+for Evenness at 95%, Detail Recovery at 74% and Amount at 100%.
+
+With immediate release and 31 Amount inputs, Fit showed 31 live
+changes, first after 14 ms, median gap 36 ms and no final wait.
+At 74% and 95% it showed 13 and 14 changes, first after 117 and 150 ms,
+median gaps 67 and 65 ms, final waits 132 and 103 ms respectively.
+A separate development trace timed the native preparation alone at
+3.56 s for Fit, 803 ms for a fresh 95% window and 2.84–3.18 s for
+a missing 960-pixel analysis copy. These costs can recur on view
+changes or eviction. They are excluded from the warm slider numbers.
+
+With the previous algorithm and Splotches and Fringes disabled, the
+Amount gap was 235 ms at 95% and 313 ms at 74% (421 and 498 ms
+enabled). Moving both brightness and colour preparation out of the
+drag removes the remaining repeated work.
+
+The original and prepared paths passed the adaptive parity driver.
+Prepared packed tiles matched the separate dispatches across 921,041
+pixels, including resumed Fit and crop checks. At 1500 × 1000 the
+direct GPU result used at most 0.66× the half-float allowance against
+Python. Fit versus reduced native HDR ΔE ITP mean/p99.9 was
+0.036/0.193 and SDR ΔE 2000 was 0.017/0.109. At Amount 15, 70 and
+100 the dark-edge cache check peaked at HDR 0.216/1.998 and SDR
+0.051/0.255 against the direct renderer.
+
+On IMG_0114.CR2 with optional GPU Grain delivery, the first wide
+Feather Proof switched to CPU. Six guide workers held 1.57 GB and
+left 295 MB for the GPU graph. With at most three on this machine,
+Proof had 1.92 GB available on replay. No increase to the 4 GB limit.
+
+Full-size Q95 Ultra HDR with full gain map passed. On each renderer
+Proof matched Export byte for byte with neutral and wide HSL Feather.
+GPU / CPU export took 15.39 / 30.06 s neutral and 23.42 / 82.45 s wide.
+Wide HDR ΔE ITP mean / p99.9 was 0.0485 / 0.5085 and SDR ΔE 2000 was
+0.0190 / 0.1105. Wide GPU / CPU peaks were 999.998 / 1000 nits before
+encoding and the decoded peak was 992.71 nits. JPEG encoding fidelity
+remains outside the report-only targets. The separate decoded CPU/GPU
+JPEG comparison also remained outside the HDR diagnostic target at
+1.069 / 8.910 neutral and 1.125 / 9.282 wide.
+
+Deep Clean with the trial enabled on DSC05622 showed 25–39 live changes
+at Fit, 9–17 at 74% and 11–17 at 100% across Luminance, Color, Grain
+and Shadow Color. All 12 drags passed without a loading message.
+
 ## December 13, 2026 — Native Clean Grain calculations (MacBook Neo)
 
 Local `fix/clean-grain-consistent` against `447fb303`. DSC05622 on the

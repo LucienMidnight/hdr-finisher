@@ -1,3 +1,23 @@
+## December 13 — Prepared Clean Grain trial
+
+The optional GPU preparation fits the same 16 bytes per pixel as the
+existing packed Clean Grain result. The record stores a half-strength
+RGB reference in three half floats, a shared scale, and nine signed
+square-root encoded corrections. Native and reduced caches use the
+existing allowances. Reduction charges a second four-channel float32
+strip for brightness bands, sharing the other scratch across three
+resampling passes. The most recent prepared crop gets the same routine
+pressure protection as a displayed Fit. Admission or critical pressure
+can still reclaim it. No budget changes.
+
+
+On the 8 GB unified-memory host with GPU Grain delivery enabled, limit
+the concurrent CPU HSL/Bloom reference calculation to three workers.
+During the IMG_0114 wide-Feather test six workers held 1,569,357,824
+bytes when Proof needed at least 617 MB including the host transfer.
+Three request 788,873,216 bytes for the same job. The app still grants
+only what fits and can reduce the work to one tile at a time.
+
 ## December 12 — Clean Grain creative guide reuse
 
 Wide HSL Feather and Bloom can share the compact Clean Grain source for

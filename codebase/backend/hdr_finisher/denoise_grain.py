@@ -6,7 +6,7 @@ brightness gains, then each tile runs the same reconstruction and cleanup.
 from concurrent.futures import CancelledError
 from contextvars import Context
 from itertools import product
-from math import ceil, floor
+from math import ceil, expm1, floor
 from threading import Lock, RLock
 from time import perf_counter
 from weakref import finalize
@@ -16,7 +16,7 @@ import numpy as np
 
 from . import denoise_adaptive as adaptive, denoise_filters
 from .cpu_budget import CpuExecutor, CpuWorkLimit, logical_cpus
-from .denoise_quality import colour_reference
+from .denoise_quality import colour_reference, prepared_grain
 from .grain_work import background_fill_allowed
 from .library_diagnostics import log
 
@@ -360,12 +360,15 @@ def _resolved_tile(read, height, width, origin, size, downstream, model, control
     return base[top:end_y, left:end_x], inner
 
 
-def _split_tile(read, height, width, origin, size, downstream, model, controls, fit):
+def _split_tile(read, height, width, origin, size, downstream, model, controls, fit, *, prepared=False):
     from . import denoise_clean_split as split
 
     pixels, core, _ = _region(read, height, width, origin, size, split.WAVELET_MARGIN + downstream)
     clean = controls.method == "clean_grain"
-    result = split.wavelet(pixels, model, controls, fit, separate_evenness=clean)
+    if prepared:
+        controls = adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85, color_noise=.9)
+    result = split.wavelet(pixels, model, controls, fit, separate_evenness=clean,
+                           band_core=core if prepared else None)
     base, source_y, qvar = result[:3]
     shift = result[3] if clean else None
     y, x = (max(0, axis.start - downstream) for axis in core)
@@ -377,7 +380,51 @@ def _split_tile(read, height, width, origin, size, downstream, model, controls, 
     step = split.ALIGNMENT
     quarter = np.s_[y//step:-(-bottom//step), x//step:-(-right//step)]
     inner = np.s_[core[0].start-y:core[0].stop-y, core[1].start-x:core[1].stop-x]
-    return base[area], source_y[area], qvar[quarter], inner, None if shift is None else shift[area]
+    tile = base[area], source_y[area], qvar[quarter], inner, None if shift is None else shift[area]
+    return (*tile, pixels[core], result[4]) if prepared else tile
+
+
+def _blend_tile(read, height, width, origin, size, margin, model, controls, fit, splotches, fringes, *, prepared):
+    """Leave Evenness and Splotches live for the CPU preview and prepared delivery."""
+    from . import denoise_clean_split as split
+
+    args = read, height, width, origin, size, margin, model, controls, fit
+    if prepared:
+        wave, source_y, qvar, core, shift, source, bands = _split_tile(*args, prepared=True)
+    else:
+        wave, source_y, qvar, core, shift = _split_tile(*args)
+    shift = None if shift is None else shift[core]
+    resolved = perf_counter()
+    base = wave[core]
+    spot_uv = None
+    if splotches or fringes:
+        fringe, spots = split.colour_deltas(wave, source_y, qvar, controls,
+                                            splotches=splotches, fringes=fringes)
+        fringe = None if fringe is None else fringe[core]
+        base = split.apply(wave[core], fringe, None, 0)
+        if spots is not None:
+            full = split.apply(wave[core], fringe, spots[core], 1)
+            spot_uv = (full - base) @ CHROMA.T
+
+    if not prepared:
+        return base, spot_uv, shift, resolved
+
+    def response(value):
+        return np.float32(expm1(-2 * value) / expm1(-2))
+
+    strength = controls.amount * controls.luminance / (.8 * .85)
+    weights = np.array([
+        response(strength * controls.size_multiplier(i) * (1.5 - controls.detail_recovery if i < 2 else 1))
+        for i in range(4)
+    ])
+    colour = response(controls.amount * controls.color_noise / (.8 * .9))
+    rgb = source + (bands @ weights)[..., None]
+    rgb += ((base - source) @ CHROMA.T) @ CHROMA * colour
+    if spot_uv is not None:
+        spot_uv *= colour
+    if shift is not None:
+        shift = shift * (np.float32(.5) * (weights[1] + weights[2]))
+    return rgb, spot_uv, shift, resolved
 
 
 def _pack(rgb, delta=None):
@@ -430,7 +477,9 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
         resized.append(np.clip(value, *limits))
     rgb = np.stack(resized[:3], axis=-1)
     if clean:
-        return _pack_clean(rgb, np.stack(resized[4:], axis=-1), resized[3])
+        packed = _pack_clean(rgb, np.stack(resized[4:], axis=-1), resized[3])
+        packed[..., 3] = fields[0, 0, 3]  # The blend mode is constant over the preparation.
+        return packed
     return _pack(rgb, np.stack(resized[3:], axis=-1))
 
 
@@ -476,25 +525,18 @@ class GrainPreparation:
         margin = split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
         size = adaptive.TILE_SIZE
 
+        prepared = self._clean and prepared_grain()
+
         def resolve(origin):
             start = perf_counter()
-            rgb, source_y, qvar, inner, shift = _split_tile(
-                read, height, width, origin, size, margin, model, controls, fit)
-            shift = None if shift is None else shift[inner]
-            resolved = perf_counter()
-            delta = None
-            if splotches or fringes:
-                fringe, spots = split.colour_deltas(rgb, source_y, qvar, controls,
-                                                    splotches=splotches, fringes=fringes)
-                base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
-                if spots is not None:
-                    clean = split.apply(rgb[inner], None if fringe is None else fringe[inner], spots[inner], 1)
-                    delta = (clean - base) @ CHROMA.T
-                rgb = base
-                inner = np.s_[:, :]
+            rgb, delta, shift, resolved = _blend_tile(
+                read, height, width, origin, size, margin, model, controls, fit,
+                splotches, fringes, prepared=prepared)
             coloured = perf_counter()
-            rows = _pack_clean(rgb[inner], delta, shift) if self._clean else _pack(rgb[inner], delta)
-            if not np.isfinite(rgb[inner]).all():
+            rows = _pack_clean(rgb, delta, shift) if self._clean else _pack(rgb, delta)
+            if prepared:
+                rows[..., 3] = 2  # Already bounded, direct opponent-space blend in cleanGrainMix.
+            if not np.isfinite(rgb).all():
                 raise FloatingPointError("Grain Denoise produced invalid samples.")
             packed = perf_counter()
             waiting, writing = self._write(origin, rows)
@@ -756,6 +798,19 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
     fit = (fit_grain(height, width, read, model, controls, serial=serial)
            if controls.grain_evenness and controls.luminance else None)
     size = adaptive.TILE_SIZE
+
+    if controls.method == "clean_grain" and prepared_grain():
+        def mix(origin):
+            rgb, spots, shift, _ = _blend_tile(
+                read, height, width, origin, size, downstream, model, controls, fit,
+                splotches, fringes, prepared=True)
+            if spots is not None:
+                rgb += (spots * np.float32(controls.color_splotches)) @ CHROMA
+            if shift is not None:
+                rgb += np.float32(controls.grain_evenness) * shift[..., None]
+            return rgb
+
+        return mix
 
     def run(origin):
         base, source_y, qvar, core, shift = _split_tile(
