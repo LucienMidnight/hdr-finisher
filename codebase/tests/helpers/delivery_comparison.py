@@ -32,6 +32,14 @@ def finished_capture(path):
     return folder, metadata
 
 
+def gpu_export_capture(path):
+    """Require the named export itself, even if another encode is byte-identical."""
+    folder, metadata = finished_capture(path)
+    assert metadata["renderer"] == "gpu", metadata
+    assert Path(metadata["output_path"]) == Path(path).resolve(), metadata
+    return folder
+
+
 def metric(first, second, lane, white=203):
     value = compare_finished_pixels(first, second, lane, reference_white_nits=white)
     return dict(asdict(value), passed=value.passed)

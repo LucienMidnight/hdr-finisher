@@ -9,11 +9,11 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
 (async () => {
   const output = path.resolve(__dirname, "../output/proof-grade-diagnostic");
   fs.mkdirSync(output, { recursive: true });
-  const userData = fs.mkdtempSync(path.join(output, "test-profile-"));
-  fs.writeFileSync(path.join(userData, "application-preferences.json"), JSON.stringify({
+  const browserUrl = process.env.HDR_FINISHER_URL;
+  const userData = browserUrl ? null : fs.mkdtempSync(path.join(output, "test-profile-"));
+  if (userData) fs.writeFileSync(path.join(userData, "application-preferences.json"), JSON.stringify({
     schemaVersion: 1, renderingMode: "auto", updates: { checkAutomatically: false },
   }));
-  const browserUrl = process.env.HDR_FINISHER_URL;
   const app = browserUrl ? null : await electron.launch({
       executablePath: require("electron"),
       args: [path.resolve(__dirname, "..") ],
@@ -42,7 +42,10 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
     await page.waitForFunction(() => typeof state !== "undefined" && state.session?.session_id && state.acceptedPresentation, null, { timeout: 180000 });
     const gradeNotice = await leaveSavedGradeAsIs(page);
     await page.evaluate(() => applyPreviewResolution("1024"));
-    await page.waitForFunction(() => state.acceptedPresentation?.lane === "hdr"
+    // A late highlight measurement can change the grade and invalidate an
+    // in-progress Proof. Compare against the settled picture we capture.
+    await page.waitForFunction(() => !pendingHighlightAnchors.size && !exactHighlightAnchorInflight.size
+      && state.acceptedPresentation?.exact && state.acceptedPresentation.lane === "hdr"
       && state.acceptedPresentation?.generation === state.previewGeneration.hdr, null, { timeout: 120000 });
     await page.locator("#preview-primary-pane").screenshot({ path: path.join(output, "grade.png") });
 
@@ -76,8 +79,11 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
       if (await option.isDisabled()) continue;
       await page.locator("#chrome-proof-format").selectOption(format);
       await page.locator("#chrome-proof-refresh").click();
-      await page.waitForFunction(selected => !state.proofDirty && state.proofArtifact?.format === selected,
-        format, { timeout: 240000 });
+      await page.waitForFunction(selected => {
+        if (!state.proofDirty && state.proofArtifact?.format === selected) return true;
+        if (!els.chromeProofRefresh.disabled) throw Error(selected + " failed: " + els.chromeProofStatus.textContent);
+        return false;
+      }, format, { timeout: 240000 });
       await page.getByRole("button", { name: "Auto", exact: true }).click();
       await readyImage();
       const auto = await preview();
@@ -123,7 +129,7 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
       await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       if (!app.process().killed) app.process().kill();
     }
-    fs.rmSync(userData, { recursive: true, force: true });
+    if (userData) fs.rmSync(userData, { recursive: true, force: true });
   }
   process.exit(0);
 })().catch((error) => {

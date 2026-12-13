@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+from delivery_comparison import gpu_export_capture
 from hdr_finisher.adjustments import apply_adjustments
 from hdr_finisher.color_context import RenderColorContext
 from hdr_finisher.delivery_colour import compare_finished_pixels
@@ -79,13 +80,12 @@ if sys.argv[1] == '--codec-bisect':
 root = Path(sys.argv[1])
 doc = EditDocument.model_validate_json((root / 'document.json').read_text())
 source = load_image(root / 'diagnostic-source.tiff', overrides=doc.interpretation_override.model_dump())[0]
-captured = json.loads((root / 'finished.json').read_text())
+captured = gpu_export_capture(root / 'gpu.jpg')
 decoded = {name: load_image(root / f'{name}.jpg') for name in ('gpu', 'cpu')}
 results = {}
 arrays = {}
-for i, lane in enumerate(('hdr', 'sdr')):
-    item = captured[i]
-    gpu = np.asarray(item['pixels'], np.float32).reshape(item['height'], item['width'], 4)[..., :3]
+for lane in ('hdr', 'sdr'):
+    gpu = np.load(captured / f'{lane}.npy', allow_pickle=False)
     cpu = apply_adjustments(source, doc.global_adjustments, PreviewKind(lane),
         local_adjustments=doc.local_adjustments, color_context=RenderColorContext())
     arrays[f'gpu_{lane}'] = gpu

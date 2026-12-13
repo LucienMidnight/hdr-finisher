@@ -348,6 +348,53 @@ Main Node passed 1,930 with one Windows skip, desktop 73, Python 5,563
 with 129 skips and one unexpected pass on the interrupted Library scan.
 The refreshed catalogue and runner subset passed 37 with one skip.
 
+### V1-012 · Recovered checks on the Neo
+
+December 14, base `4c3e5759`. Nine isolated replays with the shared lock,
+1408 × 794. The [receipts](../../../codebase/output/v1-012/) live on the
+Neo. These are baseline findings. No product changes or guard waivers.
+
+- **SDR Linked Interaction and Color Desat Delivery** passed. The old
+  readback hook never saw streamed delivery. Both now verify the actual
+  pre-encode GPU file capture by path, SHA-256 and renderer and compare
+  both lanes to an independent CPU render. Forced CPU and GPU Proof
+  matched their respective exports byte for byte. Local SDR Match
+  `--diagnose` passed the same capture change. Keep the wait for the
+  delivery worker. Removing it while replacing the hook made the short
+  desaturation fixture export on CPU before worker startup.
+- **Proof Grade Diagnostic** passed AVIF and JPEG on the read-only
+  DSC00950 project with Leave as is. Both used GPU. After the final
+  highlight measurement, Auto and Force SDR used the same delivered file
+  and the 1000-nit simulation used that artifact. Clicking Build before
+  the measurement finished cancelled the request. Keep V1-062 open.
+- **RAW Pixel Cleanup Delivery and Edge Colour RAW** passed. The
+  scheduler held Sony development for the open Grade image. Save the
+  complete recipe including the cap, compare Proof and Export, then eject
+  the working copy. Browse once after both saves so a changed grade
+  cannot cancel a pending Canon request. Both runs completed on GPU in
+  Grade, Library and delivery. All 32 whole-frame and brightest-5%
+  comparisons passed in HDR and SDR against their CPU references. All
+  four encoded pairs matched exactly, decoded peaks 978.74–997.20 nits.
+  The saved Canon reopened with cleanup intact and Apply requested one
+  redevelopment. A deliberate CPU reference is separate from a fallback.
+  [Observed waits](../performance-table.md#december-14-2026--raw-checks-on-the-macbook-neo).
+- **Renderer Crash** passed using the isolated main window after load
+  instead of waiting for an invisible button. Uploads disabled, dirty
+  document protected, backend responsive, crash recorded, second safe
+  close prompt, no surviving owned processes. **Denoise Progressive
+  Disclosure** passed unchanged, including identical pictures on reveal.
+- **Library Compare** now sees the disposable PNGs and uses portable
+  paths. Both native pictures fail at 100% with missing colour settings
+  (V1-063). **View Tools Interaction** passes the wide strip, then
+  Navigate stays parked after the next import (V1-064). Later assertions
+  remain unverified. Neither scenario counts as a pass.
+
+The release checklist still needs V1-041 to review the interrupted scan
+marker on CI. Scratch began and ended at 33.7 GB. Main Node passed 1,930
+with one Windows-only skip, desktop 73. Python passed 5,563 with 129
+skips and one unexpected pass. Inventory refreshed. The catalogue and
+runner subset passed 37 with the same Node skip.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

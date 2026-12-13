@@ -48,6 +48,7 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
   const memorySetting=sampleMemory?await (await page.request.get(new URL('/api/library/memory-setting',process.env.HDR_FINISHER_URL).href)).json():null;
   await page.evaluate(()=>{window.__edgeFrames=[];window.addEventListener('hdrfinisher:preview-presented',e=>__edgeFrames.push({at:performance.now(),...e.detail}));});
   for(const photo of photos){
+   console.log('Checking',path.basename(photo));
    const row={photo};
    for(const cpu of [true,false]){
     await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:cpu}});
@@ -85,65 +86,16 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     const diagnostic=JSON.stringify(result.session.metadata.extra.raw_development);
     assert.ok(diagnostic.includes("'renderer': 'gpu'"),`Grade must use GPU reconstruction: ${diagnostic}`);
     const id=result.session.session_id;
-    const saved=await page.evaluate(async id=>{
-     for(const action of ['attach','capture','save']){const r=await fetch('/api/library/grade/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});if(!r.ok)throw Error(await r.text());}
-     return true;
-    },id);assert.ok(saved);
-    await page.evaluate(()=>activateWorkflowTab('import'));
-    const library=page.frame({url:/\/library(?:\?|$)/});assert.ok(library);
-    const libraryStarted=Date.now();
-    const inject=forceRecovery&&photo===photos[0];
-    row.library=await library.evaluate(async({photo,folder,inject})=>{
-     await HDRLibrary.browse(folder);const start=performance.now(),events=[];
-     const originalLog=window.HDRLibraryStopwatch,edgeColour=window.HDREdgeColour;
-     let injected=false;
-     if(inject)window.HDREdgeColour={async reconstruct(args){
-      await edgeColour.reconstruct(args);
-      injected=true;
-      // Exercise recovery after the real GPU allocations have been live.
-      // The original numerical guards are tested separately with bad samples.
-      throw Object.assign(Error('GPU edge colour produced 1 invalid pixels; using the CPU.'),
-       {gpuInvalidPixels:true,gpuUnavailable:true});
-     }};
-     window.HDRLibraryStopwatch=(stage,fields)=>{
-      if(fields?.path===photo)events.push({stage,...fields});
-      return originalLog?.(stage,fields);
-     };
-     try{
-      // Use the same GPU attempt and automatic CPU recovery as Library,
-      // not the lower-level GPU-only operation that throws on rejection.
-      const meta=await HDRLibraryScenes.load(photo,2560,undefined,10,null,{develop:true});
-      const ms=performance.now()-start;
-      // Retained GPU scenes publish the identical prepared pixels on demand.
-      await meta?.directScene?.store();
-      return {ms,meta,events,injected,location:(await(await fetch('/api/library/cache-settings')).json()).location};
-     }finally{window.HDRLibraryStopwatch=originalLog;if(inject)window.HDREdgeColour=edgeColour;}
-    },{photo,folder,inject});
-    if(observer){
-     const sampled=samples.filter(s=>s.at>=libraryStarted&&s.at<=Date.now());
-     assert.ok(sampled.length>0,'Independent memory census must cover Library development');
-     const peak=sampled.reduce((a,b)=>a.totalBytes>=b.totalBytes?a:b);
-     row.library.memory={samples:sampled.length,ceilingBytes:memorySetting.ceilingBytes,peak};
-     console.log(JSON.stringify({libraryMemory:path.basename(photo),bytes:peak.totalBytes,ceilingBytes:memorySetting.ceilingBytes}));
-    }
-    const libraryMeta=row.library.meta;
-    assert.ok(libraryMeta?.key&&libraryMeta.edge===2560,'Library must complete the requested source tier');
-    if(inject)assert.equal(libraryMeta.renderer,'cpu','Requested recovery must complete on the CPU');
-    if(libraryMeta.renderer==='gpu'){
-     assert.ok(libraryMeta.edge_colour?.applied,'Library must actually apply GPU Edge Colour');
-    }else{
-     assert.equal(libraryMeta.renderer,'cpu','A safety recovery must return the CPU-prepared scene');
-     row.library.safetyFallback=safety.libraryEdgeFallback(allowGpuFallback,row.library.events,photo,2560);
-     assert.ok(row.library.safetyFallback,'Library did not complete GPU Edge Colour or a verified, opted-in CPU recovery: '+JSON.stringify(row.library.events));
-    }
-    row.library.file=path.basename(photo)+'.library.bin';
-    row.library.proxy=await saveResponse('/api/library/live-pixels/'+row.library.meta.key,path.join(folder,row.library.file));
-    fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows:[...rows,row]},null,2));
-    await page.evaluate(()=>activateWorkflowTab('grade'));
     const deliveryDoc=structuredClone(result.session.edit_document);
     deliveryDoc.global_adjustments.hdr.highlight_section_enabled=true;
     const edited=await page.request.put(new URL(`/api/session/${id}/edit-state?expected_revision=${result.session.edit_revision}`,process.env.HDR_FINISHER_URL).href,{data:deliveryDoc});
     assert.ok(edited.ok(),await edited.text());
+    // Save the final recipe, including the delivery cap. A later unsaved
+    // edit would correctly trigger the recovery prompt on reopening.
+    const saved=await page.evaluate(async id=>{
+     for(const action of ['attach','capture','save']){const r=await fetch('/api/library/grade/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});if(!r.ok)throw Error(await r.text());}
+     return true;
+    },id);assert.ok(saved);
     // Proof and export share the same selected source and the same paired GPU
     // render. A modest delivery size keeps this focused source-change check short.
     const target=path.join(folder,path.basename(photo)+'.jpg');
@@ -170,12 +122,92 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     // Check the same exact bytes after both photos and the independent
     // comparison. Do not build a formatted diff of two binary JPEGs.
     row.deliveryIdentity=fs.readFileSync(target).equals(fs.readFileSync(target+'.proof.jpg'));
+    // Grade owns the full sensor image until ejected. The Neo cannot admit
+    // a second development alongside it. The recipe is already saved above.
+    await page.evaluate(async()=>{
+     const closed=await projectIo.ejectCurrentSession(fetch);
+     if(!closed.ok)throw Error(await closed.text());
+     clearCurrentSessionView();
+    });
    }
-   rows.push(row);fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows},null,2));
+   rows.push(row);
+  }
+  // Browse once after both saves. Entering Library with a grade change in
+  // flight invalidates earlier scene requests for that same photo.
+  const library=page.frame({url:/\/library(?:\?|$)/});assert.ok(library);
+  await library.evaluate(folder=>HDRLibrary.browse(folder),path.dirname(photos[0]));
+  for(const row of rows){
+   const {photo}=row;
+   console.log('Checking Library development',path.basename(photo));
+   const libraryStarted=Date.now();
+   const inject=forceRecovery&&photo===photos[0];
+   row.library=await library.evaluate(async({photo,inject})=>{
+    const start=performance.now(),events=[];
+    const originalLog=window.HDRLibraryStopwatch,edgeColour=window.HDREdgeColour;
+    let injected=false;
+    if(inject)window.HDREdgeColour={async reconstruct(args){
+     await edgeColour.reconstruct(args);
+     injected=true;
+     // Exercise recovery after the real GPU allocations have been live.
+     // The original numerical guards are tested separately with bad samples.
+     throw Object.assign(Error('GPU edge colour produced 1 invalid pixels; using the CPU.'),
+      {gpuInvalidPixels:true,gpuUnavailable:true});
+    }};
+    window.HDRLibraryStopwatch=(stage,fields)=>{
+     if(fields?.path===photo)events.push({stage,...fields});
+     return originalLog?.(stage,fields);
+    };
+    try{
+     // Use the same GPU attempt and automatic CPU recovery as Library,
+     // not the lower-level GPU-only operation that throws on rejection.
+     const deadline=AbortSignal.timeout(120000);
+     const meta=await HDRLibraryScenes.load(photo,2560,deadline,10,null,{develop:true});
+     const ms=performance.now()-start;
+     // Retained GPU scenes publish the identical prepared pixels on demand.
+     await meta?.directScene?.store();
+     return {ms,meta,events,injected,location:(await(await fetch('/api/library/cache-settings')).json()).location};
+    }catch(error){
+     throw Error(photo+' Library: '+error.message+' '+JSON.stringify(events.slice(-6)));
+    }finally{window.HDRLibraryStopwatch=originalLog;if(inject)window.HDREdgeColour=edgeColour;}
+   },{photo,inject});
+   if(observer){
+    const sampled=samples.filter(s=>s.at>=libraryStarted&&s.at<=Date.now());
+    assert.ok(sampled.length>0,'Independent memory census must cover Library development');
+    const peak=sampled.reduce((a,b)=>a.totalBytes>=b.totalBytes?a:b);
+    row.library.memory={samples:sampled.length,ceilingBytes:memorySetting.ceilingBytes,peak};
+    console.log(JSON.stringify({libraryMemory:path.basename(photo),bytes:peak.totalBytes,ceilingBytes:memorySetting.ceilingBytes}));
+   }
+   const libraryMeta=row.library.meta;
+   assert.ok(libraryMeta?.key&&libraryMeta.edge===2560,'Library must complete the requested source tier');
+   if(inject)assert.equal(libraryMeta.renderer,'cpu','Requested recovery must complete on the CPU');
+   if(libraryMeta.renderer==='gpu'){
+    assert.ok(libraryMeta.edge_colour?.applied,'Library must actually apply GPU Edge Colour');
+   }else{
+    assert.equal(libraryMeta.renderer,'cpu','A safety recovery must return the CPU-prepared scene');
+    row.library.safetyFallback=safety.libraryEdgeFallback(allowGpuFallback,row.library.events,photo,2560);
+    assert.ok(row.library.safetyFallback,'Library did not complete GPU Edge Colour or a verified, opted-in CPU recovery: '+JSON.stringify(row.library.events));
+   }
+   row.library.file=path.basename(photo)+'.library.bin';
+   row.library.proxy=await saveResponse('/api/library/live-pixels/'+row.library.meta.key,path.join(folder,row.library.file));
+   fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows},null,2));
    console.log(JSON.stringify({photo:path.basename(photo),cpuFirstFrameMs:row.cpu.firstFrameMs,gpuFirstFrameMs:row.gpu.firstFrameMs,libraryMs:row.library.ms,delivery:row.export.renderer}));
   }
   console.log(execFileSync(python,[path.join(__dirname,'helpers/edge_colour_raw_compare.py'),path.join(folder,'results.json')],{encoding:'utf8',maxBuffer:1<<24}));
   if(pixelCleanup){
+   // Reopen the last saved copy and check the actual draft before exercising Apply.
+   await page.evaluate(async photo=>{
+    const selection=await desktop.grantSourcePath(photo);
+    window.cleanupReopen=openDesktopSelection({kind:'source',...selection});
+   },photos.at(-1));
+   await page.waitForFunction(()=>{
+    const dialog=document.querySelector('dialog[open]');
+    if(dialog)throw Error('Unexpected dialog while reopening saved Canon: '+dialog.innerText);
+    return state.session?.session_id&&!state.importInProgress;
+   },null,{timeout:120000});
+   await page.evaluate(()=>window.cleanupReopen);
+   await page.waitForFunction(()=>!state.importInProgress&&state.acceptedPresentation?.exact&&viewerState().status==='ready',null,{timeout:180000});
+   assert.equal(await page.locator('#raw-even-out-specks').isChecked(),true);
+   assert.equal(await page.locator('#raw-speck-threshold').inputValue(),'2.5');
    // Real UI event path: drag and release update a draft until Apply.
    await page.evaluate(()=>activateWorkflowTab('grade'));
    if(await page.locator('#raw-settings-toggle').getAttribute('aria-expanded')!=='true')
@@ -221,4 +253,10 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
    fs.writeFileSync(path.join(folder,'memory.jsonl'),samples.map(row=>JSON.stringify(row)).join('\n'));
   }
   reusePhoto.cleanup();await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:false}}).catch(()=>{});await browser.close();}
-})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>reusePhoto.cleanup());
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
+ reusePhoto.cleanup();
+ // Only the compact report and optional memory samples are useful after comparison.
+ for(const name of fs.readdirSync(folder)){
+  if(/\.(bin|npy|jpg)$/.test(name))fs.rmSync(path.join(folder,name),{force:true});
+ }
+});

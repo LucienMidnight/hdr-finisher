@@ -1,3 +1,15 @@
+## December 14, 2026 — RAW checks on the MacBook Neo
+
+V1-012, `4c3e5759` plus test fixes, 8 GB, 1408 × 794, shared lock, no
+competing suite or build. One Edge Colour run and one with Pixel Cleanup,
+with the saved Grade closed before Library work. These are different recipes,
+not a speed comparison. Sony DSC00264 first frame took 14.71–16.41 s on
+CPU and 11.13–11.25 s on GPU. Canon IMG_3129 took 6.18–6.96 s on CPU and
+4.19–4.31 s on GPU. Library 2560 px preparation took 6.23–8.45 s on Sony
+and 1.51–2.80 s on Canon. [Local logs](../../codebase/output/v1-012/).
+With Sony still open in Grade the scheduler reported “paused for Grade”
+through the two-minute diagnostic cutoff. No change to admission limits.
+
 ## December 14, 2026 — Resized delivery on the MacBook Neo
 
 V1-011 on `4c6f043e`, with local changes. One run per condition, 8 GB,

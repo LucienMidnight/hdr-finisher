@@ -62,7 +62,6 @@ const {resolveInterpretation}=require('./helpers/resolve-interpretation.js');
   assert.equal(await page.evaluate(()=>state.editRevision),revision);report.checks.push('authored SDR local overwrite confirmation retained');
   const renderer=page.context().pages().find(p=>p.url().includes('gpu-delivery.html'));assert(renderer);
   await renderer.waitForFunction(()=>typeof HDRGpuDeliveryFinishing==='function');
-  await renderer.evaluate(()=>{window.__linkedFinished=[];const read=HDRGpuDeliveryFinishing.prototype.read;HDRGpuDeliveryFinishing.prototype.read=async function(t){const p=await read.call(this,t);window.__linkedFinished.push({width:t.width,height:t.height,pixels:Array.from(p)});return p;};});
   const settings={format:'jpeg_ultrahdr',quality:95,jpeg_chroma_subsampling:'444',jpeg_gain_map_quality:95,jpeg_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'original',sharpening:'off'}};
   const doc=await page.evaluate(()=>state.editDocument);fs.writeFileSync(path.join(scratch,'document.json'),JSON.stringify(doc));
   for(const forceCpu of [false,true]){
@@ -78,7 +77,6 @@ const {resolveInterpretation}=require('./helpers/resolve-interpretation.js');
     assert(fs.readFileSync(file).equals(await bytes.body()),'Proof equals delivered bytes');
    }
   }
-  fs.writeFileSync(path.join(scratch,'finished.json'),JSON.stringify(await renderer.evaluate(()=>window.__linkedFinished.slice(0,2))));
   fs.copyFileSync('tests/fixtures/hdr_match_scene.tiff',path.join(scratch,'diagnostic-source.tiff'));
   report.delivery=JSON.parse(execFileSync(python,['tests/helpers/local_delivery_diagnostics.py',scratch,path.join(scratch,'floats.npz')],{env,encoding:'utf8'}));
   for(const lane of ['hdr','sdr'])assert.equal(report.delivery[lane].float_gpu_cpu.passed,true,JSON.stringify(report.delivery));

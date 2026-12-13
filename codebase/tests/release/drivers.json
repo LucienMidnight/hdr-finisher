@@ -462,7 +462,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes. Reopen the saved Canon for the combined Apply check.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -473,7 +473,10 @@
         "Repository setup completed; Node/npm dependencies installed.",
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap."
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Python virtual environment and pinned backend dependencies.",
+        "Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings.",
+        "Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2."
       ],
       "platforms": {
         "os": [
@@ -653,7 +656,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -666,7 +669,8 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
-        "Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff."
+        "Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff.",
+        "Use the unpackaged test backend with finished export capture enabled by run-in-electron.js."
       ],
       "platforms": {
         "os": [
@@ -2199,7 +2203,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -2211,7 +2215,8 @@
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
-        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal."
+        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
+        "Use the unpackaged test backend with finished export capture enabled by run-in-electron.js."
       ],
       "platforms": {
         "os": [
@@ -3005,14 +3010,14 @@
         "export-proof"
       ],
       "tier": "core",
-      "protects": "proof grade diagnostic",
+      "protects": "Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation.",
       "launch": {
         "method": "electron",
         "env": {
           "HDR_FINISHER_TEST_PROJECT": "{project}"
         }
       },
-      "brief": "proof grade diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. See V1-062 for the separate immediate-click case.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3024,7 +3029,7 @@
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
-        "Source inputs/fixtures referenced by driver (originals read-only): C://Users//Steve//Desktop//_DSC2743.hdrfinisher; DSC00950.ARW; DSC00950.hdrfinisher."
+        "Read-only HDR_FINISHER_TEST_PROJECT and its matching source. Release uses DSC00950.hdrfinisher with DSC00950.ARW in the curated test set."
       ],
       "platforms": {
         "os": [
@@ -3082,11 +3087,11 @@
         "preview"
       ],
       "tier": "full",
-      "protects": "Deliberately crashes only the renderer of an isolated source-test instance.",
+      "protects": "Crash protection for dirty documents in the running desktop app.",
       "launch": {
         "method": "native"
       },
-      "brief": "Deliberately crashes only the renderer of an isolated source-test instance. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Crash protection for dirty documents in the running desktop app. Identify the isolated main window after startup, verify uploads disabled and crash only its renderer. Require one visible crashed window, a responsive backend, a log entry and safe close choices on both attempts.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -4433,7 +4438,8 @@
       "launch": {
         "method": "helper",
         "via": [
-          "tests/startup-state.js"
+          "tests/startup-state.js",
+          "desktop/tests/renderer-crash.js"
         ]
       },
       "brief": "A DOM-ready page may still belong to Electron's pending loadURL promise. Runs only through its registered parent drivers, never as a standalone check. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
@@ -5846,11 +5852,11 @@
         "library"
       ],
       "tier": "full",
-      "protects": "library compare",
+      "protects": "Compare pins, separate virtual copies, paired native detail and saved edits.",
       "launch": {
         "method": "electron"
       },
-      "brief": "library compare. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100%, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a saved edit beside an unedited picture. Report both detail statuses on a stall.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6984,7 +6990,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. With --diagnose, read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6997,7 +7003,8 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
-        "Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff."
+        "Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff.",
+        "For --diagnose, use the unpackaged test backend with finished export capture enabled by run-in-electron.js."
       ],
       "platforms": {
         "os": [
@@ -15631,7 +15638,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes.",
       "expectedMinutes": {
         "win": null,
         "mac": null

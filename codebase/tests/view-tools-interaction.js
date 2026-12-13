@@ -350,7 +350,12 @@ async function setSlider(page, dataPath, value) {
   } catch (error) {
     console.log(JSON.stringify(report, null, 2));
     if (warnings.length) console.error(`Console: ${warnings.slice(-8).join(" | ")}`);
-    console.error(error.message || error);
+    console.error(error);
+    console.error("Viewer at failure", await page.evaluate(() => ({
+      workflow: state.activeWorkflow, importing: state.importInProgress, mode: state.navigationWindowMode,
+      parked: navigationThumbnail.intent?.blocker, blockedNow: navigationThumbnailBlocker(),
+      session: state.session?.session_id, pending: navigationThumbnail.intent?.sessionId,
+    })));
     process.exitCode = 1;
   } finally {
     await browser.close();

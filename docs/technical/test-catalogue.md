@@ -504,11 +504,11 @@ Drivers with multiple areas appear in each area. Requirements and platform notes
 
 #### `desktop/tests/proof-grade-diagnostic.js`
 
-proof grade diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. See V1-062 for the separate immediate-click case.
 
 - Expected minutes: Windows unknown; Mac 0.390.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Source inputs/fixtures referenced by driver (originals read-only): C://Users//Steve//Desktop//_DSC2743.hdrfinisher; DSC00950.ARW; DSC00950.hdrfinisher.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Read-only HDR_FINISHER_TEST_PROJECT and its matching source. Release uses DSC00950.hdrfinisher with DSC00950.ARW in the curated test set.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. The disposable session relinks the curated DSC00950.ARW through the native picker; retain protected project hashes.
 
 #### `tests/batch-export-ui.js`
@@ -704,16 +704,16 @@ On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, 
 
 #### `tests/color-desat-delivery.js`
 
-Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.491; Mac 0.084.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/edge-colour-raw.js`
 
-Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes.
 
 - Expected minutes: Windows unknown; Mac 2.039.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -821,11 +821,11 @@ SDR local Detail headroom through Portra and Velvia agrees with CPU export. On a
 
 #### `tests/local-sdr-match.js`
 
-Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. With --diagnose, read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.545; Mac 0.122.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff. For --diagnose, use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/photo-framing-delivery.js`
@@ -839,11 +839,11 @@ Attached per-photo framing controls and actual GPU/CPU delivery geometry in all 
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes. Reopen the saved Canon for the combined Apply check.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
@@ -857,11 +857,11 @@ Optional hot-pixel and signed harsh-speck sensor cleanup integrated with product
 
 #### `tests/sdr-linked-interaction.js`
 
-Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 2.568; Mac 0.126.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/sdr-linked-render.js`
@@ -1061,11 +1061,11 @@ Compare the visible contribution of spatial film effects at 4K and Full. The pag
 
 #### `tests/sdr-linked-interaction.js`
 
-Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 2.568; Mac 0.126.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/sdr-linked-render.js`
@@ -1489,7 +1489,7 @@ GPU analysis overlays, Library review controls and file drops, Performance setti
 
 #### `tests/edge-colour-raw.js`
 
-Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, and agree in Proof/export. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes.
 
 - Expected minutes: Windows unknown; Mac 2.039.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1759,11 +1759,11 @@ Disposable sources only. Stage C sort/filter/HDR and loading regression. Runs as
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes. Reopen the saved Canon for the combined Apply check.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
@@ -1851,7 +1851,7 @@ Stage A: immediate marks/Undo and Details states. Disposable photo copies only. 
 
 #### `tests/library-compare.js`
 
-library compare. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100%, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a saved edit beside an unedited picture. Report both detail statuses on a stall.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2485,11 +2485,11 @@ local crop anchor interaction. Runs assertions and captures in an isolated Elect
 
 #### `tests/local-sdr-match.js`
 
-Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. With --diagnose, read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.545; Mac 0.122.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff. For --diagnose, use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/luma-region-reference.js`
@@ -2539,11 +2539,11 @@ Clone and Heal source picking, source editing, opacity, history, native preview 
 
 #### `tests/sdr-linked-interaction.js`
 
-Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 2.568; Mac 0.126.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/sdr-linked-render.js`
@@ -3601,11 +3601,11 @@ BW-01 Black & White: the WebGPU preview matches the CPU export. Runs assertions 
 
 #### `tests/color-desat-delivery.js`
 
-Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.491; Mac 0.084.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/crop-fit-ready.js`
@@ -3763,11 +3763,11 @@ Warm 24 MP saved Inpaint spot deletion at 100% and Fit, action to exact preview,
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes. Reopen the saved Canon for the combined Apply check.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
@@ -3918,7 +3918,7 @@ preview restore. Launches the native Electron shell with a disposable profile to
 
 #### `desktop/tests/renderer-crash.js`
 
-Deliberately crashes only the renderer of an isolated source-test instance. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Crash protection for dirty documents in the running desktop app. Identify the isolated main window after startup, verify uploads disabled and crash only its renderer. Require one visible crashed window, a responsive backend, a log entry and safe close choices on both attempts.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4923,11 +4923,11 @@ Updates Releases action and Linux HDR warning photo-open lifecycle. Launches the
 
 #### `tests/color-desat-delivery.js`
 
-Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.491; Mac 0.084.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/control-panel-polish.js`
@@ -5049,11 +5049,11 @@ A real upload timeout and Edge-colour rejection recover without durable errors; 
 
 #### `tests/local-sdr-match.js`
 
-Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Local Match parent selection, independent SDR state, complete action/explanation layouts, Undo, stale marker, overwrite consent, CPU/GPU finished delivery and full-size Proof/export identity. With --diagnose, read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 0.545; Mac 0.122.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_match_scene.tiff. For --diagnose, use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/menu-shortcuts.js`
@@ -5103,11 +5103,11 @@ Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one sourc
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Capture each Grade and delivery pair before ejecting the saved working copy. Develop both in Library with Grade released, then check whole frames, brightest 5%, decoded peaks and exact delivered bytes. Reopen the saved Canon for the combined Apply check.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/retouch-gpu-kernels.js`
@@ -5148,11 +5148,11 @@ Checks HDR and SDR readouts at the minimum dock height in all three themes at no
 
 #### `tests/sdr-linked-interaction.js`
 
-Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Undo, N4 consent and linked finished GPU/CPU export plus reduced/full Proof agreement. Read HDR and SDR directly from the named GPU export before encoding. Require its path, digest and GPU route, then compare with the CPU reference.
 
 - Expected minutes: Windows 2.568; Mac 0.126.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/hdr_match_scene.tiff. Use the unpackaged test backend with finished export capture enabled by run-in-electron.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/theme-settings.js`

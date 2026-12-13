@@ -115,7 +115,7 @@ let startupTimer;
   const launchEnvironment = { ...process.env };
   if (path.basename(testPath) === "gpu-delivery-smoke.js") launchEnvironment.HDR_FINISHER_GPU_GRAIN_DELIVERY = "1";
   const captureDrivers = ["bloom-parity.js", "gpu-delivery-smoke.js", "hsl-selection-delivery.js", "hsl-integration.js",
-    "color-desat-delivery.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
+    "color-desat-delivery.js", "sdr-linked-interaction.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
     "jpegxl-high-fidelity.js", "photo-framing-delivery.js", "local-sdr-match.js", "gpu-delivery-repeat.js", "export-parity.js"];
   const captureFinished = captureDrivers.includes(path.basename(testPath))
     || (path.basename(testPath) === "deep-clean-delivery.js"
