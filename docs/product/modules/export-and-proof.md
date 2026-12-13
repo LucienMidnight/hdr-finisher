@@ -1,3 +1,14 @@
+## December 14 — Full-size dark RAW delivery on the Neo
+
+With the prepared Clean Grain renderer, independent default CPU exports
+and full-size Proof matched exactly before encoding and in the delivered
+files on IMG_0790 (Maximum Fidelity AVIF), DSC08360 and IMG_0114 (Q100
+Ultra HDR). Sony used bounded CPU under the existing admission check.
+No GPU job was submitted. All ceilings held. The compressed HDR files
+exceeded the advisory own-source targets, as did Sony’s SDR tail.
+[Measurements and settings](../../technical/briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws).
+Keep the experimental GPU route excluded.
+
 ## December 14 — Resized GPU delivery on the Neo
 
 V1-011. The first request for a full 42 MP source could fail the host

@@ -395,6 +395,36 @@ with one Windows-only skip, desktop 73. Python passed 5,563 with 129
 skips and one unexpected pass. Inventory refreshed. The catalogue and
 runner subset passed 37 with the same Node skip.
 
+### V1-016 · Full-size Clean Grain on dark RAWs
+
+December 14 on the 8 GB Neo, `14cca8e8` plus the new diagnostic. Run
+`tests/clean-grain-dark-delivery.js` with the locked Electron launcher
+and no route overrides. [Local settings, hashes and metrics](../../../codebase/output/v1-016/dark.log).
+Open a fresh session for each export and each forced full-size Proof.
+The CPU estimator may reuse a measurement. Each job still renders and
+encodes independently. Use full quality and full-resolution gain maps,
+no metadata, 1000-nit compression and a 1000-nit guarantee.
+
+All three CPU pairs had identical sources, HDR and SDR finished frames
+and files. No GPU jobs were submitted. Both Canons used the normal Clean
+Grain CPU policy. Sony went straight to bounded CPU before submission
+under the unchanged memory check in `exporters.py`. Neither route tests
+or qualifies the experimental Clean Grain GPU export.
+
+| Photo and format | Before / decoded peak, nits | Decoded versus own input, HDR mean / p99.9 | SDR mean / p99.9 |
+| --- | --- | --- | --- |
+| IMG_0790 Maximum Fidelity AVIF | 1000 / 997.07 | 1.176 / 14.883 | 0.023 / 0.087 |
+| DSC08360 Q100 Ultra HDR | 1000 / 991.64 | 1.145 / 14.282 | 0.875 / 3.550 |
+| IMG_0114 Q100 Ultra HDR | 959.70 / 966.58 | 1.199 / 4.307 | 0.527 / 2.860 |
+
+HDR uses ΔE ITP and SDR uses ΔE 2000. Comparing a lossy decode with
+its own encoder input is advisory under the November 16 decision. All
+three HDR comparisons and Sony's SDR tail exceeded that target. The
+differences appear after encoding. Keep the existing compression settings
+and the owner review in V1-008. Pre-encode peaks met the exact limit
+and decoded peaks met the 1% allowance. Scratch stayed at 33.7 GB.
+No change to the historical December 6 GPU verdict.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

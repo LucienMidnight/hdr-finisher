@@ -115,13 +115,14 @@ let startupTimer;
   const launchEnvironment = { ...process.env };
   if (path.basename(testPath) === "gpu-delivery-smoke.js") launchEnvironment.HDR_FINISHER_GPU_GRAIN_DELIVERY = "1";
   const captureDrivers = ["bloom-parity.js", "gpu-delivery-smoke.js", "hsl-selection-delivery.js", "hsl-integration.js",
-    "color-desat-delivery.js", "sdr-linked-interaction.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
+    "clean-grain-dark-delivery.js", "color-desat-delivery.js", "sdr-linked-interaction.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
     "jpegxl-high-fidelity.js", "photo-framing-delivery.js", "local-sdr-match.js", "gpu-delivery-repeat.js", "export-parity.js"];
   const captureFinished = captureDrivers.includes(path.basename(testPath))
     || (path.basename(testPath) === "deep-clean-delivery.js"
       && (testArguments.some(arg => arg === "--parity" || arg === "--grade-parity"
         || arg.startsWith("--save-reference=") || arg.startsWith("--compare-reference="))));
-  const captureBoundaries = (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement"))
+  const captureBoundaries = path.basename(testPath) === "clean-grain-dark-delivery.js"
+    || (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement"))
     || path.basename(testPath) === "gpu-delivery-smoke.js"
     || (path.basename(testPath) === "high-iso-fringe-review.js" && (testArguments.includes("--stronger-fringe-check") || testArguments.includes("--cn-recipe-review")));
   if (packaged && captureBoundaries) throw Error("Delivery boundary capture needs the unpackaged test backend");

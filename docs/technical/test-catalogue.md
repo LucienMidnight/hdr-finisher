@@ -922,6 +922,15 @@ Checks exact full-size Proof/export byte identity on a real read-only project, i
 
 ### export-proof / diagnostic
 
+#### `tests/clean-grain-dark-delivery.js`
+
+V1-016 full-size delivery diagnostic. Exercise normal policy without forced CPU or experimental GPU opt-in. Require independent sessions, no GPU submission, identical finished frames and files, the exact pre-encode cap and decoded ceiling. Report gain-map compression separately. Run all three or --photo=IMG_0790.CR2 (Maximum Fidelity AVIF), DSC08360.ARW or IMG_0114.CR2 (Q100 Ultra HDR). Excluded from routine selection because it rebuilds all three full-size deliveries twice.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Unpackaged test backend with both delivery capture hooks. Native AVIF and Ultra HDR tools. Approved read-only IMG_0790.CR2, DSC08360.ARW and IMG_0114.CR2 from HDR Test Images. No forced CPU or trial GPU settings.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/hdr-from-sdr-research.js`
 
 Unexposed X2 research only: no visible action, both layouts, unchanged SDR and existing document-swap Undo, bounded candidate CPU/GPU encoded ceiling and Proof/export identity. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -3167,6 +3176,15 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 ### detail / diagnostic
+
+#### `tests/clean-grain-dark-delivery.js`
+
+V1-016 full-size delivery diagnostic. Exercise normal policy without forced CPU or experimental GPU opt-in. Require independent sessions, no GPU submission, identical finished frames and files, the exact pre-encode cap and decoded ceiling. Report gain-map compression separately. Run all three or --photo=IMG_0790.CR2 (Maximum Fidelity AVIF), DSC08360.ARW or IMG_0114.CR2 (Q100 Ultra HDR). Excluded from routine selection because it rebuilds all three full-size deliveries twice.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Unpackaged test backend with both delivery capture hooks. Native AVIF and Ultra HDR tools. Approved read-only IMG_0790.CR2, DSC08360.ARW and IMG_0114.CR2 from HDR Test Images. No forced CPU or trial GPU settings.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/helpers/clean_grain_cn_metrics.py`
 

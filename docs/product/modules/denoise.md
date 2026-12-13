@@ -6,6 +6,9 @@ an existing Clean Grain project or applying a preset can change both the
 preview and the exported picture. Denoise stays off on new photos.
 The shared measurement, Deep Clean and the separate delivery route
 policy stay in place. No migration or per-project renderer choice.
+The [December 14 dark RAW checks](../../technical/briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws)
+confirmed full-size CPU Proof and Export agreement. Compression remains
+a separate visual review consideration.
 
 The prepared recipe retains the stored Stronger mottle removal value
 but hides the checkbox and ignores that value. Color Splotches still
