@@ -16,10 +16,10 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     gradeSourceIdentity: () => "source",
     geometryTransformIsNeutral: () => !state.adjustments.shared.geometry.crop,
     previewTargetLongEdge: () => Math.max(width, height),
-    highIsoSourceOptions: () => ({ highIsoLensKey: state.lensKey }) });
+    highIsoSensorKey: () => "sensor" });
   vm.runInContext(declarations("requiredProcessingLongEdge", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
     "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "grainZoomPolicy",
-    "highIsoUnavailable", "nativeDenoiseViewport"), context);
+    "highIsoUnavailable", "highIsoSourceOptions", "nativeDenoiseViewport"), context);
   return { edge: () => context.requiredProcessingLongEdge(), bounded: () => Boolean(context.nativeDenoiseViewport("hdr")),
     displayViewport: () => context.gradeDisplayViewportActive(), state, view, window: context.window };
 }
@@ -166,20 +166,28 @@ test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and
 test("High ISO draws a warm middle level but keeps near-native, edited geometry and stale lens views exact", () => {
   const method = { enabled: true, controls: { method: "high_iso" } };
   const f = scaleFixture(7968, 5320, {}, "custom", 71.2, method);
-  f.state.lensKey = "auto";
+  const settings = { lens: "auto" };
+  f.state.editDocument = { source: { raw_import_settings: settings } };
+  let preparedKey;
   f.state.gpuPreview = { available: true,
-    residentGrainZoomEdges: (_id, options) => options.highIsoLensKey === "auto" ? [2817, 1992] : [] };
+    residentGrainZoomEdges: (_id, options) => {
+      const projection = JSON.stringify(options.highIsoDimensions.geometry);
+      preparedKey ??= projection;
+      return projection === preparedKey && options.highIsoLensKey === JSON.stringify("auto")
+        ? [2817, 1992] : [];
+    } };
   assert.equal(f.edge(), 2817);
   f.state.zoomPercent = 41.5;
   assert.equal(f.edge(), 2817);
   f.state.zoomPercent = 94.5;
   assert.equal(f.edge(), 7530);
   f.state.zoomPercent = 49.6;
-  f.state.lensKey = "off";
+  settings.lens = "off";
   assert.equal(f.edge(), 3952);
-  f.state.lensKey = "auto";
+  settings.lens = "auto";
   f.state.adjustments.shared.geometry.crop = { width: 0.8, height: 0.8 };
   assert.equal(f.edge(), 3952);
+  assert.equal(f.bounded(), true, "crop keeps Deep Clean active without using the uncropped middle level");
   delete f.state.adjustments.shared.geometry.crop;
   assert.equal(f.edge(), 2817);
   f.state.denoiseRuntime = { hdr: { showOriginal: true } };

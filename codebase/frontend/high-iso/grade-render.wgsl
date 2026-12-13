@@ -155,3 +155,33 @@ fn reducedCompact(@builtin(global_invocation_id) id: vec3u) {
   textureStore(rgb, xy - vec2i(p.dst.xy), blend(unpackTerm(compactSums[i]), unpackTerm(compactSums[i+1]),
     unpackTerm(compactSums[i+2]), unpackTerm(compactSums[i+3]), unpackTerm(compactSums[i+4])));
 }
+
+// Geometry operates on the five linear Deep Clean terms so Fit and display
+// reductions can still respond to sliders without a second sensor search.
+// The host supplies a tile-relative inverse matrix in misc, lensc, controls.
+fn sceneCubic(a: vec4f, b: vec4f, c: vec4f, d: vec4f, t: f32) -> vec4f {
+  return b + t * ((c-a) + t * (2.*(a-b)+c-d + t*(b-a-c+d)));
+}
+fn sceneTerm(q: vec2i, layer: i32) -> vec4f {
+  return term(clamp(q,vec2i(0),vec2i(textureDimensions(src))-1),layer);
+}
+@compute @workgroup_size(8,8)
+fn geometry(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
+  let coord = vec3f(vec2f(id.xy),1.);
+  let pos = vec2f(dot(coord,p.misc.xyz),dot(coord,p.lensc.xyz)) / dot(coord,p.controls.xyz);
+  let layer = i32(id.z);
+  if (p.dims.x == 0.) {
+    textureStore(dst,vec2i(id.xy),layer,sceneTerm(vec2i(round(pos)),layer));
+    return;
+  }
+  let base = vec2i(floor(pos));
+  let t = fract(pos);
+  var rows: array<vec4f,4>;
+  for (var j = 0; j < 4; j++) {
+    let q = base + vec2i(-1,j-1);
+    rows[j] = sceneCubic(sceneTerm(q,layer),sceneTerm(q+vec2i(1,0),layer),
+      sceneTerm(q+vec2i(2,0),layer),sceneTerm(q+vec2i(3,0),layer),t.x);
+  }
+  textureStore(dst,vec2i(id.xy),layer,sceneCubic(rows[0],rows[1],rows[2],rows[3],t.y));
+}

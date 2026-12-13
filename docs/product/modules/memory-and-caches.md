@@ -1,3 +1,13 @@
+## December 13 — Deep Clean geometry edits
+
+Keep the sensor search and compatible developed tiles when only geometry
+changes. Drop the old Fit, guide, display grids and corrected tiles.
+Reuse the corrected native view in the existing Lensfun tile allowance
+when the viewport fits alongside its largest input footprint. Otherwise
+process the tiles on demand. The disk Fit key covers sensor and lens
+settings, so transformed pictures bypass that cache for reads and writes.
+Reopening one can require fresh preparation. All budgets are unchanged.
+
 ## December 13 — Clean Grain bypass and recalculation
 
 When the GPU Clean Grain result is parked in Grade, automatic display

@@ -1,3 +1,28 @@
+## December 13, 2026 — Deep Clean with Perspective and Crop (MacBook Neo)
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794 at 2×, local changes to
+`0edf0e99`. Tests used disposable grades with horizontal +12, vertical
+−7 and rotation +2° on a 76% × 74% crop. Times below are each from
+the corresponding driver, with GPU runs serialized.
+
+- DSC05293.ARW, Lensfun Auto. Applying Perspective in SDR after opening
+  a saved crop took 5.85–6.13 s to exact Fit with zero further sensor
+  requests. Deep Clean remained active at 150%. GPU Export took
+  41.7–45.2 s and Proof 43.8–45.7 s at 5795 × 3671. Files matched
+  exactly. Native Grade samples against delivery passed in HDR and SDR.
+- DSC05622.ARW. First Deep Clean enable took 24.4 s and applying both
+  corrections took 6.3 s. All four sliders drew live at Fit (16.7–24.8
+  fps), 74% (6.4–12 fps) and 124.1% (7–11.2 fps after tile reuse).
+  They settled in 44–82 ms. First move to 74% took 4.7 s, then 358 ms
+  to 124.1% and 77 ms back to Fit. Changing the stronger halo setting
+  took 18.3–19.7 s.
+- P7310446.ORF, 3367 × 2415. GPU Export/Proof took 12.5/12.2 s,
+  forced CPU 141.8/142.6 s. The 1200 × 861 GPU pair took 10.5/9.9 s.
+  Each pair was byte-identical. Native CPU/GPU mean and p99.9 were
+  0.036/0.074 ΔE ITP and 0.016/0.043 ΔE2000. The 1,000 nit ceiling
+  held. Without a geometry edit, Lensfun Auto GPU Export/Proof took
+  21.3/21.0 s and also matched.
+
 ## December 13, 2026 — Deep Clean zoom-out in SDR (MacBook Neo)
 
 Steve's DSC05293 session, local `fix/clean-grain-consistent` at

@@ -395,13 +395,14 @@ class ProofArtifactStore:
         else:
             source, sdr_reference = render_cache.source_pair(request.long_edge)
         full_size = bool(request.full_size or (not deep_clean and source.shape[:2] == render_cache.image.shape[:2]))
+        native_size = geometry_output_dimensions(
+            render_cache.image.shape[1], render_cache.image.shape[0], request.adjustments.shared.geometry)
         if deep_clean and not request.full_size:
             # Native Bayer terms must be blended before any reduction. Use
             # delivery's finishing resize, not an ordinary pre-grade RGB mip.
             from .finishing import resolve_output_dimensions
-            height, width = source.shape[:2]
             finishing = request.output_finishing
-            if max(resolve_output_dimensions(width, height, finishing)) > request.long_edge:
+            if max(resolve_output_dimensions(*native_size, finishing)) > request.long_edge:
                 finishing = finishing.model_copy(update={"resize_mode": "long_edge",
                                                          "long_edge": request.long_edge})
                 request = request.model_copy(update={"output_finishing": finishing})
@@ -420,8 +421,7 @@ class ProofArtifactStore:
             # file the export endpoint would never produce.
             denoise=denoise,
             framing=getattr(session, "framing", None),
-            framing_source_size=geometry_output_dimensions(
-                render_cache.image.shape[1], render_cache.image.shape[0], request.adjustments.shared.geometry),
+            framing_source_size=native_size,
             framing_output_limit=None if request.full_size else request.long_edge,
         )
         if full_size and not request.full_size and request.export_with_frame and getattr(session, "framing", None):

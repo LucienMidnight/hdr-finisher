@@ -83,7 +83,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
 | tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 38 | 9.1337 | 14.4126 |  |
-| tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.2143 |  |
+| tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0196 | 0.0131 |  |
@@ -255,7 +255,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
-| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 23 | 2.607 | 1.6129 |  |
+| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 24 | 2.607 | 1.7635 |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 4.5804 | 1.8457 |  |
 | tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 17 | 3.6798 | 1.7634 |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0507 | 0.0251 |  |
@@ -277,7 +277,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_encoding_fidelity_options.py | Checks encoding fidelity options behavior and regression contracts. | 3 | 0.0254 | 0.0046 |  |
 | tests/test_even_keep_round4.py | Output checks for the standalone Round 4 Denoise experiments. | 7 | 0.1674 | 0.1083 |  |
 | tests/test_exact_highlight_ceiling.py | The final ceiling is exact, including float32 matrix/unit roundoff. | 177 | 0.3361 | 0.1188 |  |
-| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 31 | 49.8137 | 1.7637 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
+| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 33 | 49.8137 | 2.0452 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 16 | 0.0494 | 0.0139 | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
 | tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 104 | 74.5145 | 37.3127 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
 | tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 12 | 7.6778 | 1.4024 | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
@@ -314,7 +314,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 1.06 |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.2987 | 0.3081 |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.4645 | 0.6038 |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 70 | 11.2226 | 6.4774 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission") |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 71 | 11.2226 | 5.0325 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission") |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.1067 | 0.0601 |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 47 | 4.4021 | 2.7212 |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 2.3266 | 1.7551 |  |
@@ -522,7 +522,7 @@ Batch preset versions, saved setting round trip, filename examples, Grid/Preview
 
 #### `tests/deep-clean-delivery.js`
 
-Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --grade-parity independently renders native Grade samples and compares their finished pixels to GPU delivery. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.
+Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --grade-parity independently renders native Grade samples and compares their finished pixels to GPU delivery. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto. --geometry checks Crop and Perspective output sizes and, with --grade-parity, opens a saved crop and applies Perspective in SDR before zooming to 150%.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3278,7 +3278,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-high-iso-matrix.js`
 
-Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes.
+Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes. --geometry applies Perspective and Crop after Deep Clean is enabled.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Diagnostic capture uses the release attempt deadline, with a per-action wait at most 75 seconds.
@@ -4388,7 +4388,7 @@ Test-only named GPU timestamps and optional pass/copy extents and queue fences. 
 
 #### `tests/performance/grade-high-iso-matrix.js`
 
-Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes.
+Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes. --geometry applies Perspective and Crop after Deep Clean is enabled.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Diagnostic capture uses the release attempt deadline, with a per-action wait at most 75 seconds.

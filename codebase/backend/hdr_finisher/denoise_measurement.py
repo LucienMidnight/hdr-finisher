@@ -384,7 +384,6 @@ def create_router(store):
     async def prepare_high_iso(request: Request, session_id: str):
         from .denoise_high_iso import HighIsoBayerSource, current_raw_file, preview_source_header
         from .denoise_bayer import BayerUnavailable, bayer_unavailable_reason
-        from .finishing import geometry_is_identity
         from .library_gpu_raw import NotEligible, frame as pack_frame
 
         def build(current):
@@ -393,8 +392,7 @@ def create_router(store):
             settings = session.raw_import_settings
             if reason := bayer_unavailable_reason(session):
                 raise BayerUnavailable(reason)
-            if not geometry_is_identity(session.adjustments.shared.geometry):
-                raise BayerUnavailable("Deep Clean is unavailable with a crop or geometry adjustment.")
+            # Grade applies geometry after developing the original sensor lattice.
             path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
                                         raw_exif=session.metadata.get("raw_exif"), defer_rows=True)

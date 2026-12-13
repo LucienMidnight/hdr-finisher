@@ -2038,7 +2038,7 @@ function previewInfoFromResponse(response, kind) {
 
 function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinkedSdr = true } = {}) {
   // All Grade edits invalidate the view here, including history, bypass and
-  // source geometry changes that make the full Bayer preparation unusable.
+  // source changes. Geometry alone can reuse the prepared Bayer sensor.
   const renderer = state.gpuPreview;
   // As with the other Denoise methods, bypass changes what is drawn, not
   // which sensor belongs to the current method. Real source changes, an

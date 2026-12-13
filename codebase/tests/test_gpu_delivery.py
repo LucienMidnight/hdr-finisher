@@ -425,7 +425,8 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
             assert not output.exists()
 
 
-def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatch):
+@pytest.mark.parametrize("transformed", [False, True])
+def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatch, transformed):
     from hdr_finisher import config, denoise_high_iso
 
     app = _broker(tmp_path, monkeypatch)
@@ -434,7 +435,10 @@ def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatc
     monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     monkeypatch.setattr(app_memory, "admit", lambda key, size, **kwargs: {"granted": True, "grantedBytes": size})
     frame = _frame()
-    frame.image = np.full((60, 6, 3), .18, np.float32)
+    if transformed:
+        frame.adjustments.shared.geometry.rotation = 90
+        frame.adjustments.shared.geometry.crop.width = .75
+    frame.image = np.full((8, 60, 3) if transformed else (60, 6, 3), .18, np.float32)
     frame.render_cache = SimpleNamespace(source_identity=None, source_epoch=0)
     frame.source_path = None
     frame.source_decode = None
@@ -453,6 +457,8 @@ def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatc
             assert time.monotonic() < deadline and not pending.done()
             time.sleep(.01)
         url = f"/api/delivery/gpu/{job['id']}"
+        assert (job["width"], job["height"]) == frame.image.shape[1::-1]
+        assert job["native"] == job["output"] == [6, 60]
         with client.websocket_connect(f"{url}/rows/sdr") as socket:
             for top, bottom in ((0, 48), (48, 60)):
                 socket.send_bytes(top.to_bytes(4, "little") + expected[top:bottom].tobytes())

@@ -16,6 +16,9 @@ const photo = process.argv.find(arg => arg.startsWith("--photo="))?.slice(8) || 
 const route = process.argv.includes("--cpu-only") ? ["cpu"] : process.argv.includes("--parity") ? ["gpu","cpu"] : ["gpu"];
 const reduced = process.argv.includes("--reduced");
 const gradeParity = process.argv.includes("--grade-parity");
+const geometry = process.argv.includes("--geometry");
+const correction = {perspective_horizontal:12,perspective_vertical:-7,perspective_rotate:2};
+const crop = {x:.08,y:.13,width:.76,height:.74};
 assert.ok(!gradeParity || !reduced,"Grade native samples require native delivery.");
 const digest = body => createHash("sha256").update(body).digest("hex");
 const fixtures = path.resolve(process.env.HDR_DEEP_CLEAN_RESULTS || "output/deep-clean-export");
@@ -24,22 +27,116 @@ const reference = flagValue("--save-reference");
 const compareTo = flagValue("--compare-reference");
 const expectedHash = flagValue("--sha256");
 const baselineRenderer = flagValue("--baseline-renderer");
-const variant = reduced ? "-reduced" : gradeParity ? "-grade" : "";
+const variant = (reduced ? "-reduced" : gradeParity ? "-grade" : "") + (geometry ? "-geometry" : "");
 const referenceFile = (folder,renderer) => path.resolve(folder, `${photo}-${renderer}${variant}.jpg`);
 
-async function gradeSamples(page, root, session, edit) {
+// Compare the encoded file with the backend's geometry and finishing math.
+// Proof must match the whole file, so it must have these dimensions too.
+async function checkDimensions(file,source,adjustments,finishing) {
+  const {stdout}=await execute(pythonExecutable(),["-c",`
+import json, sys
+from PIL import Image
+from hdr_finisher.finishing import geometry_output_dimensions, resolve_output_dimensions
+from hdr_finisher.models import GeometryAdjustments, OutputFinishingSettings
+width, height, geometry, finishing = json.loads(sys.argv[2])
+native = geometry_output_dimensions(width, height, GeometryAdjustments(**geometry))
+with Image.open(sys.argv[1]) as image:
+    print(json.dumps(dict(native=native, expected=resolve_output_dimensions(
+        *native, OutputFinishingSettings(**finishing)), actual=image.size)))
+`,file,JSON.stringify([source.width,source.height,adjustments.shared.geometry,finishing])],
+    {env:{...process.env,PYTHONPATH:path.resolve("backend")}});
+  const dimensions=JSON.parse(stdout);
+  assert.notDeepEqual(dimensions.native,[source.width,source.height]);
+  assert.deepEqual(dimensions.actual,dimensions.expected,"Incorrect Deep Clean output dimensions");
+  return dimensions;
+}
+
+// Open a saved crop and apply Perspective with Deep Clean already showing.
+// Exercise the SDR handoff that can leave the switch on but show the original.
+async function checkGeometryInGrade(page,api,base,expected) {
+  const starting=await api(base+"/edit-state",undefined,"GET");
+  const original=structuredClone(starting.document.global_adjustments.shared.geometry);
+  Object.assign(starting.document.global_adjustments.shared.geometry,
+    {perspective_horizontal:0,perspective_vertical:0,perspective_rotate:0});
+  await api(base+`/edit-state?expected_revision=${starting.revision}`,starting.document,"PUT");
+  const {session}=await api(base,undefined,"GET");
+  await page.evaluate(async session=>{
+    state.appPreferences.gradeAutosave=false;
+    await activateDesktopSession(session,"");
+  },session);
+  const ready=async (lane,zoom)=> {
+    await page.waitForFunction(({lane,zoom})=>{
+      const frame=state.acceptedPresentation;
+      const error=highIsoUnavailable(lane) || state.denoiseRuntime[lane].error;
+      if(error)throw Error(error);
+      return state.currentView===lane && frame?.lane===lane && frame.exact
+        && !state.geometryPresentationPending && previewIdleNow() && !pendingCustomZoom()
+        && !state.zoomRefinementTimer && frame.processedLongEdge===requiredProcessingLongEdge()
+        && (zoom ? state.zoomMode==="custom" && state.zoomPercent===zoom : state.zoomMode==="fit")
+        && frame.geometrySignature===geometrySignature() && frame.generation===state.previewGeneration[lane]
+        && presentationCoversView(lane,frame);
+    },{lane,zoom},{timeout:120000}).catch(async error=>{
+      const detail=await page.evaluate(()=>({
+        lane:state.currentView,zoom:state.zoomPercent,phase:state.perspectivePhase,
+        viewer:viewerState(),frame:state.acceptedPresentation,refusal:state.lastGpuDraftRefusal,
+      }));
+      throw Error(`Deep Clean ${lane} at ${zoom||"Fit"} failed: ${JSON.stringify(detail)}`,{cause:error});
+    });
+    const view=await page.evaluate(()=>{
+      const frame=state.acceptedPresentation;
+      return {enabled:state.denoise.enabled,selected:liveGradeGrainSelected(frame.lane),
+        method:frame.grainRoute?.method,route:frame.grainRoute?.route,
+        phase:state.perspectivePhase,lane:frame.lane,zoom:state.zoomPercent,size:[frame.width,frame.height]};
+    });
+    assert.equal(view.enabled,true);
+    assert.equal(view.selected,true,JSON.stringify(view));
+    assert.equal(view.method,"high_iso",JSON.stringify(view));
+    assert.equal(view.route,"gpu",JSON.stringify(view));
+    return view;
+  };
+  const cropHdr=await ready("hdr");
+  await page.evaluate(()=>switchLane("sdr"));
+  const cropSdr=await ready("sdr");
+  let sensorReads=0;
+  const trackSource=request=>{if(new URL(request.url()).pathname.endsWith("/denoise-high-iso"))sensorReads++;};
+  page.on("request",trackSource);
+  const applyStart=Date.now();
+  assert.equal(await page.evaluate(async correction=>{
+    openPerspectiveMode();
+    Object.assign(state.adjustments.shared.geometry,correction);
+    await renderPerspectiveDraftPreview();
+    return commitPerspectiveMode();
+  },correction),true,"Perspective Apply failed");
+  const fit=await ready("sdr");
+  const applyMs=Date.now()-applyStart;
+  page.off("request",trackSource);
+  assert.equal(fit.phase,"applied");
+  assert.equal(sensorReads,0,"Perspective must reuse the prepared sensor");
+  const saved=await api(base+"/edit-state",undefined,"GET");
+  assert.deepEqual(saved.document.global_adjustments.shared.geometry,original);
+  assert.deepEqual(saved.document.denoise,starting.document.denoise);
+  await page.evaluate(()=>setCustomZoom(150));
+  const native=await ready("sdr",150);
+  assert.deepEqual(native.size,expected);
+  return {cropHdr,cropSdr,fit,native,applyMs,sensorReads};
+}
+
+async function gradeSamples(page, root, session, edit, nativeSize) {
   await page.waitForFunction(() => state.gpuPreview?.available, null, {timeout:30000});
-  const samples = await page.evaluate(async ({id,width,height,c}) => {
+  const samples = await page.evaluate(async ({id,width,height,c,geometry,nativeSize}) => {
     const renderer=state.gpuPreview,device=renderer.device;
     const controller=new AbortController();
     const picture=window.HDRHighIsoGrade.open(renderer,`/api/session/${id}/denoise-high-iso`,controller.signal,{
-      width,height,cleanFringes:c.clean_fringes,strongerHaloCleanup:c.high_iso_stronger_halo_cleanup,
+      width,height,...(geometry?{geometry}:{}),cleanFringes:c.clean_fringes,strongerHaloCleanup:c.high_iso_stronger_halo_cleanup,
     });
     const weights={highIsoLuminance:c.high_iso_luminance,highIsoColor:c.high_iso_color,
       highIsoGrain:c.high_iso_grain,highIsoShadowColor:c.high_iso_shadow_color};
-    const boxes=[[0,0],[400,416],[Math.floor(width/2),Math.floor(height/2)]];
+    const [w,h]=nativeSize;
+    const boxes=[[0,0],[400,416],[Math.floor(w/2),Math.floor(h/2)]];
+    if(geometry)boxes.push([w-256,h-192]);
     const records=[];
     try {
+      if(picture.width!==w || picture.height!==h)throw Error(`Grade scene size ${picture.width}×${picture.height} differs from ${w}×${h}`);
       for(const [x,y] of boxes){
         const rect={x,y,width:256,height:192};
         const scene=await picture.native(rect,weights,()=>true);
@@ -55,14 +152,19 @@ async function gradeSamples(page, root, session, edit) {
       }
       return records;
     }finally{controller.abort();await picture.close();}
-  },{id:session.session_id,width:session.source.width,height:session.source.height,c:edit.document.denoise.controls});
+  },{id:session.session_id,width:session.source.width,height:session.source.height,c:edit.document.denoise.controls,
+    geometry:geometry?edit.document.global_adjustments.shared.geometry:null,nativeSize});
   const metadata = samples.map(({rect,data},index)=>{
     const file=path.join(root,`grade-${index}.rgba16`);
     fs.writeFileSync(file,Buffer.from(data,"base64"));
     return {...rect,file};
   });
   const input=path.join(root,"grade.json");
-  fs.writeFileSync(input,JSON.stringify({samples:metadata,adjustments:edit.document.global_adjustments}));
+  // Native samples are already in output coordinates. The Python comparator
+  // applies only the remaining creative adjustments to each sample.
+  const adjustments=structuredClone(edit.document.global_adjustments);
+  if(geometry)adjustments.shared.geometry={};
+  fs.writeFileSync(input,JSON.stringify({samples:metadata,adjustments}));
   const {stdout}=await execute(pythonExecutable(),["tests/helpers/deep_clean_delivery_compare.py",
     "--grade",path.join(root,"gpu.jpg"),input],{env:{...process.env,PYTHONPATH:path.resolve("backend")}});
   return JSON.parse(stdout);
@@ -125,6 +227,7 @@ async function gradeSamples(page, root, session, edit) {
     // Per-pixel finishing only, so Grade's independently rendered native
     // samples can be compared without substituting a crop's Peak Fit anchor.
     if(gradeParity)edit.document.global_adjustments.hdr.highlight_compression_mode="fixed_cap";
+    if(geometry)Object.assign(edit.document.global_adjustments.shared.geometry,{crop,...correction});
     await api(base + `/edit-state?expected_revision=${edit.revision}`, edit.document, "PUT");
     for(const renderer of route){
       await api("/api/delivery/preferences", {force_cpu:renderer === "cpu"});
@@ -146,6 +249,7 @@ async function gradeSamples(page, root, session, edit) {
       assert.ok(exported.accepted,JSON.stringify(exported));
       assert.equal(exported.renderer,renderer,JSON.stringify(exported));
       assert.ok(row.export_memory.peak <= 4_400_000_000 || process.platform !== "darwin", "Export memory ceiling");
+      if(geometry)row.dimensions=await checkDimensions(file,session.source,edit.document.global_adjustments,settings.output_finishing);
       row.export_sha256=digest(fs.readFileSync(file));
       if(expectedHash)assert.equal(row.export_sha256,expectedHash,"Export differs from the baseline file.");
       if(reference || compareTo){
@@ -188,7 +292,7 @@ async function gradeSamples(page, root, session, edit) {
       }
     }
     if(gradeParity){
-      const grade=await gradeSamples(page,root,session,edit);
+      const grade=await gradeSamples(page,root,session,edit,rows[0].dimensions?.native||[session.source.width,session.source.height]);
       rows.push({grade}); console.log(JSON.stringify({grade}));
       assert.ok(Object.values(grade).every(x=>x.mean<=.5&&x.p999<=3),JSON.stringify(grade));
     }
@@ -199,6 +303,11 @@ async function gradeSamples(page, root, session, edit) {
       const parity=JSON.parse(stdout);
       rows.push(parity); console.log(JSON.stringify(parity));
       assert.ok(Object.values(parity).every(x=>x.mean<=.5&&x.p999<=3),JSON.stringify(parity));
+    }
+    if(geometry && gradeParity){
+      await api("/api/delivery/preferences",{force_cpu:false});
+      const gradeViews=await checkGeometryInGrade(page,api,base,rows[0].dimensions.native);
+      rows.push({gradeViews});console.log(JSON.stringify({gradeViews}));
     }
   }finally{
     await api("/api/delivery/preferences",{force_cpu:false}).catch(()=>{});

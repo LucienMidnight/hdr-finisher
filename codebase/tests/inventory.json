@@ -774,10 +774,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.8544,
-        "mac": 0.2143
+        "mac": 0.9555
       },
       "markers": [],
       "requirements": [],
@@ -3321,10 +3321,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 23,
+      "test_count": 24,
       "seconds": {
         "windows": 2.607,
-        "mac": 1.6129
+        "mac": 1.7635
       },
       "markers": [
         "parametrize"
@@ -3664,10 +3664,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
-      "test_count": 31,
+      "test_count": 33,
       "seconds": {
         "windows": 49.8137,
-        "mac": 1.7637
+        "mac": 2.0452
       },
       "markers": [
         "needs_native_helper",
@@ -4304,10 +4304,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 70,
+      "test_count": 71,
       "seconds": {
         "windows": 11.2226,
-        "mac": 6.4774
+        "mac": 5.0325
       },
       "markers": [
         "parametrize",

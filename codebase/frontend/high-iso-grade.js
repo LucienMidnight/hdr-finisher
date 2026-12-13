@@ -101,7 +101,7 @@
         6: {buffer:{type:"uniform"}},
         9: {buffer:{type:"read-only-storage"}},
       };
-      const entries = { orient:[0,1,6], lens:[0,1,6,9], reduce:[0,3,6], reduceCompact:[0,4,6],
+      const entries = { orient:[0,1,6], geometry:[0,1,6], lens:[0,1,6,9], reduce:[0,3,6], reduceCompact:[0,4,6],
         native:[0,2,6], reduced:[2,3,6], reducedCompact:[2,4,6] };
       return Object.fromEntries(await Promise.all(Object.entries(entries).map(async ([entryPoint, bindings]) => {
         const layout = device.createBindGroupLayout({ entries:bindings.map(binding =>
@@ -115,7 +115,15 @@
     return programs.get(device);
   }
 
-  function open(renderer, url, signal, {width, height, cleanFringes = true, strongerHaloCleanup = false, beforeDeliveryTile}) {
+  function open(renderer, url, signal, {width, height, geometry, cleanFringes = true, strongerHaloCleanup = false, beforeDeliveryTile}) {
+    let scene, sceneWidth, sceneHeight, geometryKey;
+    function selectGeometry(value) {
+      scene = value && window.HDRGeometryResample.scenePlan(width,height,value);
+      sceneWidth = scene?.width ?? width;
+      sceneHeight = scene?.height ?? height;
+      geometryKey = JSON.stringify(value);
+    }
+    selectGeometry(geometry);
     const {device,gpuAllocator} = renderer;
     const retained = [];
     let module;
@@ -138,7 +146,7 @@
       renderer.adapterInfo?.device,navigator.userAgent]);
     const cacheUrl = (w,h) => url + "/fit-cache?" + new URLSearchParams({width:w,height:h,
       adapter: `halo-${strongerHaloCleanup ? "shared" : "dual"}:${cleanFringes ? "guarded-fringes" : "no-fringes"}:${adapter}`.slice(0,512)});
-    const cacheable = (w,h) => w > 0 && h > 0 && pixelBytes*w*h <= maxDiskBytes;
+    const cacheable = (w,h) => !scene && w > 0 && h > 0 && pixelBytes*w*h <= maxDiskBytes;
     async function prepareRender() { kernels ??= await pipelines(device); }
     function prepareSensor(action) {
       sensor ??= loadSensor(action).catch(error=>{ sensor = null; throw error; });
@@ -491,7 +499,47 @@
         corrected?.release();
       }
     }
+    // The output lattice may be cropped to an odd size. Only the original
+    // Bayer cores have to start and end on whole sensor cells.
+    function* sceneTiles(region, aligned = false) {
+      const edge = compiled.CORE_EDGE;
+      const [right,bottom] = end(region);
+      const start = v => aligned ? Math.floor(v/edge)*edge : v;
+      for (let y=start(region.y); y<bottom; y+=edge) {
+        for (let x=start(region.x); x<right; x+=edge) {
+          yield rect(x,y,Math.min(edge,(aligned ? sceneWidth : right)-x),Math.min(edge,(aligned ? sceneHeight : bottom)-y));
+        }
+      }
+    }
+
+    async function onScene(area,check,action,use,timing,scheduled,display,batchRemap) {
+      if (!scene) return onNative(area,check,action,use,timing,scheduled,display,batchRemap);
+      const tile = scheduled.tile || window.HDRGeometryResample.sceneTile(scene,area);
+      return onNative(tile.input,check,action,async source => {
+        if (display) makeDisplayRoom(area.width*area.height*pixelBytes);
+        let corrected = await planesFor("Deep Clean geometry",area,planes,action,scheduled.probeSignal);
+        try {
+          check();
+          await submit((encoder,params) => params.push(dispatch(encoder,"geometry",area,
+            {0:view(source),1:view(corrected.resource)},
+            [Number(scene.cubic),0,0,0,...fields(area),0,0,0,0,...tile.rows],planes)));
+          check();
+          return await use(corrected.resource,area,() => {
+            const owner = corrected;
+            corrected = null;
+            return owner;
+          });
+        } finally { corrected?.release(); }
+      },timing,scheduled,display,batchRemap);
+    }
+
     function withCore(area, check, action, use, timing, fitScratch, display = false, probeSignal) {
+      if (scene) return (async () => {
+        for (const part of sceneTiles(area)) {
+          check();
+          await onScene(part,check,action,use,timing,{fitScratch,probeSignal},display,false);
+        }
+      })();
       if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch,probeSignal},display);
       return (async () => {
         for (const tile of compiled.cores(frame,fields(area))) {
@@ -507,16 +555,16 @@
       })();
     }
     async function reduceNative(check, action, timing, partsFor, reduce, display, fitScratch) {
-      const lattice = compiled.cores([width/2,height/2],[0,0,width,height]);
+      const lattice = sceneTiles(rect(0,0,sceneWidth,sceneHeight));
       // Keep the native development lattice. Only the oriented or Lensfun
       // result can be clipped, since its sampler still reads its own border.
       const work = Array.from(lattice,tile => {
-        const area = rect(...tile);
+        const area = tile;
         const parts = partsFor(area);
         const clip = display && parts.length ? clippedReductionInput(area,parts) : area;
         return {area:clip,parts};
       }).filter(({area,parts}) => parts.length && nonempty(area));
-      if (!header.lens) {
+      if (!header.lens && !scene) {
         for (const {area,parts} of work) {
           if (display && flip) {
             await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),timing,{fitScratch},true,true);
@@ -533,19 +581,20 @@
       const uses = new Map();
       let index = 0;
       const plan = work.map(({area,parts}) => {
-        const input = nativeInput(area);
+        const tile = scene && window.HDRGeometryResample.sceneTile(scene,area);
+        const input = nativeInput(tile?.input ?? area);
         for (const core of input.tiles) {
           const key = String(core);
           if (!uses.has(key)) uses.set(key,[]);
           uses.get(key).push(index++);
         }
-        return {area,input,parts};
+        return {area,input,parts,tile};
       });
       const nextUse = key => uses.get(key)?.[0] ?? Infinity;
       const read = key => uses.get(key).shift();
-      for (const {area,input,parts} of plan) {
-        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),
-          timing,{input,nextUse,read,fitScratch},display,Boolean(fitScratch));
+      for (const {area,input,parts,tile} of plan) {
+        await onScene(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),
+          timing,{input,nextUse,read,fitScratch,tile},display,Boolean(fitScratch));
       }
       return work.length;
     }
@@ -584,21 +633,25 @@
         displayed = null;
         await prepareDevelop(action);
         check();
-        if (!header.lens || !viewport || fields(intersect(area,viewport)).some((x,i)=>x!==fields(area)[i])) return null;
+        if ((!scene && !header.lens) || !viewport || fields(intersect(area,viewport)).some((x,i)=>x!==fields(area)[i])) return null;
         // A disk-only Fit reopen can reach the native view before coreAt
         // or keepFiltered has initialized the shared tile budget.
         limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
         const windowKey = String(fields(viewport));
-        const lattice = [width/2,height/2];
         if (remapWindow?.key !== windowKey) {
-          const sizes = [...compiled.cores(lattice,fields(viewport))]
-            .map(core => nativeInput(intersect(rect(...core),viewport)).tiles.length);
+          // Hold only the final corrected planes. Leave enough room for
+          // the largest source footprint including lens and warp borders.
+          const sizes = [...sceneTiles(viewport,true)].map(core => {
+            const bounds = intersect(core,viewport);
+            const input = scene ? window.HDRGeometryResample.sceneTile(scene,bounds).input : bounds;
+            return nativeInput(input).tiles.length;
+          });
           const budget = Math.max(0,limit-Math.max(...sizes))*tileBytes;
           remapWindow = { key:windowKey, budget, fits:viewport.width*viewport.height*pixelBytes <= budget };
         }
         // Do not thrash the cache if the entire working view is too large.
         if (!remapWindow.fits) return null;
-        const tiles = compiled.cores(lattice,fields(area));
+        const tiles = sceneTiles(area,true);
         const reads = [];
         const release = () => {
           for (const {entry} of reads) {
@@ -612,8 +665,8 @@
           // their halo, so caching their individual remaps spends much of
           // the existing budget on duplicate corrected pixels.
           for (const core of tiles) {
-            const key = String(core);
-            const bounds = intersect(rect(...core),viewport);
+            const key = String(fields(core));
+            const bounds = intersect(core,viewport);
             let entry = nativeRemaps.get(key);
             if (entry && !covers(entry.bounds,bounds)) {
               forgetRemap(key,entry);
@@ -627,7 +680,7 @@
               if (!makeRemapRoom(bytes,remapWindow.budget)) return null;
               const scratch = module.createFitScratch();
               try {
-                await onNative(bounds,check,action,(_source,_bounds,take) => {
+                await onScene(bounds,check,action,(_source,_bounds,take) => {
                   makeRemapRoom(bytes,remapWindow.budget);
                   entry = { owner:take(), bounds, bytes, readers:0, forgotten:false };
                   nativeRemaps.set(key,entry);
@@ -807,7 +860,7 @@
         const {width:w,height:h,longEdge} = level;
         const bytes = w*h*compactPixelBytes;
         const rows = rowsPerBuffer(w,compactPixelBytes);
-        if (bytes > spare || rows < 1 || w > width || h > height
+        if (bytes > spare || rows < 1 || w > sceneWidth || h > sceneHeight
             || Math.max(w,h) > device.limits.maxTextureDimension2D) continue;
         const bands = [];
         try {
@@ -846,7 +899,7 @@
       return run(current, async check => {
         await prepareReduction(check, null, null, timing);
         const destinationView = destination.createView();
-        const frameArea = rect(0,0,width,height);
+        const frameArea = rect(0,0,sceneWidth,sceneHeight);
         const scratch = module.createFitScratch();
         try {
           return await reduceNative(check,null,timing,() => [frameArea], async (area,source,bounds) => {
@@ -861,7 +914,7 @@
     }
     async function reduceGrids(grids, check, action, timing, display) {
       const partsFor = native => grids.flatMap(({width:w,height:h,bands,compact}) => {
-        const sx = width/w, sy = height/h;
+        const sx = sceneWidth/w, sy = sceneHeight/h;
         const [r,b] = end(native);
         const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
         const contribution = rect(x,y,Math.min(w,Math.ceil(r/sx))-x,Math.min(h,Math.ceil(b/sy))-y);
@@ -1077,13 +1130,23 @@
     };
     let recipeChange;
     const matchesRecipe = (fringes,strongerHalo) => fringes === cleanFringes && strongerHalo === strongerHaloCleanup;
-    function setRecipe(fringes, strongerHalo, current) {
-      const unchanged = () => matchesRecipe(fringes,strongerHalo);
+    function setRecipe(fringes, strongerHalo, current, nextGeometry) {
+      const nextKey = JSON.stringify(nextGeometry);
+      const unchanged = () => matchesRecipe(fringes,strongerHalo) && nextKey === geometryKey;
       if (unchanged() && !recipeChange) return;
       // The displayed Grade frame is owned by the presenter. Retire the
       // recipe's tiles/Fit here without clearing that frame or the raw Bayer.
       const pending = run(() => !signal.aborted, () => {
         if (!current() || unchanged()) return;
+        // A crop or warp changes only the projected grids. Retain the
+        // sensor search and developed source tiles across Apply/Undo.
+        if (geometryKey !== nextKey) selectGeometry(nextGeometry);
+        if (matchesRecipe(fringes,strongerHalo)) {
+          clearFits();
+          clearRemaps();
+          remapWindow = null;
+          return;
+        }
         clearPictures();
         cleanFringes = fringes;
         if (strongerHalo !== strongerHaloCleanup) {
@@ -1099,7 +1162,8 @@
       void pending.then(done,done);
       return pending;
     }
-    return {width,height,native,writeNativeLens,writeDelivery,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    return {get width() { return sceneWidth; }, get height() { return sceneHeight; },
+      get geometryKey() { return geometryKey; }, native,writeNativeLens,writeDelivery,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

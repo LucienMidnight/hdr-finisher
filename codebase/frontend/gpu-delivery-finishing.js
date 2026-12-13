@@ -11,7 +11,8 @@ window.HDRGpuDeliveryFinishing = class HDRGpuDeliveryFinishing {
     return Math.max(32,Math.min(256,Math.floor((16*1024**2)/stride/32)*32));
   }
   static reservation(job) {
-    const {width,height}=job, native=width*height;
+    const [width,height]=job.deep_clean ? job.native : [job.width,job.height];
+    const native=width*height;
     const [pw,ph]=job.photo_output||job.output, photo=pw*ph;
     const canvas=job.output[0]*job.output[1];
     if(job.streamed&&!job.full_finish){

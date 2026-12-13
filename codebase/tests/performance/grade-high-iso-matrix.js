@@ -179,7 +179,7 @@ async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run with tests/run-in-electron.js under the shared GPU lock');
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/performance/high-iso-matrix.json' },
-    photo: { type: 'string' },
+    photo: { type: 'string' }, geometry: { type: 'boolean' },
     zooms: { type: 'string', default: [...ZOOMS, '165'].join(',') },
     filter: { type: 'string' }, 'settled-hash': { type: 'boolean' },
   } });
@@ -248,6 +248,18 @@ async function main() {
       const click = (name, selector, fields) => run({ name, selector, kind: 'click', ...fields },
         () => page.locator(selector).click());
       await click('Cold High ISO enable to Fit', '#denoise-bypass');
+      if (values.geometry) {
+        photo.geometry = { perspective_horizontal:12, perspective_vertical:-7, perspective_rotate:2,
+          crop:{ x:.08, y:.13, width:.76, height:.74 } };
+        await run({ name:'Perspective and crop', kind:'view' }, () => page.evaluate(async geometry => {
+          openPerspectiveMode();
+          Object.assign(state.adjustments.shared.geometry,geometry);
+          await renderPerspectiveDraftPreview();
+          __highIsoMatrix.mark();
+          if (!await commitPerspectiveMode()) throw Error('Perspective Apply failed');
+        },photo.geometry));
+        assert.equal(await page.evaluate(() => state.perspectivePhase), 'applied');
+      }
       for (const [index, zoom] of zooms.entries()) {
         if (zoom === '100') {
           await click('Zoom to 100%', '#zoom-actual', { zoom });

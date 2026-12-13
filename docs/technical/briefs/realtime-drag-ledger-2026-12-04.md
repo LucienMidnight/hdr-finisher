@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 13 — Deep Clean after Perspective and Crop
+
+MacBook Neo, DSC05622, four controls. Reprojecting every native view
+on each move gave 2.6–4.6 fps at 124.1%. Keeping the corrected terms in
+the existing tile cache gave 7.0–11.2 fps (89–143 ms per live picture)
+with release in 47–53 ms. Fit ran at 16.7–24.8 fps and 74% at 6.4–12.
+All twelve drags showed a changed picture and reached exact coverage.
+The 20–30 fps goal remains open at zoom. If further work is needed,
+measure the remaining Grade and presentation cost with the terms resident.
+
 ## December 8 — High ISO edge colour and 200% sliders
 
 The additional brightness and colour corrections are prepared with the

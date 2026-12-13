@@ -400,3 +400,80 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
     actual = export(exporters, "current")
     assert actual[:2] == expected[:2]
     assert actual[2] == expected[2]
+
+
+def _deep_clean_raw(tmp_path, image):
+    from types import SimpleNamespace
+    from hdr_finisher.models import RawImportSettings
+    from hdr_finisher.raw_pixel_cleanup import source_stamp
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    session = _session(_document(), image)
+    session.denoise.controls.method = "high_iso"
+    session.metadata = {"raw_development": {"signed_sensor_samples": True}}
+    session.source_path = tmp_path / "fixture.arw"
+    session.source_path.write_bytes(b"RAW identity for the test reconstruction")
+    session.source_decode = SimpleNamespace(stat_key=source_stamp(session.source_path))
+    session.raw_import_settings = RawImportSettings()
+    session.render_cache = SessionRenderCache(image, None)
+    return session
+
+
+def test_deep_clean_cpu_applies_geometry_once_after_bayer_reconstruction(tmp_path, monkeypatch):
+    from hdr_finisher import denoise_high_iso_cpu, exporters, gpu_delivery
+    from hdr_finisher.finishing import apply_geometry
+    from hdr_finisher.models import ExportSettings
+
+    original = _noisy()
+    cleaned = _noisy(seed=33)
+    session = _deep_clean_raw(tmp_path, original)
+    adjustments = session.adjustments
+    geometry = adjustments.shared.geometry
+    geometry.perspective_vertical = 12
+    geometry.perspective_rotate = -3
+    geometry.crop.x = .125
+    geometry.crop.width = .625
+    expected = _session(_document(enabled=False), apply_geometry(cleaned, geometry))
+    assert exporters.experimental_denoise_delivery_error(session) is None
+
+    def resolve(frame, controls):
+        assert frame.image is original
+        assert controls.method == "high_iso"
+        return cleaned
+
+    monkeypatch.setattr(denoise_high_iso_cpu, "resolve_source", resolve)
+    monkeypatch.setattr(gpu_delivery, "render_pair", lambda *args: None)
+    settings = ExportSettings(format="jpeg_ultrahdr")
+    render = exporters._render_unwatermarked_branch
+    with exporters.share_delivery_grain(session, adjustments):
+        for lane in (PreviewKind.HDR, PreviewKind.SDR):
+            np.testing.assert_array_equal(render(session, settings, lane, adjustments),
+                                          render(expected, settings, lane, expected.adjustments))
+
+
+def test_reduced_deep_clean_proof_limits_output_after_rotation_and_crop(tmp_path, monkeypatch):
+    from hdr_finisher.models import ProofArtifactRequest
+    from hdr_finisher.proofing import ProofArtifactStore
+    from hdr_finisher.finishing import resolve_output_dimensions
+
+    session = _deep_clean_raw(tmp_path, _noisy(400, 800))
+    geometry = session.adjustments.shared.geometry
+    geometry.rotation = 90
+    geometry.crop.width = .5
+    geometry.crop.height = .75
+    request = ProofArtifactRequest(format="jpeg_ultrahdr", adjustments=session.adjustments, long_edge=256,
+                                   output_finishing={"resize_mode": "fit", "width": 800, "height": 200})
+    proof = ProofArtifactStore()
+
+    def check_job(frame, request, backend, signature, context, full_size, storage):
+        with storage:
+            assert frame.image is session.image and not full_size
+            assert frame.framing_source_size == (200, 600)
+            return resolve_output_dimensions(*frame.framing_source_size, request.output_finishing)
+
+    monkeypatch.setattr(proof, "_build_artifact", check_job)
+    try:
+        # The corrected photo fits in the requested box below Proof's 256 px limit.
+        assert proof.create(session, request, None) == (67, 200)
+    finally:
+        proof.clear()

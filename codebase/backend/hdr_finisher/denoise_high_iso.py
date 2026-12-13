@@ -16,16 +16,12 @@ from .raw_pixel_cleanup import source_stamp
 
 def delivery_refusal(frame, adjustments):
     """Deep Clean cannot be substituted by a developed-RGB denoiser."""
-    from .finishing import geometry_is_identity
-
     owner = getattr(frame, "delivery_owner", frame)
     metadata = getattr(owner, "metadata", {})
     if not metadata.get("raw_development", {}).get("signed_sensor_samples") or metadata.get("dng_input"):
         return "Deep Clean needs an ordinary Bayer RAW."
     if any(edge % 2 for edge in owner.image.shape[:2]):
         return "Deep Clean needs complete Bayer cells at the sensor edges."
-    if not geometry_is_identity(adjustments.shared.geometry):
-        return "Deep Clean is unavailable with a crop or geometry adjustment."
     highlights = owner.raw_import_settings.highlight_reconstruction
     if highlights.enabled and highlights.method == "edge_colour_v1":
         return "Deep Clean is unavailable with Edge Colour highlight reconstruction."

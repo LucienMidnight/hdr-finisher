@@ -8989,11 +8989,11 @@
       }
       const cleanFringes = options.highIsoDimensions.cleanFringes !== false;
       const strongerHaloCleanup = options.highIsoDimensions.strongerHaloCleanup === true;
-      const pending = highIso.setRecipe(cleanFringes,strongerHaloCleanup,current);
+      const pending = highIso.setRecipe(cleanFringes,strongerHaloCleanup,current,options.highIsoDimensions.geometry);
       if (pending) await pending;
       if (!current()) return false;
       const { width, height } = highIso;
-      const fitKey = JSON.stringify(["high-iso-fit-v5", key, source.lensKey, cleanFringes, strongerHaloCleanup]);
+      const fitKey = JSON.stringify(["high-iso-fit-v5", key, source.lensKey, cleanFringes, strongerHaloCleanup, highIso.geometryKey]);
       const grain = { gpu: true, highIso, width, height, fitKey, nativeEdge: Math.max(width, height) };
       const previous = this.denoiseSourceSelector;
       this.denoiseSourceSelector = {
@@ -9538,7 +9538,8 @@
           || source.key !== JSON.stringify([sessionId, options.highIsoSourceKey])) return null;
       const picture = selector.cache?.grain?.highIso;
       const recipe = options.highIsoDimensions;
-      return picture?.matchesRecipe(recipe.cleanFringes !== false, recipe.strongerHaloCleanup === true) ? picture : null;
+      return picture && picture.geometryKey === JSON.stringify(recipe.geometry)
+        && picture.matchesRecipe(recipe.cleanFringes !== false, recipe.strongerHaloCleanup === true) ? picture : null;
     }
 
     residentGrainZoomEdges(sessionId, options) {

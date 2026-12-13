@@ -559,7 +559,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| highIsoOption.title | reason | dynamic expression | codebase/frontend/denoise-ui.js:166 · [source](../../codebase/frontend/denoise-ui.js#L166) |
+| highIsoOption.title | reason | dynamic expression | codebase/frontend/denoise-ui.js:165 · [source](../../codebase/frontend/denoise-ui.js#L165) |
 
 ### geometry tools
 

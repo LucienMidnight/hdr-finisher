@@ -40,7 +40,6 @@ function highIsoUnavailable(lane) {
   if (highlights?.enabled && highlights.method === "edge_colour_v1") return "Deep Clean is unavailable with Edge Colour highlight reconstruction.";
   if (gradeSourceIdentity(lane) === "authored-sdr") return "Deep Clean needs sensor data, not an authored SDR image.";
   if (state.editDocument?.repairs?.length) return "Deep Clean is unavailable with retouch repairs.";
-  if (!geometryTransformIsNeutral()) return "Deep Clean is unavailable with a crop or geometry adjustment.";
   if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "Deep Clean needs GPU rendering in Grade.";
   const refusal = state.highIsoRefusal;
   if (refusal && state.session && refusal.key === highIsoRefusalKey()) return refusal.reason;
@@ -512,10 +511,11 @@ function gradeGrainGpuEnabled(lane) {
 function highIsoSourceOptions() {
   const source = state.editDocument?.source;
   const settings = source?.raw_import_settings;
+  const geometry = geometryTransformIsNeutral() ? null : state.adjustments.shared.geometry;
   return {
     highIsoSourceKey: JSON.stringify([source?.fingerprint_sha256, highIsoSensorKey(settings)]),
     highIsoLensKey: JSON.stringify(settings?.lens),
-    highIsoDimensions: { width: state.session.source.width, height: state.session.source.height,
+    highIsoDimensions: { geometry, width: state.session.source.width, height: state.session.source.height,
       cleanFringes: state.denoise.controls.clean_fringes !== false,
       strongerHaloCleanup: state.denoise.controls.high_iso_stronger_halo_cleanup === true },
   };
@@ -542,6 +542,7 @@ function queueHighIsoRecipeFit(lane) {
     const source = renderer.highIsoSource;
     const picture = source?.picture;
     if (!idle() || source?.key !== key || source.lensKey !== highIsoLensKey
+        || picture?.geometryKey !== JSON.stringify(highIsoSourceOptions().highIsoDimensions.geometry)
         || !picture?.matchesRecipe(refresh.cleanFringes, refresh.strongerHaloCleanup)) {
       if (state.denoiseRuntime[lane]?.status !== "error") retry();
       return;

@@ -59,3 +59,44 @@ test('index geometry and unsupported rotations need no resampling plan',()=>{
  assert.equal(G.plan(100,80,{rotation:45,straighten_angle:2}),null);
  assert.equal(G.plan(100,80,{straighten_angle:90}),null);
 });
+
+// Feed the two source coordinates through the real CPU geometry stage.
+// The float32 rows uploaded for each GPU tile must read the same positions.
+test('Deep Clean tiles sample the same sensor positions as delivery after crop and perspective',()=>{
+ const samples=JSON.parse(execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',`
+import json,numpy as np
+from backend.hdr_finisher.models import GeometryAdjustments
+from backend.hdr_finisher.finishing import apply_geometry
+w,h=970,644
+y,x=np.mgrid[:h,:w].astype(np.float32)
+source=np.stack([x,y],axis=-1)
+cases=[]
+for i,recipe in enumerate([{},dict(perspective_horizontal=14,perspective_vertical=-7,perspective_rotate=2),
+                            dict(straighten_angle=-7.25),dict(perspective_vertical=32),
+                            dict(perspective_rotate=45,straighten_angle=45)]):
+ for turn in [0,90,180,270]:
+  geometry=GeometryAdjustments(rotation=turn,flip_horizontal=bool(i%2),flip_vertical=turn==180,
+              crop=dict(x=.08,y=.17,width=.71,height=.63),**recipe)
+  out=apply_geometry(source,geometry)
+  rows,cols=out.shape[:2]
+  points=[[u,v,*out[v,u].tolist()] for u in [0,223,224,cols-1] for v in [0,191,rows-1] if u<cols and v<rows]
+  cases.append([geometry.model_dump(),cols,rows,points])
+print(json.dumps(cases))
+`],{cwd:root,encoding:'utf8'}));
+ assert.equal(G.scenePlan(970,644,{}),null);
+ for(const [geometry,width,height,points] of samples){
+  const plan=G.scenePlan(970,644,geometry);
+  assert.deepEqual([plan.width,plan.height],[width,height]);
+  for(const [u,v,sx,sy] of points){
+   const x=Math.floor(u/224)*224,y=Math.floor(v/192)*192;
+   const {input,rows}=G.sceneTile(plan,{x,y,width:Math.min(224,width-x),height:Math.min(192,height-y)});
+   const r=Float32Array.from(rows);
+   const dot=i=>r[i]*(u-x)+r[i+1]*(v-y)+r[i+2];
+   const px=dot(0)/dot(8),py=dot(4)/dot(8);
+   const ramp=t=>Math.floor(t)+cubic(-1,0,1,2,t-Math.floor(t));
+   assert.ok(Math.abs(input.x+ramp(px)-sx)<.001 && Math.abs(input.y+ramp(py)-sy)<.001,
+     JSON.stringify({geometry,u,v,input,px,py,sx,sy}));
+   if(plan.cubic)assert.ok(px>=1 && py>=1 && px<input.width-2 && py<input.height-2);
+  }
+ }
+});

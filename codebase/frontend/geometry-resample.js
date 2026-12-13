@@ -150,7 +150,76 @@
     return [(k[0] * X + k[1] * Y + k[2]) / w, (k[3] * X + k[4] * Y + k[5]) / w];
   }
 
-  const HDRGeometryResample = Object.freeze({ plan, sample, cropBounds, perspectiveSafeRectangle, rollStage });
+  // Compose the inverse of the clockwise rotation and flips with the same
+  // inset, warp and crop used for masks. Coordinates here are pixel centres
+  // in the native scene after sensor orientation and lens correction.
+  function scenePlan(sourceWidth, sourceHeight, geometry) {
+    const turn = geometry.rotation || 0;
+    const w = turn % 180 ? sourceHeight : sourceWidth;
+    const h = turn % 180 ? sourceWidth : sourceHeight;
+    const roll = (geometry.straighten_angle || 0) + (geometry.perspective_rotate || 0);
+    const identity = [[1,0,0],[0,1,0],[0,0,1]];
+    const warp = plan(sourceWidth, sourceHeight, geometry);
+    let width, height, transform;
+    if (warp) {
+      const k = warp.coefficients;
+      ({width,height} = warp);
+      transform = multiply([k.slice(0,3),k.slice(3,6),[k[6],k[7],1]],
+        [[1,0,warp.offsetX],[0,1,warp.offsetY],[0,0,1]]);
+    } else {
+      // The two independent 45 degree rolls can sum to a quarter turn.
+      const quarter = Math.abs(roll) === 90;
+      if (geometry.perspective_horizontal || geometry.perspective_vertical || (roll && !quarter)) {
+        throw Error("Unable to map the corrected photo to the Deep Clean source.");
+      }
+      const [safeW,safeH] = largestRotatedRectangle(w,h,Math.abs(roll)*Math.PI/180);
+      const frameW = quarter ? Math.floor(safeW)-4 : w;
+      const frameH = quarter ? Math.floor(safeH)-4 : h;
+      const left = quarter ? Math.floor((h-frameW)/2) : 0;
+      const top = quarter ? Math.floor((w-frameH)/2) : 0;
+      const crop = cropBounds(frameW,frameH,geometry.crop);
+      width = crop.right-crop.left;
+      height = crop.bottom-crop.top;
+      transform = [[1,0,crop.left+left],[0,1,crop.top+top],[0,0,1]];
+      if (quarter) transform = multiply(roll > 0 ? [[0,-1,w],[1,0,0],[0,0,1]]
+        : [[0,1,0],[-1,0,h],[0,0,1]], transform);
+    }
+    const flip = [geometry.flip_horizontal ? [-1,0,w] : identity[0],
+      geometry.flip_vertical ? [0,-1,h] : identity[1],identity[2]];
+    const rotate = {0:identity, 90:[[0,1,0],[-1,0,sourceHeight],[0,0,1]],
+      180:[[-1,0,sourceWidth],[0,-1,sourceHeight],[0,0,1]],
+      270:[[0,-1,sourceWidth],[1,0,0],[0,0,1]]}[turn];
+    const matrix = multiply(rotate,multiply(flip,transform));
+    if (width === sourceWidth && height === sourceHeight &&
+        matrix.every((row,i) => row.every((v,j) => v === identity[i][j]))) return null;
+    return {width,height,matrix,sourceWidth,sourceHeight,cubic:Boolean(warp)};
+  }
+
+  // A homography on the valid image has its extrema at the four corners.
+  // Include bicubic support and rebase both sides in double precision so
+  // float32 shader arithmetic never subtracts two large image coordinates.
+  function sceneTile(plan, area) {
+    const {matrix,sourceWidth,sourceHeight,cubic} = plan;
+    const origin = matrix.map(([a,b,c]) => a*(area.x+.5)+b*(area.y+.5)+c);
+    const corners = [0,area.width-1].flatMap(x => [0,area.height-1].map(y => {
+      const [u,v,w] = matrix.map(([a,b],i) => a*x+b*y+origin[i]);
+      return [u/w-.5,v/w-.5];
+    }));
+    const axes = [sourceWidth,sourceHeight].map((size,i) => {
+      const values = corners.map(p => p[i]);
+      const start = Math.max(0,Math.floor(Math.min(...values))-(cubic ? 2 : 0));
+      const end = Math.min(size,Math.ceil(Math.max(...values))+(cubic ? 3 : 1));
+      return [start,end-start];
+    });
+    const [[x,width],[y,height]] = axes;
+    const rows = matrix.flatMap(([a,b],i) => {
+      const offset = i === 2 ? 0 : axes[i][0]+.5;
+      return [a-offset*matrix[2][0],b-offset*matrix[2][1],origin[i]-offset*origin[2],0];
+    });
+    return {input:{x,y,width,height},rows};
+  }
+
+  const HDRGeometryResample = Object.freeze({ plan, sample, scenePlan, sceneTile, cropBounds, perspectiveSafeRectangle, rollStage });
   if (typeof window !== 'undefined') window.HDRGeometryResample = HDRGeometryResample;
   if (typeof module !== 'undefined' && module.exports) module.exports = { HDRGeometryResample };
 })();

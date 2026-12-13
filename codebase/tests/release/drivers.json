@@ -14554,7 +14554,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --grade-parity independently renders native Grade samples and compares their finished pixels to GPU delivery. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto.",
+      "brief": "Use the curated P7310446.ORF or --photo=DSC05622.ARW under the shared lock. Verifies the GPU route and actual encoded Proof/Export identity. --cpu-only forces the CPU; --parity also compares finished CPU/GPU encoder inputs and verifies the exact pre-encode ceiling. --grade-parity independently renders native Grade samples and compares their finished pixels to GPU delivery. --reduced uses a 1200-pixel output; --lens requests Lensfun Auto. --geometry checks Crop and Perspective output sizes and, with --grade-parity, opens a saved crop and applies Perspective in SDR before zooming to 150%.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15962,7 +15962,7 @@
         "method": "electron",
         "args": ["--output", "{output}/grade-high-iso-matrix.json"]
       },
-      "brief": "Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes.",
+      "brief": "Run one fresh Electron profile on two curated Sony RAWs. Measures ordinary and first Deep Clean Fit, Denoise sliders, HDR Exposure and Clarity at Fit, 74%, 100%, 124.1% and 165%, one native pan, Fit return, and both directions of the halo checkbox. Fails when a Denoise drag shows zero changed pictures or a loading message. Use --photo, --zooms and --filter for a targeted replay. The --settled-hash option hashes native GPU presentation bytes. --geometry applies Perspective and Crop after Deep Clean is enabled.",
       "expectedMinutes": {"win": null, "mac": null},
       "deadlineMinutes": 10,
       "deadlinePolicy": "Diagnostic capture uses the release attempt deadline, with a per-action wait at most 75 seconds.",

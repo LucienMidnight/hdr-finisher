@@ -264,7 +264,7 @@
         stamp("raw_development_ms");
       }
       gpu.executionOverride="tiled";
-      const {width,height}=job;
+      const [width,height]=job.deep_clean ? job.native : [job.width,job.height];
       // Reserve all full-frame finishing scratch before admitting the creative
       // graph. It can choose its existing tiled route within the remainder.
       if([...job.output,...(job.photo_output||job.output)].some(value=>value>gpu.device.limits.maxTextureDimension2D))
@@ -297,12 +297,14 @@
           const controller=new AbortController();
           const controls=job.denoise.controls;
           const picture=window.HDRHighIsoGrade.open(gpu,`/api/delivery/gpu/${job.id}/deep-clean-source`,controller.signal,{
-            width,height,cleanFringes:controls.clean_fringes,strongerHaloCleanup:controls.high_iso_stronger_halo_cleanup,
+            width:job.width,height:job.height,geometry:job.adjustments.shared.geometry,
+            cleanFringes:controls.clean_fringes,strongerHaloCleanup:controls.high_iso_stronger_halo_cleanup,
             beforeDeliveryTile:async()=>{await permit();activity?.progress();},
           });
           const lease=await gpu.reserveDenoiseGpu("Deep Clean delivery scene",{highIso:deepSourceBytes},null,{reclaim:false});
           let texture;
           try{
+            if (picture.width!==width || picture.height!==height) throw Error("Deep Clean geometry dimensions disagree with delivery.");
             texture=finishing.texture(width,height,"rgba16float");
             deepSource={ texture,width,height,longEdge:edge,workingSpace:"acescg",pixelFormat:"rgba16float",
               sessionId:job.id, sourceEpoch:0, nativeFrameSize:{width,height}, bindGroups:new Map(), byteSize:deepSourceBytes };

@@ -562,7 +562,9 @@ def _render_pair(frame, owner, settings, adjustments):
             "file_sources": file_sources, "streamed": streamed, "lanes": lanes,
             "raw": {key: value for key, value in raw.items() if key != "body"} if raw else None,
             "id": identity, "action": current_action(), "width": width, "height": height, "output": output,
-            "photo_output": photo_output, "framing": framing,
+            # The Bayer reader needs the original width/height. The creative
+            # graph starts with the native picture after geometry and crop.
+            "native": native, "photo_output": photo_output, "framing": framing,
             # With an authored SDR base the SDR lane has its own source pixels.
             "authored_sdr": reference is not None,
             "white": getattr(frame, "hdr_reference_white_nits", 203), "adjustments": adjustments.model_dump(mode="json"),

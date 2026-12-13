@@ -468,8 +468,8 @@ def test_high_iso_refuses_a_same_size_raw_replacement(context, tmp_path, monkeyp
     assert client.get(route + "/lens").status_code == 422
 
 
-@pytest.mark.parametrize("sony", [False, True])
-def test_high_iso_streams_bayer_before_the_scene_fit(context, tmp_path, monkeypatch, sony):
+@pytest.mark.parametrize("sony, transformed", [(False, False), (True, False), (True, True)])
+def test_high_iso_streams_bayer_before_the_scene_fit(context, tmp_path, monkeypatch, sony, transformed):
     from threading import Event
     from hdr_finisher import denoise_high_iso
     from hdr_finisher.models import RawImportSettings
@@ -483,6 +483,9 @@ def test_high_iso_streams_bayer_before_the_scene_fit(context, tmp_path, monkeypa
     frame.metadata = {"raw_development": {"signed_sensor_samples": True}}
     frame.raw_import_settings = RawImportSettings()
     frame.repairs = []
+    if transformed:
+        frame.adjustments.shared.geometry.perspective_horizontal = 15
+        frame.adjustments.shared.geometry.crop.width = .72
     upload_started, upload_done, row_fit_started, row_fit_done = (Event() for _ in range(4))
     bayer = np.arange(32 * 48 * 4, dtype="<f4").tobytes()
     offsets = np.arange(32 * 4, dtype="<f4").reshape(32, 4)
@@ -522,6 +525,7 @@ def test_high_iso_streams_bayer_before_the_scene_fit(context, tmp_path, monkeypa
     body = response.content
     header_end = 4 + struct.unpack_from("<I", body)[0]
     header = json.loads(body[4:header_end])
+    assert (header["width"], header["height"]) == (96, 64)
     assert header["calibration"] == FakeSource.sensor_calibration and header["hasRows"] == sony
     pos = header_end + len(bayer)
     assert body[header_end:pos] == bayer

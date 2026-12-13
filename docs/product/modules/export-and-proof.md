@@ -1,3 +1,13 @@
+## December 13 — Deep Clean delivery after geometry edits
+
+Deep Clean reads the original Bayer dimensions. The creative grade,
+finishing memory estimate, Proof size limit and output dimensions use the
+photo after Perspective and Crop. GPU delivery checks the corrected size
+against the backend before drawing. Both CPU and GPU apply geometry once,
+after developing the RAW and before grading. Native and 1,200 px Proof
+matched their corresponding Ultra HDR exports byte for byte in the Mac
+checks.
+
 ## December 12 — Clean Grain calibration and guides
 
 Clean Grain now uses the same native noise estimate in Grade, Proof

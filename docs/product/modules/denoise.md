@@ -1,3 +1,25 @@
+## December 13 — Deep Clean with Perspective and Crop
+
+Steve saw noise return after applying Perspective while Deep Clean stayed
+switched on. He chose support across Grade, Proof and Export. The old
+geometry refusal affected all three. Existing enabled grades now render
+Deep Clean through these edits with their saved settings.
+
+Deep Clean works on the original Bayer grid. After orientation and Lensfun,
+Grade and GPU delivery map each corrected tile back to that grid, including
+the neighbouring pixels for bicubic sampling. They transform the five
+linear slider terms before reducing them for display. Crops, flips and
+right-angle turns alone use direct pixel selection. The CPU route applies
+the existing geometry operation to the developed result. Even-sized
+sensor cells can yield an odd-sized corrected picture.
+
+A geometry edit keeps the sensor work. Rebuilding the corrected Fit view
+took about six seconds on the two Sony photos on the MacBook Neo. Repeating
+the warp during slider movement made native zoom slow. Reusing corrected
+tiles brought all four controls to 7–11 live pictures per second at 124%.
+See [measurements](../../technical/performance-table.md) and
+[cache policy](memory-and-caches.md).
+
 ## December 13 — Leaving Grade with Denoise enabled
 
 The Grade preview watchdog and a pending wheel zoom could independently
@@ -552,8 +574,9 @@ saves as `high_iso`, with the same controls and no migration. Export and
 Proof use native Bayer processing before the
 creative grade, with the same four sliders and both saved recipe switches.
 A smaller Proof resizes the delivered image after its native creative grade.
-Ordinary even-cell Bayer RAW and Lensfun are supported. The Grade exclusions
-for crop, geometry, retouch, Edge Colour and authored SDR still apply.
+Ordinary even-cell Bayer RAW and Lensfun are supported. Crop and Perspective
+work in Grade, Proof and Export. Retouch, Edge Colour and authored SDR
+remain excluded.
 
 Qualification targets set before measurement: finished SDR ΔE2000 and HDR
 ΔICtCp (ΔE ITP) mean ≤0.5 and p99.9 ≤3. The mean is below the just-noticeable
@@ -594,8 +617,8 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 ### Methods and controls
 
 **Deep Clean · Experimental (introduced as High ISO in Step 15b).** Grade prepares the Step 13 recipe on
-the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
-geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
+the GPU for supported ordinary Bayer RAWs. Lensfun, Crop and
+Perspective are supported. Edge Colour highlight reconstruction, retouch repairs and an
 authored SDR base make the method unavailable. Deep Clean reuses Grade's exact
 RAW noise fit and sparse pixel repairs when the sensor and settings match.
 Sony row offsets are still measured before those repairs. Fit uses the whole
