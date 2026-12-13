@@ -8,19 +8,18 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 6 · P1 15 · P2 4 · P3 1. 6 blocked across all phases.
+**Outstanding** — P0 6 · P1 14 · P2 4 · P3 1. 6 blocked across all phases.
 
-**Next · V1-018** — Check a known SDR JPEG through the actual writer, loader and comparison helper. Separate the file picture from the scene scaled for HDR.
+**Next · V1-003** — Compare remaining side patches, detached timing work and dirty changes with the candidate. Record each as included, superseded, unrelated or pending.
 
-**Finish when** — The diagnostic measures the actual decoded SDR rendition and still exposes incorrect pixels. Preserve renderer, HDR and codec gates.
+**Finish when** — No intended fix is silently omitted. Preserve all originals and identify any further integration work.
 
-Neo coordinator on stabilization/v1 at 55ae0756. Check a known SDR JPEG through the actual writer, loader and comparison helper. Separate the file picture from the scene scaled for HDR.
+Neo coordinator on stabilization/v1 at 57d4ab1e. Compare remaining side patches, detached timing work and dirty changes with the candidate. Record each as included, superseded, unrelated or pending.
 
 ## Current work
 
 - **V1-002 · Reconcile the saved Stronger mottle removal setting** (P0, Neo, blocked) — Approved by Steve on Dec 13. Verify a fresh render against the approved set after the fast suites.
-- **V1-018 · Compare standalone SDR exports to the decoded SDR picture** (P1, Neo, active)
-- **V1-003 · Resolve remaining branch exceptions** (P1, Neo, open)
+- **V1-003 · Resolve remaining branch exceptions** (P1, Neo, active)
 - **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, blocked) — First reconcile the saved mottle option. Steve judges the look.
 - **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)
 
@@ -29,5 +28,6 @@ Neo coordinator on stabilization/v1 at 55ae0756. Check a known SDR JPEG through 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
 - V1-001 · 9703b209 · Mac inventory identified the missing mottle setting, preserved worktree changes and selected the local integration base. No release qualification.
+- V1-018 · 57d4ab1e · MacBook Neo. A real grey JPEG measured 0.091 instead of 0.503 because the test read the HDR-scaled scene. Corrected helper and tested the decoded file and wrong-pixel control in tests/test_delivery_comparison.py. Full Node 1930, desktop 73 and Python 5552 passed, one Node skip, 129 Python skips and one unexpected pass. No production change. Repeat the Canon advisory reading in V1-016.
 - V1-005 · 9703b209 · Steve approved the branch backup. Verified the matching upstream on GitHub. This covers the integration history only.
 - V1-007 · 9703b209 · Neo fast checks on Dec 13 passed. Main Node 1,925 with one skip, desktop 73, Python 5,536 with 129 skips and one unexpected pass. Release plan only, no GPU qualification.

@@ -94,6 +94,62 @@ Recheck by content, since commit identity alone misses ports.
   Pushing the integration branch does **not** back these up. Do not prune,
   reset, clean or incorporate unknown work as part of this brief.
 
+### December 13 reconciliation on the Neo
+
+A content check against `c8d68ab7` accounted for all 37 side commits.
+The seven through `a8a5d7bc` belong to V1-002. They include the existing
+fringe switch, sprint history and saved mottle changes. The ten through
+`33852bc1` remain offline research, including the portrait decisions.
+The other 20 break down as follows.
+
+| Side commits | Disposition |
+| --- | --- |
+| `0374e858`, `0e260cb4`, `3d11e835`, `47dfeb72`, `5fdb8908`, `bb59ec38`, `ec56b45c` | Patch equivalents in the integration history per `git cherry`. Fine Grain was subsequently retired. |
+| `e4a084b0`, `03fe6148`, `961dd0a9` | Included. Refresh measurement, source overlap and middle-rank selection are in `621e2281`, `fe4a03ed` and `c2f8901e` respectively. |
+| `5ec46336`, `247747e0`, `d942c165` | Included with revisions. Visible-region work continued in `a12ee04c`, `6ab0b96e` and `9703b209`. Step 26b (`dbb9dd18`) records exact Fit batching and its measurements, retaining 448 px tiles. |
+| `293e1693`, `93fbfd7e`, `523c73d4`, `d101f892` | Superseded. Halo pilot and timings led to `49a7d440`. Guarded fringe work continued in `058ce524`, `dd186525` and `133b55e7`. |
+| `4cdefd82`, `16973655`, `eb709540` | Excluded. Binned Bayer was screened out (`42663f5a`), Fine Grain retired (`5fdbd901`) and offset pruning measured only. Keep the exact search. |
+
+**Local exceptions.** Of nine detached commits, the baseline driver and
+record (`2f96aa64`, `6264fcb6`) are covered by `53828da5`. The six
+peak-ring experiments from `c36dbc15` through `39b99feb` and test merge
+`6ec4e0e5` stay outside v1 pending a separate output decision. The portrait
+retry overshot and required the earlier block correction. Preserve the
+current correction and all ceiling checks.
+
+All 28 registrations remain. In the dirty detached trees, the completed
+run and event checks in `t3-25fbf1ae…` are covered by the baseline work.
+The extra timing spans and log retention in `t3-50cbebb4…` are diagnostic.
+The old baseline copy and unapproved AVIF encoder job-count changes,
+Proof/export plumbing and tests in `t3-558e2da4…` stay separate. Stash
+`c3e870ba` is a separate Mac AVIF ceiling decoder trial with portrait and
+full checks outstanding. Preserve those originals, including untracked
+files. None requires a further port for the current scope. The branch
+backup excludes these local changes and trials.
+
+### V1-006 scope leads for the next pass
+
+The [master PRD](../../product/PRD.md) sections 3 and 7 mix current
+reviews with older reminders. Check each against committed behaviour
+before freezing. Split remaining decisions as they are confirmed.
+
+- Finish V1-004 before selecting the renderer. Include the research
+  adapters and QUAL switches in the cleanup inventory. Keep the separate
+  opt-in GPU delivery qualification in V1-016.
+- The [fast Film brief](film-fast-look-2026-11-28.md) needs Steve’s
+  crop review before main. Both the [November comparison](../../../codebase/output/review/film-fast-look/index.html)
+  and [December Grain page](../../../codebase/output/film-grain-fast/review/index.html)
+  are local on the Neo. Check which examples still represent current
+  Film and Bloom after `319e380f` and `307861a5`.
+- Distinguish the Grade section 5 Match fault awaiting a photo and
+  message from the separate [SDR highlight review](sdr-match-tone-fit-2026-11-27.md).
+  Retouch already has V1-024. Check outstanding Grade and Library reviews
+  against later decisions. Keep deferred V2 work outside the checklist.
+- Exclusive publication on macOS and Linux landed in `f1f394c0`.
+  Keep interruption coverage in V1-020. Use the current integration branch
+  and [machine list](../pc-followups.md) in place of the old PC merge
+  instruction. Mac checks do not close Windows hardware rows.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from
