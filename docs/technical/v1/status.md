@@ -8,26 +8,24 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 6 · P1 14 · P2 5 · P3 1. 4 blocked across all phases.
+**Outstanding** — P0 5 · P1 29 · P2 4 · P3 1. 17 blocked across all phases.
 
-**Next · V1-009** — Check the colour blend in CPU, packed fallback and GPU paths. Correct brightness and channel floors together, invalidate stale finished surfaces and compare saved pictures again.
+**Next · V1-011** — Replay gpu-delivery-ceiling.js plain and --curves, hdr-ceiling-delivery.js --native-source and gpu-delivery-repeat.js --cpu. Reproduce full-size RAW Proof admission separately.
 
-**Finish when** — Keep the original brightness and channel limits. Check ordinary and stronger fringes and partial Splotches, tile joins, live Grade, Library, saved reopens, Proof and Export.
+**Finish when** — All reach their output assertions under budget, with exact pre-encode ceiling and unchanged encoded checks. Separate harness defects from product refusals.
 
-Neo coordinator on d8a1751e. Serial GPU checks passed after correcting dark HDR packing. Finish the fast checks and record the tested revision.
+Neo coordinator on d3fd7d53. Replay the four historical commands using only the matched DSC04375 and DSC00264 originals and isolated copies. V1-006 and V1-010 remain open for backup and fixtures.
 
 ## Current work
 
-- **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, open)
-- **V1-009 · Preserve brightness when cleaning colour in prepared Clean Grain** (P0, Neo, active)
-- **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)
+- **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, blocked) — Steve must authorise the branch backup of d3fd7d53 and subsequent local commits. Confirm remote ancestry and zero divergence before closing phase 0.
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-002 · 832511fc · MacBook Neo. Saved control in 55ae0756. Projects, sidecars, presets, paste, Library caches and live HDR/SDR passed. Fit off/on/off restored the original exactly. Steve approved the shared measurement. Fresh replay passed all 16 Grade views and 16 CPU/GPU samples, including the earbud check. [Local review](../../../codebase/output/clean-grain-cn/index.html) and verification JSON. Proof/export, memory and ceiling checks passed. See the release brief for scope and skips.
-- V1-018 · 57d4ab1e · MacBook Neo. A real grey JPEG measured 0.091 instead of 0.503 because the test read the HDR-scaled scene. Corrected helper and tested the decoded file and wrong-pixel control in tests/test_delivery_comparison.py. Full Node 1930, desktop 73 and Python 5552 passed, one Node skip, 129 Python skips and one unexpected pass. No production change. Repeat the Canon advisory reading in V1-016.
-- V1-003 · 17a31f0c · MacBook Neo. Rechecked ancestry, git cherry and content of the 37 side commits, nine detached commits, three dirty trees and stash. See the [branch reconciliation](../briefs/v1-stabilization.md#december-13-reconciliation-on-the-neo). No further required port found. Preserve separate local work.
+- V1-004 · d3fd7d53 · Neo. One launch recipe, including with the old environment switch set to zero. Five Grade crops plus the full earbud export repeated exactly. Library HDR/SDR and saved controls passed. [Shadow review](../../../codebase/output/v1-004/corrected.html) stays open in V1-008. Packaged smoke belongs to V1-051.
+- V1-009 · d3fd7d53 · Neo. Colour now keeps brightness and channel floors at live settings. Original edge, shader probe, tile joins, preview, Library, CPU/GPU delivery, three codecs and full-size Proof identity passed with unchanged limits. [Evidence and fast checks](../briefs/v1-stabilization.md#v1-009--colour-and-brightness).
 - V1-005 · 9703b209 · Steve approved the branch backup. Verified the matching upstream on GitHub. This covers the integration history only.
 - V1-007 · 9703b209 · Neo fast checks on Dec 13 passed. Main Node 1,925 with one skip, desktop 73, Python 5,536 with 129 skips and one unexpected pass. Release plan only, no GPU qualification.
+- V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.

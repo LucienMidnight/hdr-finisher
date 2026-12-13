@@ -256,28 +256,53 @@ V1-012 retains that marker review. The FastAPI test client also raised
 a deprecation warning. After refreshing inventory and catalogue, the
 runner and catalogue subset passed 37 with the same Node skip.
 
-### V1-006 scope leads for the next pass
+### December 14 · v1 checklist
 
-The [master PRD](../../product/PRD.md) sections 3 and 7 mix current
-reviews with older reminders. Check each against committed behaviour
-before freezing. Split remaining decisions as they are confirmed.
+Local baseline `d3fd7d53` on `stabilization/v1`, pending an approved branch
+backup in V1-006. Use this revision for the initial inventory and reproductions.
+Record fixes against it. A release candidate still needs separate qualification.
 
-- Steve selected prepared Clean Grain. Resolve V1-009. Include the research
-  adapters and QUAL switches in the cleanup inventory. Keep the separate
-  opt-in GPU delivery qualification in V1-016.
-- The [fast Film brief](film-fast-look-2026-11-28.md) needs Steve’s
-  crop review before main. Both the [November comparison](../../../codebase/output/review/film-fast-look/index.html)
-  and [December Grain page](../../../codebase/output/film-grain-fast/review/index.html)
-  are local on the Neo. Check which examples still represent current
-  Film and Bloom after `319e380f` and `307861a5`.
-- Distinguish the Grade section 5 Match fault awaiting a photo and
-  message from the separate [SDR highlight review](sdr-match-tone-fit-2026-11-27.md).
-  Retouch already has V1-024. Check outstanding Grade and Library reviews
-  against later decisions. Keep deferred V2 work outside the checklist.
-- Exclusive publication on macOS and Linux landed in `f1f394c0`.
-  Keep interruption coverage in V1-020. Use the current integration branch
-  and [machine list](../pc-followups.md) in place of the old PC merge
-  instruction. Mac checks do not close Windows hardware rows.
+| Requirement | Evidence or remaining work |
+| --- | --- |
+| Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 covers shadow appearance and V1-016 delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels still read the process environment. The upgrade trial is test-only. Audit these and the remaining research adapters in V1-043. |
+| Retouch, hue selection and Grade | Inpaint, Heal, Clone and hue selection exist. V1-024 covers the unresolved Retouch experience. V1-026 covers presets. V1-056–059 cover Desaturation, Tone, Black & White and HSL. Sharpen was accepted at 100%. |
+| Match | Main tones approved November 27 at 0.985 reference white with a shoulder from 0.75. Three of nine Windows examples refused safely. Separate the PC check (V1-019), missing fault report (V1-025) and highlight appearance (V1-055). |
+| Library and original files | V1-020–023 cover interruptions, platform safety, workspace and minimum memory. V1-027 covers preview building and batch metadata. V1-029 checks unedited HDR sources in SDR. V1-060 covers exposure review. Exclusive publication landed in `f1f394c0`. |
+| Film before main | V1-053 uses [December Grain](../../../codebase/output/film-grain-fast/review/index.html) for Sony and Canon at Fit and 100% (`307861a5`). The [November page](../../../codebase/output/review/film-fast-look/index.html) includes the old Grain and retired Pro-Mist. Lens Filters were removed in `319e380f`. Review standalone [Bloom](../../../codebase/output/bloom-parity/review/index.html) separately in V1-054. All 36 Grain and 12 Bloom image links resolved locally. These pages illustrate earlier changes. Recheck current Looks and any changed recipe before acceptance. |
+| Cross-platform | Use the [machine list](../pc-followups.md) and V1-013–017, 019, 021 and 051. Preserve the original Windows verdict, known-good GPU requirement, physical HDR check and Steve’s PC Phase 6 approval. |
+
+Keep linked and portable projects, Library Looks, new sharpening methods,
+dedicated Defringe, X-Trans GPU work and MCP outside this pass. Nested tags
+remain an idea. No new features or changed limits were approved by this checklist.
+
+### December 14 · Local baseline coverage
+
+On `d3fd7d53` the fast results above cover the application and tests.
+The three protected project hashes and paths matched the Neo’s November 29
+receipt (`ba6438cc`, run `68183ef758762278d3d3`). All three are read-only.
+The curated folder **failed** the exact inventory check. All 61 manifest
+entries matched size and SHA-256, including DSC00636. Two additional
+0.9.3 sidecars dated November 20 contain grade history. Preserve both
+`IMG_0790.CR2.hdrf` and `_DSC7970.ARW.hdrf`. Do not assume those photos
+open unedited. Resolve V1-061 with Steve before accepting the fixture set.
+The earlier counts of 50 and 60 predate additions to the manifest.
+
+The locked release plan since v0.9.4 selected 35 core and 99 area drivers
+across all nine areas. It estimated 69.2 minutes including 8.0 for retries,
+plus 11 unknown durations. Of 121 unmapped paths six were in application
+code, including the two deleted Lens Filter files. The runner conservatively
+included all areas. No release driver ran as part of the plan.
+
+| Earlier finding | Coverage on the Neo |
+| --- | --- |
+| Mac delivery refusals | V1-011. Default ceiling, repeat and bounded all-codec tests selected. Add curves, repeat with CPU and native-source explicitly. |
+| Mac missing captures or stalls | V1-012. Selected Proof/Grade, SDR Linked Interaction, Color Desat Delivery, RAW Pixel Cleanup Delivery and Edge Colour RAW. Renderer Crash, Library Compare, View Tools Interaction and Denoise Progressive Disclosure require separate full-tier invocations. |
+| Delivery worker and Grade | Result Guard selected and has a later handshake pass at `ce42f493`. Tiled Direct selected. Reconcile fixed Detail against the historical Windows pass count in V1-017. |
+| Other audit gaps | V1-020–023 retain case-sensitive Library pins, external changes, native lifecycle, forced CPU/SDR and long sessions. V1-051 retains physical HDR and OS checks. The Windows audit’s retry passes, 12 targeted recoveries and later changes do not replace its failed focused run. V1-013–017 and 021 keep the platform work separate. |
+
+The Library interruption test still carries a non-strict macOS expected
+failure from 0.9.1 CI. It passed locally. Retain the marker pending CI
+evidence. The focused release run and installer work remain outstanding.
 
 ## How to operate the queue
 

@@ -89,7 +89,7 @@ a lookup location for tests; `P0` is
 | `P7310465.ORF` | 14 | Olympus E-P5 ISO 640, f/1.7 1/5 s low light | Steve, Mac Desktop `noisy photos` |
 | `_DSC7970.ARW` | 86 | Sony A7R III ISO 6400, uncompressed 42 MP | Steve, Mac Desktop `noisy photos` |
 
-Exactly 60 files including sidecars and the project: about 2.7 GiB (2.86 GB).
+The manifest contains 61 files including sidecars and the project, about 2.7 GiB (2.90 GB) with DSC00636 added in `76f1cf12`.
 The ten noisy RAWs added on November 18 must also be copied to the PC.
 No extra iPhone samples were added. The source column records provenance, not
 paths a test may read.
@@ -112,7 +112,7 @@ paths a test may read.
 
 ## On each machine
 
-`codebase/tests/test-photos.manifest.json` lists all 60 files with relative
+`codebase/tests/test-photos.manifest.json` lists all 61 files with relative
 name, bytes and SHA-256, generated from the installed Mac folder. The photo
 folder itself is not in Git. Setup compares names, sizes and hashes and names
 anything missing, different or extra (ignoring `.DS_Store`). From `codebase`,
