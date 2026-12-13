@@ -123,7 +123,7 @@ let startupTimer;
         || arg.startsWith("--save-reference=") || arg.startsWith("--compare-reference="))));
   const captureBoundaries = (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement"))
     || path.basename(testPath) === "gpu-delivery-smoke.js"
-    || (path.basename(testPath) === "high-iso-fringe-review.js" && testArguments.includes("--stronger-fringe-check"));
+    || (path.basename(testPath) === "high-iso-fringe-review.js" && (testArguments.includes("--stronger-fringe-check") || testArguments.includes("--cn-recipe-review")));
   if (packaged && captureBoundaries) throw Error("Delivery boundary capture needs the unpackaged test backend");
   if (!packaged && (captureFinished || captureBoundaries)) {
     if (captureFinished) {

@@ -1,3 +1,23 @@
+## December 13 — V1-004 renderer comparison
+
+On the Neo at `31677ca1`, three disposable projects retained the same
+Denoise settings, including Stronger mottle removal on. The normal
+renderer reproduced all five Grade crops exactly after relaunch. The
+prepared trial rendered all five differently. Camera shadows showed
+more coloured noise. The camera body measured mean 6.98 and p99 16.88
+ΔE 2000 between recipes. Neither recipe showed a sampled change on
+release. The normal renderer failed the live Amount check at Fit.
+[Same edits and exports](../../../codebase/output/v1-004/index.html) ·
+[Drag results](../../technical/performance-table.md#december-13-2026--v1-004-clean-grain-comparison-macbook-neo)
+
+Each renderer’s full-size CPU Proof matched its own Ultra HDR JPEG
+byte for byte on DSC00512. Changing the launch recipe changed the
+delivered photo. The decoded SDR base crop differed by mean 1.25 and
+p99 3.73 ΔE 2000 between recipes. Each stayed within the HDR ceiling.
+The Library distinguished both finished cache keys in both renditions
+for all three edits, while retaining the source key. These comparisons
+describe two different algorithms. All agreed quality limits still apply.
+
 ## December 13 — Stronger mottle removal on the v1 branch
 
 The normal Clean Grain renderer includes Steve’s subtractive colour repair

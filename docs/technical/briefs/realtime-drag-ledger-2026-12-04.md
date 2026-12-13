@@ -1905,3 +1905,15 @@ transferring compatible workspace fixed both reproductions. Off/on
 still costs about 1.5–1.9 s with Bloom. Check the original comparison
 and rapid zoom together when judging changes to the prepared path.
 [Replay and timings](../performance-table.md#december-13-2026--clean-grain-bypass-macbook-neo).
+
+### December 13 — V1-004 on the MacBook Neo
+
+On `31677ca1`, the heavy Sony grade still showed zero live Amount
+updates at Fit with the normal recipe. Amount rebuilds the native
+corrections, whereas Color Splotches blends the prepared result and
+showed all 31 changes. The layer trial showed 31 for both. First
+Amount feedback at 95% was 701 ms normal and 100 ms prepared. The
+trial still took 434 ms at 100%. No held sample changed on release.
+The trial changed shadows and exported pixels and bypassed the saved
+mottle choice. Preserve the live-draw and final-picture checks together.
+[Measurements and cases](../performance-table.md#december-13-2026--v1-004-clean-grain-comparison-macbook-neo).

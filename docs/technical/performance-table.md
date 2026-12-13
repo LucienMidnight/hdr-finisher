@@ -1,3 +1,31 @@
+## December 13, 2026 — V1-004 Clean Grain comparison (MacBook Neo)
+
+At `31677ca1`, A18 Pro, 8 GB, 1408 × 794 at 2×. Two separate
+launches of the heavy DSC05622.ARW Grade matrix, same RAW hash,
+recipe, Film seed 5678 and 31 inputs per gesture. Scopes collapsed.
+One filtered run per renderer with the shared lock and no other tests.
+These are observations from single gestures. Repeat before attributing
+a speed change. The last input was held to sample the picture.
+
+| Slider and view | Normal first change | Prepared first change | Normal / prepared live pictures |
+| --- | --- | --- | --- |
+| Amount at Fit | None during drag | 17 ms | 0 / 31 |
+| Amount at 95% | 701 ms | 100 ms | 2 / 12 |
+| Amount at 100% | 720 ms | 434 ms | 9 / 12 |
+| Color Splotches at Fit | 17 ms | 17 ms | 31 / 31 |
+| Color Splotches at 95% | 87 ms | 71 ms | 14 / 14 |
+| Color Splotches at 100% | 167 ms | 132 ms | 15 / 15 |
+
+The normal run failed the existing live-draw check at Fit for Amount.
+The prepared run passed. All 12 held screenshots or strip samples
+matched their settled samples byte for byte. No loading messages or
+GPU fallbacks. Sampled app peaks were 3.492 GB normal and 2.897 GB
+prepared. macOS media analysis was active during the later project
+reopen check, so no delivery timing comparison is taken from it.
+[Normal receipt](../../codebase/output/v1-004/normal/matrix.json) ·
+[Prepared receipt](../../codebase/output/v1-004/prepared/matrix.json) ·
+[Same saved edits](../../codebase/output/v1-004/index.html)
+
 ## December 13, 2026 — V1-002 Clean Grain delivery (MacBook Neo)
 
 Local changes on `c8d68ab7`, A18 Pro, 8 GB, 1408 × 794 at 2×.

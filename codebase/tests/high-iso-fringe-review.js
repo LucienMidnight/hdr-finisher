@@ -15,13 +15,14 @@ const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
 const recordCnStock = process.argv.includes("--record-cn-stock");
 const cnCheck = process.argv.includes("--clean-grain-cn") || recordCnStock;
 const cnQuality = process.argv.includes("--cn-quality") || process.argv.includes("--cn-synthetic-only");
-const baseline = cnCheck || cnQuality || process.argv.includes("--clean-grain-baseline");
+const recipeReview = process.argv.includes("--cn-recipe-review");
+const baseline = recipeReview || cnCheck || cnQuality || process.argv.includes("--clean-grain-baseline");
 const upgradeReview = process.argv.includes("--clean-grain-upgrade");
 const strongerMottle = process.argv.includes("--clean-grain-mottle2");
 const mottleReview = strongerMottle || process.argv.includes("--clean-grain-mottle");
 const edgeReview = process.argv.includes("--clean-grain-edges");
 const strongerCheck = process.argv.includes("--stronger-fringe-check");
-const output = process.env.HDR_FINISHER_CLEAN_GRAIN_REVIEW_OUTPUT || path.resolve(__dirname, cnQuality && process.argv.includes("--cn-reference-model")
+const output = process.env.HDR_FINISHER_CLEAN_GRAIN_REVIEW_OUTPUT || path.resolve(__dirname, recipeReview ? "../output/v1-004/pictures" : cnQuality && process.argv.includes("--cn-reference-model")
   ? "../output/clean-grain-cn/reference-model" : cnQuality ? "../output/clean-grain-cn/verification"
   : cnCheck ? "../output/clean-grain-cn" : strongerCheck ? "../output/clean-grain-stronger-fringe"
   : mottleReview ? "../output/review/clean-grain-upgrade/" + (strongerMottle ? "mottle2-replay" : "mottle")
@@ -837,13 +838,164 @@ async function profileBaselineStages(page,controls) {
   fs.writeFileSync(path.join(output,"stage-costs.json"),JSON.stringify(strongerMottle ? results : results.current,null,2)+"\n");
 }
 
+function cpuProofPair(page,work,name) {
+  const harness = global.HDRFinisherElectronTestHarness;
+  const trace = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
+  assert.ok(trace, "Run with the unpackaged Electron test backend");
+  return async (label, proof = false, keep = false) => {
+    const file = path.join(work,`${path.parse(name).name}-${label}.jpg`);
+    if (!proof) await harness.selectExportPath(file);
+    const result = await page.evaluate(async proof => {
+      const session = state.session.session_id;
+      const settings = {format:"jpeg_ultrahdr",quality:90,dithering:"off",export_with_frame:false,edit_revision:state.editRevision};
+      let suffix;
+      if (proof) {
+        Object.assign(settings,{full_size:true,force:true});
+        suffix = "proof/artifact";
+      } else {
+        const grant = await desktop.chooseExportPath({suggestedName:"stronger-fringe.jpg",extension:".jpg",formatName:"JPEG Ultra HDR"});
+        Object.assign(settings,{output_path:grant.path,path_grant:grant.grant});
+        suffix = "export";
+      }
+      const response = await fetch(`/api/session/${session}/${suffix}`,{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(settings),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(JSON.stringify(result));
+      return result;
+    },proof);
+    const row = JSON.parse(fs.readFileSync(trace,"utf8").trim().split("\n").at(-1));
+    assert.equal(row.kind,proof ? "proof" : "export");
+    assert.ok(row.accepted && row.renderer === "cpu" && !row.gpu_jobs.length
+      && (!row.fallback_reason || row.fallback_reason === "CPU forced by HDR_FINISHER_FORCE_CPU_DELIVERY."),
+      `Expected intentional CPU delivery, got ${JSON.stringify(row)}`);
+    assert.equal(row.ceiling_nits,1000);
+    assert.ok(row.attempts.length);
+    for (const attempt of row.attempts) assert.ok(Number.isFinite(attempt.hdr.peak_nits) && attempt.hdr.peak_nits <= 1000);
+    const decoded = row.attempts.at(-1).decoded_peak_nits;
+    assert.ok(Number.isFinite(decoded) && decoded <= 1010);
+    if (proof) {
+      assert.equal(result.full_size,true);
+      assert.equal(result.sha256,row.file_sha256);
+    } else {
+      assert.ok(result.accepted);
+      assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"),row.file_sha256);
+      if (!keep) fs.unlinkSync(file);
+    }
+    return row;
+  };
+}
+
+// Run the author and each replay in separate Electron processes. Each replay
+// must read the exact same project, including the saved mottle preference.
+async function reviewCleanGrainRecipe(page) {
+  const record = process.argv.includes("--record-projects");
+  const prepared = await page.evaluate(() => Boolean(window.HDRDenoiseQuality?.preparedGrain));
+  assert.equal(prepared,process.env.HDR_FINISHER_PREPARED_GRAIN === "1");
+  assert.ok(!record || !prepared,"Record with the normal renderer");
+  const variant = record ? "saved" : prepared ? "prepared" : "normal";
+  const cases = [
+    ["DSC00786.ARW", [["body","Shadow on camera body",100,3424,432],["s7","Blue S and metal 7",200,5072,2388]]],
+    ["DSC05622.ARW", [["eye","Eye and lashes",200,4450,1547],["cheek","Skin texture",100,4172,1770]]],
+    ["DSC00512.ARW", [["logo","Logo and earbud rim",200,2460,1968]]],
+  ];
+  const digest = file => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const selected = cases.filter(([name]) => !only || name === only);
+  assert.ok(selected.length,"Unknown recipe photo");
+  for (const [name,crops] of selected) {
+    const id = path.parse(name).name;
+    const project = path.join(output,id+".hdrfinisher");
+    const receipt = label => path.join(output,id+"-"+label+".json");
+    const saved = !record && JSON.parse(fs.readFileSync(receipt("saved"),"utf8"));
+    const logo = id === "DSC00512";
+    console.log(variant,name,"opening");
+    if (record) {
+      assert.ok(!fs.existsSync(project),"Use a new review directory when recording projects");
+      await openBaselinePhoto(page,name);
+      await page.evaluate(async ({portrait,logo}) => {
+        if (logo) {
+          Object.assign(state.adjustments.hdr,{highlight_section_enabled:true,
+            highlight_compression_mode:"clip",highlight_compression_target_nits:1000});
+          markGlobalEditDirty();
+          if (!await syncGlobalEditState()) throw Error("Highlight limit did not save");
+        }
+        if (portrait) {
+          Object.assign(state.denoise.controls,{amount:.8,luminance:.85,color_noise:.9,detail_recovery:.35,
+            protect_color_edges:true,color_splotches:.8});
+          if (!await persistDenoiseSettings()) throw Error("Portrait settings did not save");
+        }
+        await setDenoiseEnabled(true);
+      },{portrait:id==="DSC05622",logo});
+    } else {
+      assert.equal(digest(project),saved.projectHash,"Saved project changed");
+      await page.evaluate(async file => {
+        state.appPreferences.gradeAutosave = false;
+        await openProjectFromPath(await desktop.grantProjectPath(file,"project-open"));
+        setZoomMode("fit");
+      },project);
+    }
+    const options = {method:"clean_grain"};
+    await ready(page,{...options,zoom:"fit"});
+    const denoise = await page.evaluate(() => state.editDocument.denoise);
+    assert.ok(denoise.enabled && denoise.controls.stronger_mottle_removal);
+    if (record) {
+      assert.equal(await page.evaluate(async file => {
+        const grant = await desktop.grantProjectPath(file,"project-save");
+        const {response} = await projectIo.saveDesktopProject(fetch,{
+          sessionId:state.session.session_id, projectGrant:grant.grant});
+        return response.ok;
+      },project),true);
+    } else assert.deepEqual(denoise,saved.denoise);
+    const result = {name,variant,projectHash:digest(project),denoise,views:[]};
+    for (const [key,subject,zoom,x,y] of crops) {
+      await frame(page,[key,zoom,x,y]);
+      await ready(page,{...options,zoom});
+      const crop = await baselineScreenshot(page,name,[key,subject,zoom,x,y,960,600],variant);
+      assert.equal(crop.route,"gpu");
+      const view = {key,subject,zoom,file:crop.file,sourceRect:crop.sourceRect,sha256:digest(path.join(output,crop.file))};
+      if (!record) {
+        const original = saved.views.find(r => r.key === key);
+        assert.deepEqual(view.sourceRect,original.sourceRect);
+        if (!prepared) assert.equal(view.sha256,original.sha256,"Normal reopen changed "+key);
+      }
+      result.views.push(view);
+      console.log(variant,key,view.sourceRect,view.sha256.slice(0,12));
+    }
+    if (logo && !record) {
+      await page.evaluate(() => setZoomMode("fit"));
+      await ready(page,{...options,zoom:"fit"});
+      const work = fs.mkdtempSync(path.join(output,"export-"));
+      try {
+        const deliver = cpuProofPair(page,work,name);
+        const exported = await deliver(variant,false,true);
+        const proof = await deliver("proof",true);
+        assert.deepEqual(exported.attempts,proof.attempts,"Proof and Export encoder inputs differ");
+        assert.equal(exported.file_sha256,proof.file_sha256);
+        const file = path.join(work,id+"-"+variant+".jpg");
+        const png = await page.evaluate(async data => {
+          const image = await createImageBitmap(await (await fetch("data:image/jpeg;base64,"+data)).blob());
+          const canvas = document.createElement("canvas");
+          canvas.width=960; canvas.height=600;
+          canvas.getContext("2d").drawImage(image,1980,1668,960,600,0,0,960,600);
+          image.close();
+          return canvas.toDataURL().split(",")[1];
+        },fs.readFileSync(file).toString("base64"));
+        const picture = id+"-export-"+variant+".png";
+        fs.writeFileSync(path.join(output,picture),Buffer.from(png,"base64"));
+        result.delivery = {file:picture,sha256:exported.file_sha256,proofIdentical:true,
+          peak:exported.attempts.at(-1).hdr.peak_nits,decoded:exported.attempts.at(-1).decoded_peak_nits};
+        console.log(variant,"delivery",result.delivery);
+      } finally { fs.rmSync(work,{recursive:true,force:true}); }
+    }
+    assert.equal(digest(project),result.projectHash);
+    fs.writeFileSync(receipt(variant),JSON.stringify(result,null,2)+"\n");
+  }
+}
+
 // Exercise the saved control without either experiment flag. Reference
 // both RAWs with the same native pixels and calibration as Grade.
 async function verifyStrongerFringe(page) {
   const {getRows,installStockShader} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
-  const harness = global.HDRFinisherElectronTestHarness;
-  const trace = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
-  assert.ok(trace, "Run with the unpackaged Electron test backend");
   fs.mkdirSync(output,{recursive:true});
   const work = fs.mkdtempSync(path.join(output,"scratch-"));
   const box = page.locator("#denoise-stronger-fringe-repair");
@@ -938,48 +1090,7 @@ async function verifyStrongerFringe(page) {
         if (!await syncGlobalEditState() || !state.editDocument.global_adjustments.hdr.highlight_section_enabled)
           throw Error("The 1000-nit HDR grade did not save");
       });
-      const deliver = async (label, proof = false) => {
-        const file = path.join(work,`${path.parse(name).name}-${label}.jpg`);
-        if (!proof) await harness.selectExportPath(file);
-        const result = await page.evaluate(async proof => {
-          const session = state.session.session_id;
-          const settings = {format:"jpeg_ultrahdr",quality:90,dithering:"off",export_with_frame:false,edit_revision:state.editRevision};
-          let suffix;
-          if (proof) {
-            Object.assign(settings,{full_size:true,force:true});
-            suffix = "proof/artifact";
-          } else {
-            const grant = await desktop.chooseExportPath({suggestedName:"stronger-fringe.jpg",extension:".jpg",formatName:"JPEG Ultra HDR"});
-            Object.assign(settings,{output_path:grant.path,path_grant:grant.grant});
-            suffix = "export";
-          }
-          const response = await fetch(`/api/session/${session}/${suffix}`,{
-            method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(settings),
-          });
-          const result = await response.json();
-          if (!response.ok) throw Error(JSON.stringify(result));
-          return result;
-        },proof);
-        const row = JSON.parse(fs.readFileSync(trace,"utf8").trim().split("\n").at(-1));
-        assert.equal(row.kind,proof ? "proof" : "export");
-        assert.ok(row.accepted && row.renderer === "cpu" && !row.gpu_jobs.length
-          && (!row.fallback_reason || row.fallback_reason === "CPU forced by HDR_FINISHER_FORCE_CPU_DELIVERY."),
-          `Expected intentional CPU delivery, got ${JSON.stringify(row)}`);
-        assert.equal(row.ceiling_nits,1000);
-        assert.ok(row.attempts.length);
-        for (const attempt of row.attempts) assert.ok(Number.isFinite(attempt.hdr.peak_nits) && attempt.hdr.peak_nits <= 1000);
-        const decoded = row.attempts.at(-1).decoded_peak_nits;
-        assert.ok(Number.isFinite(decoded) && decoded <= 1010);
-        if (proof) {
-          assert.equal(result.full_size,true);
-          assert.equal(result.sha256,row.file_sha256);
-        } else {
-          assert.ok(result.accepted);
-          assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"),row.file_sha256);
-          fs.unlinkSync(file);
-        }
-        return row;
-      };
+      const deliver = cpuProofPair(page,work,name);
       const enabled = await deliver("stronger");
       const proof = await deliver("proof",true);
       await box.uncheck();
@@ -1062,7 +1173,7 @@ async function verifyCnToggle(page) {
 }
 
 async function runBaseline(page) {
-  assert.ok(cnQuality || edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  assert.ok(recipeReview || cnQuality || edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
   page.on("console", msg => {
     if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
@@ -1071,6 +1182,7 @@ async function runBaseline(page) {
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+  if (recipeReview) return reviewCleanGrainRecipe(page);
   if (cnCheck) return verifyCnToggle(page);
   if (cnQuality) return require("./helpers/clean-grain-cn-review.cjs").run({
     page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,ready,frame,
