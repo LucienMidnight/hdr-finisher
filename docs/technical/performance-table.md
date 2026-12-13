@@ -1,3 +1,19 @@
+## December 13, 2026 — Deep Clean zoom-out in SDR (MacBook Neo)
+
+Steve's DSC05293 session, local `fix/clean-grain-consistent` at
+`7f352ffd`, around 19:13 WIB. A 179.9% → 153.5% wheel burst had
+a 350.7 ms gap between animation callbacks. Both that burst and the
+next one to 112.1% ended with the 2,054 px whole picture showing.
+The GPU presented native detail again as the zoom reversed to 119.2%.
+The following zooms to 387.6%, 416.8% and 358.1% reused that detail
+without another draw (worst gaps 17.6 ms). No stale base was sampled.
+
+An earlier 595.2% → 333.7% zoom-out on the same photo at 19:12:43
+also ended on the 2,054 px picture and had a 432.9 ms callback gap.
+The change of resolution is a possible explanation for the brief flicker.
+Gesture summaries record only the last sampled level. Neither that level
+nor the callback gap establishes how long the flicker lasted.
+
 ## December 13, 2026 — Return to Library from Grade (MacBook Neo)
 
 Local `fix/clean-grain-consistent` after `7058c775`. Steve's log showed
