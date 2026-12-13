@@ -942,10 +942,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 23,
+      "test_count": 24,
       "seconds": {
         "windows": null,
-        "mac": 2.3481
+        "mac": 2.6722
       },
       "markers": [],
       "requirements": [],
@@ -2272,10 +2272,10 @@
       "suite": "node",
       "area": "preview",
       "purpose": "watchdog waits for real scheduler work {\"frameInFlight\":true}",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0939,
-        "mac": 0.0901
+        "mac": 0.1043
       },
       "markers": [],
       "requirements": [],

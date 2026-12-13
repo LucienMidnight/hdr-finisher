@@ -1,3 +1,12 @@
+### December 13, 2026 — Keep Grade paused in Library
+
+Keeping a photo open in Grade while browsing Library must leave the
+shared status area free of Grade preview progress. Retire delayed zoom
+and navigation work on entry. Keep the selected zoom and let Grade
+recover its preview when the user returns. Photo opening, preview errors
+and Library’s own picture requests retain their feedback.
+[Replay results](../../technical/performance-table.md#december-13-2026--return-to-library-from-grade-macbook-neo).
+
 ### December 6, 2026 - Manage imported grades in Library
 
 Steve approved the Library workflow in the [Manage Grades brief](../../technical/archive/briefs/manage-grades-2026-12-06.md). Use known settings changes for badges in grid and Single without disk reads on redraw. A badge or the photo context menu opens selection-wide resolution with explicit Apply. Keep the local grade, use the imported grade, compare their grade save times, or keep both as a virtual copy. Leave selections without an imported grade alone. Run large applies in the background with Activity progress, respect Grade foreground work and skip grades that changed after review. Share the existing Grade conflict resolution and settings writer.

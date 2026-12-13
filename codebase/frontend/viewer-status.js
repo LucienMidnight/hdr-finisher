@@ -432,6 +432,12 @@ function clearGpuSurfaceHdr() {
 
 function syncViewerStatusEntry() {
   if (state.photoOpenStatus?.current()) return;
+  // Library owns its own previews. Discard progress from a suspended
+  // Grade draw, including late callbacks, without losing preview errors.
+  if (state.activeWorkflow === "import") {
+    if (state.previewStatusEntry?.severity === "progress") state.previewStatusEntry = null;
+    if (state.viewerTierStatusEntry?.severity === "progress") state.viewerTierStatusEntry = null;
+  }
   const next = state.previewStatusEntry || state.viewerTierStatusEntry;
   if (!next) {
     status.clear("viewer");

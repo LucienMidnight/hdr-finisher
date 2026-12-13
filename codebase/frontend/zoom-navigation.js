@@ -398,7 +398,7 @@ let navigationWindowPosition = null;
  * closer than Fit, because Fit is the largest view with nothing off screen.
  */
 function navigationWindowWanted() {
-  if (!state.session || state.navigationWindowMode === "off") return false;
+  if (!state.session || state.activeWorkflow === "import" || state.navigationWindowMode === "off") return false;
   if (state.navigationWindowMode === "always") return true;
   return state.zoomMode === "custom" && state.zoomPercent > (state.fitZoomPercent || 100) * 1.001;
 }

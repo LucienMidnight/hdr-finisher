@@ -1,3 +1,9 @@
+## December 13 — Leaving Grade with Denoise enabled
+
+The Grade preview watchdog and a pending wheel zoom could independently
+restart full-photo CPU Denoise in Library. Both now respect the pause
+when leaving for Library. [Library behaviour](photo-library.md#december-13-2026--keep-grade-paused-in-library).
+
 ## December 13 — Clean Grain off/on at display zoom
 
 Steve reported a stuck “Loading fit resolution” at about 96% after

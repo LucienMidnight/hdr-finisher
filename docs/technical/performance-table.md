@@ -1,3 +1,21 @@
+## December 13, 2026 — Return to Library from Grade (MacBook Neo)
+
+Local `fix/clean-grain-consistent` after `7058c775`. Steve's log showed
+ten thumbnails reused at 17:23:11.382. Grade began preparing all
+7968 × 5320 pixels on the CPU 152 ms later. The photo remained open.
+
+Replayed DSC05622 with the heavy grade, Bloom 42/25/63, prepared Clean
+Grain and scopes collapsed at 1408 × 794. At 21.512% the grid was ready
+at the first sample (317 ms). Grade restarted Denoise at 529 ms and the
+status still said “Loading preview...” at 17.84 s. Switching during a
+wheel zoom to 95% also let a delayed draw start at 208 ms.
+
+After suspending both retries and the navigation thumbnail, the status
+stayed Ready throughout 4.1–4.2 s per visit at 21.512%, mid-zoom to 95%
+and Fit. No Grade renders or Denoise requests started in Library. All
+three returns to Grade reached exact idle. The 95% view kept its zoom
+and showed the navigation thumbnail.
+
 ## December 13, 2026 — Clean Grain bypass (MacBook Neo)
 
 Local `fix/clean-grain-consistent` after `92fb17be`. Steve's DSC05622

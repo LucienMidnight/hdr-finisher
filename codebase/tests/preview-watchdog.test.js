@@ -18,19 +18,23 @@ for (const busy of [{ frameInFlight: true }, { framePending: true }, { frame: 0 
   });
 }
 
-test('the watchdog does not restart Grade work in Export', () => {
-  let tick, schedules = 0;
-  const state = { activeWorkflow: 'export', session: { session_id: 'photo' }, currentView: 'hdr',
-    previewGeneration: { hdr: 9 }, previewWatchdogRearms: 0,
-    previewScheduler: { schedule() { schedules++; } } };
-  const ctx = vm.createContext({ state, window: { setInterval(fn) { tick = fn; return 1; } },
-    stopPreviewWatchdog() {}, viewerState: () => ({ status: 'preparing' }), geometryDraftActive: () => false,
-    PREVIEW_WATCHDOG_MAX_REARMS: 20, PREVIEW_WATCHDOG_INTERVAL_MS: 1000 });
-  vm.runInContext(declarations('installPreviewWatchdog'), ctx);
-  ctx.installPreviewWatchdog();
-  tick();
-  assert.equal(schedules, 0);
-  state.activeWorkflow = 'grade';
-  tick();
-  assert.equal(schedules, 1);
-});
+for (const [workflow, name] of [['export', 'Export'], ['import', 'Library']]) {
+  test(`the watchdog does not restart Grade work in ${name}`, () => {
+    let tick, schedules = 0;
+    const state = { activeWorkflow: workflow, session: { session_id: 'photo' }, currentView: 'hdr',
+      previewGeneration: { hdr: 9 }, previewWatchdogRearms: 0,
+      previewScheduler: { schedule() { schedules++; } } };
+    const ctx = vm.createContext({ state, window: { setInterval(fn) { tick = fn; return 1; } },
+      stopPreviewWatchdog() {}, viewerState: () => ({ status: 'preparing' }), geometryDraftActive: () => false,
+      PREVIEW_WATCHDOG_MAX_REARMS: 20, PREVIEW_WATCHDOG_INTERVAL_MS: 1000 });
+    vm.runInContext(declarations('installPreviewWatchdog'), ctx);
+    ctx.installPreviewWatchdog();
+    tick();
+    tick();
+    assert.equal(schedules, 0);
+    assert.equal(state.previewWatchdogRearms, 0);
+    state.activeWorkflow = 'grade';
+    tick();
+    assert.equal(schedules, 1);
+  });
+}

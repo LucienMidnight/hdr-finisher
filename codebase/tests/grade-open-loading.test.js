@@ -589,3 +589,36 @@ test('retiring Grade stops a queued zoom refinement before it can run', async ()
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(fired, false);
 });
+
+test('returning to Library retires delayed zoom work and only Grade preview progress', () => {
+  const { c, tick, statuses } = harness();
+  const noop = () => {};
+  Object.assign(c, {
+    abandonPerspectiveDraft: noop, hideLocalMaskOverlayForGradePreview: noop, renderWorkflowContext: noop,
+    renderVignetteCenter: noop, renderLocalMaskOverlay: noop, dispatchEvent: noop, CustomEvent: class {},
+    setTimeout: c.setInterval, clearTimeout: c.clearInterval,
+  });
+  c.document.body = { dataset: {} };
+  c.els.workflowTabs = [];
+  let draws = 0;
+  Object.assign(c.state, {
+    activeWorkflow: 'grade', denoise: { enabled: false }, denoiseRuntime: { hdr: {}, sdr: {} },
+    navigationWindowMode: 'always', zoomPercent: 95, zoomRefinementTimer: c.setTimeout(() => draws++, 200),
+    viewerTierStatusEntry: { severity: 'progress', message: 'Preparing view' },
+  });
+  vm.runInContext(declarations('activateWorkflowTab'), c);
+  c.setIndeterminatePreviewMessage('Loading fit resolution...');
+  assert.equal(statuses.get('viewer').severity, 'progress');
+  assert.equal(c.navigationWindowWanted(), true);
+  c.activateWorkflowTab('import');
+  assert.equal(c.navigationWindowWanted(), false);
+  tick();
+  assert.equal(draws, 0);
+  assert.equal(c.state.zoomPercent, 95);
+  assert.equal(statuses.has('viewer'), false);
+  c.setIndeterminatePreviewMessage('Loading preview...');
+  assert.equal(statuses.has('viewer'), false);
+  c.state.previewStatusEntry = { severity: 'error', message: 'Preview failed' };
+  c.syncViewerStatusEntry();
+  assert.equal(statuses.get('viewer').severity, 'error');
+});

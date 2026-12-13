@@ -336,6 +336,13 @@ function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
     }
   }
   state.activeWorkflow = next;
+  if (next === "import" && previous !== "import") {
+    // A wheel gesture can still have a delayed draw after the scheduler
+    // stops. Keep the selected scale, retire its pending work and progress.
+    resetZoomNavigation();
+    wakeNavigationThumbnail();
+    syncViewerStatusEntry();
+  }
   if (next === "export" && previous !== "export") {
     // Drop Grade's priority immediately, even if an edit is still unwinding.
     state.gpuPreview?.reportDeliveryActivity?.(false).catch(() => {});

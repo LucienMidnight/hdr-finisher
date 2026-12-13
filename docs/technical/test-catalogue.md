@@ -95,7 +95,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2107 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0287 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.002 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 23 | unknown | 2.3481 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 24 | unknown | 2.6722 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0088 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0105 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0321 |  |
@@ -190,7 +190,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 8 | 0.0478 | 0.0857 |  |
 | tests/preview-scheduler-settle.test.js | release after a completed drag frame settles without the 110 ms wait | 10 | 0.0995 | 0.0581 |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.2233 | 0.1177 |  |
-| tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 5 | 0.0939 | 0.0901 |  |
+| tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 6 | 0.0939 | 0.1043 |  |
 | tests/process-tree.test.js | a stale parent ID does not pull an older unrelated process into the tree | 18 | 0.9445 | 0.1035 | test('a killed child that is not yet collected counts as stopped', { skip: process.platform === 'win32' && 'Windows has no zombie processes' }, () => { |
 | tests/project-io.test.js | desktop project open owns grant shape and optional relink grant | 7 | 0.0371 | 0.0208 |  |
 | tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.1016 | 0.0316 |  |
