@@ -425,6 +425,26 @@ and the owner review in V1-008. Pre-encode peaks met the exact limit
 and decoded peaks met the 1% allowance. Scratch stayed at 33.7 GB.
 No change to the historical December 6 GPU verdict.
 
+### V1-020 · Protect photographs and edits
+
+Neo, December 14 at `a55f240b`. All three real-app checks passed with
+disposable photos, under the shared lock. Both conflict choices persisted
+after changing photos. Closing with the file's grade left its bytes intact.
+Quitting with the edited grade kept the previous version as well. Manage
+Grades covered Cancel, mixed selection, all four choices, an undated skip
+and restoration of a removed copy from Activity and after restart.
+
+The four focused Python files passed all 167 cases. They cover Save and
+Save As against externally modified projects, interrupted and failed writes,
+pending recovery during shutdown, stale decisions and independent drafts
+after interrupted batch resolution. Checks include original and competing
+file bytes, copy identity and grades after reopening. Local receipts are in
+`codebase/output/v1-020/`. No timing claims during Spotlight indexing.
+
+[Simultaneous writers](../../known-limitations.md#simultaneous-grade-file-writers)
+remain a boundary. An outside app can write in the gap between the final
+check and replacement. Only the last checked version can be recovered.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

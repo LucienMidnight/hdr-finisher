@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 4 · P1 31 · P2 5 · P3 1. 20 blocked across all phases.
+**Outstanding** — P0 3 · P1 33 · P2 5 · P3 1. 24 blocked across all phases.
 
-**Next · V1-016** — Verify the default CPU path for IMG_0790, DSC08360 and IMG_0114. Distinguish pre-encode from decoded Maximum Fidelity AVIF and JPEG results.
+**Next · V1-028** — Verify camera eligibility and compare banding and fine detail on a Sony example with and without visible bands. Include a non-Sony control.
 
-**Finish when** — Released routes meet all image and ceiling requirements. Unqualified experimental GPU delivery stays excluded.
+**Finish when** — Record the observed coverage. Review any change of camera support with Steve before altering it.
 
-Neo coordinator on 14cca8e8. Independent CPU renders, file identity and ceilings passed on all three dark RAWs. Separate compression observations in the release brief and V1-008. Group fast verification with the V1-017 test tooling.
+Neo coordinator at a55f240b. Check the current Sony row fit against independent dark and detailed sensor crops and a Canon control while timing work is blocked.
 
 ## Current work
 
@@ -24,8 +24,8 @@ Neo coordinator on 14cca8e8. Independent CPU renders, file identity and ceilings
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-005 · 9703b209 · Steve approved the branch backup. Verified the matching upstream on GitHub. This covers the integration history only.
-- V1-007 · 9703b209 · Neo fast checks on Dec 13 passed. Main Node 1,925 with one skip, desktop 73, Python 5,536 with 129 skips and one unexpected pass. Release plan only, no GPU qualification.
 - V1-011 · 4c3e5759 · Neo. All four historical refusals, full-size Canon Detail and cold Proof passed. Independent GPU deliveries agreed exactly. Smoke, bad-result guard, Deep Clean and fast suites passed. [Evidence](../briefs/v1-stabilization.md#v1-011--large-raw-delivery). Keep the Sony wait in V1-033.
 - V1-012 · 14cca8e8 · Neo. Nine replays, seven passes and three open product issues. Early Proof cancellation, Compare and Navigate remain V1-062–064. [Results and fast suites](../briefs/v1-stabilization.md#v1-012--recovered-checks-on-the-neo).
+- V1-016 · a55f240b · Neo. Three fresh full-size CPU Proof and Export pairs had identical HDR and SDR frames and files. Ceilings and fast suites passed. [Lossy encoding observations](../briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws) remain in V1-008.
+- V1-020 · a55f240b · Neo. Both save conflict choices, Quit and Manage Grades passed. All 167 focused Python checks passed. [Interrupted saves, copy identity and outside writers](../briefs/v1-stabilization.md#v1-020--protect-photographs-and-edits).
 - V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.
