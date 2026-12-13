@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 14 — Clean Grain after brightness repair
+
+Neo, heavy DSC05622, V1-009 edits on `d8a1751e`. Choose the shared
+packing scale once at preparation and preserve brightness at each live
+blend. Fit gave 31 changes for both controls at 34–35 ms per picture.
+95% and 100% took 57–116 ms per picture. No sampled release jump in
+[six drags](../performance-table.md#december-14-2026--clean-grain-brightness-on-the-macbook-neo).
+V1-032 addressed at Fit. Keep the 410 ms first Amount update at 100%
+for Steve to try in V1-031 before further timing.
+
 ## December 13 — Deep Clean after Perspective and Crop
 
 MacBook Neo, DSC05622, four controls. Reprojecting every native view

@@ -523,8 +523,8 @@ fn ${name}(@builtin(global_invocation_id) id: vec3u,
   textureStore(dstTex, p, ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'});
 }`;
 
-  // Experimental prepared grain keeps the existing 16 bytes per pixel.
-  // Store a half-strength reference as half floats. Share a scale across the
+  // Prepared grain keeps the existing 16 bytes per pixel.
+  // Store the full reference as half floats. Share a scale across the
   // nine signed corrections. Square-root encoding protects subtle texture.
   const PREPARED_GRAIN_FIELDS = `
 struct GrainLayers {
@@ -539,22 +539,41 @@ fn grainPeak(v: vec4f) -> f32 {
 fn grainCompress(v: vec4f, scale: f32) -> u32 {
   return pack4x8snorm(sign(v) * sqrt(abs(v) / scale));
 }
-// Centre the encoding between bypass and the fixed clean image so
-// quantisation errors stay small at both ends of the slider.
+// Anchor the record at the full correction. Near black, subtracting noise
+// can leave a signal smaller than the rounding error of individual bands.
 fn grainReference(y: vec4f, uv: vec2f) -> vec3f {
-  let u = uv.x * 0.7071067811865476;
-  let v = uv.y * 0.4082482904638631;
-  return .5*(vec3f(u+v,-2.*v,v-u) + dot(y,vec4f(1.)));
+  return cleanGrainRgbDelta(uv) + dot(y,vec4f(1.));
 }
 fn packGrainLayers(layers: GrainLayers) -> vec4u {
   let reference = layers.source.rgb + grainReference(layers.bands,layers.colour.xy);
   let peak = max(abs(layers.source.w),max(grainPeak(layers.bands),grainPeak(layers.colour)));
-  let exponent = clamp(ceil(6.*log2(max(peak,exp2(-26.))))+156.,0.,255.);
-  let scale = exp2((exponent-156.)/6.);
-  let shift = grainCompress(vec4f(layers.source.w),scale) & 255u;
-  return vec4u(pack2x16float(reference.rg),
-    pack2x16float(vec2f(reference.b,0.)) | (u32(exponent)<<16u) | (shift<<24u),
-    grainCompress(layers.bands,scale),grainCompress(layers.colour,scale));
+  let first = clamp(ceil(6.*log2(max(peak,exp2(-26.))))+156.,0.,255.);
+  // Try five nearby shared scales once at preparation time. Minimise the
+  // combined brightness error and the independent colour and Evenness
+  // errors. No search or extra storage is needed on a live slider draw.
+  var best = vec4u(0);
+  var error = 1e30;
+  for (var i=0.; i<5.; i+=1.) {
+    let exponent = min(255.,first+i);
+    let scale = exp2((exponent-156.)/6.);
+    let shift = grainCompress(vec4f(layers.source.w),scale) & 255u;
+    // Carry rounding of the first three bands into the coarse band.
+    let rough = unpack4x8snorm(grainCompress(layers.bands,scale));
+    let residual = dot(layers.bands.xyz - rough.xyz*abs(rough.xyz)*scale,vec3f(1.));
+    let bands = vec4f(layers.bands.xyz, layers.bands.w + residual);
+    let packed = vec4u(pack2x16float(reference.rg),
+      pack2x16float(vec2f(reference.b,0.)) | (u32(exponent)<<16u) | (shift<<24u),
+      grainCompress(bands,scale),grainCompress(layers.colour,scale));
+    let y = unpack4x8snorm(packed.z);
+    let c = unpack4x8snorm(packed.w);
+    let e = unpack4x8snorm(packed.y).w;
+    let yError = dot(layers.bands-y*abs(y)*scale,vec4f(1.));
+    let uvError = layers.colour-c*abs(c)*scale;
+    let evenError = layers.source.w-e*abs(e)*scale;
+    let score = yError*yError + dot(uvError,uvError) + evenError*evenError;
+    if (score < error) { error = score; best = packed; }
+  }
+  return best;
 }
 fn unpackGrainLayers(fields: vec4u) -> GrainLayers {
   let scale = exp2((f32((fields.y>>16u)&255u)-156.)/6.);
@@ -591,9 +610,21 @@ fn cleanGrainBound(base: vec3f, chroma: vec2f) -> vec3f {
 `;
 
   const CLEAN_GRAIN_RECORD_WGSL = PREPARED_GRAIN_FIELDS + CLEAN_GRAIN_BOUND_WGSL + `
+// Match mix_prepared. Bound decreases per channel to keep signed shadows
+// continuous when a cached layer rounds to the other side of zero.
+fn mixPreparedColour(rgb: vec3f, uv: vec2f) -> vec3f {
+  let delta = cleanGrainRgbDelta(uv);
+  let decrease = min(max(rgb,vec3f(0.)),max(-delta,vec3f(0.)));
+  let increase = max(delta,vec3f(0.));
+  let scale = dot(decrease,ACES_LUMA) / max(dot(increase,ACES_LUMA),1e-30);
+  return (rgb-decrease) + increase*scale;
+}
 fn mixGrainLayers(layers: GrainLayers) -> vec4f {
-  let uv = (layers.colour.xy + ap.strength.x*layers.colour.zw)*ap.strength.w;
-  let rgb = layers.source.rgb + dot(layers.bands,ap.model) + fromOpponent(vec3f(0.,uv));
+  // Project both corrections onto constant ACEScg luminance. The live
+  // brightness and colour weights can change the channel floor independently.
+  let light = layers.source.rgb + dot(layers.bands,ap.model);
+  let base = mixPreparedColour(light,layers.colour.xy*ap.strength.w);
+  let rgb = mixPreparedColour(base,layers.colour.zw*ap.strength.w*ap.strength.x);
   return vec4f(rgb,layers.source.w*.5*(ap.model.y+ap.model.z));
 }
 
@@ -619,8 +650,8 @@ fn cleanGrainMixWithStock(fields: vec4u, spots: f32, boundedStock: bool) -> vec4
   // Their signed shadows need a direct blend, not a second per-channel clamp.
   var mixed: vec3f;
   if (fields.w == 2u) {
-    // The prepared CPU fallback has already bounded and weighted colour.
-    mixed = base + fromOpponent(vec3f(0.,uv));
+    // CPU fallback has mixed the wavelet and fringe at the live weights.
+    mixed = mixPreparedColour(base,uv);
   } else if (fields.w == 1u) {
     let delta = fromOpponent(vec3f(0.,uv));
     mixed = base + (delta-vec3f(dot(delta,ACES_LUMA)));

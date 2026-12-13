@@ -314,6 +314,20 @@ def colour_deltas(adaptive, source_y, qvar, controls, *, splotches, fringes):
     return fringe, spots
 
 
+def mix_prepared(rgb, uv):
+    """Keep brightness and each channel's floor at the live slider weights."""
+    delta = uv @ CHROMA
+    delta -= (delta @ LUMA)[..., None]
+    # A common scale selected by the first channel to cross zero can
+    # abruptly change the other two when a cached sample rounds across
+    # zero. Limit each decrease, then fund the increases with exactly
+    # the brightness removed. Preserve negative inputs without deepening them.
+    decrease = np.minimum(np.maximum(rgb, 0), np.maximum(-delta, 0))
+    increase = np.maximum(delta, 0)
+    scale = (decrease @ LUMA) / np.maximum(increase @ LUMA, np.float32(1e-30))
+    return (rgb - decrease) + increase * scale[..., None]
+
+
 def apply(rgb, fringe, spots, amount):
     if fringe is None and (spots is None or amount == 0):
         return rgb

@@ -207,15 +207,54 @@ checks passed. The earlier split off/on/off test also
 passed as a historical control. V1-016 retains dark RAW and wide Feather
 qualification. No installer, broad sweep or release sign-off.
 
-**V1-009 blocks the baseline.** The prepared blend reconstructs colour
-with zero average across RGB. Scene brightness uses unequal weights.
-On the synthetic edge the Stronger fringe repair test found up to 22.4%
-relative brightness change on affected pixels, even though CPU and GPU
-agree. Standard fringe repair and Color Splotches also showed smaller
-changes on the same pattern. Keep the existing limit. Correcting this
-changes the chosen trial picture. Steve approved the correction on December 13. Retain the
-split control and check prepared joins, brightness, channel floors,
-cache identity, saved edits and delivery on both routes after any fix.
+### V1-009 · Colour and brightness
+
+The prepared trial changed brightness by up to 22.4% on the synthetic
+Stronger fringe edge. The equal RGB average missed the unequal weights
+of the scene channels. Steve approved the fix on December 13. Keep
+the [corrected pictures](../../../codebase/output/v1-004/corrected.html)
+for V1-008. Compare the camera body at 100% first. Colour grain remains
+visible. The earlier Stronger repair and uncorrected fast trial are both
+available on the left. Steve has yet to judge the result.
+
+December 14 on the 8 GB Neo, working tree on `d8a1751e`, one shared lock
+and 1408 × 794. The [blend and packing](../../product/modules/denoise.md)
+keep the original tolerances. Compare weighted brightness on the GPU
+before half-float storage. A preliminary attempt to infer the arithmetic
+from the stored pixels conflated rounding and colour changes. Continue
+to check the stored result separately. All final checks below passed.
+
+- The original fringe test and signed-channel cases passed. Adaptive
+  preview matched CPU within half-float precision. Fused, separate,
+  wide, odd tile and strip joins were exact. A first packing attempt
+  reached 12.17 at HDR p99.9 against 3. Across three strengths the final
+  cached versus direct HDR mean was at most 0.122 and p99.9 at most
+  2.742. SDR stayed below 0.027 and 0.137 respectively.
+- Live Library HDR and SDR ignored the inactive saved setting and responded
+  to partial Splotches. Two fresh launches reproduced five Grade views
+  and the full earbud export exactly, including with the obsolete switch
+  set to zero. Project hashes and controls matched in all three edits.
+  Full CPU Proof matched the export. Its 1000-nit target held at 969.02
+  before encoding and 992.46 after decoding, rounded up.
+- GPU and forced CPU delivery smoke passed. The [bounded ceiling check](../../../codebase/output/v1-004/ceiling-corrected.json)
+  covered both Proof sizes and all three codecs with byte-identical
+  full-size Proof and export per route. Worst decoded peak 1003.23 of
+  1010 nits. V1-011 still needs its separate saved RAW and native-source cases.
+- Canon IMG_0114 at Large 80% passed neutral and wide HSL Feather on both
+  routes. Full Ultra HDR Proof matched export per route. Worst finished
+  HDR p99.9 was 0.5123. Standalone SDR mean and p99.9 were 0.0178 and
+  0.0583 using V1-018. Lossy JPEG versus its own source still exceeded
+  the separate advisory targets on both routes. Keep V1-016 open.
+- [Quiet drag results](../performance-table.md#december-14-2026--clean-grain-brightness-on-the-macbook-neo)
+  confirm Fit feedback and no jump on release. Review the 100% wait in
+  V1-031. Scratch ended at 33.6 GB. No packaging or release qualification.
+
+Full fast checks passed on the Neo. Main Node 1,930 passed with one skip
+(Windows failed-start status), desktop 73 passed. Python 5,557 passed
+with 129 skips and one unexpected pass in the interrupted Library scan.
+V1-012 retains that marker review. The FastAPI test client also raised
+a deprecation warning. After refreshing inventory and catalogue, the
+runner and catalogue subset passed 37 with the same Node skip.
 
 ### V1-006 scope leads for the next pass
 

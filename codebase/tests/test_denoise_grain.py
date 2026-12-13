@@ -282,6 +282,25 @@ def test_stronger_fringe_repairs_chroma_only_and_requires_parent(monkeypatch, pr
             np.testing.assert_allclose(actual[join], continuous[join], rtol=5e-7, atol=1e-8)
 
 
+@pytest.mark.parametrize("amount", [.25, .8, 1.])
+def test_prepared_colour_preserves_live_brightness_and_channel_floors(amount):
+    rng = np.random.default_rng(512)
+    rgb = rng.normal(.012, .011, (97, 155, 3)).astype(np.float32)
+    rgb[:, 75:79] = (.14, .035, .17)
+    rgb[:, 79:] += 1.5
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    recipe = adaptive.AdaptiveControls(method="clean_grain", amount=amount, luminance=.75,
+                                       color_noise=0, grain_evenness=0)
+    bare = adaptive.resolve_adaptive(rgb, model, recipe)
+    assert np.any(bare < 0) and np.any(bare > 1)
+    for stronger, strength in ((False, 0), (False, .5), (True, 1)):
+        colour = replace(recipe, color_noise=.9, stronger_fringe_repair=stronger, color_splotches=strength)
+        cleaned = adaptive.resolve_adaptive(rgb, model, colour)
+        assert np.any(cleaned != bare)
+        assert np.all(cleaned[bare >= 0] >= 0)
+        np.testing.assert_allclose(cleaned @ grain.LUMA, bare @ grain.LUMA, rtol=5e-7, atol=1e-8)
+
+
 def test_clean_grain_protects_a_colour_edge_while_removing_a_local_blotch():
     height, width = 155, 171
     y, x = np.ogrid[:height, :width]
@@ -616,6 +635,8 @@ def test_prepared_grain_brightness_bands_and_bypass():
 def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_path):
     from hdr_finisher.library_cache import LibraryCache
     from hdr_finisher.library_live import finished_clean_grain_suffix
+    from hdr_finisher.denoise_clean_split import mix_prepared
+    from hdr_finisher.denoise_clean_cn import RGB_FROM_CHROMA
 
     h, w = 69, adaptive.TILE_SIZE + 29
     source = np.random.default_rng(178).normal(.021, .007, (h, w, 4)).astype(np.float32)
@@ -633,7 +654,7 @@ def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_
     assert np.any(original != delivery)
     for flag in ("0", "1"):
         monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
-        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v1"
+        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v2"
         for saved in (False, True):
             recipe = replace(controls, stronger_mottle_removal=saved)
             np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, recipe), delivery)
@@ -653,10 +674,10 @@ def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_
                 half = fields.view("<f2").astype(np.float32)
                 assert np.any(half[..., 4:6]) and np.any(half[..., 3])
                 base, shift, spots = half[..., :3], half[..., 3:4], half[..., 4:6]
-                mixed = base + shift * controls.grain_evenness + (spots * controls.color_splotches) @ grain.CHROMA
+                mixed = mix_prepared(base, spots * controls.color_splotches) + shift * controls.grain_evenness
                 # Each of the six transmitted values rounds independently to binary16.
                 rounding = np.spacing(np.abs(half).astype(np.float16)).astype(np.float32)
-                bound = rounding[..., :3] + rounding[..., 3:4] + rounding[..., 4:6] @ np.abs(grain.CHROMA)
+                bound = rounding[..., :3] + rounding[..., 3:4] + rounding[..., 4:6] @ np.abs(RGB_FROM_CHROMA)
                 assert np.all(np.abs(mixed - delivery[..., :3]) <= bound)
     finally:
         preview.close()

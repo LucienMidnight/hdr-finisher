@@ -3,7 +3,9 @@
 V1-004 selects prepared Clean Grain at every launch. Finished thumbnails
 and screens bypass the old split keys for both renditions, regardless of
 the saved mottle setting. Source development stays reusable. The 16-byte
-record, scratch limits and memory budgets are unchanged.
+record, scratch limits and memory budgets are unchanged. V1-009
+uses `:clean-grain-prepared-v2` for finished surfaces so an earlier
+prepared picture cannot bypass the brightness correction.
 
 The earlier split reference budgets 112 extra native pixels per edge for
 Stronger mottle removal. Reduced GPU preparation charges the additional

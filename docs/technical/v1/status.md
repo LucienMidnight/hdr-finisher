@@ -10,16 +10,16 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 6 · P1 14 · P2 5 · P3 1. 4 blocked across all phases.
 
-**Next · V1-004** — Compare default and opt-in on the same edits with Steve. Include the mottle decision, release jump, relaunch, cache identity and exported look.
+**Next · V1-009** — Check the colour blend in CPU, packed fallback and GPU paths. Correct brightness and channel floors together, invalidate stale finished surfaces and compare saved pictures again.
 
-**Finish when** — Record his choice. A saved edit has an unambiguous rendering path in a normal packaged launch. Remove obsolete developer switches before release.
+**Finish when** — Keep the original brightness and channel limits. Check ordinary and stronger fringes and partial Splotches, tile joins, live Grade, Library, saved reopens, Proof and Export.
 
-Neo coordinator on 9feb853b with the prepared default. Selection, cache, saved views and delivery agreement checked. V1-009 blocks accepting the picture. Keep the baseline open.
+Neo coordinator on d8a1751e. Serial GPU checks passed after correcting dark HDR packing. Finish the fast checks and record the tested revision.
 
 ## Current work
 
-- **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, active)
-- **V1-009 · Preserve brightness when cleaning colour in prepared Clean Grain** (P0, Neo, open)
+- **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, open)
+- **V1-009 · Preserve brightness when cleaning colour in prepared Clean Grain** (P0, Neo, active)
 - **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)
 
 ## Evidence and handoff

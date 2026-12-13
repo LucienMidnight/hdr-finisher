@@ -891,9 +891,10 @@ function cpuProofPair(page,work,name) {
 async function reviewCleanGrainRecipe(page) {
   const record = process.argv.includes("--record-projects");
   assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain),true);
-  const trial = process.argv.includes("--compare-trial");
-  assert.ok(!trial || !record);
-  const variant = record ? "saved" : "release";
+  const capture = process.argv.includes("--capture-correction");
+  const verify = process.argv.includes("--verify-correction");
+  assert.ok([record,capture,verify].filter(Boolean).length <= 1);
+  const variant = record ? "saved" : capture ? "corrected" : verify ? "replay" : "release";
   const cases = [
     ["DSC00786.ARW", [["body","Shadow on camera body",100,3424,432],["s7","Blue S and metal 7",200,5072,2388]]],
     ["DSC05622.ARW", [["eye","Eye and lashes",200,4450,1547],["cheek","Skin texture",100,4172,1770]]],
@@ -907,7 +908,8 @@ async function reviewCleanGrainRecipe(page) {
     const project = path.join(output,id+".hdrfinisher");
     const receipt = label => path.join(output,id+"-"+label+".json");
     const saved = !record && JSON.parse(fs.readFileSync(receipt("saved"),"utf8"));
-    const reference = trial ? JSON.parse(fs.readFileSync(receipt("prepared"),"utf8")) : saved;
+    if (capture) assert.ok(!fs.existsSync(receipt(variant)), "Keep the first correction receipt");
+    const reference = verify ? JSON.parse(fs.readFileSync(receipt("corrected"),"utf8")) : saved;
     const logo = id === "DSC00512";
     console.log(variant,name,"opening");
     if (record) {
@@ -963,7 +965,7 @@ async function reviewCleanGrainRecipe(page) {
       if (!record) {
         const original = reference.views.find(r => r.key === key);
         assert.deepEqual(view.sourceRect,original.sourceRect);
-        assert.equal(view.sha256,original.sha256,"Reopen changed "+key);
+        if (!capture) assert.equal(view.sha256,original.sha256,"Reopen changed "+key);
       }
       result.views.push(view);
       console.log(variant,key,view.sourceRect,view.sha256.slice(0,12));
@@ -991,7 +993,7 @@ async function reviewCleanGrainRecipe(page) {
         fs.writeFileSync(path.join(output,picture),Buffer.from(png,"base64"));
         result.delivery = {file:picture,sha256:exported.file_sha256,proofIdentical:true,
           peak:exported.attempts.at(-1).hdr.peak_nits,decoded:exported.attempts.at(-1).decoded_peak_nits};
-        if (trial) assert.equal(result.delivery.sha256,reference.delivery.sha256,"Trial export changed");
+        if (verify) assert.equal(result.delivery.sha256,reference.delivery.sha256,"Reopened export changed");
         console.log(variant,"delivery",result.delivery);
       } finally { fs.rmSync(work,{recursive:true,force:true}); }
     }

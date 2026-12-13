@@ -196,19 +196,38 @@ async function checkSplitGrainSeams(page) {
       }
     }
     const layerComparisons = [];
+    // Use the production mix shared with direct delivery. Capture the actual
+    // brightness on both sides in f32 before the preview texture rounds RGB.
+    const crop = { x: 491, y: 479, width: 113, height: 89 };
+    const probe = await device.createComputePipelineAsync({
+      layout: "auto", compute: { entryPoint: "brightnessProbe",
+        module: device.createShaderModule({ code: window.HDRWebGPUShaders.GRAIN_DENOISE_SHADER_SOURCE + `
+@compute @workgroup_size(8,8)
+fn brightnessProbe(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= textureDimensions(dstTex))) { return; }
+  let p = vec2i(id.xy);
+  let layers = unpackGrainLayers(textureLoad(preparedTex,p+vec2i(${crop.x},${crop.y}),0));
+  let light = layers.source.rgb + dot(layers.bands,ap.model);
+  let rgb = mixGrainLayers(layers).rgb;
+  let negative = any((light >= vec3f(0.)) & (rgb < vec3f(0.)));
+  textureStore(dstTex,p,vec4f(dot(light,ACES_LUMA),dot(rgb,ACES_LUMA),length(rgb-light),select(0.,1.,negative)));
+}` }) },
+    });
     async function checkPackedCrop(fields, settings = weights) {
       const preparedBands = window.HDRDenoiseQuality?.preparedGrain === true;
+      if (!preparedBands) throw Error("Missing v1 prepared layers");
       const [amount, luminance, colorNoise, detailRecovery] = settings;
       const live = { ...controls, amount, luminance, colorNoise, detailRecovery };
       const packed = device.createTexture({ size: [width, height], format: "rgba32uint",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-      const crop = { x: 491, y: 479, width: 113, height: 89 };
       const result = renderer.createDenoiseTexture(width, height, "full-packed-blend-test");
       const direct = renderer.createDenoiseTexture(crop.width, crop.height, "cropped-packed-blend-test");
       const rowBytes = Math.ceil(crop.width * 8 / 256) * 256;
       const bytes = rowBytes * crop.height;
       const scratch = preparedBands && renderer.createSplitCleanGrainScratch(228, wideTile);
-      const readback = device.createBuffer({ size: bytes * (preparedBands ? 3 : 2), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const brightness = device.createTexture({ size: [crop.width, crop.height], format: "rgba32float",
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
+      const readback = device.createBuffer({ size: bytes * 5, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
       const uniforms = [];
       try {
         device.queue.writeTexture({ texture: packed }, fields, { bytesPerRow: pitch * 16 }, [width, height]);
@@ -216,6 +235,17 @@ async function checkSplitGrainSeams(page) {
           const encoder = device.createCommandEncoder();
           uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed, preparedBands }, full, result,
             full, live).paramBuffer);
+          const pass = encoder.beginComputePass();
+          pass.setPipeline(probe);
+          pass.setBindGroup(0, device.createBindGroup({ layout: probe.getBindGroupLayout(0), entries: [
+            { binding: 4, resource: brightness.createView() },
+            { binding: 6, resource: { buffer: uniforms[0], size: 112 } },
+            { binding: 8, resource: packed.createView() },
+          ] }));
+          pass.dispatchWorkgroups(Math.ceil(crop.width / 8), Math.ceil(crop.height / 8));
+          pass.end();
+          encoder.copyTextureToBuffer({ texture: brightness },
+            { buffer: readback, bytesPerRow: 2 * rowBytes, offset: bytes * 3 }, [crop.width, crop.height]);
           // Two partial writes cover the view. Neither shares the packed source
           // origin with the output, just like clipping native cache cores.
           const left = { ...crop, width: 512 - crop.x };
@@ -245,6 +275,16 @@ async function checkSplitGrainSeams(page) {
         await readback.mapAsync(GPUMapMode.READ);
         const pixels = new Uint16Array(readback.getMappedRange());
         if (preparedBands) {
+          const values = new Float32Array(pixels.buffer, 3 * bytes);
+          let changed = false;
+          for (let y = 0; y < crop.height; y++) for (let x = 0; x < crop.width; x++) {
+            const i = y * rowBytes / 2 + x * 4;
+            const before = values[i], after = values[i+1];
+            if (!(Math.abs(before - after) <= 1e-8 + 5e-7 * Math.abs(before)) || values[i+3] !== 0)
+              throw Error("Colour changed brightness or channel floor " + JSON.stringify({ x, y, before, after }));
+            changed ||= values[i+2] > 0;
+          }
+          if (!changed) throw Error("Colour check did not exercise the correction");
           const pair = new Uint8Array(bytes * 2);
           pair.set(new Uint8Array(pixels.buffer, 0, bytes));
           pair.set(new Uint8Array(pixels.buffer, 2 * bytes, bytes), bytes);
@@ -258,6 +298,7 @@ async function checkSplitGrainSeams(page) {
       } finally {
         if (scratch) Object.values(scratch.textures).forEach(texture => texture.destroy());
         readback.destroy();
+        brightness.destroy();
         packed.destroy();
         result.texture.destroy();
         direct.texture.destroy();
@@ -339,6 +380,7 @@ async function checkSplitGrainSeams(page) {
   });
   const comparisons = result.layerComparisons;
   delete result.layerComparisons;
+  assert(comparisons.length === 3, "Missing Clean Grain brightness comparisons");
   for (const { amount, width, height, rowBytes, data } of comparisons) {
     execFileSync(PYTHON, ["-c", `
 import sys

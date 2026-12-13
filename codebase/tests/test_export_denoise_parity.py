@@ -292,7 +292,7 @@ def test_wavelet_only_clean_grain_export_is_exactly_the_reconstruction(monkeypat
     """Compare the exported source with a whole-frame wavelet, without colour repairs or Evenness."""
     from math import expm1
     from hdr_finisher import denoise_quality
-    from hdr_finisher.denoise_clean_split import CHROMA, wavelet
+    from hdr_finisher.denoise_clean_split import CHROMA, mix_prepared, wavelet
 
     image = _noisy(96, 128)
     document = _document()
@@ -309,7 +309,7 @@ def test_wavelet_only_clean_grain_export_is_exactly_the_reconstruction(monkeypat
 
         fine, broad = weight(.8 * .7 / (.8 * .85) * 1.2), weight(.8 * .7 / (.8 * .85))
         expected = image + (bands @ np.array([fine, fine, broad, broad]))[..., None]
-        expected += ((wave - image) @ CHROMA.T) @ CHROMA * weight(.8 * .6 / (.8 * .9))
+        expected = mix_prepared(expected, ((wave - image) @ CHROMA.T) * weight(.8 * .6 / (.8 * .9)))
     else:
         monkeypatch.setattr(denoise_quality, "PREPARED_GRAIN", False)
         controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())

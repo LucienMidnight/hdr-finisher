@@ -1,3 +1,24 @@
+## December 14, 2026 — Clean Grain brightness on the MacBook Neo
+
+V1-009 on `d8a1751e` with the colour fix, 8 GB, 1408 × 794 at 2×.
+[Quiet replay](../../codebase/output/v1-004/quiet/matrix.json) of the
+same six heavy DSC05622 gestures, 31 inputs each, scopes collapsed,
+seed 5678. Exclude the first run from comparisons because macOS photo
+analysis was active. Amount and Color Splotches respectively gave all
+31 Fit changes at 29.4 and 28.5 fps, starting in 14.9 and 16.5 ms.
+At 95% first change took 150 and 137 ms at 8.6 and 14.8 fps. Splotches
+settled in 441 ms after release. At 100% first change took 410 and
+132 ms at 15.5 and 17.4 fps. The Amount delay still needs a hands-on
+check. No loading or fallback. Held and settled pictures matched in
+all six cases. Peak 2.935 GB within gestures and 3.787 GB across the
+process tree including restore. No extrapolation to untested zooms.
+
+Correctness runs on this Neo. [Bounded DSC00264](../../codebase/output/v1-004/ceiling-corrected.json)
+GPU / CPU export in seconds for Ultra HDR 1.62 / 1.34, AVIF 5.79 / 5.79
+and JPEG XL 8.03 / 8.09. Full-size IMG_0114 neutral, wide Feather
+and standalone SDR peaked at 2.94 GB. Indexing was active at the end,
+so exclude Canon speed comparisons. See the [check details](briefs/v1-stabilization.md#v1-009--colour-and-brightness).
+
 ## December 13, 2026 — V1-004 default on the MacBook Neo
 
 Working tree on `9feb853b`, same six heavy Sony gestures as below,

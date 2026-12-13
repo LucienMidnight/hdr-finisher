@@ -4,6 +4,9 @@ Steve chose prepared Clean Grain for v1 in V1-004. Both renditions
 use it for Proof and Export on CPU and eligible GPU routes. The saved
 Stronger mottle removal value is inactive. Existing Clean Grain edits
 can therefore export differently from the earlier split renderer.
+The December 14 V1-009 blend preserves weighted brightness during colour
+repair, including partial Color Splotches. Recheck the corrected picture
+when comparing exports with the initial trial.
 The shared noise estimate and fixed wide Feather and Bloom
 guides remain in force. GPU calibration uses the actual resident texture
 dimensions, including widths above 8192 where supported. Device limits,

@@ -14,10 +14,24 @@ especially the camera body. The earlier approved V1-002 checks remain
 available as historical references in the unpackaged test harness.
 Their results describe the split renderer only.
 
-**Open · V1-009.** The prepared renderer drops the brightness compensation
-when reconstructing colour. The existing Stronger fringe repair test fails
-on the synthetic edge. Keep the colour-only guarantee and the original
-test limits. [Release blocker and evidence](../../technical/briefs/v1-stabilization.md#v1-004--prepared-clean-grain-on-the-neo).
+**December 14 · V1-009.** Steve approved correcting the fast trial’s
+brightness error. Equal RGB averages can hide a change in ACEScg
+brightness. At the actual slider weights, project the colour correction
+onto constant luminance. Limit each decrease to the available positive
+channel value. Distribute only the removed luminance to the increases.
+Apply this to wavelet colour plus fringe repair, then to Color Splotches.
+This protects signed shadows without a sudden change when one channel
+rounds across zero. The CPU, GPU and packed fallback use the same rule.
+
+The earlier common scale and then continuous bounding alone still failed
+the dark HDR preview check. The half-strength reference lost too much
+precision near black. Moving the reference alone hurt low strength.
+Carrying fine-band rounding into the coarse band or tuning the shared
+scale alone was insufficient. Store the fully corrected reference, carry
+the rounding and choose the best of five adjacent scales at preparation.
+Keep 16 bytes per pixel and the same live controls. Test the shader’s
+brightness before half-float storage and the finished picture after it.
+See [tests and shadow review](../../technical/briefs/v1-stabilization.md#v1-009--colour-and-brightness).
 
 ## December 13 — V1-004 renderer comparison
 

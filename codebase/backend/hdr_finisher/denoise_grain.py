@@ -436,7 +436,9 @@ def _blend_tile(read, height, width, origin, size, margin, model, controls, fit,
     ])
     colour = response(controls.amount * controls.color_noise / (.8 * .9))
     rgb = source + (bands @ weights)[..., None]
-    rgb += ((base - source) @ CHROMA.T) @ CHROMA * colour
+    # Zero mean in opponent space is not zero ACEScg luminance. Reapply
+    # the colour-only bound against the live brightness, not the fixed solve.
+    rgb = split.mix_prepared(rgb, ((base - source) @ CHROMA.T) * colour)
     if spot_uv is not None:
         spot_uv *= colour
     if shift is not None:
@@ -894,7 +896,7 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
                 read, height, width, origin, size, downstream, model, controls, fit,
                 splotches, fringes, prepared=True)
             if spots is not None:
-                rgb += (spots * np.float32(controls.color_splotches)) @ CHROMA
+                rgb = split.mix_prepared(rgb, spots * np.float32(controls.color_splotches))
             if shift is not None:
                 rgb += np.float32(controls.grain_evenness) * shift[..., None]
             return rgb
