@@ -68,6 +68,7 @@ def test_iso_probe_keeps_direction_exact_headroom_and_per_channel_metadata(monke
 
 
 @pytest.mark.slow
+@pytest.mark.needs_native_helper  # avifdec
 def test_iso_interface_probe_preserves_real_source_and_does_not_claim_gpu(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parent / "performance"))
     driver = importlib.import_module("library-source-baseline")

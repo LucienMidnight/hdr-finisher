@@ -49,6 +49,7 @@ def test_ultrahdr_sdr_endpoint_dither_breaks_long_gradient_plateaus() -> None:
     np.testing.assert_allclose(dithered.astype(np.int16), plain.astype(np.int16), atol=1)
 
 
+@pytest.mark.needs_native_helper  # ultrahdr_app lookup precedes overwrite validation
 def test_existing_export_requires_explicit_overwrite_permission(tmp_path: Path) -> None:
     output = tmp_path / "existing.jpg"
     output.write_bytes(b"keep-me")

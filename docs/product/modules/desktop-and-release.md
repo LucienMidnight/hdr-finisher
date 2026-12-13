@@ -7,6 +7,11 @@ on the MacBook Neo. Keep the shared GPU lock across worktrees and reserve
 a quiet machine for comparable performance and memory measurements.
 The older remediation plans below describe their original revisions.
 
+**December 14 · V1-041.** The [checks on changes](../../technical/development.md#checks-on-changes)
+cover the editor and desktop JavaScript separately, plus portable Python.
+The first hosted run needs a branch push. This check has no publishing
+permissions. The existing desktop build and release checks still apply.
+
 ## December 10, 2026 — One live status line (Steve)
 
 The shared bar shows one activity on Grade, Library, Export and Proof. Errors

@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 27 · P2 5 · P3 0. 25 blocked across all phases.
+**Outstanding** — P0 3 · P1 27 · P2 5 · P3 0. 26 blocked across all phases.
 
-**Next · V1-068** — Distinguish job-started events from completed replies. Check both overlay results and the folder result before stopping the worker.
+**Next · V1-041** — Check main JavaScript, desktop JavaScript and portable Python coverage on changes. Separate checks needing private media, native builds or real GPU.
 
-**Finish when** — All three actual paths returned inside the existing deadline. No assertion in the worker at teardown.
+**Finish when** — A non-publishing check reports what actually ran and detects failures in both JavaScript suites. No private media leaves the machine.
 
-Neo coordinator on 4d823f85. Stop counting worker events as completed jobs and verify each reply.
+Neo coordinator on 12be77db. Check both JavaScript commands and portable Python in a tracked-only source snapshot. Keep publishing separate.
 
 ## Current work
 

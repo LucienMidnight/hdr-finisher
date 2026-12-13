@@ -101,6 +101,7 @@ def test_browsing_and_attaching_write_no_settings(setup):
     assert not grades._get(str(photo)).get("recovery")
 
 
+@pytest.mark.needs_native_helper  # avifenc
 def test_stalled_full_commit_leaves_edit_preview_tile_and_loop_responsive(setup, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     import sqlite3

@@ -390,7 +390,11 @@ def test_plain_heif_selects_primary_and_preserves_auxiliary_policy(tmp_path,monk
     # The same decoder/profile classification as Grade remains authoritative.
 
 @pytest.mark.slow
-@pytest.mark.parametrize("suffix,transfer",[("jxl",16),("avif",18),("heic",13)])
+@pytest.mark.parametrize("suffix,transfer", [
+    ("jxl", 16),
+    pytest.param("avif", 18, marks=pytest.mark.needs_native_helper),  # avifdec
+    ("heic", 13),
+])
 def test_codec_publication_preserves_grade_start_document(tmp_path,suffix,transfer):
     from hdr_finisher.library_pictures import LibraryPictureCache
     from hdr_finisher import jpegxl

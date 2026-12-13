@@ -11,11 +11,20 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", action="store_true", help="run the entire suite in one process")
+    parser.add_argument("--portable", action="store_true",
+                        help="exclude real GPU, test photos and optional native helpers in both phases")
     options, extra = parser.parse_known_args()
     base = [sys.executable, "-m", "pytest", "tests", "-q", *extra]
-    phases = [([], "serial suite")] if options.serial else [
-        (["-m", "not serial", "-n", "auto", "--maxprocesses=4", "--dist=worksteal"], "parallel tests"),
-        (["-m", "serial"], "serial resource/deadline checks"),
+
+    def selection(phase):
+        terms = [phase] if phase else []
+        if options.portable:
+            terms.extend(["not gpu", "not needs_test_photos", "not needs_native_helper"])
+        return ["-m", " and ".join(terms)] if terms else []
+
+    phases = [(selection(None), "serial suite")] if options.serial else [
+        ([*selection("not serial"), "-n", "auto", "--maxprocesses=4", "--dist=worksteal"], "parallel tests"),
+        (selection("serial"), "serial resource/deadline checks"),
     ]
     started = time.perf_counter()
     failed = False

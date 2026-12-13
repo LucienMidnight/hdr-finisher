@@ -2691,12 +2691,15 @@
       "test_count": 70,
       "seconds": {
         "windows": 10.7709,
-        "mac": 7.6117
+        "mac": 4.2582
       },
       "markers": [
+        "needs_native_helper",
         "parametrize"
       ],
-      "requirements": [],
+      "requirements": [
+        "needs_native_helper"
+      ],
       "platform_notes": []
     },
     {
@@ -5121,12 +5124,11 @@
       "test_count": 14,
       "seconds": {
         "windows": 13.0815,
-        "mac": 4.2515
+        "mac": 4.3328
       },
       "markers": [
         "serial",
-        "windows_only",
-        "xfail"
+        "windows_only"
       ],
       "requirements": [
         "windows_only"
@@ -5209,7 +5211,7 @@
       "test_count": 54,
       "seconds": {
         "windows": 48.0886,
-        "mac": 17.2886
+        "mac": 15.9462
       },
       "markers": [
         "needs_native_helper",
@@ -5283,7 +5285,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.0636,
-        "mac": 0.0639
+        "mac": 0.1299
       },
       "markers": [],
       "requirements": [],
@@ -5596,14 +5598,16 @@
       "test_count": 70,
       "seconds": {
         "windows": 23.3658,
-        "mac": 6.1611
+        "mac": 5.7256
       },
       "markers": [
+        "needs_native_helper",
         "needs_test_photos",
         "parametrize",
         "slow"
       ],
       "requirements": [
+        "needs_native_helper",
         "needs_test_photos"
       ],
       "platform_notes": []
@@ -5675,14 +5679,17 @@
       "test_count": 3,
       "seconds": {
         "windows": 11.4443,
-        "mac": 2.0409
+        "mac": 1.5913
       },
       "markers": [
+        "needs_native_helper",
         "serial",
         "skipif",
         "slow"
       ],
-      "requirements": [],
+      "requirements": [
+        "needs_native_helper"
+      ],
       "platform_notes": [
         "pytest.mark.skipif(sys.platform == \"darwin\" and bool(os.environ.get(\"CI\")), reason=\"Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).\")"
       ]
@@ -7000,7 +7007,7 @@
       "test_count": 47,
       "seconds": {
         "windows": 9.479,
-        "mac": 1.5305
+        "mac": 1.5396
       },
       "markers": [
         "needs_native_helper",

@@ -609,6 +609,43 @@ with 129 skips and the interrupted scan unexpected pass. Main Node passed
 1,930 with one Windows skip and desktop passed 73. See V1-041 for the
 test client warning and V1-068 for a premature worker shutdown in a test.
 
+### V1-041 and V1-068 · Checks on changes
+
+The original Desktop release workflow only ran manually or on version
+tags. It ran desktop JavaScript and Python after native builds, missing
+the editor suite. The new [workflow](../../../.github/workflows/deterministic.yml)
+uses a read-only macOS job, no private media, upload, package or GPU.
+An authorised push to stabilization/v1 will trigger the first hosted run.
+Keep that result separate from the local checks.
+
+On the Neo, an archive without Git metadata broke ten JavaScript tests
+that resolve paths via Git. In a Git directory with just tracked files
+and the existing Python environment, both JS commands passed without
+node_modules. One injected failing test in each disposable suite returned
+exit 1 in both cases. Neither probe is in the repository. Local Node was
+22, the hosted workflow uses the release workflow’s Node 24.
+
+In that clean copy, 76 of 82 initial Python failures needed the four small
+libraries built from tracked C sources. Five tests needed native AVIF tools,
+including three HDR preview calls. Ultra HDR checked for the encoder
+before it could reach its overwrite test. Marked just those six cases as
+requiring helpers. No full suite exclusions added. The portable run passed
+5,321 with 114 skips. Two skips required Git history. Reinstating access to
+the historical revision passed all five Denoise comparisons. CI requests
+full history. FastAPI 0.162.6, Starlette 1.10.0 and httpx 0.28.1 passed
+`pip check` and the request tests. Starlette warns about its fallback to
+httpx. Keep this warning visible while the tests also use httpx directly.
+
+The Mac interrupted-scan test passed without the old 0.9.1 expected-failure
+marker. Removed the exception, keeping the deadlines. In V1-068, a worker
+start message could count as completion and the test’s shutdown cancelled
+the second map. Wait for both actual map paths and the folder result within
+the existing three seconds. No application change or related GPU driver.
+
+Grouped Neo verification passed 5,567 Python with 129 skips, 1,930 editor
+JavaScript with one Windows skip, and 73 desktop JavaScript. All six
+codec-dependent cases ran and passed. [Local check logs](../../../codebase/output/v1-041/).
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from

@@ -218,7 +218,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 1.3399 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.4384 |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.7532 | 0.2382 |  |
-| tests/test_api.py | Checks api behavior and regression contracts. | 70 | 10.7709 | 7.6117 |  |
+| tests/test_api.py | Checks api behavior and regression contracts. | 70 | 10.7709 | 4.2582 | needs_native_helper |
 | tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 36 | 4.3279 | 3.6091 | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
 | tests/test_audit_f5_cpu_scope.py | Checks audit f5 cpu scope behavior and regression contracts. | 4 | unknown | 3.8128 |  |
 | tests/test_audit_f5_project_source.py | Checks audit f5 project source behavior and regression contracts. | 2 | unknown | 0.0969 |  |
@@ -361,16 +361,16 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0731 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.0095 |  |
 | tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 22 | 1.8558 | 0.6801 |  |
-| tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 4.2515 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
+| tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 4.3328 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0121 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4827 |  |
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.2549 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 3.0355 |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 17.2886 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9462 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.2345 | 0.045 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
-| tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.0639 |  |
+| tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 43 | 21.2979 | 9.6941 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
@@ -390,12 +390,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.7859 | 0.1821 |  |
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
-| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 70 | 23.3658 | 6.1611 | needs_test_photos |
+| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 70 | 23.3658 | 5.7256 | needs_native_helper; needs_test_photos |
 | tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | 0.0224 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 1.624 | 0.1031 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |
-| tests/test_library_source_baseline.py | Exercise the measurement driver against real stored scenes in a disposable profile. | 3 | 11.4443 | 2.0409 | pytest.mark.skipif(sys.platform == "darwin" and bool(os.environ.get("CI")), reason="Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).") |
+| tests/test_library_source_baseline.py | Exercise the measurement driver against real stored scenes in a disposable profile. | 3 | 11.4443 | 1.5913 | needs_native_helper; pytest.mark.skipif(sys.platform == "darwin" and bool(os.environ.get("CI")), reason="Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).") |
 | tests/test_library_stage_c.py | Stage C recovery on disposable photos, folders, databases and processes. | 17 | 5.6739 | 2.3448 | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows case-insensitive filename semantics") |
 | tests/test_library_startup_logging.py | Checks library startup logging behavior and regression contracts. | 3 | 0.1048 | 0.9835 | posix_only; pytest.mark.skipif(os.name != "posix", reason="POSIX named semaphore check") |
 | tests/test_library_stopwatch.py | Checks library stopwatch behavior and regression contracts. | 1 | 0.1831 | 0.0727 |  |
@@ -473,7 +473,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_test_photos.py | Corpus validation uses tiny disposable files, never the private photos. | 5 | 0.0576 | 0.0129 |  |
 | tests/test_tiff_interpretation.py | Generated oriented / custom-gamma TIFF fixtures, before loader changes. | 23 | 0.2783 | 0.1488 |  |
 | tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 33 | 0.4265 | 0.2155 |  |
-| tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 47 | 9.479 | 1.5305 | needs_native_helper; Conditional skip: any((binaries.resolve_binary(name) is None for name in ('avifgainmaputil', 'avifdec'))); Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("AVIF gain-map tools are not installed."); pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
+| tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 47 | 9.479 | 1.5396 | needs_native_helper; Conditional skip: any((binaries.resolve_binary(name) is None for name in ('avifgainmaputil', 'avifdec'))); Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("AVIF gain-map tools are not installed."); pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
 | tests/test_vignette_midpoint.py | Checks vignette midpoint behavior and regression contracts. | 20 | 0.0504 | 0.0232 |  |
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 26 | 26.9277 | 1.7208 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.5517 | 0.1575 |  |

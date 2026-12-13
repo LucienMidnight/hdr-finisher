@@ -148,6 +148,34 @@ node --test tests/*.test.js
 .venv/bin/python tools/test-python.py
 ```
 
+### Checks on changes
+
+[Deterministic checks](../../.github/workflows/deterministic.yml) runs on
+pull requests, pushes to main and stabilization/v1, and manual dispatch.
+It has read-only access. It runs both JavaScript suites separately and the
+Python subset below. There is no installer, publishing step, private photo
+folder or real GPU run. A failed suite stays failed while later suites run.
+
+From a Git checkout with history, install the project Python requirements
+in `.venv`. Node tests use that Python for fixtures and Git for machine
+defaults. On the Mac the CI commands from `codebase` are
+
+```bash
+node --test tests/*.test.js
+npm --prefix desktop test
+.venv/bin/python tools/build_signed_ahd.py
+.venv/bin/python tools/test-python.py --portable --durations=50 -rs
+```
+
+The build compiles the four small in-tree libraries for RAW development,
+Denoise, gain maps and lens corrections. Portable mode excludes cases marked
+`gpu`, `needs_test_photos` or `needs_native_helper` in both phases. It prints
+skip reasons with `-rs`. Each phase reports its own deselection count, so
+do not add those counts together. Continue running the complete local suites
+and the separate package, codec, media and hardware checks.
+
+### Local Python tests
+
 For test-speed work, use `.venv/bin/python -m pytest tests -q --durations=50`
 (Windows: `.venv/Scripts/python.exe`). After finding a slow group, pass only
 its test paths while iterating. This still uses the same isolation fixtures

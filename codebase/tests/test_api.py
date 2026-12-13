@@ -173,6 +173,7 @@ def test_perspective_draft_proxy_is_bounded_and_does_not_commit_geometry() -> No
     assert session.adjustments.model_dump(mode="json") == committed
 
 
+@pytest.mark.needs_native_helper  # avifenc
 def test_real_png_upload_preview_and_scopes() -> None:
     upload = client.post("/api/session", files={"file": ("fixture.png", make_png_bytes(), "image/png")})
     assert upload.status_code == 200
@@ -1523,6 +1524,7 @@ def test_overlay_endpoint_returns_png_when_enabled() -> None:
     assert overlay.headers["content-type"] == "image/png"
 
 
+@pytest.mark.needs_native_helper  # avifenc
 def test_real_exr_upload_preview_and_scopes() -> None:
     exr_path = Path(__file__).resolve().parent / "fixtures" / "linear_unconfirmed.exr"
     upload = client.post(

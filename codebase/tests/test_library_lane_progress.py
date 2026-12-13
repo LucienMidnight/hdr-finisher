@@ -49,17 +49,23 @@ def test_running_map_and_queued_map_do_not_deadlock_folder_check(tmp_path, monke
         incoming.put(dict(command="scan", id="check", priority=90, path="folder", checking=True))
         assert check_started.wait(3)
         release_map.set()
-        completed = set()
+        completed = {}
         deadline = time.monotonic() + 3
         while len(completed) < 3 and time.monotonic() < deadline:
             try:
                 result = outgoing.get(timeout=.1)
             except Empty:
                 continue
-            if "id" in result:
-                assert "error" not in result
-                completed.add(result["id"])
-        assert completed == {"one", "two", "check"}
+            if "event" in result:
+                continue  # A job can start and still fail or stall before its reply.
+            assert "error" not in result, result
+            assert result["id"] not in completed
+            completed[result["id"]] = result["result"]
+        assert completed == {
+            "one": {"path": "first"},
+            "two": {"path": "second"},
+            "check": {"path": "folder"},
+        }
     finally:
         incoming.put({"command": "stop"})
         release_map.set()
