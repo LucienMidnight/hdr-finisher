@@ -439,9 +439,15 @@ stacked test. It needs no hard link. The original DSC00264 sidecar SHA-256
 matched after the run. The two grades in HDR and SDR at Fit and 100% finished,
 but DevTools lost one of 56 response bodies. The revised recorder reads each
 result with the app and requires the expected sample counts. Spotlight
-indexing precludes a timing comparison. Keep V1-017 open for a quiet run.
-Physical Windows checks, missing media and legacy follow-ups are V1-065–067.
-Local receipt in `codebase/output/v1-017/v017-tiled.log`.
+indexing precluded a timing comparison. With `--check-only`, all 56 responses
+were present, including 40 overlays and eight colour picks. Controls, Retina
+coordinates and returned hues passed without collecting picker timings. The
+stack used a disposable current recipe with Clean Grain and Portra 400 at
+50 in both lanes. The working sidecar was removed and the source grade hash
+matched again. No speed conclusion. Physical Windows checks, missing media
+and legacy follow-ups are V1-065–067. Local receipts in
+`codebase/output/v1-017/`. Grouped suites for V1-017 and V1-022 passed
+with the same counts and exceptions as V1-029.
 
 ### V1-020 · Protect photographs and edits
 

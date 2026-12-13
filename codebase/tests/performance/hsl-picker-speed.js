@@ -9,7 +9,8 @@ const option = (name, fallback) => process.argv.includes(name) ? process.argv[pr
 const output = path.resolve(option('--output', 'output/performance/hsl-mac/current.json'));
 const input = option('--input', 'output/test-photos/DSC00264.ARW');
 const stacked = option('--stacked', null);
-const report = { machine: process.platform, rows: [], requests: [], errors: [] };
+const checkOnly = process.argv.includes('--check-only');
+const report = { machine: process.platform, checkOnly, rows: [], requests: [], errors: [] };
 
 async function ready(page) {
   await page.waitForFunction(() => state.acceptedPresentation?.exact && viewerState().status === 'ready'
@@ -26,6 +27,7 @@ async function ready(page) {
   page.on('pageerror', error => report.errors.push(String(error)));
   const collectSamples = async count => {
     const samples = await page.evaluate(() => window.hslTestSamples.splice(0));
+    if (checkOnly) for (const sample of samples) delete sample.result.timings_ms;
     report.requests.push(...samples);
     if (!process.argv.includes('--observe')) assert.equal(samples.length, count, 'Every HSL sample must have a recorded response');
     for (const sample of samples) assert.equal(sample.status, 200, JSON.stringify(sample.result));
@@ -138,17 +140,17 @@ async function ready(page) {
           if (!process.argv.includes('--observe')) assert.equal(trap, false, 'Armed picker cannot intercept Exposure');
           for (let trial = 0; trial < 5; trial++) {
             if (trial === 4) await page.evaluate(() => { hslChannel(hslUI.panels[0]).recipe.edge_feather = 3; });
-            const timing = await page.evaluate(async () => {
-              const ui = hslUI.panels[0], start = performance.now();
+            const timing = await page.evaluate(async checkOnly => {
+              const ui = hslUI.panels[0], start = checkOnly ? null : performance.now();
               ui.host.querySelector('[data-hsl-selection]').setAttribute('aria-pressed', 'true');
               await hslSelection(ui);
               const image = document.getElementById('hsl-selection-overlay');
               if (!image) throw Error(ui.host.querySelector('.hsl-notice').textContent);
               await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-              const ms = performance.now() - start;
+              const ms = checkOnly ? undefined : performance.now() - start;
               hslClearSelection();
               return { ms, dpr: devicePixelRatio, width: image.width, height: image.height, region: image.hslRegion };
-            });
+            }, checkOnly);
             await collectSamples(1);
             report.rows.push({ grade: name, lane, zoom, trial, rangeEdit: trial === 4, ...timing,
               backend: report.requests.at(-1)?.result.timings_ms });
