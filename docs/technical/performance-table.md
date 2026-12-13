@@ -1,3 +1,14 @@
+## December 14, 2026 — Library viewport on the MacBook Neo
+
+V1-023, `4d823f85`, 8 GB at 1408 × 794. One locked default 90 s check
+on the frozen mixed v1 folder. All 9 eligible pictures in view appeared,
+24 eligible files were unvisited. The TIFF without an embedded JPEG was
+handled by the normal picture path. No missing visible photos or channel
+errors. The preflight was idle but [host samples](../../codebase/output/quick-library-check/v1-023-grid/host.json)
+caught system maintenance at launch and Spotlight throughout the closing
+sample. Exclude the [run](../../codebase/output/quick-library-check/v1-023-grid/report.json)
+from speed and memory comparisons. Output stayed at 33.8 GB.
+
 ## December 14, 2026 — RAW checks on the MacBook Neo
 
 V1-012, `4c3e5759` plus test fixes, 8 GB, 1408 × 794, shared lock, no
