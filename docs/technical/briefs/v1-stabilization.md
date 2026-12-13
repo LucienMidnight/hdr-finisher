@@ -445,6 +445,28 @@ file bytes, copy identity and grades after reopening. Local receipts are in
 remain a boundary. An outside app can write in the gap between the final
 check and replacement. Only the last checked version can be recovered.
 
+### V1-028 · Sony row correction in Deep Clean
+
+Neo, December 14 at `ce7d8895`. Used the production CPU source, row fit,
+Bayer search and scene blend with default Deep Clean controls and lens
+correction off. These were deliberate CPU crop comparisons. The measurement
+logger calls its direct CPU path “CPU fallback” even without a GPU request.
+No device was attempted. No timing claims during indexing.
+
+- Sony DSC00786. Fitting outside the camera-body columns reproduced all
+  four [Step 13](../../../prototypes/high-iso-denoise/step13-combined/NOTES.md)
+  RAW pairs within 0.01 DN. Row variation dropped 11–14% in the sensor data.
+  In the reconstructed body crop it fell 11.5% with those columns excluded
+  and 15% with the ordinary fit.
+- The review flag was a 1% change in mean luminance gradient on the strongest
+  5% of uncorrected edges, to catch lost fine detail. Changes on the blue S
+  and DSC05622 eye were under 0.02%. The ISO 100 Sony DSC00636 had no
+  qualifying bands in any of its four phases and the centre crop was identical.
+  Canon IMG_0790 had no row table and its face crop was identical.
+- All four RAW hashes were unchanged. Scripts, coordinates and receipts are
+  in `codebase/output/v1-028/`. This checks the current Sony-only rule.
+  Changing camera support still needs Steve’s review.
+
 ## How to operate the queue
 
 The register is one JSON object per line, ordered within a phase. Run from
