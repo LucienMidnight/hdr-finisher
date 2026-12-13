@@ -1,3 +1,24 @@
+## December 13 — Clean Grain for v1
+
+Steve chose prepared Clean Grain for its live controls on the Neo.
+Grade, Library, Proof and Export use one recipe across launches. Reopening
+an existing Clean Grain project or applying a preset can change both the
+preview and the exported picture. Denoise stays off on new photos.
+The shared measurement, Deep Clean and the separate delivery route
+policy stay in place. No migration or per-project renderer choice.
+
+The prepared recipe retains the stored Stronger mottle removal value
+but hides the checkbox and ignores that value. Color Splotches still
+works. V1-008 keeps shadow cleanup open for Steve’s review before launch,
+especially the camera body. The earlier approved V1-002 checks remain
+available as historical references in the unpackaged test harness.
+Their results describe the split renderer only.
+
+**Open · V1-009.** The prepared renderer drops the brightness compensation
+when reconstructing colour. The existing Stronger fringe repair test fails
+on the synthetic edge. Keep the colour-only guarantee and the original
+test limits. [Release blocker and evidence](../../technical/briefs/v1-stabilization.md#v1-004--prepared-clean-grain-on-the-neo).
+
 ## December 13 — V1-004 renderer comparison
 
 On the Neo at `31677ca1`, three disposable projects retained the same
@@ -20,7 +41,7 @@ describe two different algorithms. All agreed quality limits still apply.
 
 ## December 13 — Stronger mottle removal on the v1 branch
 
-The normal Clean Grain renderer includes Steve’s subtractive colour repair
+Before V1-004, the split renderer included Steve’s subtractive colour repair
 from `a8a5d7bc`. The checkbox below Color Splotches starts on, including
 when a project, sidecar or preset omits it. Explicit off restores the
 previous v1 branch recipe. New photos still start with Denoise off.
@@ -96,14 +117,9 @@ He accepts a new look and a one-time wait when enabling Denoise. The
 existing Clean Grain picture is a visual reference. A visible change
 when releasing a slider is unacceptable.
 
-**Trying it.** The Mac launcher [try-prepared-grain.command](../../../codebase/tools/try-prepared-grain.command)
-sets `HDR_FINISHER_PREPARED_GRAIN=1` for one app session. The usual launch
-uses the saved mottle switch. The trial keeps its fixed colour recipe
-and hides the switch while retaining its saved value. The choice of renderer is local to the
-launch, so use the trial for the entire edit, Proof and Export. Opening
-the same settings in a normal launch gives the original rendering.
-Library finished previews have separate cache identities. Deep Clean
-and the optional GPU Export switch are unchanged.
+**Launch.** The trial originally required a separate Mac launcher.
+V1-004 retired that launcher and the environment override. The
+[decision above](#december-13--clean-grain-for-v1) applies to every launch.
 
 **What gets prepared.** Reuse the existing shared noise model and
 Evenness fit. Work on native pixels with the existing margins. Compute
@@ -135,8 +151,8 @@ sampled pixels on release. The earlier two-result blend, reduced
 input and screen-sized correction trials failed the detail requirement.
 This version applies the same prepared corrections to both pictures.
 
-**Open work.** Steve should judge texture, colour edges and slider
-response on his photos before any default change. Check the PC and
+**Open work.** Check shadow colour, texture, edges and slider response
+with Steve before launch (V1-008 and V1-031). Check the PC and
 other GPU drivers. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-13--prepared-clean-grain)
 and [measurements](../../technical/performance-table.md#december-13-2026--prepared-clean-grain-macbook-neo).
 
@@ -901,7 +917,7 @@ unchanged.
 | Stronger light-halo cleanup | Off | Deep Clean only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
-| Stronger mottle removal | On | Clean Grain only. Reduces soft patches of shadow colour without adding chroma. Uses the Color Splotches strength. |
+| Stronger mottle removal | Hidden | Saved value retained. The prepared renderer uses the same cleanup for every value. Review shadow colour before launch. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
 | Advanced | Collapsed initially | Reveals the four noise sizes. |
 | Show noise | Off | Displays what Denoise removed. Scopes keep the normal picture and update when the noise view closes. |

@@ -21,13 +21,13 @@ Click the switch again to compare. Turning Denoise off shows the original pictur
 
 If you open another photo while Denoise is preparing or updating, the old work is discarded; it cannot change the new photo’s settings or status.
 
-**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount to 60% and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Stronger mottle removal** and **Clean edge fringes**, switch off **Protect color edges** and **Stronger fringe repair**, and set Splotch Size to Small. Saved grades and presets keep the method and values they stored. Denoise starts off for new photos.
+**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount to 60% and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Clean edge fringes**, switch off **Protect color edges** and **Stronger fringe repair**, and set Splotch Size to Small. Saved grades and presets keep the method and values they stored. Denoise starts off for new photos.
 
 ## Choose a method
 
 - **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Denoise settings are shared by HDR and SDR.
 
-  **Stronger mottle removal** reduces soft patches of colour in shadows. It starts on and uses the **Color Splotches** strength. At 0% the checkbox is unavailable and remembers your choice. Older Clean Grain edits and presets without this setting open with it on. Uncheck it to get the previous cleanup back.
+  Clean Grain now prepares the picture so the sliders can update it as you drag. Older edits can look different in Grade and in exported files. **Stronger mottle removal** is hidden and has no effect. For coloured patches in dark areas, check **Color Noise**, **Color Splotches** and **Splotch Size** at 100%.
 
   If a coloured rim is still visible, try **Stronger fringe repair** just below **Clean edge fringes**. It starts off and appears only when **Clean edge fringes** is checked. Compare at 100%, especially around neon or other coloured lights that you want to keep vivid. Grade, Proof and export use the same saved setting. Turning off **Clean edge fringes** pauses both repairs without forgetting the stronger setting.
 - **Deep Clean · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready. The shared **Clean edge fringes** checkbox starts on. Turn it off to skip fringe colour correction without losing edge brightness smoothing. **Stronger light-halo cleanup** starts off and is saved with the grade. Try it when noise clings to bright lights. It can soften fine detail a little.
@@ -42,7 +42,7 @@ While you zoom, Grade can show the denoised Fit picture enlarged until sharp det
 
 **Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 
-In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and evens it out most at 100%. Grain Evenness and Splotch Size can trigger preparation on release. **Even out harsh specks** at **×2.5** in Pixel cleanup is a separate RAW setting.
+In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and evens it out most at 100%. Changing Splotch Size can require fresh preparation. **Even out harsh specks** at **×2.5** in Pixel cleanup is a separate RAW setting.
 
 Clean Grain prepares the full photo when you enable the method
 or change a setting that affects the preparation. You can then zoom and pan
@@ -55,7 +55,7 @@ was removed, raise Color Noise, lower Color Splotches, or toggle the edge switch
 
 ## Basic controls
 
-- **Amount** sets how much cleaning is applied overall. It starts at 60%. At 50% you get the amount the app measured. Raise it for stubborn noise. At 0% nothing changes.
+- **Amount** sets how much cleaning is applied overall. It starts at 60%. Raise it for stubborn noise. At 0% nothing changes.
 - **Luminance** and **Color Noise**, just below Amount, split that cleaning between brightness noise and colour noise. Amount scales both by the same factor. Luminance starts at 50% and Color Noise at 75%. Colour noise is usually easy to remove without losing detail, so Color Noise often tolerates a high setting; raise it first when colour blotches remain.
 - **Detail Recovery** gives back fine detail that Denoise took out along with the noise. Raise it if textures such as hair, fabric or foliage look smooth. It starts at 50%.
 
@@ -65,7 +65,7 @@ These sliders update the picture as you drag.
 
 Click **Advanced** to show more.
 
-- **Noise size** has four sliders. Each sets how strongly noise of that size is removed:
+- **Noise size** has four sliders. Each controls brightness noise at one size. Use **Color Noise** for colour cleanup.
   - **Finest · 1–2 px:** pixel-level speckle.
   - **Fine · 2–4 px:** small grain.
   - **Medium · ~8 px:** soft blotches.

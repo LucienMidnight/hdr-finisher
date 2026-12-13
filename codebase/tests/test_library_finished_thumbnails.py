@@ -161,7 +161,7 @@ def test_split_clean_grain_invalidates_both_finished_renditions(tmp_path, monkey
 
 @pytest.mark.parametrize("amount", [0, 1])
 @pytest.mark.parametrize("explicit", [None, False, True])
-def test_old_cn_indexed_surfaces_are_invalidated_only_if_cn_is_on(tmp_path, monkeypatch, amount, explicit):
+def test_prepared_grain_invalidates_all_split_indexed_surfaces(tmp_path, monkeypatch, amount, explicit):
     from hdr_finisher import library_finished_thumbnails, library_screen_previews
     from hdr_finisher.models import EditDocument
 
@@ -185,14 +185,17 @@ def test_old_cn_indexed_surfaces_are_invalidated_only_if_cn_is_on(tmp_path, monk
                  screens.identity(photo, 2560, 2560, lane)["key"]) for lane in ("hdr", "sdr")]
 
     current = identities()
-    for suffix in ("", ":cn-v2", ":cn-v3"):
+    for flag in ("0", "1"):
+        monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
+        assert identities() == current
+    for suffix in ("", ":cn-v2", ":cn-v3", ":cn-v4"):
         with monkeypatch.context() as old:
             for module in (library_finished_thumbnails, library_screen_previews):
                 old.setattr(module, "finished_clean_grain_suffix",
                             lambda _: ":clean-grain-split-v2" + (suffix if explicit is not False else ""))
             previous = identities()
         for before, after in zip(previous, current, strict=True):
-            assert [a != b for a, b in zip(before, after, strict=True)] == [explicit is not False] * 2
+            assert all(a != b for a, b in zip(before, after, strict=True))
 
 
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):

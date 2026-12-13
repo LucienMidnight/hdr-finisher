@@ -287,21 +287,33 @@ def test_the_export_branch_actually_renders_the_denoised_source() -> None:
     )
 
 
-def test_wavelet_only_clean_grain_export_is_exactly_the_split_reconstruction() -> None:
-    """Disabling cleanup and evenness still uses the native split wavelet."""
-    from hdr_finisher.denoise_clean_split import wavelet
+@pytest.mark.parametrize("prepared", [True, False], ids=["v1", "split-reference"])
+def test_wavelet_only_clean_grain_export_is_exactly_the_reconstruction(monkeypatch, prepared) -> None:
+    """Compare the exported source with a whole-frame wavelet, without colour repairs or Evenness."""
+    from math import expm1
+    from hdr_finisher import denoise_quality
+    from hdr_finisher.denoise_clean_split import CHROMA, wavelet
 
     image = _noisy(96, 128)
     document = _document()
     lane = document.denoise
     lane.controls.grain_evenness = 0
     lane.controls.clean_splotches = lane.controls.clean_fringes = False
-    expected, _, _ = wavelet(
-        image,
-        denoise_adaptive.estimate_adaptive_model(image),
-        denoise_adaptive.AdaptiveControls(**lane.controls.model_dump()),
-        None,
-    )
+    model = denoise_adaptive.estimate_adaptive_model(image)
+    if prepared:
+        fixed = denoise_adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85, color_noise=.9)
+        wave, _, _, _, bands = wavelet(image, model, fixed, None, band_core=np.s_[:, :])
+        # The authored 80/70/60/30 edit weights the two finest bands by 1.2.
+        def weight(value):
+            return np.float32(expm1(-2 * value) / expm1(-2))
+
+        fine, broad = weight(.8 * .7 / (.8 * .85) * 1.2), weight(.8 * .7 / (.8 * .85))
+        expected = image + (bands @ np.array([fine, fine, broad, broad]))[..., None]
+        expected += ((wave - image) @ CHROMA.T) @ CHROMA * weight(.8 * .6 / (.8 * .9))
+    else:
+        monkeypatch.setattr(denoise_quality, "PREPARED_GRAIN", False)
+        controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())
+        expected, _, _ = wavelet(image, model, controls, None)
 
     produced = _denoised_export_source(_session(document, image), PreviewKind.HDR)
     np.testing.assert_array_equal(produced, expected)

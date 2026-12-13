@@ -16,7 +16,8 @@ import numpy as np
 
 from . import denoise_adaptive as adaptive, denoise_filters
 from .cpu_budget import CpuExecutor, CpuWorkLimit, logical_cpus
-from .denoise_quality import colour_reference, prepared_grain
+from . import denoise_quality
+from .denoise_quality import colour_reference
 from .grain_work import background_fill_allowed
 from .library_diagnostics import log
 
@@ -564,7 +565,7 @@ class GrainPreparation:
         margin = _split_colour_margin(controls, splotches, fringes, broad)
         size = adaptive.TILE_SIZE
 
-        prepared = self._clean and prepared_grain()
+        prepared = self._clean and denoise_quality.PREPARED_GRAIN
 
         def resolve(origin):
             start = perf_counter()
@@ -813,7 +814,7 @@ def _split_colour_margin(controls, splotches, fringes, broad):
     from . import denoise_clean_cn as cn, denoise_clean_split as split
 
     return (split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
-            + (cn.MARGIN if splotches and controls.stronger_mottle_removal and not prepared_grain() else 0))
+            + (cn.MARGIN if splotches and controls.stronger_mottle_removal and not denoise_quality.PREPARED_GRAIN else 0))
 
 
 def _cn_endpoints(rgb, fringe, spots, shift, qvar, core):
@@ -880,14 +881,14 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
     from . import denoise_clean_cn as cn, denoise_clean_split as split
 
     splotches, fringes, downstream = _split_margin(controls)
-    use_cn = splotches and controls.stronger_mottle_removal and not prepared_grain()
+    use_cn = splotches and controls.stronger_mottle_removal and not denoise_quality.PREPARED_GRAIN
     height, width = source.shape[:2]
     read = lambda y, x, b, r: source[y:b, x:r]
     fit = (fit_grain(height, width, read, model, controls, serial=serial)
            if (controls.grain_evenness or use_cn) and controls.luminance else None)
     size = adaptive.TILE_SIZE
 
-    if controls.method == "clean_grain" and prepared_grain():
+    if controls.method == "clean_grain" and denoise_quality.PREPARED_GRAIN:
         def mix(origin):
             rgb, spots, shift, _, _, _ = _blend_tile(
                 read, height, width, origin, size, downstream, model, controls, fit,

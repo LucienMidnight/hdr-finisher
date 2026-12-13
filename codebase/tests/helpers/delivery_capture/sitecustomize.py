@@ -6,6 +6,10 @@ import sys
 def install_delivery_instrumentation():
     if os.environ.get("HDR_FINISHER_TEST_MODE") != "1":
         return
+    if os.environ.get("HDR_FINISHER_TEST_SPLIT_REFERENCE") == "1":
+        from hdr_finisher import denoise_quality
+
+        denoise_quality.PREPARED_GRAIN = False
     if os.environ.get("HDR_FINISHER_TEST_CAPTURE_DIR"):
         from capture import install
 

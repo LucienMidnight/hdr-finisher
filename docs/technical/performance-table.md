@@ -1,3 +1,32 @@
+## December 13, 2026 — V1-004 default on the MacBook Neo
+
+Working tree on `9feb853b`, same six heavy Sony gestures as below,
+no launcher switch. One quiet, serial replay on the 8 GB Neo. Fit
+Amount and Color Splotches each displayed all 31 changes, starting
+in 14 and 16 ms respectively (29.2 and 28.5 fps). At 95% and 100%
+the two controls ran at 14.6–15.5 fps. Amount started in 83 and
+429 ms respectively. The 100% wait remains above the 100–200 ms
+aim, consistent with the trial. Follow up with Steve in V1-031.
+The sampled app peak was 2.906 GB. All six held pictures matched
+both the prepared trial and the settled pictures exactly. No loading
+message or fallback. This [filtered run](../../codebase/output/v1-004/release/matrix.json)
+does not establish a complete matrix baseline.
+
+The separate [ceiling check](../../codebase/output/v1-004/ceiling.json)
+on this Neo used the bounded DSC00264 fixture. Single CPU/GPU exports
+took 1.48–1.78 s for Ultra HDR, 6.32–6.68 s for AVIF and 8.89–9.23 s
+for JPEG XL. Treat these as correctness runs only. Peak decoded output
+was 1003.23 nits against the 1010 encoded limit. The adaptive parity
+driver’s Clean Grain preview including readback took 1.90 s.
+
+The full IMG_0114.CR2 replay on the same Neo passed neutral and
+wide Feather, both Proofs and standalone SDR. Maximum sampled app
+footprint was 2.965 GB. The animated wallpaper was active during the
+run, so exclude times from comparisons. Standalone SDR JPEG now measures
+the actual file rendition (V1-018). CPU/GPU finished ΔE 2000 mean 0.018,
+p99.9 0.059 rounded up. JPEG loss against each own source still exceeded
+the advisory tail target (about 5.06). Retain V1-016.
+
 ## December 13, 2026 — V1-004 Clean Grain comparison (MacBook Neo)
 
 At `31677ca1`, A18 Pro, 8 GB, 1408 × 794 at 2×. Two separate

@@ -31,7 +31,7 @@
     const protect = controls.protectColorEdges === true;
     const large = splotches && controls.splotchSize === "large";
     const colour = splotches ? (large ? (protect ? 152 : 100) : (protect ? 68 : 52)) : fringes ? 48 : 0;
-    // Keep the separately launched layer trial and diagnostic recipes independent.
+    // Only the split reference uses the saved mottle repair.
     const cn = splotches && controls.strongerMottleRemoval !== false
       && !preparedBands(controls) && !controls.cleanGrainUpgrade;
     const mottle = cn ? 3 : splotches ? ({8: 1, 9: 2, 10: 3}[controls.cleanGrainUpgrade] || 0) : 0;

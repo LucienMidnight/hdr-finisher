@@ -10,6 +10,13 @@ from hdr_finisher.models import DenoiseDocumentSettings
 from tools.perf_prototypes import clean_grain_multiscale as prototype
 
 
+@pytest.fixture
+def split_reference(monkeypatch):
+    """Keep the V1-002 subtractive reference measurable for the shadow review."""
+    monkeypatch.setattr(grain.denoise_quality, "PREPARED_GRAIN", False)
+
+
+@pytest.mark.usefixtures("split_reference")
 def test_split_clean_grain_at_zero_evenness_matches_variant_a():
     rng = np.random.default_rng(115)
     y, x = np.mgrid[:372, :547].astype(np.float32)
@@ -33,6 +40,7 @@ def test_split_clean_grain_at_zero_evenness_matches_variant_a():
     ("small", False, True, 0), ("small", True, False, .65),
     ("large", False, True, 1), ("large", True, False, .5),
 ])
+@pytest.mark.usefixtures("split_reference")
 def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, evenness):
     from hdr_finisher import denoise_clean_split as split
 
@@ -125,6 +133,7 @@ def test_grain_settings_round_trip_with_clean_grain_default():
     assert "clean_color" not in old.controls.model_dump()
 
 
+@pytest.mark.usefixtures("split_reference")
 def test_stronger_mottle_subtracts_through_the_splotches_blend():
     from hdr_finisher import denoise_clean_split as split
 
@@ -152,6 +161,7 @@ def test_stronger_mottle_subtracts_through_the_splotches_blend():
 
 
 
+@pytest.mark.usefixtures("split_reference")
 def test_cn_never_adds_chroma_at_partial_strength_in_signed_shadows_and_hdr():
     from hdr_finisher.denoise_clean_split import CHROMA
 
@@ -180,6 +190,7 @@ def test_cn_never_adds_chroma_at_partial_strength_in_signed_shadows_and_hdr():
         assert (np.abs((cn - stock) @ grain.LUMA) <= tolerance).all()
 
 
+@pytest.mark.usefixtures("split_reference")
 def test_cn_flat_shadow_stays_seam_free_past_the_old_overlap(monkeypatch):
     from hdr_finisher import denoise_clean_cn as cn
     from helpers.clean_grain_cn_metrics import display_chroma
@@ -207,6 +218,7 @@ def test_cn_flat_shadow_stays_seam_free_past_the_old_overlap(monkeypatch):
         assert max(step, p99) < 1, (axis, step, p99)
 
 
+@pytest.mark.usefixtures("split_reference")
 def test_cn_colour_does_not_jump_on_first_evenness_step(monkeypatch):
     y, x = np.mgrid[:160, :193].astype(np.float32)
     rng = np.random.default_rng(21)
@@ -225,9 +237,12 @@ def test_cn_colour_does_not_jump_on_first_evenness_step(monkeypatch):
     for before, after in zip(results, results[1:]):
         np.testing.assert_allclose((after - before) @ grain.CHROMA.T, 0, atol=1e-8)
 
-def test_stronger_fringe_repairs_chroma_only_and_requires_parent():
+@pytest.mark.parametrize("prepared", [True, False], ids=["v1", "split-reference"])
+def test_stronger_fringe_repairs_chroma_only_and_requires_parent(monkeypatch, prepared):
     from hdr_finisher import denoise_clean_split as split
 
+    if not prepared:
+        monkeypatch.setattr(grain.denoise_quality, "PREPARED_GRAIN", False)
     seam = adaptive.TILE_SIZE
     rgb = np.full((seam + 39, seam + 67, 3), .036, dtype=np.float32)
     rgb[:, seam + 2:] = .42
@@ -250,9 +265,14 @@ def test_stronger_fringe_repairs_chroma_only_and_requires_parent():
     turned = np.ascontiguousarray(rgb.transpose(1, 0, 2))
     join = np.s_[seam - 16:seam + 16, seam - 16:seam + 16]
     for photo, tiled in ((rgb, stronger), (turned, adaptive.resolve_adaptive(turned, model, guarded))):
-        wave, luma, variance, _ = split.wavelet(photo, model, guarded, None, separate_evenness=True)
-        delta, _ = split.colour_deltas(wave, luma, variance, guarded, splotches=False, fringes=True)
-        continuous = split.apply(wave, delta, None, guarded.color_splotches)
+        if prepared:
+            with monkeypatch.context() as whole:
+                whole.setattr(adaptive, "TILE_SIZE", max(photo.shape[:2]))
+                continuous = grain._grain_tile_renderer(photo, model, guarded)((0, 0))
+        else:
+            wave, luma, variance, _ = split.wavelet(photo, model, guarded, None, separate_evenness=True)
+            delta, _ = split.colour_deltas(wave, luma, variance, guarded, splotches=False, fringes=True)
+            continuous = split.apply(wave, delta, None, guarded.color_splotches)
         bands = np.concatenate([band.copy() for band in grain.resolve_grain_bands(
             photo, model, guarded, check=lambda: None)])
         parallel = np.concatenate([band.copy() for band in grain.resolve_grain_bands(
@@ -368,6 +388,12 @@ def test_clean_color_controls_native_and_reduced_correction(tmp_path):
         expected.close()
 
 
+def _prepared_tile_bytes(rgb):
+    packed = grain._pack_clean(rgb)
+    packed[..., 3] = 2
+    return packed.tobytes()
+
+
 def test_native_warmup_does_not_fill_the_rest_and_visible_reads_share_work(tmp_path, monkeypatch):
     from hdr_finisher import cpu_budget
     from hdr_finisher.library_cache import LibraryCache
@@ -388,17 +414,18 @@ def test_native_warmup_does_not_fill_the_rest_and_visible_reads_share_work(tmp_p
             visible_submitted.set()
         return future
 
-    def resolve(read, height, width, origin, size, *_):
+    def resolve(read, height, width, origin, size, *_, prepared):
+        assert prepared
         resolved.append(origin)
         y, x = origin
         if x == 0:
             background_entered.set()
             assert release_background.wait(5)
-        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :], None
+        return read(y, x, min(y + size, height), min(x + size, width)), None, None, 0., None, None
 
     monkeypatch.setattr(cpu_budget, "_cpu_pool", pool)
     monkeypatch.setattr(pool, "submit", observe)
-    monkeypatch.setattr(grain, "_split_tile", resolve)
+    monkeypatch.setattr(grain, "_blend_tile", resolve)
     read = lambda y, x, b, r: source[y:b, x:r]
     settings = adaptive.AdaptiveControls(method="clean_grain", clean_splotches=False, clean_fringes=False)
     prepared = grain.GrainPreparation(16, width, read, None, settings, None, lambda: True, LibraryCache(tmp_path))
@@ -418,7 +445,7 @@ def test_native_warmup_does_not_fill_the_rest_and_visible_reads_share_work(tmp_p
                 assert visible_submitted.wait(5)
             finally:
                 release_background.set()
-            assert first.result(5) == second.result(5) == grain._pack_clean(source[:1, 2 * size:2 * size + 1]).tobytes()
+            assert first.result(5) == second.result(5) == _prepared_tile_bytes(source[:1, 2 * size:2 * size + 1])
         assert resolved[:3] == [(0, 3 * size), (0, 0), (0, 2 * size)]
         assert resolved.count((0, 2 * size)) == 1
     finally:
@@ -436,18 +463,19 @@ def test_clean_prepares_only_requested_tiles_under_memory_pressure(tmp_path, mon
     source = np.ones((8, width, 3), dtype=np.float32)
     rendered = []
 
-    def resolve(read, height, width, origin, size, *_):
+    def resolve(read, height, width, origin, size, *_, prepared):
+        assert prepared
         rendered.append(origin)
         y, x = origin
-        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :], None
+        return read(y, x, min(y + size, height), min(x + size, width)), None, None, 0., None, None
 
-    monkeypatch.setattr(grain, "_split_tile", resolve)
+    monkeypatch.setattr(grain, "_blend_tile", resolve)
     monkeypatch.setattr(grain, "colour_delta", lambda rgb, broad: np.zeros_like(rgb))
     settings = adaptive.AdaptiveControls(method="clean_grain", clean_splotches=False, clean_fringes=False)
     prepared = grain.GrainPreparation(8, width, lambda y, x, b, r: source[y:b, x:r],
                                       None, settings, None, lambda: True, LibraryCache(tmp_path))
     try:
-        assert prepared.region(0, size, 1, 1, 8, width) == grain._pack_clean(source[:1, :1]).tobytes()
+        assert prepared.region(0, size, 1, 1, 8, width) == _prepared_tile_bytes(source[:1, :1])
         assert rendered == [(0, size)]
     finally:
         prepared.close()
@@ -463,19 +491,20 @@ def test_native_warmup_runs_visible_tiles_together(tmp_path, monkeypatch):
     resolved = []
     pool = cpu_budget.PriorityCpuPool(2)
 
-    def resolve(read, height, width, origin, size, *_):
+    def resolve(read, height, width, origin, size, *_, prepared):
+        assert prepared
         resolved.append(origin)
         y, x = origin
         assert x >= size
         # This can only complete if both visible tiles are dispatched together.
         visible.wait()
-        return read(y, x, height, min(x + size, width)), None, None, np.s_[:, :], None
+        return read(y, x, height, min(x + size, width)), None, None, 0., None, None
 
     monkeypatch.setattr(cpu_budget, "_cpu_pool", pool)
     # A two-thread pool does not override Grain's separate workspace budget.
     # Model a machine that can admit both tiles, without changing that budget.
     monkeypatch.setattr(grain, "_PREVIEW_TILE_WORK", cpu_budget.CpuWorkLimit(2))
-    monkeypatch.setattr(grain, "_split_tile", resolve)
+    monkeypatch.setattr(grain, "_blend_tile", resolve)
     read = lambda y, x, b, r: source[y:b, x:r]
     settings = adaptive.AdaptiveControls(method="clean_grain", clean_splotches=False, clean_fringes=False)
     prepared = grain.GrainPreparation(8, 3 * size, read, None, settings, None, lambda: True, LibraryCache(tmp_path))
@@ -556,7 +585,7 @@ def test_colour_shader_uses_the_cpu_offsets_and_ramp_bounds():
             }
 
 
-def test_prepared_grain_brightness_bands_and_bypass(monkeypatch):
+def test_prepared_grain_brightness_bands_and_bypass():
     from hdr_finisher import denoise_clean_split as split
 
     source = np.random.default_rng(147).normal(.025, .008, (71, 97, 3)).astype(np.float32)
@@ -565,7 +594,6 @@ def test_prepared_grain_brightness_bands_and_bypass(monkeypatch):
                                           color_noise=0, grain_evenness=0)
     fixed = replace(controls, color_noise=.9)
     wave, _, _ = split.wavelet(source, model, fixed, None)
-    monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", "1")
     all_sizes = adaptive.resolve_adaptive(source, model, controls)
     np.testing.assert_allclose(all_sizes, source + (wave - source).mean(axis=-1, keepdims=True),
                                rtol=5e-7, atol=1e-8)
@@ -598,13 +626,17 @@ def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_
         splotch_size="large", protect_color_edges=True, stronger_fringe_repair=True,
         grain_evenness=.43, color_splotches=.67)
     document = {"denoise": {"enabled": True, "controls": {"method": "clean_grain"}}}
-    monkeypatch.delenv("HDR_FINISHER_PREPARED_GRAIN", raising=False)
-    original = adaptive.resolve_adaptive(source, model, controls)
-    key = finished_clean_grain_suffix(document)
-    monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", "1")
-    assert key != finished_clean_grain_suffix(document)
+    with monkeypatch.context() as reference:
+        reference.setattr(grain.denoise_quality, "PREPARED_GRAIN", False)
+        original = adaptive.resolve_adaptive(source, model, controls)
     delivery = adaptive.resolve_adaptive(source, model, controls)
     assert np.any(original != delivery)
+    for flag in ("0", "1"):
+        monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
+        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v1"
+        for saved in (False, True):
+            recipe = replace(controls, stronger_mottle_removal=saved)
+            np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, recipe), delivery)
     np.testing.assert_array_equal(delivery[..., 3], source[..., 3])
     bands = grain.resolve_grain_bands(source, model, controls, check=lambda: None, workers=2)
     np.testing.assert_array_equal(np.concatenate([band.copy() for band in bands]), delivery)
@@ -696,6 +728,7 @@ def _prepared_clean_mix(fields, strength, evenness):
     return composite.astype(np.float16).astype(np.float32)
 
 
+@pytest.mark.usefixtures("split_reference")
 def test_cn_prepared_grade_matches_native_delivery_at_partial_signed_strengths(tmp_path):
     from hdr_finisher.denoise_clean_cn import magnitude
     from hdr_finisher.library_cache import LibraryCache

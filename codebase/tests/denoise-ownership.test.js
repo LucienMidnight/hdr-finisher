@@ -565,7 +565,13 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   assert.equal(h.context.els.denoiseSplotches.value, '0');
   assert.equal(h.context.els.denoiseSplotches.disabled, false);
   h.state.denoise.controls.clean_fringes = true;
+  h.state.denoise.controls.clean_splotches = true;
+  h.context.window.HDRDenoiseQuality = { preparedGrain: true };
   h.context.renderDenoiseControls();
+  const mottle = h.context.els.denoiseStrongerMottleRemoval;
+  assert.equal(mottle.closest('.checkbox-row').classList.contains('hidden'), true);
+  assert.equal(mottle.disabled, true);
+  assert.equal(h.context.els.denoiseSplotches.disabled, false);
   assert.equal(strongerRow.classList.contains('hidden'), false);
   h.state.denoise.controls.method = 'standard';
   h.context.renderDenoiseControls();

@@ -8,17 +8,18 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 5 · P1 14 · P2 5 · P3 1. 4 blocked across all phases.
+**Outstanding** — P0 6 · P1 14 · P2 5 · P3 1. 4 blocked across all phases.
 
 **Next · V1-004** — Compare default and opt-in on the same edits with Steve. Include the mottle decision, release jump, relaunch, cache identity and exported look.
 
 **Finish when** — Record his choice. A saved edit has an unambiguous rendering path in a normal packaged launch. Remove obsolete developer switches before release.
 
-Neo at 31677ca1. Same edits compared. Make prepared the default, retire the launch override and verify saved pictures, caches and delivery before freezing.
+Neo coordinator on 9feb853b with the prepared default. Selection, cache, saved views and delivery agreement checked. V1-009 blocks accepting the picture. Keep the baseline open.
 
 ## Current work
 
 - **V1-004 · Choose one reproducible Clean Grain release recipe** (P1, Neo, active)
+- **V1-009 · Preserve brightness when cleaning colour in prepared Clean Grain** (P0, Neo, open)
 - **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, open)
 
 ## Evidence and handoff

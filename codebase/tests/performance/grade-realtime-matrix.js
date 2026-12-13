@@ -582,7 +582,7 @@ async function main() {
     // Match an explicitly compared receipt's Grain pattern as well as its controls.
     const grainSeed = before?.authored?.adjustments?.shared?.film_grain_seed ?? (values['denoise-sliders'] ? 5678 : null);
     const recipe = await openAndAuthor(page, copy, values.pass1, false, grainSeed, values['light-grade']);
-    const checkLayers = values['release-samples'] && process.env.HDR_FINISHER_PREPARED_GRAIN === '1';
+    const checkLayers = values['release-samples'];
     if (checkLayers) assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain), true);
     report.authored = recipe;
     if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(baselineRecipe(before.authored)), 'Incompatible applied grade recipe');

@@ -890,10 +890,10 @@ function cpuProofPair(page,work,name) {
 // must read the exact same project, including the saved mottle preference.
 async function reviewCleanGrainRecipe(page) {
   const record = process.argv.includes("--record-projects");
-  const prepared = await page.evaluate(() => Boolean(window.HDRDenoiseQuality?.preparedGrain));
-  assert.equal(prepared,process.env.HDR_FINISHER_PREPARED_GRAIN === "1");
-  assert.ok(!record || !prepared,"Record with the normal renderer");
-  const variant = record ? "saved" : prepared ? "prepared" : "normal";
+  assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain),true);
+  const trial = process.argv.includes("--compare-trial");
+  assert.ok(!trial || !record);
+  const variant = record ? "saved" : "release";
   const cases = [
     ["DSC00786.ARW", [["body","Shadow on camera body",100,3424,432],["s7","Blue S and metal 7",200,5072,2388]]],
     ["DSC05622.ARW", [["eye","Eye and lashes",200,4450,1547],["cheek","Skin texture",100,4172,1770]]],
@@ -907,6 +907,7 @@ async function reviewCleanGrainRecipe(page) {
     const project = path.join(output,id+".hdrfinisher");
     const receipt = label => path.join(output,id+"-"+label+".json");
     const saved = !record && JSON.parse(fs.readFileSync(receipt("saved"),"utf8"));
+    const reference = trial ? JSON.parse(fs.readFileSync(receipt("prepared"),"utf8")) : saved;
     const logo = id === "DSC00512";
     console.log(variant,name,"opening");
     if (record) {
@@ -938,6 +939,8 @@ async function reviewCleanGrainRecipe(page) {
     await ready(page,{...options,zoom:"fit"});
     const denoise = await page.evaluate(() => state.editDocument.denoise);
     assert.ok(denoise.enabled && denoise.controls.stronger_mottle_removal);
+    assert.equal(await page.locator("#denoise-stronger-mottle-removal").evaluate(
+      box => box.disabled && box.closest(".checkbox-row").classList.contains("hidden")),true);
     if (record) {
       assert.equal(await page.evaluate(async file => {
         const grant = await desktop.grantProjectPath(file,"project-save");
@@ -945,7 +948,11 @@ async function reviewCleanGrainRecipe(page) {
           sessionId:state.session.session_id, projectGrant:grant.grant});
         return response.ok;
       },project),true);
-    } else assert.deepEqual(denoise,saved.denoise);
+    } else {
+      assert.deepEqual(denoise,saved.denoise);
+      assert.deepEqual(denoise,reference.denoise);
+      assert.equal(saved.projectHash,reference.projectHash);
+    }
     const result = {name,variant,projectHash:digest(project),denoise,views:[]};
     for (const [key,subject,zoom,x,y] of crops) {
       await frame(page,[key,zoom,x,y]);
@@ -954,9 +961,9 @@ async function reviewCleanGrainRecipe(page) {
       assert.equal(crop.route,"gpu");
       const view = {key,subject,zoom,file:crop.file,sourceRect:crop.sourceRect,sha256:digest(path.join(output,crop.file))};
       if (!record) {
-        const original = saved.views.find(r => r.key === key);
+        const original = reference.views.find(r => r.key === key);
         assert.deepEqual(view.sourceRect,original.sourceRect);
-        if (!prepared) assert.equal(view.sha256,original.sha256,"Normal reopen changed "+key);
+        assert.equal(view.sha256,original.sha256,"Reopen changed "+key);
       }
       result.views.push(view);
       console.log(variant,key,view.sourceRect,view.sha256.slice(0,12));
@@ -984,6 +991,7 @@ async function reviewCleanGrainRecipe(page) {
         fs.writeFileSync(path.join(output,picture),Buffer.from(png,"base64"));
         result.delivery = {file:picture,sha256:exported.file_sha256,proofIdentical:true,
           peak:exported.attempts.at(-1).hdr.peak_nits,decoded:exported.attempts.at(-1).decoded_peak_nits};
+        if (trial) assert.equal(result.delivery.sha256,reference.delivery.sha256,"Trial export changed");
         console.log(variant,"delivery",result.delivery);
       } finally { fs.rmSync(work,{recursive:true,force:true}); }
     }

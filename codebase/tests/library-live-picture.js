@@ -13,7 +13,7 @@ if(cnOnly){
  const fixture=path.join(folder,'off.tiff');
  execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',fixture,'denoise-cn'],
    {cwd:root,env:{...process.env,PYTHONPATH:path.join(root,'backend')}});
- for(const variant of ['off','on','omitted']){
+ for(const variant of ['off','on','omitted','zero']){
   const file=path.join(folder,variant+'.tiff');
   if(file!==fixture)fs.copyFileSync(fixture,file);
   photos.push(file);
@@ -29,7 +29,7 @@ for p in map(Path,sys.argv[1:]):
     grade=frame.edit_document().model_dump(mode='json')
     grade['denoise']['enabled']=True
     controls=grade['denoise']['controls']
-    controls.update(color_splotches=.5,grain_evenness=0.)
+    controls.update(color_splotches=0. if p.stem=='zero' else .5,grain_evenness=0.)
     if p.stem=='omitted':
         del controls['stronger_mottle_removal']
     else:
@@ -122,11 +122,12 @@ for variant in map(Path,sys.argv[2:]):
   gpu.renderTo=original;return {location,rows};
  },photos);
  if(cnOnly){
-  const [off,on,omitted]=result.rows;
+  const [off,on,omitted,zero]=result.rows;
   for(const row of result.rows)assert.ok(row.meta.denoise.enabled && !row.meta.denoise_notice);
   for(const lane of ['hdr','sdr']){
-   assert.ok(on.lanes[lane]!==off.lanes[lane],lane+" ignored the saved switch");
-   assert.ok(omitted.lanes[lane]===on.lanes[lane],lane+" did not default to on");
+   assert.ok(on.lanes[lane]===off.lanes[lane] && omitted.lanes[lane]===on.lanes[lane],
+    lane+" used the inactive mottle setting");
+   assert.ok(zero.lanes[lane]!==off.lanes[lane],lane+" ignored Color Splotches");
   }
  }
  const file=path.join(folder,'pixels.json');fs.writeFileSync(file,JSON.stringify(result));

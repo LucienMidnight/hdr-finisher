@@ -185,10 +185,10 @@ function renderDenoiseControls() {
   strongerFringe.checked = settings.controls.stronger_fringe_repair === true;
   strongerFringe.disabled = !editable || !showStrongerFringe;
   const strongerMottle = els.denoiseStrongerMottleRemoval;
-  // The developer-only layer trial has a different, fixed colour recipe.
+  // Only the historical split reference can apply the saved mottle setting.
   strongerMottle.closest(".checkbox-row").classList.toggle("hidden", window.HDRDenoiseQuality?.preparedGrain === true);
   strongerMottle.checked = settings.controls.stronger_mottle_removal ?? defaults.controls.stronger_mottle_removal;
-  strongerMottle.disabled = !editable || splotches <= 0;
+  strongerMottle.disabled = window.HDRDenoiseQuality?.preparedGrain === true || !editable || splotches <= 0;
   const strongerHalo = els.denoiseHighIsoStrongerHaloCleanup;
   strongerHalo.checked = settings.controls.high_iso_stronger_halo_cleanup === true;
   strongerHalo.disabled = !editable;

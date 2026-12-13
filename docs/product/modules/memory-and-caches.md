@@ -1,12 +1,17 @@
 ## December 13 — Clean Grain colour repair
 
-The normal renderer budgets 112 extra native pixels per edge for
+V1-004 selects prepared Clean Grain at every launch. Finished thumbnails
+and screens bypass the old split keys for both renditions, regardless of
+the saved mottle setting. Source development stays reusable. The 16-byte
+record, scratch limits and memory budgets are unchanged.
+
+The earlier split reference budgets 112 extra native pixels per edge for
 Stronger mottle removal. Reduced GPU preparation charges the additional
 stock strip and reuses scratch within the existing allowances. The
 packed result stays at 16 bytes per pixel. The prepared trial retains
 its own layout and identity. No budget changes.
 
-Finished Library thumbnails and screens use `:cn-v4` for the enabled
+Before V1-004, finished Library thumbnails and screens used `:cn-v4` for the enabled
 recipe, including an omitted setting and zero slider strength because
 fixed creative guides can still use the correction. This invalidates
 pre-shared-estimate CN surfaces. Explicit off keeps the stock identity.

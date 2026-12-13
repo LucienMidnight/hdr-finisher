@@ -125,7 +125,19 @@ let startupTimer;
     || path.basename(testPath) === "gpu-delivery-smoke.js"
     || (path.basename(testPath) === "high-iso-fringe-review.js" && (testArguments.includes("--stronger-fringe-check") || testArguments.includes("--cn-recipe-review")));
   if (packaged && captureBoundaries) throw Error("Delivery boundary capture needs the unpackaged test backend");
-  if (!packaged && (captureFinished || captureBoundaries)) {
+  // Only the historical V1-002 diagnostics need the split layout. Inject it
+  // through the test harness, never through a switch read by the application.
+  const splitReference = path.basename(testPath) === "high-iso-fringe-review.js"
+    && testArguments.some(arg => ["--clean-grain-cn", "--record-cn-stock", "--cn-quality",
+      "--cn-synthetic-only", "--clean-grain-upgrade", "--clean-grain-mottle",
+      "--clean-grain-mottle2", "--clean-grain-edges"].includes(arg));
+  delete launchEnvironment.HDR_FINISHER_TEST_SPLIT_REFERENCE;
+  if (splitReference) {
+    if (packaged) throw Error("Historical Clean Grain comparisons require the unpackaged test backend");
+    launchEnvironment.HDR_FINISHER_TEST_SPLIT_REFERENCE = "1";
+    console.log("[runner] Historical split Clean Grain reference, outside v1 qualification");
+  }
+  if (!packaged && (captureFinished || captureBoundaries || splitReference)) {
     if (captureFinished) {
       process.env.HDR_FINISHER_TEST_CAPTURE_DIR = path.join(userDataDirectory, "finished-delivery");
       launchEnvironment.HDR_FINISHER_TEST_CAPTURE_DIR = process.env.HDR_FINISHER_TEST_CAPTURE_DIR;

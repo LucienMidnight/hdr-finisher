@@ -1,18 +1,17 @@
-"""Developer-only QUAL-1 switches; never serialized into a grade."""
+"""Clean Grain layout and developer-only QUAL-1 experiments."""
 
 import os
 
 
+# One layout for Grade, Library and delivery, independent of launch settings.
+# Only the isolated V1-002 reference tests substitute the split layout.
+PREPARED_GRAIN = True
 COLOUR_NOISE_REFERENCE = 0.001
 BAYER_NOISE_REFERENCE = 0.001
 
 
 def enabled(candidate):
     return os.environ.get(f"HDR_FINISHER_QUAL_{candidate}") == "1"
-
-
-def prepared_grain():
-    return os.environ.get("HDR_FINISHER_PREPARED_GRAIN") == "1"
 
 
 def colour_reference():

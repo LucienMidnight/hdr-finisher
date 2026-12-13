@@ -3147,9 +3147,8 @@ def library_page() -> HTMLResponse:
 
 @app.get("/denoise-quality.js")
 def denoise_quality_script() -> Response:
-    quality = {"colourReference": denoise_quality.colour_reference()}
-    if denoise_quality.prepared_grain():
-        quality["preparedGrain"] = True
+    quality = {"colourReference": denoise_quality.colour_reference(),
+               "preparedGrain": denoise_quality.PREPARED_GRAIN}
     options = json.dumps(quality)
     return Response(f"window.HDRDenoiseQuality = Object.freeze({options});", media_type="application/javascript",
                     headers={"Cache-Control": "no-store"})

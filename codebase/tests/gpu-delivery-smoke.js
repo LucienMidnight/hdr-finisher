@@ -161,9 +161,10 @@ async function authoredSdr(page, api) {
     };
     let stockSession, cnSession;
     const guardedCase = ["clean_grain", "large", true, true, true, 0, true];
-    const cnPair = [false, true].map(on => ["clean_grain", "small", true, true, false, 0, false, on]);
+    const shadowCases = [[false, 0], [false, .5], [true, .5]].map(([saved, strength]) =>
+      ["clean_grain", "small", true, true, false, 0, false, saved, strength]);
     const cnBoundaries = new Map();
-    const cases = cnOnly ? cnPair : strongerOnly ? [guardedCase] : [
+    const cases = cnOnly ? shadowCases : strongerOnly ? [guardedCase] : [
       ["standard", "small", true, true, false, 1], // Saved Simple with the default Clean Grain passes.
       ["clean_grain", "small", false, false],
       ["clean_grain", "small", true, false],
@@ -171,9 +172,9 @@ async function authoredSdr(page, api) {
       ["clean_grain", "small", true, true],
       ["clean_grain", "small", true, true, false],
       ["clean_grain", "large", true, true],
-      guardedCase, ...cnPair,
+      guardedCase, ...shadowCases,
     ];
-    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false, cnOption] of cases) {
+    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65, guarded = false, cnOption, strength = 1] of cases) {
       const cn = cnOption === true;
       const cnPaired = cnOption !== undefined;
       const independent = guarded || cnPaired;
@@ -182,7 +183,7 @@ async function authoredSdr(page, api) {
         cnSession = await upload("cn-shadow.tiff");
       }
       const session = cnPaired ? cnSession : (stockSession ??= await upload("fixture.tiff"));
-      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}${cnPaired ? `-cn-${cn}` : ""}`);
+      const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}${guarded ? "-stronger" : ""}${cnPaired ? `-cn-${cn}-${strength}` : ""}`);
       fs.mkdirSync(output);
       console.log("Denoise delivery", method, size, { splotches, fringes, protectEdges });
       // Use the renderer's normal authenticated request path for the
@@ -203,7 +204,7 @@ async function authoredSdr(page, api) {
         editState.document.denoise.controls.clean_fringes = fringes;
         editState.document.denoise.controls.stronger_fringe_repair = guarded;
         editState.document.denoise.controls.stronger_mottle_removal = cn;
-        editState.document.denoise.controls.color_splotches = cnPaired ? .5 : 1;
+        editState.document.denoise.controls.color_splotches = strength;
         editState.document.denoise.controls.protect_color_edges = protectEdges;
       }
       // The clipped calibration fixture exceeds 1000 nits without an authored cap.
@@ -258,9 +259,11 @@ async function authoredSdr(page, api) {
             assert.ok(hdr_f16 && sdr_jpeg,JSON.stringify(exportBoundary.attempts.at(-1)));
             const inputs = {hdr_f16, sdr_jpeg};
             if (cn) {
-              verifyCnDeliveryInputs(result.renderer, inputs, cnBoundaries.get(result.renderer));
-              console.log("CN changed HDR and SDR encoder inputs",result.renderer);
-            } else cnBoundaries.set(result.renderer,inputs);
+              assert.deepEqual(inputs,cnBoundaries.get(result.renderer),"Inactive mottle setting changed delivery");
+            } else {
+              if (strength) verifyCnDeliveryInputs(result.renderer, inputs, cnBoundaries.get(result.renderer));
+              cnBoundaries.set(result.renderer,inputs);
+            }
           }
           continue;
         }

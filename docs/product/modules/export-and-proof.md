@@ -1,13 +1,15 @@
 ## December 13 — Saved Clean Grain colour repair
 
-Normal Proof and Export use the saved Stronger mottle removal setting
-for both renditions, including the native CPU path and eligible GPU
-delivery. The shared noise estimate and fixed wide Feather and Bloom
+Steve chose prepared Clean Grain for v1 in V1-004. Both renditions
+use it for Proof and Export on CPU and eligible GPU routes. The saved
+Stronger mottle removal value is inactive. Existing Clean Grain edits
+can therefore export differently from the earlier split renderer.
+The shared noise estimate and fixed wide Feather and Bloom
 guides remain in force. GPU calibration uses the actual resident texture
 dimensions, including widths above 8192 where supported. Device limits,
 renderer eligibility, fallback rules and HDR ceilings are unchanged.
 Steve [approved the shared measurement](denoise.md#december-13--stronger-mottle-removal-on-the-v1-branch)
-and the new reference pictures on December 13.
+and the split reference pictures on December 13. Keep those as historical comparisons.
 
 **Standalone SDR verification (V1-018).** Compare the finished display-linear
 pixels with the file’s decoded SDR rendition when available. The scene used

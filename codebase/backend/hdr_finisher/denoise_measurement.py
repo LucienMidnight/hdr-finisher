@@ -525,7 +525,7 @@ def create_router(store):
                        current, action):
         from .denoise_adaptive import AdaptiveControls
         from .denoise_grain import GrainPreparation, fit_grain
-        from .denoise_quality import prepared_grain
+        from . import denoise_quality
         from .library_live import native_exr_denoise_windows, session as library_session
 
         started = perf_counter()
@@ -564,11 +564,12 @@ def create_router(store):
         options = controls.model_dump(exclude={"color_splotches"})
         if controls.method == "clean_grain":
             options.pop("grain_evenness")
-            if prepared_grain():
+            if denoise_quality.PREPARED_GRAIN:
                 options["prepared_grain"] = True
         if not (controls.method == "clean_grain" and controls.clean_fringes and controls.stronger_fringe_repair):
             options.pop("stronger_fringe_repair")
-        if not (controls.method == "clean_grain" and controls.clean_splotches and controls.stronger_mottle_removal):
+        if denoise_quality.PREPARED_GRAIN or not (controls.method == "clean_grain" and controls.clean_splotches
+                                                    and controls.stronger_mottle_removal):
             options.pop("stronger_mottle_removal")
         model_signature = json.dumps(cached_model["model"], sort_keys=True) if cached_model else None
         base_signature = (key, epoch, geometry.model_dump_json(), refresh, model_signature)

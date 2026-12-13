@@ -1908,6 +1908,12 @@ and rapid zoom together when judging changes to the prepared path.
 
 ### December 13 — V1-004 on the MacBook Neo
 
+Steve chose prepared Clean Grain. With the launch switch removed the
+[default replay](../performance-table.md#december-13-2026--v1-004-default-on-the-macbook-neo)
+again showed 31 Fit changes on each control. All six samples held
+through release. V1-032 addresses missing Fit feedback only. Keep
+the 429 ms first native Amount wait and the remaining zooms in V1-031.
+
 On `31677ca1`, the heavy Sony grade still showed zero live Amount
 updates at Fit with the normal recipe. Amount rebuilds the native
 corrections, whereas Color Splotches blends the prepared result and

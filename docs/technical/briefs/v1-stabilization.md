@@ -181,13 +181,49 @@ full checks outstanding. Preserve those originals, including untracked
 files. None requires a further port for the current scope. The branch
 backup excludes these local changes and trials.
 
+### V1-004 · Prepared Clean Grain on the Neo
+
+Steve selected the faster prepared recipe after comparing the same
+three saved edits. The [comparison](../../../codebase/output/v1-004/index.html)
+is local to this Mac. Keep the project copies, pictures and receipts for
+V1-008. No read-only project was changed. Reopening an enabled Clean
+Grain grade can change its look and export. Stronger mottle removal stays
+saved but has no effect. Review camera shadows before launch.
+
+With the old launch variable set to zero, a new unpackaged Electron
+process reproduced the trial’s five Grade views and the full DSC00512
+Ultra HDR JPEG exactly. Full CPU Proof was byte-identical. Without the
+variable the [six heavy Sony drags](../performance-table.md#december-13-2026--v1-004-default-on-the-macbook-neo)
+matched the trial, including held and settled pictures. The app has one
+layout across launches. The retired split recipe is available to historical
+tests through isolated unpackaged instrumentation. Packaged smoke remains
+part of release qualification.
+
+Serial Neo checks passed for live Library HDR/SDR, adaptive parity, the
+GPU and forced CPU delivery smoke, and both Proof sizes on three codecs.
+Full-size Proof matched export. JPEG diagnostics remain advisory, separate
+from finished-renderer limits. The full-size Canon neutral, wide Feather and standalone SDR
+checks passed. The earlier split off/on/off test also
+passed as a historical control. V1-016 retains dark RAW and wide Feather
+qualification. No installer, broad sweep or release sign-off.
+
+**V1-009 blocks the baseline.** The prepared blend reconstructs colour
+with zero average across RGB. Scene brightness uses unequal weights.
+On the synthetic edge the Stronger fringe repair test found up to 22.4%
+relative brightness change on affected pixels, even though CPU and GPU
+agree. Standard fringe repair and Color Splotches also showed smaller
+changes on the same pattern. Keep the existing limit. Correcting this
+changes the chosen trial picture. Steve approved the correction on December 13. Retain the
+split control and check prepared joins, brightness, channel floors,
+cache identity, saved edits and delivery on both routes after any fix.
+
 ### V1-006 scope leads for the next pass
 
 The [master PRD](../../product/PRD.md) sections 3 and 7 mix current
 reviews with older reminders. Check each against committed behaviour
 before freezing. Split remaining decisions as they are confirmed.
 
-- Finish V1-004 before selecting the renderer. Include the research
+- Steve selected prepared Clean Grain. Resolve V1-009. Include the research
   adapters and QUAL switches in the cleanup inventory. Keep the separate
   opt-in GPU delivery qualification in V1-016.
 - The [fast Film brief](film-fast-look-2026-11-28.md) needs Steve’s

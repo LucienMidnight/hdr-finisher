@@ -455,7 +455,7 @@
       "test_count": 40,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.2032
+        "mac": 1.1864
       },
       "markers": [],
       "requirements": [],
@@ -3249,14 +3249,15 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 28,
+      "test_count": 29,
       "seconds": {
         "windows": 8.5325,
-        "mac": 19.2867
+        "mac": 20.8725
       },
       "markers": [
         "needs_native_helper",
-        "parametrize"
+        "parametrize",
+        "usefixtures"
       ],
       "requirements": [
         "needs_native_helper"
@@ -3664,10 +3665,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
-      "test_count": 33,
+      "test_count": 34,
       "seconds": {
         "windows": 49.8137,
-        "mac": 2.0452
+        "mac": 1.9968
       },
       "markers": [
         "needs_native_helper",
@@ -5104,7 +5105,7 @@
       "test_count": 22,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.5383
+        "mac": 0.6896
       },
       "markers": [
         "parametrize"
