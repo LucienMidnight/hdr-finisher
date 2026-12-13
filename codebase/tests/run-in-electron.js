@@ -566,6 +566,20 @@ let startupTimer;
         };
       }, resolved);
     },
+    selectGradingPresetFile: async (selectedPath) => {
+      const resolved = path.resolve(selectedPath);
+      if (!fs.statSync(resolved).isFile()) throw new Error("Expected an exported preset file");
+      await app.evaluate(({ dialog }, filePath) => {
+        const previous = dialog.showOpenDialog;
+        dialog.showOpenDialog = async (...args) => {
+          const options = args.at(-1);
+          if (options?.title !== "Import grading presets" || !options?.properties?.includes("openFile"))
+            return previous.apply(dialog, args);
+          dialog.showOpenDialog = previous;
+          return { canceled: false, filePaths: [filePath] };
+        };
+      }, resolved);
+    },
     selectExportDirectory: async (selectedDirectory) => {
       const resolved = path.resolve(selectedDirectory);
       if (!fs.statSync(resolved).isDirectory()) throw new Error('Test export destination must be an existing directory');

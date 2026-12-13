@@ -5247,6 +5247,15 @@ fine adjustment interaction. Runs assertions and captures in an isolated Electro
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/grading-presets-interaction.js`
+
+Save two Tone settings, search and apply by keyboard, export one and both, reimport duplicates, rename, cancel and confirm Update. Compare actual files, reopened settings and original photo bytes. Check built-in protection in Denoise. Only preset file pickers are supplied by the harness.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. tests/fixtures/library_photo.png copied into the disposable profile. Uses a private preset folder and the Electron test harness.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/in-app-confirmations.js`
 
 MINOR-10 -- confirmations are in-application, not native. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.

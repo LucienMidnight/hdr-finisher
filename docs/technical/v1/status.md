@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 32 · P2 5 · P3 1. 24 blocked across all phases.
+**Outstanding** — P0 3 · P1 32 · P2 5 · P3 1. 25 blocked across all phases.
 
-**Next · V1-026** — Try search, arrows, Enter, two Escapes, single and multiple export, duplicate import, rename and confirmed or cancelled Update. Include built-in protection.
+**Next · V1-027** — Exercise Build Previews and batch-export metadata with disposable copies. Include cancellation, titles, captions, creator, copyright and privacy. Keep Steve’s hands-on trial in V1-052.
 
-**Finish when** — Confirm the intended grades and files survive the round trip. Keep Steve’s hands-on review in V1-052.
+**Finish when** — Report completed, cancelled and reopened outcomes. Split any file defects. Keep long-open memory in V1-023.
 
-Neo coordinator on ce7d8895. Exercise keyboard controls and actual files with a disposable preset library. Leave owner review to V1-052.
+Neo coordinator at bff553de. Use disposable fixture photos, stored previews and tagged batch output. Verify the built controls against the newer Export and Proof record.
 
 ## Current work
 
