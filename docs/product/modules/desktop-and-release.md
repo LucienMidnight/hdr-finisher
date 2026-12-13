@@ -1,3 +1,12 @@
+## December 13, 2026 — Preparing v1
+
+Use the [v1 handoff](../../technical/v1/status.md) for active release work
+and the [release brief](../../technical/briefs/v1-stabilization.md) for
+the integration base and qualification sequence. Main development runs
+on the MacBook Neo. Keep the shared GPU lock across worktrees and reserve
+a quiet machine for comparable performance and memory measurements.
+The older remediation plans below describe their original revisions.
+
 ## December 10, 2026 — One live status line (Steve)
 
 The shared bar shows one activity on Grade, Library, Export and Proof. Errors

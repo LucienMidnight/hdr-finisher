@@ -328,6 +328,12 @@ Working rules for coding agents, including how much to test:
 
 ## 6. Priorities (Steve, October 18, 2026)
 
+**December 13, 2026.** Prepare v1 for stability and performance on the
+MacBook Neo first. Use the [release handoff](../technical/v1/status.md)
+to choose work and the [brief](../technical/briefs/v1-stabilization.md)
+to reconcile older checklists with the module decisions and current code.
+Windows and Linux qualification remain in scope.
+
 **Superseded October 26, 2026:** GPU delivery, Library responsiveness and
 the RAW Exposure zero start are built (pending Steve's reviews where noted
 in their modules). The remaining v1 work is the "V1 scope check" list in

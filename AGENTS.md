@@ -6,6 +6,16 @@ Applies to every agent and task in `ai`, (including briefs/PRDs).
 
 Steve owns this project and is not a coder. Explain status and results plainly. Give him one decision at a time, with the trade-off and what could break.
 
+## V1 stabilisation
+
+After the Git and product-document checks, start v1 work at the
+[current handoff](docs/technical/v1/status.md) and [release brief](docs/technical/briefs/v1-stabilization.md).
+Confirm `stabilization/v1` and the actual revision before claiming work.
+One coordinator owns integration, the issue register and test scheduling.
+Keep independent reviews read-only unless assigned otherwise. Update the
+register and regenerate the handoff at each checkpoint. See the
+[thread prompts](docs/technical/v1/threads.md) for resuming work.
+
 ## Check Git before any local work
 
 At session start and before code, tests, docs or log investigation, from the Git root, `git fetch`, then `git status` and `git rev-list --left-right --count HEAD...@{upstream}` (also against `origin/main`). Compare `codebase/desktop/package.json` with the newest GitHub `v*` tag. If behind, tell Steve the commit count and GitHub version in one line and ask before pulling. Name any local changes blocking the pull. Don't discard them or work on a stale checkout. [Steve's November 15, 2026 decision after PC 0.9.2 work missed Mac 0.9.3](docs/technical/agent-reference.md#why-the-git-check-dates-to-november-15-2026).
@@ -113,6 +123,7 @@ tests, stop before running it and tell Steve:
 
 ## Machines (Steve, November 13, 2026)
 
+- **MacBook Neo first (Steve, December 13, 2026).** Use the 8 GB Neo for main development and minimum-hardware acceptance. Serialise real-app and GPU work across agents and worktrees with the shared lock below. A driver that already acquires it internally must not be double-locked. The lock does not exclude unrelated CPU, memory or disk load. Keep fast suites, builds, other profiling and heavy background work out of timing and memory measurements. Wait for a quiet machine without closing Steve's app. Record interference and exclude contaminated timings from comparisons. Keep correctness failures visible. See the [v1 scorecard](docs/technical/v1/scorecard.md).
 - **Handover.** Ask Steve before pushing. Commit and push before he switches machines, pull on the other one and continue. Test tooling must run on both without per-machine edits. Every feature must work on the minimum MacBook Neo (master PRD Scope). A failure only there is real.
 - **Setup/update.** Run `./codebase/tools/setup.sh` on macOS/Linux or `powershell -NoProfile -ExecutionPolicy Bypass -File .\codebase\tools\setup.ps1` on Windows from the Git root, including new worktrees and after pulls. Requires Git, Node/npm, Python 3.12 and POSIX native compiler tools. See `docs/technical/development.md`.
 - **Shared settings.** Keep `hdr-finisher-machine.json` beside the main checkout, found via Git's common directory. `HDR_FINISHER_MACHINE_SETTINGS` overrides it. Share main-checkout test media through setup links, without moving or copying RAWs. Tell Steve which new photo to transfer. Mac read-only test projects also use `chmod a-w`. [Machine table](docs/technical/agent-reference.md#machine-details).

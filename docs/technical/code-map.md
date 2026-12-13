@@ -26,6 +26,10 @@ Preserve Steve's pending document edits, apply them to source, then regenerate.
 
 ## Shared development tooling (November 13, 2026)
 
+`codebase/tools/v1-status.cjs` validates the [v1 register](v1/issues.jsonl)
+and generates the [handoff](v1/status.md). See the
+[release brief](briefs/v1-stabilization.md) for commands and status rules.
+
 `codebase/tools/lib/machine-settings.cjs` and `machine_settings.py` read the same
 machine JSON beside the main checkout (found through Git's common directory,
 including agent worktrees). `platform.cjs` resolves Python and Electron and

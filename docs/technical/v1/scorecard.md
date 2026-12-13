@@ -1,0 +1,60 @@
+# V1 performance scorecard
+
+[Current work](status.md) · [Measurement history](../performance-table.md) · [Memory rules](../../product/modules/memory-and-caches.md) · [Grade drag ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
+
+**Candidate results are pending.** The examples below are historical leads.
+Use the release recipe on the named commit. Keep earlier results in the
+measurement history. Update this page with the latest comparable result and
+link to that row. Use a separate row for each machine and workload.
+
+## MacBook Neo · primary development and acceptance
+
+A18 Pro, 8 GB unified memory, 1408 × 794 points at 2×. Measure action to the
+first correct picture and to the exact settled result separately.
+
+| Workflow | What to establish | Starting evidence and check |
+| --- | --- | --- |
+| Cold launch and quit | Time to usable window, backend health and clean exit. Include missing backend. | `tools/check-startup-lifecycle.cjs` covers lifecycle. Add the usable-window observation separately. |
+| RAW open | First usable picture and exact Fit. Separate cold from repeat. | DSC08360, default, `5d704454` Dec 10–11, one exact Fit at 3.97 s. `tests/performance/open-export-baseline.js`. |
+| Library scroll and Single | Correct photo and grade, no missing visible rows, frame or main-thread gaps ≤250 ms in the quick check. | `tools/quick-library-check.cjs`, then `--single`. Whole-folder `--survey --all-files` is separate. Preserve the v1 fixture. [Earlier partial coverage](../../product/modules/photo-library.md#november-14-8-gb-library-fixes-built-full-acceptance-remains-open). |
+| Move, zoom and pan | No stale image or lost adjustment. Capture quick and sharp draws, native handoff and return to Library. | `tests/performance/grade-heavy-zoom.js`. Check Dec 13 SDR zoom-out report at `7f352ffd`. A callback gap alone cannot prove flicker. |
+| Grade interaction | First visible change, changed frames during drag, worst stall and exact settle. Goal 20–30 fps. | Heavy DSC05622 at `5d704454` reached 90/90 exact cells on a quiet run. Its matrix flags beyond 15% with a 30 ms settle floor. Keep this rule local to that matrix. |
+| Clean Grain | Separate first preparation from live controls. Aim for a changed picture within about 100–200 ms and no release jump at Fit, 74%, 95%, 100%, 124.1% and 165%. | `tests/performance/grade-realtime-matrix.js --denoise-sliders`. Fit Amount had no live feedback at `447fb303`. The 39 live trial drags at `92fb17be` used an opt-in recipe. Check sampled equality separately from timing. |
+| Deep Clean | Enable, change slider and apply geometry. Test ordinary and neighbourhood-heavy looks separately. | `tests/performance/grade-high-iso-matrix.js` and `tests/deep-clean-delivery.js`. Dec 13 geometry replay recorded with `9703b209` reached 7–11.2 fps at 124.1% on DSC05622. |
+| Export and Proof | Click to published file and visible Delivered view. Record format, recipe, route, identical-renderer repeats and ceiling. | Default DSC08360 JPEG at `5d704454` took 7.45 s once. The Dec 11 native Deep Clean target is about 10 s per action, ±5% noise. DSC05622 GPU JPEG at `dab48a93` took 35.81–37.03 s with network recording off. Measure Proof independently. |
+| Long editing | Repeated Library → heavy edit → save → 50 MP export. Check reserve, settled memory, pending jobs and responsiveness. | V1-023. `phase5-endurance.js` and `heavy-project-long-session.js` are separate diagnostics requiring Steve's request. Confirm the actual end-to-end journey. |
+
+## Other platforms
+
+| Machine | Evidence still needed |
+| --- | --- |
+| Windows PC · 2560 × 1440 | Re-establish each relevant row on the agreed build. At `9f084128`, Dec 5 Sony/Canon exact Fit took 5.5/3.6 s. The earlier Proof path has since changed. An independent Canon AVIF Proof sample at `dd468c9c` reached 6.810 GB. See V1-014/015 for good-card and memory checks. |
+| Physical Linux · 8 GB minimum | Record hardware, display and driver. Exercise startup, Library, editing, export, warnings and actual hardware WebGPU. Treat Flatpak and Linux package startup as separate evidence. |
+
+At defaults the Neo and Linux budget is 4 GB, Windows 6 GB. Brief peaks
+may reach 4.4 and 6.6 GB respectively. Settle below 3.4 and 5.4 GB. Reserve
+at least the larger of 2 GB or 10% of physical RAM. Never add GPU allocations
+already counted in unified memory a second time. The module PRD owns limits.
+
+## Taking a trustworthy sample
+
+1. Reserve one quiet machine with one test owner. Check for active work,
+   including other worktrees. Pause agent-started builds, fast suites,
+   profiling and heavy CPU or disk work. Wait for Steve's app use to end.
+   Never terminate his app. The GPU lock cannot isolate unrelated workloads.
+2. Follow [AGENTS.md](../../../AGENTS.md) for output size, shared lock,
+   launchers, fixtures, approval limits and cleanup. Driver names above
+   identify scenarios. Read their catalogue entries before launching.
+   `open-export-baseline-campaign.cjs` already takes the shared lock per
+   launch. Do not nest another lock around it.
+3. Match build, machine, power state, image, recipe, zoom, window, route,
+   cache state and instrumentation. Where a timing lacks a tolerance, propose
+   one and record why before measuring. Keep existing tolerances unchanged.
+4. Record machine, date, commit, workload, observed range, sample count,
+   first/settled result, memory, fallback and evidence link in the
+   [performance table](../performance-table.md). Mark interference and
+   missing coverage explicitly. A contaminated sample cannot certify speed.
+   Investigate genuine correctness and memory failures independently.
+5. Compare like with like on the same machine. Optimise only a measured
+   contributor to the whole wait. Follow the manual review rule for an
+   unexplained out-of-tolerance result. Keep measurements within tolerance.

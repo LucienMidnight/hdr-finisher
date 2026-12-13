@@ -2,6 +2,15 @@
 
 The [start-here guidance and update rule](../../AGENTS.md#documentation-map-steve-october-30-2026) are in AGENTS.md. Code paths and unlinked examples below are relative to the `ai` Git root.
 
+## V1 stabilisation
+
+- [Current handoff](v1/status.md) shows the phase, next task and dependencies.
+  Generated from the [issue register](v1/issues.jsonl).
+- [Release brief](briefs/v1-stabilization.md) covers the integration base,
+  phase exits, register fields and qualification sequence.
+- [Performance scorecard](v1/scorecard.md) links workflows and measurements.
+- [Thread prompts](v1/threads.md) cover handoff, resumption and review.
+
 ## Product (what to build and why)
 
 - [`docs/product/tooltips.md`](../product/tooltips.md): generated tooltip editing catalogue, by workflow;
