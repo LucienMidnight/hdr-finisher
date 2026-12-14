@@ -408,7 +408,7 @@ Found during the November 8 release check. Each needs a brief before work starts
 | V2 Library Looks: one menu or two | Deferred decision | Photo Library |
 | Nested tags | Unapproved idea outside the stabilisation checklist | Photo Library |
 | Retouch and the original Match fault | V1-024 and V1-025 | Grade |
-| Clean Grain shadow colour and Deep Clean row correction | V1-008 and V1-028 | Denoise |
+| Deep Clean row correction | V1-028 | Denoise |
 | Fast Film Look, Grain, Looks and separate Bloom | V1-053 and V1-054 before main | Film Look and Grade |
 | Match SDR highlights and stronger headroom | V1-055, separate from PC fit safety in V1-019 | Grade |
 | Desaturation, Tone, Black & White, HSL and local hue | V1-056 through V1-059 | Grade |

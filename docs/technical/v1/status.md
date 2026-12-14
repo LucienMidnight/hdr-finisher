@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 26 · P2 4 · P3 0. 33 blocked across all phases.
+**Outstanding** — P0 3 · P1 25 · P2 4 · P3 0. 32 blocked across all phases.
 
 Resolve the dependencies below before advancing.
 
@@ -28,8 +28,8 @@ Resolve the dependencies below before advancing.
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-022 · 7510da01 · Neo. Ten launches and missing backend, two cancels, rejected save and retry, mid-zoom switch, reopen, full Proof/Export and next photo passed. [Receipts](../briefs/v1-stabilization.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
 - V1-032 · d3fd7d53 · Neo. Heavy DSC05622 showed all 31 changes during each Fit drag with first feedback in 15–17 ms. [Quiet run](../../../codebase/output/v1-004/quiet/matrix.json). Held and settled pictures matched in all six cases. Keep the 410 ms first Amount change at 100% in V1-031.
 - V1-043 · 4d823f85 · Neo. Old launch variables ignored. [Locked GPU check and three paired dark RAW renders](../briefs/v1-stabilization.md#v1-043--isolate-denoise-research) matched V1-016. Fast suites passed.
 - V1-068 · 12c3e8a9 · Neo. [Both real map replies and the folder result](../briefs/v1-stabilization.md#v1-041-and-v1-068--checks-on-changes) arrived within the original deadline. No worker error.
 - V1-042 · ba344ed5 · Neo. [Clean Grain ownership review](../code-map.md#clean-grain-upload-ownership-v1-042-december-14-2026) and passing cancellation, staging, scale reuse and pinning checks. Keep current ownership for v1.
+- V1-008 · 2d56994d · Neo. Steve approved the [hybrid appearance](../briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial). All 40 slider restores and five reopened views matched. Fit, brightness, detail, Library and delivery checks passed. [Blue S edge colour](../../product/modules/denoise.md#7-open-work-and-next-steps) is future work. V1-031 covers responsiveness.

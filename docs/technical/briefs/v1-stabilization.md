@@ -15,33 +15,31 @@ a scope change. Preserve the existing quality, memory and timing limits.
 
 ## December 14 · V1-008 hybrid trial
 
-**Handoff.** The Neo has the corrected hybrid at `2d56994d` and the
-separate V1-041 test change at `efe5bbf6`. GitHub was last updated
-to `d874c91b`. Ask before pushing further work. First review the
-camera body at 100% in Saved edit, then switch to Color Splotches
-on the camera and the eye. Keep the earlier references pending Steve’s
-decision. The outstanding native Amount delay belongs to V1-031.
+**Decision and handoff.** Steve approved the hybrid at `2d56994d` on
+December 14. V1-008 is closed and the Clean Grain appearance is locked
+for v1. The camera’s blue S still has bright coloured patches along the
+edge, slightly worse than in the earlier Stronger version. Steve accepts
+this limitation for v1 and expects Deep Clean to be a likely choice here.
+See [future work](../../product/modules/denoise.md#7-open-work-and-next-steps).
+Keep the earlier V1-002 references for the historical renderer and retain
+all quality limits. The first native Amount delay stays open in V1-031.
 
-Steve approved testing the earlier shadow repair in the faster renderer.
-Test 0%, 50% and 100% separately for Amount, Luminance, Color Noise and
-Color Splotches. Keep the control if full strength damages a subject.
-Use the existing brightness, finished colour, edge, delivery and memory
-limits. Aim for the same 20–30 fps at Fit, with no change on release.
-Assess visual differences against the approved Stronger crops, including
-fine speckle, larger patches, fabric warmth, skin and coloured edges.
-Record first preparation separately from warm controls.
+Continue on the Neo with V1-061 before V1-010. Leave both extra saved
+edits in place pending Steve’s decision. The V1-041 test fix at
+`efe5bbf6` needs hosted verification after the next authorised push.
+GitHub was last updated to `d874c91b`. Ask before pushing.
 
 [Review on the Neo](../../../codebase/output/v1-008/index.html) ·
 [Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·
 [Slider timing](../performance-table.md#december-14-2026--hybrid-clean-grain-on-the-macbook-neo)
 
-**Recommendation.** Keep Color Splotches at 100% by default with a
-slider. On the camera body the broad colour variation at 0/50/100
+**Controls.** Color Splotches stays adjustable at 100% by default.
+On the camera body the broad colour variation at 0/50/100
 was 2.62 / 1.73 / 1.06. At the saved edit, earlier Stronger was 1.10
 and the previous fast version 2.28. Fine lightness variation fell from
 2.16 to 0.54, still above the earlier 0.39. At Amount 100 the same
 measure reached 0.40. The blue S at the saved settings is slightly
-less saturated than the earlier version. Check its edge at 200%.
+less saturated than the earlier version. Steve flagged the edge at 200%.
 On the portrait iris the mean tint strength at those same slider stops
 fell from 2.11 through 1.77 to 1.41. The chair lost some warmth too.
 These Lab readings describe screenshots. They cannot establish how much
@@ -52,7 +50,11 @@ Each of the 120 samples changed just one setting. All 40 restorations
 matched the presented original. A fresh launch reproduced the original
 five hybrid views and the full-size DSC00512 Ultra HDR file byte for
 byte. Proof and Export matched on both launches. Project hashes held.
-The prior approvals are unchanged.
+The SHA-256 hashes below identify the reviewed PNG files on the Neo.
+All comparison limits remain unchanged.
+
+- [Camera body at 100%](../../../codebase/output/v1-008/pictures/DSC00786-body-corrected.png) `ffb567a57c1ec94a115c1e1a3121780fed768918c5df564df5ac624e54d39625`
+- [Blue S at 200%](../../../codebase/output/v1-008/pictures/DSC00786-s7-corrected.png) `d00ca537a8bdfff7878966ce36eee5a6982c777fb583dbc5dcbb27f2ad6ed454`
 
 The first hybrid failed the existing Detail check. At native size
 no sample in its pattern qualified for sharpening at Threshold 10.
@@ -85,7 +87,7 @@ Grouped Neo verification passed 5,568 Python with 129 skips, 1,930
 editor JavaScript with one Windows skip, and 73 desktop JavaScript.
 All real-app runs held the shared lock, about 48 minutes total including
 the approved extra work. Output went from 33.8 GB to 33.9 GB after
-cleanup. Keep the comparison pages on the Neo until owner review.
+cleanup. Keep the approved comparison and its receipts on the Neo.
 
 ## December 14 morning report
 
@@ -99,16 +101,15 @@ Review pictures and example files remain on the Neo.
 
 **V1-008.** Steve found substantially more noise and too much mottle on
 the corrected camera body. The hybrid trial above uses the earlier
-Stronger result as the appearance target. Steve’s visual review is open.
+Stronger result as the appearance target. Steve subsequently approved the hybrid.
 
 **What changed.** Prepared Clean Grain keeps the shared measurement and
 now protects brightness in Grade, Proof and Export. At Fit both controls
 displayed all 31 changes per drag, about 29 frames per second. Six held
 frames matched the settled frames. Existing enabled grades and presets
 can look and export differently. Stronger mottle removal stays saved but
-inactive. Colour grain is still visible on the camera body. Keep the
-[corrected comparisons](../../../codebase/output/v1-004/corrected.html)
-and both earlier versions for Steve. The camera was reviewed at 100%.
+inactive. The [pre-hybrid comparison](../../../codebase/output/v1-004/corrected.html)
+showed visible grain on the camera body at 100%.
 The three dark RAW Proofs matched the exports exactly. Lossy compression
 exceeded the advisory HDR difference target on all three. The brightness
 and delivery limits held.
@@ -325,7 +326,7 @@ three saved edits. The [comparison](../../../codebase/output/v1-004/index.html)
 is local to this Mac. Keep the project copies, pictures and receipts for
 V1-008. No read-only project was changed. Reopening an enabled Clean
 Grain grade can change its look and export. Stronger mottle removal stays
-saved but has no effect. Review camera shadows before launch.
+saved but has no effect. Steve accepted the hybrid in V1-008.
 
 With the old launch variable set to zero, a new unpackaged Electron
 process reproduced the trial’s five Grade views and the full DSC00512
@@ -350,9 +351,8 @@ The prepared trial changed brightness by up to 22.4% on the synthetic
 Stronger fringe edge. The equal RGB average missed the unequal weights
 of the scene channels. Steve approved the fix on December 13. Keep
 the [corrected pictures](../../../codebase/output/v1-004/corrected.html)
-for V1-008. Compare the camera body at 100% first. Colour grain remains
-visible. The earlier Stronger repair and uncorrected fast trial are both
-available on the left. Steve has yet to judge the result.
+as the pre-hybrid record. Steve saw excess grain at 100% and approved
+the subsequent V1-008 hybrid.
 
 December 14 on the 8 GB Neo, working tree on `d8a1751e`, one shared lock
 and 1408 × 794. The [blend and packing](../../product/modules/denoise.md)
@@ -401,7 +401,7 @@ Record fixes against it. A release candidate still needs separate qualification.
 
 | Requirement | Evidence or remaining work |
 | --- | --- |
-| Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 covers shadow appearance and V1-016 delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels are offline only. Delivery overrides and the upgrade trial are test-only. See V1-043. |
+| Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 locks the approved hybrid appearance. V1-016 covers delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels are offline only. Delivery overrides and the upgrade trial are test-only. See V1-043. |
 | Retouch, hue selection and Grade | Inpaint, Heal, Clone and hue selection exist. V1-024 covers the unresolved Retouch experience. V1-026 covers presets. V1-056–059 cover Desaturation, Tone, Black & White and HSL. Sharpen was accepted at 100%. |
 | Match | Main tones approved November 27 at 0.985 reference white with a shoulder from 0.75. Three of nine Windows examples refused safely. Separate the PC check (V1-019), missing fault report (V1-025) and highlight appearance (V1-055). |
 | Library and original files | V1-020–023 cover interruptions, platform safety, workspace and minimum memory. V1-027 covers preview building and batch metadata. V1-029 checks unedited HDR sources in SDR. V1-060 covers exposure review. Exclusive publication landed in `f1f394c0`. |
@@ -558,7 +558,8 @@ HDR uses ΔE ITP and SDR uses ΔE 2000. Comparing a lossy decode with
 its own encoder input is advisory under the November 16 decision. All
 three HDR comparisons and Sony's SDR tail exceeded that target. The
 differences appear after encoding. Keep the existing compression settings
-and the owner review in V1-008. Pre-encode peaks met the exact limit
+and retain these observations separately from the V1-008 appearance
+approval. Pre-encode peaks met the exact limit
 and decoded peaks met the 1% allowance. Scratch stayed at 33.7 GB.
 No change to the historical December 6 GPU verdict.
 

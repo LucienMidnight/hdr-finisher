@@ -1,16 +1,17 @@
 ## December 14 — Clean Grain camera review
 
-Steve reviewed the corrected prepared result and found considerably more
-noise and too much colour mottle on the dark body of DSC00786 at 100%.
-Amount was 60%, Color Noise 75% and Color Splotches 100%. Both fast
-versions show fine colour speckle. The earlier Stronger result remains
-the reference for V1-008. Steve approved a trial with that appearance
-target and live controls. He wants control over the trade between
-texture and colour, and would remove Color Splotches if 100% always
-improved the picture.
+**Approved for v1.** On December 14 Steve approved the hybrid Clean
+Grain appearance at `2d56994d` on the MacBook Neo. This closes V1-008.
+Keep the shared noise measurement, brightness protection, live controls
+and existing quality limits. Color Splotches stays adjustable and starts
+at 100%. The remaining [blue S edge issue](#7-open-work-and-next-steps)
+is future work. Track slider responsiveness separately in V1-031.
 
-**Hybrid under review.** The fast trial left fine coloured speckle and
-omitted the wider patch repair. Bringing the repair back alone would
+**Why the hybrid changed.** Steve found excess grain and mottle on the
+camera body at 100% in the earlier fast trial. He wanted the shadow
+cleanup of the Stronger version with live feedback and separate control
+over brightness and colour noise. The fast trial left fine coloured
+speckle and omitted the wider patch repair. Bringing the repair back alone would
 leave the fine noise. Reusing it with a stronger colour blend removed
 much of the speckle but left coarse brightness noise in the camera
 body. Each of the four live brightness bands now follows the ACEScg
@@ -43,9 +44,8 @@ look different without changing their stored values.
 lost some warmth, even with edge protection. The effect on DSC05293
 was smaller but the chair also became less warm. Use Luminance and
 Color Noise for the main balance. Back off Splotches to recover colour
-in small features. The [five-photo review](../../../codebase/output/v1-008/index.html)
-and [test notes](../../technical/briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial)
-await Steve’s visual decision. No reference pictures replaced.
+in small features. See the [five-photo review](../../../codebase/output/v1-008/index.html)
+and [approved revision and checks](../../technical/briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial).
 
 ## December 14 — Denoise comparisons stay offline
 
@@ -70,9 +70,9 @@ a separate visual review consideration.
 
 The prepared recipe retains the stored Stronger mottle removal value
 but hides the checkbox and ignores that value. The December 14 hybrid
-uses the stronger repair within Color Splotches. V1-008 keeps shadow cleanup open for Steve’s review before launch,
-especially the camera body. The earlier approved V1-002 checks remain
-available as historical references in the unpackaged test harness.
+uses the stronger repair within Color Splotches. The earlier approved
+V1-002 checks remain available as historical references in the
+unpackaged test harness.
 Their results describe the split renderer only.
 
 **December 14 · V1-009.** Steve approved correcting the fast trial’s
@@ -226,9 +226,8 @@ sampled pixels on release. The earlier two-result blend, reduced
 input and screen-sized correction trials failed the detail requirement.
 This version applies the same prepared corrections to both pictures.
 
-**Open work.** Check shadow colour, texture, edges and slider response
-with Steve before launch (V1-008 and V1-031). Check the PC and
-other GPU drivers. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-13--prepared-clean-grain)
+**Open work.** Check slider response with Steve (V1-031). Verify the
+behaviour on the PC and other GPU drivers. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#december-13--prepared-clean-grain)
 and [measurements](../../technical/performance-table.md#december-13-2026--prepared-clean-grain-macbook-neo).
 
 ## December 13 — Native Clean Grain calculations
@@ -992,7 +991,7 @@ unchanged.
 | Stronger light-halo cleanup | Off | Deep Clean only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
-| Stronger mottle removal | Hidden | Saved value retained. The prepared renderer uses the same cleanup for every value. Review shadow colour before launch. |
+| Stronger mottle removal | Hidden | Saved value retained. The approved hybrid includes the stronger cleanup in Color Splotches for every saved value. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
 | Advanced | Collapsed initially | Reveals the four noise sizes. |
 | Show noise | Off | Displays what Denoise removed. Scopes keep the normal picture and update when the noise view closes. |
@@ -1509,6 +1508,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 
 | Work | Status and next check |
 | --- | --- |
+| Clean Grain colour on the camera’s blue S | **After v1.** Steve saw bright coloured patches along the edge of the blue S on DSC00786.ARW. They are slightly worse than with the earlier Stronger renderer. He accepted this for v1 because he expects users to choose Deep Clean for a photo like this. Revisit the [approved 200% crop](../../../codebase/output/v1-008/pictures/DSC00786-s7-corrected.png) beside the [earlier crop](../../../codebase/output/v1-008/pictures/DSC00786-s7-normal-prior.png). Aim to reduce the patches while preserving the blue lettering, nearby metal detail and shadow cleanup. |
 | Live Clean Grain and Deep Clean sliders | **Open until the whole zoom matrix meets the response target.** A visible picture during the hold is required. Check first response, cadence, exact settle and any perceptible change at release. [MacBook Neo measurements](../../technical/performance-table.md#december-12-2026--live-denoise-sliders-macbook-neo) |
 | Deep Clean delivery speed | **Available; the MacBook Neo misses the roughly 10-second target at native size.** On the 42 MP Sony the biggest costs are native tile development and finishing/readback. An exact reduced Grade cache can supply a delivery guide but cannot stand in for the native picture. [Timings and breakdown](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo) |
 | TCA and Denoise | **Visually confirmed at ISO 10,000; timing/GPU checks pending.** For RAW photos that Lensfun actually remaps for chromatic aberration, a post-vignette, pre-remap brightness and colour reference is used as a monotonic lower bound for the post-remap noise estimate across Grade WebGPU, CPU fallback, Library, Export, and Proof, without weakening vignetted corners (`f7f94667`). Authored SDR bases keep their own measurement. Companion Phase 2 Bayer demosaic trial confirmed keeping Signed AHD over RCD and LMMSE; remaining 2×2 specks and Clean Grain default strength (e.g. 60%) will be revisited after testing the merged branch. [Research report & Phase 2 decision](../../technical/research/demosaic-lens-resampler-2026-11-30/report.md#6-phase-1b-tca-noise-floor--phase-2-bayer-demosaic-trial-december-1-2026) · [TCA crops](../../../codebase/output/review/tca-denoise/index.html) · [Phase 2 demosaic crops](../../../codebase/output/review/demosaic-phase2/index.html) |
