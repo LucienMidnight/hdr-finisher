@@ -40,6 +40,12 @@ failure separate. Require an installed hook before skipping a duplicate.
 Simulated direct, tiled, recursive and cancelled submissions then passed,
 including a replacement canvas with zero alpha.
 
+**Verified at `c37776c2`.** The [unchanged comparisons](../performance-table.md#december-14-2026--submitted-sony-frames-on-macbook-neo)
+passed all eight cases. All 110% submissions had opaque pixels where
+the delayed read had a fresh transparent canvas. The test was reading
+the wrong frame. No change to the approved Clean Grain renderer. The
+original failure and the failed instrumentation attempt remain recorded.
+
 ## December 14 · V1-079 Sony preview memory
 
 At `8b412184` the Neo stayed unlocked for the [two-edit diagnostic](../performance-table.md#december-14-2026--sony-return-with-the-bounded-export-queue-on-macbook-neo).
@@ -83,6 +89,14 @@ This is consistent with the conservative [Mach reading](../../product/modules/me
 The logs do not distinguish a pressure warning from an unavailable reading.
 The scheduler also withheld upkeep for system reserve in both periods.
 Keep the low readings as failures, including the one after the file validated.
+
+The independent observer now records the memory source and the macOS
+pressure value from the same sample. An absent pressure value means
+the reading was unavailable or unusable. No extra polling, change to
+the bytes reported or change to the guard. [75 Python checks](../../../codebase/output/v1-080/memory-tests.log)
+passed with one skip, plus six monitor checks. A live Neo observer sample
+reported the normal percentage source and pressure level 1. The previous
+21 low readings have no recorded pressure code and remain failures.
 
 The [grouped suites](../../../codebase/output/v1-079/final/) at `2866ef65`
 passed 5,616 Python, 1,955 editor and 73 desktop checks. There were

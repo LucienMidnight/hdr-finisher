@@ -1,3 +1,11 @@
+## December 14 — Independent host reserve evidence
+
+V1-079. Keep the original available byte count and hard reserve. Each
+independent process sample also records the source of the available
+memory estimate and the macOS pressure code used to choose it. Normal
+pressure uses the kernel percentage. An unreadable code remains null.
+This adds no second system query or change to admission.
+
 ## December 14 — Large Grade photos on unified memory
 
 For V1-079 Steve approved reusing the existing 8 GiB large Grade source

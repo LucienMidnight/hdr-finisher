@@ -145,11 +145,9 @@ def test_backend_request_holds_cancelled_mezzanine_until_exit(monkeypatch):
 
 
 def test_independent_census_retries_a_complete_walk_and_keeps_observing(tmp_path, monkeypatch, capsys):
-    import os
     import runpy
     import sys
     import time
-    from types import SimpleNamespace
     from hdr_finisher import app_memory, resource_preflight
 
     row = dict(pid=12, parentPid=11, name='app', chargedBytes=123, workingSetBytes=456)
@@ -160,7 +158,11 @@ def test_independent_census_retries_a_complete_walk_and_keeps_observing(tmp_path
             raise value
         return value
     monkeypatch.setattr(app_memory, 'process_tree', census)
-    monkeypatch.setattr(resource_preflight, 'detect_memory_resources', lambda: SimpleNamespace(available_ram_bytes=4_000_000_000, total_ram_bytes=8_000_000_000))
+    readings = iter([
+        resource_preflight.ResourceSnapshot(8_000_000_000, 4_000_000_000, "sysctl/memorystatus", 1),
+        resource_preflight.ResourceSnapshot(8_000_000_000, 1_500_000_000, "mach/sysctl", 2),
+    ])
+    monkeypatch.setattr(resource_preflight, 'detect_memory_resources', lambda: next(readings))
     monkeypatch.setattr(time, 'sleep', lambda delay: None)
     monkeypatch.setattr(sys, 'argv', ['measure-library-processes.py', '11', '.25'])
     runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tools/measure-library-processes.py'))
@@ -168,6 +170,9 @@ def test_independent_census_retries_a_complete_walk_and_keeps_observing(tmp_path
     output = capsys.readouterr()
     samples = [json.loads(line) for line in output.out.splitlines()]
     assert [sample['censusRetries'] for sample in samples] == [1, 0]
+    assert [(s["availableSource"], s["macPressureLevel"], s["availableBytes"]) for s in samples] == [
+        ("sysctl/memorystatus", 1, 4_000_000_000), ("mach/sysctl", 2, 1_500_000_000)]
+    assert all(s["systemReserveBytes"] == 2_000_000_000 for s in samples)
     assert all(sample['totalBytes'] == 123 for sample in samples)
     assert not output.err
 

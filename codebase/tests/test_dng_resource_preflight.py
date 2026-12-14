@@ -274,7 +274,7 @@ def mac_memory_reader(monkeypatch, native_preflight_memory):
 @pytest.mark.parametrize("level", [0, 1, 51, 100])
 def test_mac_normal_pressure_uses_kernel_percentage(mac_memory_reader, level):
     native, resources = mac_memory_reader(level=level)
-    assert resources == ResourceSnapshot(8 * GIB, 8 * GIB * level // 100, "sysctl/memorystatus")
+    assert resources == ResourceSnapshot(8 * GIB, 8 * GIB * level // 100, "sysctl/memorystatus", 1)
     assert native.vm_reads == 0
     estimate = estimate_resources(
         width=8_000, height=6_000, samples=3, bytes_per_sample=2, resources=resources
@@ -296,7 +296,7 @@ def test_mac_normal_pressure_uses_kernel_percentage(mac_memory_reader, level):
 ])
 def test_mac_pressure_or_unusable_sysctl_keeps_conservative_fallback(mac_memory_reader, kwargs):
     native, resources = mac_memory_reader(**kwargs)
-    assert resources == ResourceSnapshot(8 * GIB, 2 * GIB, "mach/sysctl")
+    assert resources == ResourceSnapshot(8 * GIB, 2 * GIB, "mach/sysctl", kwargs.get("pressure"))
     assert native.vm_reads == 1
     assert native.released == [(7, 42)]
     estimate = estimate_resources(

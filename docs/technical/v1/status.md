@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 23 · P2 4 · P3 0. 29 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
 
-**Next · V1-080** — Compare the exact submitted frame with the later canvas read on the original 50 MP GPU and CPU routes. Keep all original positions and checks.
+**Next · V1-079** — Separate the early export overlap from HDR screen preview encoding. Record the memory source and macOS pressure in the unchanged Sony return test.
 
-**Finish when** — All eight finished comparisons meet full opacity, route, memory and colour limits. Keep failures visible.
+**Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
 
-Neo coordinator on 16a537c6. Steve approved a submitted-frame comparison under the shared GPU lock. Preserve the original failure, workload and all thresholds.
+Neo coordinator on c37776c2. The independent observer now labels each reading. Keep all 21 earlier reserve breaches. Await Steve’s decision on batching preview conversion and another slow run.
 
 ## Current work
 

@@ -21,7 +21,13 @@ while True:
             rows=process_tree(root)
         if not rows:break
         memory=detect_memory_resources()
-        print(json.dumps(dict(censusRetries=retries,loadAverage=list(os.getloadavg()) if hasattr(os,"getloadavg") else None,availableBytes=memory.available_ram_bytes,totalRamBytes=memory.total_ram_bytes,systemReserveBytes=max(2_000_000_000,(memory.total_ram_bytes or 0)//10),at=time.time()*1000,processes=rows,totalBytes=sum(r['chargedBytes'] for r in rows),workingSetBytes=sum(r['workingSetBytes'] for r in rows))),flush=True)
+        print(json.dumps(dict(
+            censusRetries=retries, loadAverage=list(os.getloadavg()) if hasattr(os,"getloadavg") else None,
+            availableBytes=memory.available_ram_bytes, totalRamBytes=memory.total_ram_bytes,
+            availableSource=memory.source, macPressureLevel=memory.mac_pressure_level,
+            systemReserveBytes=max(2_000_000_000,(memory.total_ram_bytes or 0)//10),
+            at=time.time()*1000, processes=rows, totalBytes=sum(r['chargedBytes'] for r in rows),
+            workingSetBytes=sum(r['workingSetBytes'] for r in rows))), flush=True)
         time.sleep(max(0, float(sys.argv[2])-(time.monotonic()-started)) if len(sys.argv) > 2 else .5)
     except (ProcessLookupError,PermissionError) as error:
         try:

@@ -30,6 +30,8 @@ class ResourceSnapshot:
     total_ram_bytes: int | None
     available_ram_bytes: int | None
     source: str
+    # Record the macOS reading that selected the source, without polling again.
+    mac_pressure_level: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,7 +120,7 @@ def _native_memory_resources() -> ResourceSnapshot:
         level_size = ctypes.c_size_t(ctypes.sizeof(level))
         pressure = ctypes.c_int()
         pressure_size = ctypes.c_size_t(ctypes.sizeof(pressure))
-        if (
+        pressure_read = (
             libc.sysctlbyname(
                 b"kern.memorystatus_level", ctypes.byref(level), ctypes.byref(level_size), None, 0
             ) == 0
@@ -129,10 +131,11 @@ def _native_memory_resources() -> ResourceSnapshot:
                 ctypes.byref(pressure), ctypes.byref(pressure_size), None, 0
             ) == 0
             and pressure_size.value == ctypes.sizeof(pressure)
-            and pressure.value == 1
-        ):
+        )
+        pressure_level = pressure.value if pressure_read else None
+        if pressure_level == 1:
             return ResourceSnapshot(
-                total.value, total.value * level.value // 100, "sysctl/memorystatus"
+                total.value, total.value * level.value // 100, "sysctl/memorystatus", pressure_level
             )
         # HOST_VM_INFO's fixed ABI is fifteen natural_t (uint32) fields.
         # Only current page counts are used, not its truncated lifetime counters.
@@ -151,7 +154,7 @@ def _native_memory_resources() -> ResourceSnapshot:
         # macOS. Speculative pages are already in free_count; exclude them.
         # Do not count compressed, swap or purgeable pages a second time.
         available = (pages[0] + pages[2] - pages[14]) * page_size.value
-        return ResourceSnapshot(total.value, min(total.value, max(0, available)), "mach/sysctl")
+        return ResourceSnapshot(total.value, min(total.value, max(0, available)), "mach/sysctl", pressure_level)
     if sys.platform.startswith("linux"):
         memory = {}
         for line in Path("/proc/meminfo").read_text().splitlines():

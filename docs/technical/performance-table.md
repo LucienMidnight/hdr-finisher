@@ -1,3 +1,23 @@
+## December 14, 2026 — Submitted Sony frames on MacBook Neo
+
+V1-080 at `c37776c2`. [Locked run](../../codebase/output/v1-080/parity.log)
+on the 8 GB Neo, 1408 × 794, AC, 2 GiB graphics setting. Same DSC00636.ARW,
+Clean Grain colour cleanup off and on, Fit and 110%, HDR and SDR. No
+concurrent suite. 292.66 s elapsed. Host services active at exit, so use
+for correctness only. All eight GPU versus explicit CPU comparisons
+passed with opaque, finite output. Each route sampled 92,520 pixels at
+Fit and 134,496 at 110%. Highest HDR ΔE ITP mean 0.1061, p99 0.9560.
+Highest SDR ΔE 2000 mean 0.0507, p99 1.0303. Limits remain mean < 1
+and p99 < 3. The app peaked at 2.693 GB in 585 samples. This comparison
+does not qualify host reserve during the separate two-edit delivery.
+
+In all eight tiled captures the delayed canvas was a different texture.
+The matching centre alpha codes were 15360 (half-float 1) versus 0 for
+HDR and 255 versus 0 for SDR. Direct Fit kept its synchronous read.
+Keep the [original opacity failure](#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo)
+and the [failed hook attempt](../../codebase/output/v1-080/first.log) at
+`bac8464d` (50.87 s, driver error, reduced CPU fallback and timeout).
+
 ## December 14, 2026 — Smaller Clean Grain tiles on MacBook Neo
 
 At `2866ef65` on the 8 GB Neo, shared lock, unlocked 1408 × 794, AC,
