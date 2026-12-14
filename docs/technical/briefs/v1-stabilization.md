@@ -24,8 +24,8 @@ See [future work](../../product/modules/denoise.md#7-open-work-and-next-steps).
 Keep the earlier V1-002 references for the historical renderer and retain
 all quality limits. The first native Amount delay stays open in V1-031.
 
-Continue on the Neo with V1-061 before V1-010. Leave both extra saved
-edits in place pending Steve’s decision. The V1-041 test fix at
+See the [Neo baseline follow-up](#december-14--neo-baseline-follow-up)
+for V1-061 and V1-010. The V1-041 test fix at
 `efe5bbf6` needs hosted verification after the next authorised push.
 GitHub was last updated to `d874c91b`. Ask before pushing.
 
@@ -419,9 +419,8 @@ The three protected project hashes and paths matched the Neo’s November 29
 receipt (`ba6438cc`, run `68183ef758762278d3d3`). All three are read-only.
 The curated folder **failed** the exact inventory check. All 61 manifest
 entries matched size and SHA-256, including DSC00636. Two additional
-0.9.3 sidecars dated November 20 contain grade history. Preserve both
-`IMG_0790.CR2.hdrf` and `_DSC7970.ARW.hdrf`. Do not assume those photos
-open unedited. Resolve V1-061 with Steve before accepting the fixture set.
+0.9.3 sidecars dated November 20 contained grade history. V1-061 held
+acceptance until the [approved move](#december-14--neo-baseline-follow-up).
 The earlier counts of 50 and 60 predate additions to the manifest.
 
 The locked release plan since v0.9.4 selected 35 core and 99 area drivers
@@ -441,6 +440,25 @@ The baseline Library interruption test passed with an old non-strict
 macOS expected failure from 0.9.1 CI. V1-041 subsequently removed the
 marker. The hosted check, focused release run and installer work remain
 outstanding.
+
+### December 14 · Neo baseline follow-up
+
+The baseline remains `d3fd7d53`. At `897cf644` the manifest was identical.
+Steve approved a separate local folder, `Photos/HDR Test Edits – November 20`,
+beside `HDR Test Images`. Neither edit belongs in Git or disposable output.
+To restore an edit, put it beside the matching RAW only after checking for
+newer work. Restoring it changes what opens and invalidates the test set.
+
+| Saved edit | Bytes | SHA-256 |
+| --- | ---: | --- |
+| IMG_0790.CR2.hdrf | 94,750 | `c268385b2f1676879f8c549c2fbcb798615ef0f29e3eda244be6174f54229b98` |
+| _DSC7970.ARW.hdrf | 94,753 | `293e9fea6b38de074496cf0b75c7a21ff8509953fe51e0a5644aa9ad5cff508e` |
+
+Both files matched by size, SHA-256 and direct byte comparison before
+removal from the test folder. Both archived files matched again afterward.
+All 61 manifest entries then passed with no missing, changed or extra files.
+All three protected projects matched the November 29 receipt and remained
+read-only. No RAW changed. No files from the archive were staged for Git.
 
 ### V1-011 · Large RAW delivery
 

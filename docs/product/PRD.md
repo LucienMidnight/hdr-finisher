@@ -173,9 +173,10 @@ selection as a local-adjustment mask. Both are required for v1. Hue selection is
 are implemented on the GPU with CPU fallback; Retouch acceptance remains open. Details belong to the [Grade PRD](modules/grade.md).
 
 The [v1 checklist](../technical/briefs/v1-stabilization.md#december-14--v1-checklist)
-connects these requirements to the issue register. Steve selected prepared
-Clean Grain with the brightness repair for v1. Judge the remaining shadow
-colour before launch. Keep Deep Clean experimental.
+connects these requirements to the issue register. On December 14 Steve
+approved the hybrid Clean Grain appearance for v1. Keep Color Splotches
+adjustable at 100% by default. The coloured patches around the camera’s blue S
+are post-v1 work. Keep Deep Clean experimental.
 
 **Minimum hardware (Steve, November 13, 2026):** the MacBook Neo (Apple
 A18 Pro, 8 GB unified memory, 6 cores, built-in 2408×1506 Retina screen)
