@@ -10,6 +10,39 @@ from hdr_finisher.models import DenoiseDocumentSettings
 from tools.perf_prototypes import clean_grain_multiscale as prototype
 
 
+def test_clean_grain_delivery_gives_a_waiting_thumbnail_the_next_worker(monkeypatch):
+    from hdr_finisher import cpu_budget
+
+    pool = cpu_budget.PriorityCpuPool(1)
+    monkeypatch.setattr(cpu_budget, "_cpu_pool", pool)
+    monkeypatch.setattr(grain, "logical_cpus", lambda: 1)
+    size = adaptive.TILE_SIZE
+    source = np.arange(3 * (9 * size + 7), dtype=np.float32).reshape(1, -1, 3)
+    started, resume = Event(), Event()
+    order = []
+
+    def render(origin):
+        _, x = origin
+        order.append(x)
+        if x == 0:
+            started.set()
+            assert resume.wait(5)
+        return source[:, x:x + size] + 1
+
+    monkeypatch.setattr(grain, "_grain_tile_renderer", lambda *args: render)
+    controls = adaptive.AdaptiveControls(method="clean_grain")
+    with pool.pool, ThreadPoolExecutor(1) as caller:
+        delivery = caller.submit(grain.resolve_grain, source, None, controls)
+        try:
+            assert started.wait(5)
+            thumbnail = pool.submit(lambda: order.append("thumbnail"))
+        finally:
+            resume.set()
+        thumbnail.result(timeout=5)
+        np.testing.assert_array_equal(delivery.result(timeout=5), source + 1)
+    assert order[:2] == [0, "thumbnail"]
+
+
 @pytest.fixture
 def split_reference(monkeypatch):
     """Keep the V1-002 subtractive reference measurable for the shadow review."""

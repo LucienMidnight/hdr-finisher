@@ -29,8 +29,14 @@ The [grouped checks](../../../codebase/output/v1-075/final/) at `bf410623`
 passed 5,615 Python, 1,955 editor and 73 desktop cases. There were
 113 Python skips, one editor skip and a test client deprecation warning.
 Inventory and catalogue refreshed. No hosted run or release qualification.
-Await Steve's approval to limit queued export tiles and repeat the two
-edits, about ten more minutes near the slow-test threshold.
+
+Steve approved limiting outstanding full-image Clean Grain tiles to the
+worker count and repeating both edits. The [single-worker test](../../../codebase/output/v1-078/regression-before.log)
+first reproduced an export tile overtaking a waiting thumbnail. With
+the queue refilled on completion, the thumbnail ran next and the entire
+image matched. All [84 focused checks](../../../codebase/output/v1-078/focused.log)
+passed, including export parity. The two full-size returns still need
+verification on the unlocked Neo.
 
 ## December 14 · V1-076 duplicate display reports
 

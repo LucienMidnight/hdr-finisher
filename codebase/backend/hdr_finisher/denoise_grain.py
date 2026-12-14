@@ -3,7 +3,7 @@
 All neighbourhood work stays in linear light. A whole-image reduction fits two
 brightness gains, then each tile runs the same reconstruction and cleanup.
 """
-from concurrent.futures import CancelledError
+from concurrent.futures import FIRST_COMPLETED, CancelledError, wait
 from contextvars import Context
 from itertools import product
 from math import ceil, expm1, floor
@@ -991,8 +991,19 @@ def resolve_grain(source, model, controls, *, allocate_output=None):
             done = next(finished)
         tick(done, len(origins))
 
+    # Share the FIFO with saved Library thumbnails. Keep the workers busy
+    # without putting the entire export ahead of the next picture request.
+    workers = logical_cpus()
     with CpuExecutor() as pool:
-        list(pool.map(run_and_report, origins))
+        pending = set()
+        for origin in origins:
+            if len(pending) >= workers:
+                completed, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for future in completed:
+                    future.result()
+            pending.add(pool.submit(run_and_report, origin))
+        for future in pending:
+            future.result()
     if not adaptive._denoise_is_finite(result):
         raise FloatingPointError("Grain Denoise produced a non-finite value.")
     return result

@@ -1,3 +1,12 @@
+## December 14 — Clean Grain delivery scheduling
+
+Steve approved one outstanding full-image render tile per CPU worker
+for V1-078. Submitting all 204 Sony tiles at once kept a saved Library
+thumbnail waiting past its 15-second deadline. Refill as workers finish
+so the same queue can serve the thumbnail. Keep the tile boundaries,
+fit reduction, colour calculations, progress and memory limits unchanged.
+The separate streaming band writer still joins each band before reuse.
+
 ## December 14 — Clean Grain camera review
 
 **Approved for v1.** On December 14 Steve approved the hybrid Clean

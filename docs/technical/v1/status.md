@@ -8,9 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 28 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 27 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-078** — Check the shared CPU queue during DSC00636 delivery. Give a requested thumbnail a turn without changing pixels, worker limits, deadlines or the original workload.
+
+**Finish when** — No failed picture work, no GPU fallback. Both 50 MP JPEG XL deliveries, current saved grades, idle and memory checks pass.
+
+Neo coordinator on 10045ed0. Steve approved limiting export to one outstanding tile per CPU worker and repeating both full-size Sony edits.
 
 ## Current work
 
