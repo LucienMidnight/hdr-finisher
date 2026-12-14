@@ -54,6 +54,8 @@ class Job:
     alone: bool = False
     gpu_bytes: int = 0
     gpu_unified: bool = False
+    payload_bound: int = 0
+    decoder_bytes: int = 0
     bypassed: bool = False
     reclaimed: bool = False
     collected: bool = False
@@ -341,7 +343,7 @@ class Scheduler:
                 if self.clock()-seen > seconds:
                     self.disconnect(owner)
 
-    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False):
+    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0):
         if cls not in CLASSES:
             raise ValueError("Unknown Library priority")
         with self.lock:
@@ -356,7 +358,16 @@ class Scheduler:
                       self.sequence, self.clock(), notify)
             job.gpu_bytes = max(0, int(gpu_bytes))
             job.gpu_unified = bool(gpu_unified)
-            if job.gpu_unified: job.estimate += job.gpu_bytes
+            job.decoder_bytes = amount
+            if job.gpu_unified and job.gpu_bytes and payload_bound and kind == "source":
+                # The stream holds the grant through the last backend chunk.
+                # GPU allocation waits for that hold to drain. Cover both
+                # copies during transfer, then one copy plus the full GPU
+                # estimate, including fixed room for framing and socket I/O.
+                job.payload_bound = payload_bound
+                job.estimate = max(amount, MINIMUM + payload_bound + max(payload_bound, job.gpu_bytes))
+            elif job.gpu_unified:
+                job.estimate += job.gpu_bytes
             job.requested_cls = cls
             if owner in self.hidden and cls != "Grade":
                 job.cls = "eventually"
@@ -806,6 +817,7 @@ class Scheduler:
             return
         fields = dict(request=job.id, owner=job.owner, path=job.path,
             kind=job.kind, priority_class=job.cls, estimate_bytes=job.estimate, gpu_estimate_bytes=job.gpu_bytes, gpu_unified=job.gpu_unified, saving=job.saving,
+            decoder_estimate_bytes=job.decoder_bytes, source_payload_bound=job.payload_bound,
             alone=job.alone, floor=job.floor, measured_total_bytes=self.total,
             unmeasured_grant_bytes=sum(self._outstanding(j) for j in self.jobs.values() if j.granted is not None),
             measured_peak_bytes=job.peak, peak_scope="whole-app-increment",

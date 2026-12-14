@@ -258,6 +258,32 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
         return ceiling, "unknown size"
 
 
+def source_payload_bound(path, kind, edge, amount, reason):
+    """Bound the wire pixels from the approved decode charge, never the client."""
+    if kind != "source" or reason or edge > 2560 or amount <= MINIMUM:
+        return 0
+    suffix = Path(path).suffix.lower()
+    if suffix == ".exr":
+        return 12 * (amount // RATES[suffix])  # one float32 RGB plane
+    if suffix == ".avif":
+        # At most two float32 RGB renditions. Plain AVIF has a higher
+        # decode rate, so this bound covers it conservatively too.
+        return 24 * (amount // AVIF_GAIN_MAP_RATE)
+    if suffix in {".jpg", ".jpeg", ".tif", ".tiff"}:
+        try:
+            width, height = dimensions(path)
+        except Exception:
+            return 0
+        pixels = width * height
+        if suffix in {".tif", ".tiff"} and amount == pixels * RATES[suffix]:
+            return 12 * pixels
+        if suffix in {".jpg", ".jpeg"} and amount == pixels * 6:
+            # Only ordinary reduced JPEG qualifies. Even without DCT
+            # reduction the RGB8 transfer fits this upper bound.
+            return 3 * pixels
+    return 0
+
+
 def reduced_rate(path):
     """Header-only qualification; native, CPU and unsupported routes keep their rates."""
     from .file_gate import decode_suffix

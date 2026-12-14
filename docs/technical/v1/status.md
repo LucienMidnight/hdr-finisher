@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 26 · P2 3 · P3 0. 29 blocked across all phases.
 
-**Next · V1-071** — Trace overlapping CPU and GPU allocations for DSC01287.exr and LR-classic-hdr-source-test-1.avif. Both waited for system reserve. Preserve the approved estimates and all memory guards.
+**Next · V1-072** — Check DSC01302.jxl and jpeg_xl_16_bit_p3_color.jxl source interpretation. The GPU source refused both before dispatch and CPU thumbnails appeared. Preserve the manual gate for unknown colour and verify both renditions against an independent reference.
 
-**Finish when** — Both photos display with correct colour and no unexpected fallback. The 90-second survey must show all 50 with the original reserve, deadlines and drawing checks.
+**Finish when** — Resolve the source colour safely without guessing. No unexpected GPU fallback. Compare Grade and Library at the existing limits. Keep the Windows oracle separate.
 
-Trace the same system-reserve wait on the 192 MP panorama in v1-070-stream. Keep every per-format and GPU estimate and the 2 GB physical reserve.
+Steve approved verified tags and supported embedded RGB profiles at full precision on the Mac, December 14. Unknown colour stays manual. DSC01302 declares sRGB. The file named p3 has a linear Epson profile.
 
 ## Current work
 

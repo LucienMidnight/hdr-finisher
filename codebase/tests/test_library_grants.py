@@ -170,3 +170,47 @@ def test_independent_census_retries_a_complete_walk_and_keeps_observing(tmp_path
     assert [sample['censusRetries'] for sample in samples] == [1, 0]
     assert all(sample['totalBytes'] == 123 for sample in samples)
     assert not output.err
+
+
+def test_staged_source_keeps_decode_gpu_and_reserve_guards(monkeypatch):
+    from hdr_finisher import gpu_delivery, library_scheduler
+    from hdr_finisher.library_estimates import source_payload_bound
+    pixels = 42_000_000
+    gpu = 1_420_000_000
+    for suffix, rate, channels in [(".exr", 38, 3), (".avif", 50, 6)]:
+        path = "test" + suffix
+        amount = pixels * rate
+        body = source_payload_bound(path, "source", 2560, amount, "")
+        assert body == pixels * channels * 4
+        assert not source_payload_bound(path, "source", 100000, amount, "")
+        assert not source_payload_bound(path, "cpu", 640, amount, "")
+        assert not source_payload_bound(path, "source", 640, amount, "unknown size")
+        peak = body + gpu + 64_000_000
+        s = Scheduler()
+        s.update(available=2_000_000_000 + peak - 1, ram=8_000_000_000)
+        s.gpu_budget = 2_000_000_000
+        job = s.ask("test", "window", path, "source", amount, gpu_bytes=gpu,
+                    gpu_unified=True, payload_bound=body)
+        assert job.estimate == peak and job.decoder_bytes == amount
+        assert job.granted is None and job.reason == "system reserve"
+        s.update(available=2_000_000_000 + peak, ram=8_000_000_000)
+        assert job.granted is not None and s.gpu_reserved() == gpu
+        assert not s.gpu_refine(job.id, gpu + 1)
+
+    monkeypatch.setattr(library_scheduler, "scheduler", s)
+    monkeypatch.setenv(gpu_delivery.ROOT_ENV, "")
+    monkeypatch.setattr(gpu_delivery, "_clients", {})
+    monkeypatch.setattr(gpu_delivery, "_activity", dict(gpu_delivery._activity))
+    app = FastAPI()
+    app.include_router(gpu_delivery.create_gpu_delivery_router())
+    url = "/api/delivery/gpu/raw-budget/staged"
+    payload = dict(bytes=gpu, background=True, grant=job.id)
+    with TestClient(app) as client:
+        client.post("/api/delivery/gpu/activity", json=dict(bytes=0, budget=2_000_000_000))
+        assert s.hold_decode(job.id, all_kinds=True)
+        assert client.post(url, json=payload).json() == {"granted": False, "waiting": "source"}
+        s.release_decode(job.id)
+        assert client.post(url, json=payload).json()["granted"]
+        assert client.post(url, json=payload).json()["granted"]  # renewal
+        client.delete(url)
+        assert job.decode_holds == 0

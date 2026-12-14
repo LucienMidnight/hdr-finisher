@@ -16,6 +16,12 @@ controlled before/after speed comparison.
   by 28.84 s. Longest frame gap 51 ms. Independent samples peaked at
   2.60 GB with 3.52 GB available at minimum. Clipped-target TIFF, EXR,
   gain-map AVIF and panorama missed. Both JPEG XL fallbacks persisted.
+- V1-071 staged grants on `59128051` plus local changes. The
+  [48/50 survey](../../codebase/output/quick-library-check/v1-071-stages/report.json)
+  drew the gain-map AVIF at 77.47 s and panorama at 79.20 s. Independent
+  peak 3.06 GB, minimum available 1.33 GB during the AVIF transfer.
+  **Failed reserve.** DSC01226 and the EXR missed the first scroll. Both
+  JPEG XL fallbacks remained. This preceded lossless transfer packing.
 - [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
   on `897cf644`. The opening and ten steps matched the first eleven paths.
   Median sharp draw 1,068.5 ms, calculated from the ten records. The old

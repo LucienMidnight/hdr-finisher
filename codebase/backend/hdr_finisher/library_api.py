@@ -513,7 +513,12 @@ def create_library_router(worker, browser, store=None):
             # Let the receiving worker fill one correctly sized buffer.
             chunks = library_gpu_raw.frame_chunks(header, *parts)
             prefix = next(chunks)
-            size = len(prefix) + sum(memoryview(part).nbytes for part in parts)
+            payload = sum(memoryview(part).nbytes for part in parts)
+            with scheduler.lock:
+                job = scheduler.jobs.get(grant)
+                if job and job.payload_bound and (payload > job.payload_bound or len(prefix) > 1024**2):
+                    raise HTTPException(409, "Library source exceeds its transfer reservation.")
+            size = len(prefix) + payload
             super().__init__(chain((prefix,), chunks), media_type="application/octet-stream",
                              headers={"Content-Length": str(size)})
             if not scheduler.hold_decode(grant, all_kinds=True):
@@ -776,6 +781,9 @@ def create_library_router(worker, browser, store=None):
                         def prepare(function, *args):
                             def decode():
                                 header, parts = function(*args)
+                                if (function is library_rgb.decoded and command.edge <= 2560
+                                        and Path(path).suffix.lower() == ".avif" and header.get("sdr_reference")):
+                                    library_rgb.compact_gain_map(header, parts, unwanted)
                                 if saved and any(record.enabled for record in saved.repairs):
                                     from .library_source_jobs import shared_fingerprint
                                     from .sessions import _sha256_file

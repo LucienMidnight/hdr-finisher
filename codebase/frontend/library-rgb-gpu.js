@@ -190,7 +190,7 @@ window.HDRLibraryRGB = (() => {
   async function developRGB(options) {
     const result=await developFrame(options),ref=options.meta.sdr_reference;
     if(!ref)return result;
-    const meta={...options.meta,width:ref.width,height:ref.height,mosaic_bytes:ref.bytes,
+    const meta={...options.meta,width:ref.width,height:ref.height,mosaic_bytes:ref.bytes,wire_maximum:ref.wire_maximum,wire_bytes:ref.wire_bytes,
       layout:{dtype:ref.dtype},colour:{...options.meta.colour,transfer:ref.transfer,authored_sdr:false},
       rgb_to_acescg:ref.rgb_to_acescg,dng_linear:null,dng_warp:null,sdr_reference:null,
       reference_only:true,direct_srgb:ref.direct_srgb,quantize_half:ref.quantize_half};
@@ -299,8 +299,8 @@ window.HDRLibraryRGB = (() => {
 
       if(beforeSubmit) await beforeSubmit();
       const mosaicBuf = make(meta.mosaic_bytes);
-      const whole = Math.floor(mosaic.byteLength / 4) * 4;
-      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local);
+      const whole = Math.floor(meta.mosaic_bytes / 4) * 4;
+      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local,meta.wire_maximum);
       if (whole < mosaic.byteLength) { const tail = new Uint8Array(4); tail.set(mosaic.subarray(whole)); device.queue.writeBuffer(mosaicBuf, whole, tail); }
       await stage("upload");
 

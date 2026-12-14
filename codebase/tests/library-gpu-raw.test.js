@@ -541,3 +541,15 @@ test('a foreground ticket interrupts a reused GPU permit without a failure retry
  assert.ok(!events.some(name=>/retry|failed|fallback/.test(name)));
  foreground.receive({owner:'editor',version:2,active:false,until:Date.now()});
 });
+
+test('packed gain map upload restores exact floats through partial bands',async()=>{
+  const upload=globalThis.HDRLibraryGpuRaw.shared.uploadBuffer;
+  for(const maximum of [255,1023,4095,65535]){
+    const codes=Uint16Array.from({length:1024*1024+3},(_,i)=>i%(maximum+1));
+    const actual=new Float32Array(codes.length);
+    const device={queue:{writeBuffer:(_,offset,data,start,size)=>actual.set(new Float32Array(data,start,size/4),offset/4)}};
+    await upload(device,null,new Uint8Array(codes.buffer),actual.byteLength,null,null,maximum);
+    const scale=Math.fround(1/maximum);
+    assert.ok(actual.every((value,i)=>value===Math.fround(codes[i]*scale)));
+  }
+});

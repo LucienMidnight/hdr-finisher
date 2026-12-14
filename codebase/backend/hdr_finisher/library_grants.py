@@ -10,7 +10,7 @@ from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from . import app_memory
 from .desktop_security import secret_matches
 from .library_diagnostics import log
-from .library_estimates import estimate_details, exposure_reservation
+from .library_estimates import estimate_details, exposure_reservation, source_payload_bound
 from .library_scheduler import scheduler, priority_class
 from .resource_preflight import detect_memory_resources
 
@@ -179,9 +179,14 @@ def add_routes(router, marks):
                     kind = command.get("kind", "source")
                     if kind not in {"source","cpu","edge-cpu","quick","sensor"}:
                         raise ValueError("Invalid Library job")
-                    amount, reason = await asyncio.to_thread(estimate_details, path, kind, scheduler.ceiling, int(command.get("edge",2560)))
+                    edge = int(command.get("edge", 2560))
+                    amount, reason = await asyncio.to_thread(estimate_details, path, kind, scheduler.ceiling, edge)
+                    gpu = max(0, int(command.get("gpu_bytes", 0)))
+                    unified = bool(command.get("gpu_unified"))
+                    payload = await asyncio.to_thread(source_payload_bound, path, kind, edge, amount, reason) if gpu and unified else 0
                     scheduler.ask(id,owner,path,kind,amount,
-                        "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"), gpu_bytes=max(0,int(command.get("gpu_bytes",0))), gpu_unified=bool(command.get("gpu_unified")))
+                        "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"),
+                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload)
                 elif action == "reclaimed":
                     scheduler.reclaimed(command.get("epoch"), owner, command.get("released", 0))
                 elif action == "gpu-done":

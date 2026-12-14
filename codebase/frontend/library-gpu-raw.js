@@ -10,13 +10,23 @@
   // Bound CPU copies, not GPU passes. Yielding here leaves bytes, permits and
   // queue ordering unchanged while letting input and animation tasks run.
   const yieldToWindow = () => new Promise(resolve=>setTimeout(resolve,0));
-  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal, check) {
+  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal, check, wireMaximum) {
     let slice=performance.now();
     const band=4*1024*1024;
+    // The CPU verified these codes against the decoder's float32 samples.
+    // Restore a single upload band at a time, before any shader sees them.
+    if(wireMaximum && count!==2*bytes.byteLength)throw Error('Invalid packed RGB length.');
+    const codes=wireMaximum && new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
+    const expanded=codes && new Float32Array(Math.min(count,band)/4);
+    const scale=codes && Math.fround(1/wireMaximum);
     for(let offset=0;offset<count;offset+=band){
       if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
       check?.("raw-input-upload");
-      device.queue.writeBuffer(target,offset,bytes.buffer,bytes.byteOffset+offset,Math.min(band,count-offset));
+      const size=Math.min(band,count-offset);
+      if(codes){
+        for(let i=0;i<size/4;i++)expanded[i]=codes[offset/4+i]*scale;
+        device.queue.writeBuffer(target,offset,expanded.buffer,0,size);
+      }else device.queue.writeBuffer(target,offset,bytes.buffer,bytes.byteOffset+offset,size);
       if(offset+band<count&&performance.now()-slice>=4){await yieldToWindow();slice=performance.now();}
     }
   }
@@ -1513,13 +1523,13 @@
       },10000);
     }
     if(sharedJob && meta.source_job) sharedJob.source={body,token:meta.source_job};
-    const mosaic = new Uint8Array(body, 4 + length, meta.mosaic_bytes);
+    const mosaic = new Uint8Array(body, 4 + length, meta.wire_bytes ?? meta.mosaic_bytes);
     if(meta.dng_linear?.support){
       const mask=meta.dng_linear.support;meta.dng_support=new Float32Array(body,4+length+mask.offset,mask.bytes/4);
     }
     if(meta.sdr_reference){
       const ref=meta.sdr_reference;
-      ref.samples=new Uint8Array(body,4+length+ref.offset,ref.bytes);
+      ref.samples=new Uint8Array(body,4+length+ref.offset,ref.wire_bytes ?? ref.bytes);
     }
     const lensData = meta.lens_grid ? new Float32Array(body, 4 + length + meta.lens_offset, meta.lens_grid.floats) : null;
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");

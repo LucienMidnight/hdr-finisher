@@ -29,6 +29,13 @@ before scrolling. The separate clipped-target TIFF never started. Trace competit
 screen panorama. Keep the original folder, scroll and drawing deadlines.
 V1-074 remains a separate verified Single cancellation fix.
 
+V1-071 on `59128051` plus staged grants. The [48/50 run](../../../codebase/output/quick-library-check/v1-071-stages/report.json)
+still failed reserve during transfer of the AVIF’s two full RGB arrays.
+Both TIFFs and the second-screen panorama arrived. DSC01226 and the EXR
+missed the scroll. Follow up with reversible packing of AVIF decoder codes,
+checking exact float32 reconstruction before use. Verify finished colour
+independently. Keep V1-070 and V1-071 open until the same survey passes.
+
 Steve approved V1-072 on December 14. Read verified standard tags and
 supported embedded RGB profiles at full precision on Mac. Leave unresolved
 colour manual and keep the Windows reference check separate.

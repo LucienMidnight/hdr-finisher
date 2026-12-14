@@ -773,3 +773,22 @@ def test_finished_cpu_source_released_even_when_cancellation_callback_is_retaine
     assert develop_cpu(tmp_path / 'cache', path, None, 640) == {'edge': 640}
     assert held_callbacks
     assert sources[0]() is None
+
+
+def test_gain_map_transport_is_bit_exact_or_keeps_float32():
+    def pack(hdr, sdr):
+        header = {"colour": {"decoder_metadata": {"avif_gain_map": True,
+            "avif_info": {"bit_depth": 10}, "sdr_base_preserved": True}}, "sdr_reference": {}}
+        parts = [memoryview(x).cast("B") for x in (hdr, sdr)]
+        library_rgb.compact_gain_map(header, parts, lambda: False)
+        assert header["sdr_reference"]["offset"] == len(parts[0])
+        return header, parts
+
+    hdr, sdr = [np.arange(n+1, dtype=np.float32) * np.float32(1/n) for n in (65535, 1023)]
+    header, parts = pack(hdr, sdr)
+    for key, part, values in zip((header, header["sdr_reference"]), parts, (hdr, sdr)):
+        codes = np.frombuffer(part, "<u2")
+        np.testing.assert_array_equal(codes.astype(np.float32) * np.float32(1/key["wire_maximum"]), values)
+    hdr[1] = np.nextafter(hdr[1], np.float32(0))
+    header, parts = pack(hdr, sdr)
+    assert "wire_bytes" not in header and parts[0].tobytes() == hdr.tobytes()

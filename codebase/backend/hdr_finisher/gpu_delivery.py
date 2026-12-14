@@ -842,6 +842,10 @@ def create_gpu_delivery_router():
                     pinned = raw_grants.get(identity)
                     if job is None or job.granted is None or job.finish_pending or not job.gpu_bytes or (pinned and pinned[0] != grant):
                         return {"granted": False, "preempt": True, "retry": True}
+                    if job.payload_bound and not pinned and job.decode_holds:
+                        # Content-Length can complete at the client just before
+                        # the server releases its final reference to the body.
+                        return {"granted": False, "waiting": "source"}
                     if payload.get("retain"):
                         # Transfer the completed native scene into its own lease.
                         if amount > job.gpu_bytes:

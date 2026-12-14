@@ -319,6 +319,39 @@ def decoded_precision(path, inputs, edge=2560, cancelled=None):
     return header, parts
 
 
+def compact_gain_map(header, parts, cancelled):
+    """Send integer codes only when they reproduce every float32 bit."""
+    from .library_reduced import Cancelled
+    metadata = header["colour"]["decoder_metadata"]
+    if not metadata.get("avif_gain_map") or len(parts) != 2:
+        return
+    bits = int(metadata["avif_info"].get("bit_depth") or 0) if metadata["sdr_base_preserved"] else 16
+    if not 1 <= bits <= 16:
+        return
+    for index, depth in enumerate((16, bits)):
+        maximum = (1 << depth) - 1
+        scale = np.float32(1) / np.float32(maximum)
+        samples = np.frombuffer(parts[index], "<f4")
+        codes = np.empty(samples.size, "<u2")
+        for start in range(0, samples.size, 256 * 1024):
+            if cancelled():
+                raise Cancelled("AVIF transfer cancelled")
+            band = slice(start, start + 256 * 1024)
+            values = samples[band]
+            if not (values.min() >= 0 and values.max() <= 1):
+                break
+            codes[band] = np.rint(values * maximum)
+            restored = codes[band].astype(np.float32) * scale
+            if not np.array_equal(restored.view("u4"), values.view("u4")):
+                break
+        else:
+            parts[index] = memoryview(codes).cast("B")
+            target = header if index == 0 else header["sdr_reference"]
+            target.update(wire_bytes=codes.nbytes, wire_maximum=maximum)
+        del samples, codes, values
+    header["sdr_reference"]["offset"] = len(parts[0])
+
+
 def developed(cache, path, header, payload):
     from .sessions import _sha256_file
     path = Path(path).resolve(strict=True)

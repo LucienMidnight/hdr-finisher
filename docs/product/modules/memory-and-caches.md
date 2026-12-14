@@ -1,3 +1,15 @@
+## December 14 — Library source transfer on unified memory
+
+Reserve the largest simultaneous stage for reduced EXR, AVIF, ordinary
+large JPEG and full-rate TIFF sources. Keep the approved decoder estimate,
+both copies during transfer, and one copy plus the full GPU estimate during
+development. The latter two stages include 64 MB for framing and transport.
+The GPU reservation stays in place throughout. Check payload length and
+wait for the backend stream to close before allocating GPU buffers.
+For gain-map AVIF, transport integer codes only if every decoder sample
+round-trips bit for bit. Keep float32 otherwise. No allowance, rate or
+physical reserve changes. Whole-folder verification remains open.
+
 ## December 14 — Local resized delivery source
 
 For a resize in the same process, the GPU queue can hold Grade’s existing
