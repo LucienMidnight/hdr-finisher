@@ -1,3 +1,13 @@
+### December 14, 2026 — Cancel abandoned DNG reads in Library
+
+When the window releases its grant, the DNG reader now stops at the next
+existing cancellation checkpoint. A source job can still be present while
+its viewer has moved on. Hold its full memory reservation until the reader
+exits. An observed interruption follows the Library cancellation path.
+An unrelated decoding error still reaches the ordinary error handler.
+No change to active photo processing, Grade, saved previews or budgets.
+See [V1-074](../../technical/briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation).
+
 ### December 14, 2026 — Neo mixed-folder acceptance remains open
 
 The Single check verifies the expected neighbour in folder order and the

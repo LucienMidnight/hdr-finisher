@@ -781,23 +781,38 @@ def create_library_router(worker, browser, store=None):
                                 return header, parts
                             return source_jobs.preparing(token, path, decode)
 
+                        # A preempted window can give up its grant while the source
+                        # job still exists. Keep the decode hold until the reader exits.
+                        window_grant = command.grant
+                        def unwanted():
+                            return scheduler.foreground_active() or source_jobs.cancelled(token) or bool(window_grant and not scheduler.valid(window_grant, path))
+
                         try:
                             if Path(path).suffix.lower() in {".jpg", ".jpeg", ".png", ".exr", ".hdr", ".pfm", ".tif", ".tiff", ".jxl", ".avif", ".heic", ".heif"}:
-                                # Stop reading once the photo is no longer wanted: its
-                                # window grant was cancelled (navigation moved on) or
-                                # the source job was released.
-                                window_grant = command.grant
-                                def unwanted():
-                                    return scheduler.foreground_active() or source_jobs.cancelled(token) or bool(window_grant and not scheduler.valid(window_grant, path))
                                 header, parts = await run_in_threadpool(prepare, library_rgb.decoded, Path(path), inputs, command.edge, unwanted)
                             elif Path(path).suffix.lower() == ".dng":
                                 from . import library_dng
                                 if SourceInterpretationOverride.model_validate(inputs["interpretation_override"]) != SourceInterpretationOverride():
                                     raise library_gpu_raw.NotEligible("DNG interpretation overrides retain the CPU route")
                                 def dng_source():
-                                    return library_dng.decoded(Path(path), inputs,
-                                        progress=lambda stage,text: source_jobs.stage(token,stage,text),
-                                        cancelled=lambda: scheduler.foreground_active() or source_jobs.cancelled(token), edge=command.edge, max_storage_bytes=command.max_storage_bytes)
+                                    from .dng_opcodes import DngImportCancelled
+                                    from .raw_import import RawImportError
+                                    stopped = False
+                                    def cancelled():
+                                        nonlocal stopped
+                                        if unwanted():
+                                            stopped = True
+                                        return stopped
+                                    try:
+                                        return library_dng.decoded(Path(path), inputs,
+                                            progress=lambda stage,text: source_jobs.stage(token,stage,text),
+                                            cancelled=cancelled, edge=command.edge, max_storage_bytes=command.max_storage_bytes)
+                                    except (RawImportError, DngImportCancelled, InterruptedError) as error:
+                                        # RAW wraps interrupted bands. Only convert an
+                                        # error if the reader actually observed a stop.
+                                        if not stopped:
+                                            raise
+                                        raise library_reduced_cancelled("DNG preparation cancelled") from error
                                 header, parts = await run_in_threadpool(prepare, dng_source)
                             else:
                                 if SourceInterpretationOverride.model_validate(inputs["interpretation_override"]) != SourceInterpretationOverride():

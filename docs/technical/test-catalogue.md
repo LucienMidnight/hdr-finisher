@@ -371,7 +371,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 43 | 21.2979 | 9.6941 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 21.2979 | 6.7388 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3376 |  |

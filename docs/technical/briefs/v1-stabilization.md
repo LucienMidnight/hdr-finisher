@@ -782,7 +782,11 @@ distinguish three problems.
 - V1-071. DSC01287.exr waited on the system reserve until that same scroll.
   LR-classic-hdr-source-test-1.avif was still waiting at the end. The AVIF
   needed 3.53 GB with 4.81 GB free and a 2 GB reserve. Its combined
-  estimate included 1.42 GB for GPU work. No budget or route change.
+  estimate included 1.42 GB for GPU work. The request arrived at 34.81 s.
+  No [memory sample](../../../codebase/output/quick-library-check/v1-023-survey-897cf644/memory.jsonl)
+  after that point exceeded 4.90 GB free. At least 5.53 GB was needed
+  even with no competing grants. Reordering jobs alone would not have
+  closed this gap in those samples. No budget or route change.
 - V1-072. Both JPEG XL thumbnails displayed after GPU source preparation
   refused unresolved colour and the CPU completed them. The original
   checker missed both events. Replaying the trace through the new check
@@ -794,6 +798,27 @@ distinguish three problems.
 
 The repeat Library → heavy Grade → save → 50 MP export → Library workflow
 still needs a separate quiet test. No endurance run.
+
+### V1-074 · Cancelled DNG preparation
+
+Single navigation on the Neo exposed a separate defect. Both DJI files
+continued through RAW development after the window cancelled their
+reservations. The source job still existed. Unlike RGB, the DNG callback
+did not check the window's grant. The [Single comparison](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+shows the previous wait and the first release at a safe checkpoint.
+
+The API test reproduced the missing cancellation, then verified that
+the reservation stays charged until the reader returns. The cancelled
+request returns 499 without fallback. The same photo can be claimed
+again and an independent decode error still reaches the error handler.
+The [real run](../../../codebase/output/quick-library-check/v1-074-single/report.json)
+passed ten Single steps without fallback. No change to how wanted
+photos develop. This does not solve first-screen throughput or the
+unified-memory cost of EXR and AVIF. Keep V1-070–072 open.
+
+[Grouped verification](../../../codebase/output/v1-074/) on the Neo passed
+1,935 editor, 73 desktop and 5,569 Python checks. One Windows JavaScript
+case and 129 Python cases skipped. The known test-client warning remains.
 
 ### V1-024 · Retouch checks before owner review
 

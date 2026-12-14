@@ -602,6 +602,55 @@ def test_xtrans_api_reuses_measured_cpu_grant_and_existing_cancellable_helper(tm
     assert admitted == [("cpu", 740_413_440)]
 
 
+def test_preempted_dng_stops_at_checkpoint_and_holds_memory_until_decode_returns(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from hdr_finisher import library_api, library_dng, library_grants, library_scheduler
+    from hdr_finisher.media_browser import MediaBrowserStore
+    from hdr_finisher.raw_import import RawImportError
+
+    path = tmp_path / "source.dng"
+    Image.new("RGB", (32, 32)).save(path, format="TIFF")
+    scheduler = library_scheduler.Scheduler()
+    monkeypatch.setattr(library_scheduler, "scheduler", scheduler)
+    monkeypatch.setattr(library_grants, "scheduler", scheduler)
+    observations = []
+
+    def decode(source, inputs, *, cancelled, **kwargs):
+        assert source == path
+        assert not cancelled()
+        if observations:
+            observations.append((cancelled(), "retry" in scheduler.jobs))
+            raise RawImportError("independent decode error")
+        scheduler.finish("window", outcome="cancelled")
+        observations.append((cancelled(), "window" in scheduler.jobs))
+        # The signed RAW reader wraps an interrupted band as a RAW error.
+        raise RawImportError("RAW development cancelled")
+
+    monkeypatch.setattr(library_dng, "decoded", decode)
+    app = FastAPI()
+    worker = SimpleNamespace(status=lambda: {"paused": False})
+    app.include_router(library_api.create_library_router(worker, MediaBrowserStore(tmp_path / "profile")))
+    with TestClient(app) as client:
+        scheduler.ask("window", "viewer", str(path), "source", 100_000_000)
+        response = client.post("/api/library/live-scene", json={
+            "path": str(path), "edge": 640, "gpu": True, "grant": "window"})
+        assert observations == [(True, True)]
+        assert response.status_code == 499
+        assert "window" not in scheduler.jobs
+        assert "X-Library-Fallback" not in response.headers
+
+        # A new request can claim the same photo. Its own reader failure
+        # must propagate, even if the previous attempt was interrupted.
+        scheduler.ask("retry", "viewer", str(path), "source", 100_000_000)
+        retry = client.post("/api/library/live-scene", json={
+            "path": str(path), "edge": 640, "gpu": True, "grant": "retry"})
+        assert observations == [(True, True), (False, True)]
+        assert retry.status_code == 500
+        scheduler.finish("retry")
+        assert "retry" not in scheduler.jobs
+
+
 def test_non_xtrans_gpu_refusal_never_submits_cpu_helper(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

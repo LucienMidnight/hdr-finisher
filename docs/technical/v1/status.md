@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 26 · P2 4 · P3 0. 31 blocked across all phases.
+**Outstanding** — P0 3 · P1 27 · P2 4 · P3 0. 31 blocked across all phases.
 
-**Next · V1-070** — Trace the RAW preparation delay and repeated DJI work. Check which source work is still needed before the first scroll and when switching to Single.
+**Next · V1-074** — Check whether a cancelled window grant reaches the DNG reader when a new selection preempts it. Preserve the decode hold through actual shutdown.
 
-**Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
+**Finish when** — A released request stops safely without a picture error or fallback. A new request can proceed. Verify the real Single sequence with the unchanged budgets and photo quality.
 
-Neo coordinator at cbed512a. See the [first-screen timeline](../briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo). All four pending photos waited for memory before the scroll. Keep the existing guards and separate the V1-071 reserve and V1-072 colour issues.
+Neo coordinator at ede88b03. The new check reproduced the missed stop, then passed with the fix. All ten real Single steps passed with one cancelled DNG releasing in 86 ms. Record the committed revision in the handoff.
 
 ## Current work
 

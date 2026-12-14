@@ -32,6 +32,24 @@ controlled before/after speed comparison.
   minimum available 3.87 GB. The two JPEG XL CPU recoveries also
   disqualify the run. See [the seven misses](briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo).
 
+**V1-074 · Cancelled DNG work.** One more [cold Single run](../../codebase/output/quick-library-check/v1-074-single/report.json)
+on the 8 GB Neo at `ede88b03` with V1-074, same profile settings, power,
+fixture, lock, window and pace. No competing test or heavy host work.
+First photo visible/sharp in 16/401 ms. All ten steps matched. Median
+sharp time 1,045.5 ms. Longest frame gap 200 ms and main-thread block
+216 ms. Peak 2.79 GB, minimum available 3.35 GB, settled under target.
+No fallback. This run took 32.13 s from opening to the last step. The
+two previous runs took 34.99 and 40.33 s. No fixed speed ratio claimed.
+
+The [log](../../codebase/output/quick-library-check/v1-074-single/backend.log)
+shows the cancelled DNG released its place in 86 ms, compared with 5.71
+and 6.95 s for the two interruptions in V1-069. The first TIFF appeared
+in 2.38 s, previously 7.82–8.17 s. The background DNG chosen first
+varied. Both selected DNGs still had to develop from scratch and took
+9.90 and 8.78 s. The second step onto a DNG was slower than before,
+with 6.19 s of RAW preparation versus 3.88 s in V1-069 after its abandoned
+decode. Keep the remaining cold waits in V1-030. No grid speed claim.
+
 ## December 14, 2026 — Hybrid Clean Grain on the MacBook Neo
 
 V1-008 on the 8 GB Neo, measured on `a54b97ae` with changes committed
