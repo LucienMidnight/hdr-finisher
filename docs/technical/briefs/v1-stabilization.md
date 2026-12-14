@@ -13,6 +13,25 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-078 Library thumbnail during export
+
+On the second save the 640 px SDR draw requested its two Clean Grain tiles
+as the full 8660 × 5784 export began. Its response expired after 15 s with
+zero tiles complete. The CPU delivery renderer had submitted 204 native
+tiles to the same pool. Its Denoise stage lasted 102.61 s. In a
+[two-worker reproduction](../../../codebase/output/v1-078/order.log),
+nine of ten export tiles completed before the thumbnail. The thumbnail
+itself took less than a second after export. Keep the original timeout,
+worker count, tile calculations and all error reporting. The 50 MP
+journey remains failed even though both delivered files validated.
+
+The [grouped checks](../../../codebase/output/v1-075/final/) at `bf410623`
+passed 5,615 Python, 1,955 editor and 73 desktop cases. There were
+113 Python skips, one editor skip and a test client deprecation warning.
+Inventory and catalogue refreshed. No hosted run or release qualification.
+Await Steve's approval to limit queued export tiles and repeat the two
+edits, about ten more minutes near the slow-test threshold.
+
 ## December 14 · V1-076 duplicate display reports
 
 The [trace](../../../codebase/output/library-grade-delivery-jxl/first.log)

@@ -8,13 +8,9 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 28 blocked across all phases.
 
-**Next · V1-076** — Investigate two sub-reserve samples during Clean Grain preparation on the 50 MP Library journey. Trace the cancelled and restarted reduction without changing the approved renderer.
-
-**Finish when** — Keep the host reserve, whole-app and GPU limits throughout. Exact GPU Fit, no unintended fallback, unchanged picture and performance checks.
-
-Neo coordinator on 554fb130. Identical Mac display reports interrupted visible Fit and started a hidden Grade redraw in Library. Verify the original and separately approved JPEG XL workloads.
+Resolve the dependencies below before advancing.
 
 ## Current work
 

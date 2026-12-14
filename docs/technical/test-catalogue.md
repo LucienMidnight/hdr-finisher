@@ -67,7 +67,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0009 |  |
 | tests/diagnostics.test.js | concurrent actions carry separate ids and preserve request headers | 4 | 0.0307 | 0.0194 |  |
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0742 | 0.0225 |  |
-| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 11 | 2.5244 | 6.1469 |  |
+| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 12 | 2.5244 | 5.7437 |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0101 | 0.0021 |  |
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.8471 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.005 |  |
@@ -176,7 +176,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-sampling.test.js | projective brush fallback replays paint and erase in order and reuses the finished mask | 10 | 0.1098 | 0.0207 |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.4151 | 0.4509 |  |
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 10 | 1.25 | 1.5462 |  |
-| tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 10 | 0.5456 | 1.5621 |  |
+| tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 12 | 0.5456 | 1.8956 |  |
 | tests/parity-bytes.test.js | byte histogram preserves the former sorted full-frame parity calculation exactly | 2 | 2.9456 | 2.3655 |  |
 | tests/perspective-draft-preview.test.js | perspective draft cancellation leaves the current status alone | 2 | 0.1207 | 0.0704 |  |
 | tests/photo-framing.test.js | viewer framing keeps photo pixels and independent per-side layers | 4 | 0.0164 | 0.0074 |  |
@@ -473,7 +473,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_test_photos.py | Corpus validation uses tiny disposable files, never the private photos. | 5 | 0.0576 | 0.0129 |  |
 | tests/test_tiff_interpretation.py | Generated oriented / custom-gamma TIFF fixtures, before loader changes. | 23 | 0.2783 | 0.1488 |  |
 | tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 33 | 0.4265 | 0.2155 |  |
-| tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 47 | 9.479 | 1.5396 | needs_native_helper; Conditional skip: any((binaries.resolve_binary(name) is None for name in ('avifgainmaputil', 'avifdec'))); Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("AVIF gain-map tools are not installed."); pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
+| tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 58 | 9.479 | 1.9702 | needs_native_helper; Conditional skip: any((binaries.resolve_binary(name) is None for name in ('avifgainmaputil', 'avifdec'))); Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("AVIF gain-map tools are not installed."); pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
 | tests/test_vignette_midpoint.py | Checks vignette midpoint behavior and regression contracts. | 20 | 0.0504 | 0.0232 |  |
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 26 | 26.9277 | 1.7208 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.5517 | 0.1575 |  |

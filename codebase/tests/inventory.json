@@ -550,10 +550,10 @@
       "suite": "node",
       "area": "display",
       "purpose": "Fit uses the source scale needed by the displayed aspect and crop",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 2.5244,
-        "mac": 6.1469
+        "mac": 5.7437
       },
       "markers": [],
       "requirements": [],
@@ -2076,10 +2076,10 @@
       "suite": "node",
       "area": "navigation",
       "purpose": "Navigate uses the retained lower picture once active zoom work settles",
-      "test_count": 10,
+      "test_count": 12,
       "seconds": {
         "windows": 0.5456,
-        "mac": 1.5621
+        "mac": 1.8956
       },
       "markers": [],
       "requirements": [],
@@ -7007,10 +7007,10 @@
       "suite": "python",
       "area": "ultrahdr",
       "purpose": "Checks ultrahdr export behavior and regression contracts.",
-      "test_count": 47,
+      "test_count": 58,
       "seconds": {
         "windows": 9.479,
-        "mac": 1.5396
+        "mac": 1.9702
       },
       "markers": [
         "needs_native_helper",
