@@ -29,7 +29,14 @@ The app reported no pressure when it reserved 898 MB for Fit, including
 observer recorded the first breach less than a second later. The return
 also prepared 2560 px Library previews. Keep all measurements and the
 existing macOS pressure reader. Investigate smaller GPU tiles and delaying
-optional zoom work when memory is tight. Neither is yet a verified fix.
+optional zoom work when memory is tight.
+
+Steve approved the existing smaller GPU tiles and on-demand zoom levels
+under the large Grade condition, plus a repeat of both edits. The
+[simulation](../../../codebase/output/v1-079/before.log) first reproduced
+the three unnecessary levels. [115 focused checks](../../../codebase/output/v1-079/focused.log)
+passed with the narrower plan, including the compact HSL guide, requested
+zoom coverage and ordinary wide-tile scheduling. Real-app verification pending.
 
 ## December 14 · V1-078 Library thumbnail during export
 

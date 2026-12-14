@@ -962,6 +962,38 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     assert.ok(rects.every(r => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height));
   }
   assert.deepEqual([...renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
+  // The large Grade source already triggers cache trimming on the 8 GB
+  // unified profile. Fit still owes its compact HSL guide, but not zooms.
+  const guide = { width: 1024, height: 684, longEdge: 1024, hslCompanion: true };
+  const reservations = [];
+  const trimmed = await build(400e6, [guide, ...levels], gpu => {
+    gpu.denoiseSourceSelector.cache.grain.split = true;
+    gpu.observeGradeMemory = true;
+    gpu.grainMemorySample = { unifiedMemory: true, gradeCacheTrim: false, receivedAt: -Infinity };
+    gpu.refreshGrainMemorySample = async () => {
+      gpu.grainMemorySample = { unifiedMemory: true, gradeCacheTrim: true, receivedAt: performance.now() };
+    };
+    gpu.reserveDenoiseGpu = async (_kind, allocations) => { reservations.push(allocations); };
+  });
+  assert.deepEqual([...trimmed.blocks.keys()].sort(), ["1024x684", "1285x858"]);
+  assert.ok(Math.max(...trimmed.heights) <= 512);
+  assert.equal(reservations[0].fitTileScratch, undefined);
+  const zoom = { ...proxy, ...levels[0] };
+  const requested = await trimmed.renderer.ensureDenoiseGrainReduced(zoom, 4, () => true, false,
+    undefined, undefined, null, async () => levels.slice(1));
+  assert.equal(requested.width, zoom.width);
+  assert.equal(reservations.length, 2);
+  assert.deepEqual([...trimmed.blocks.keys()].sort(), ["1024x684", "1285x858", "2817x1881"]);
+  const zoomBlocks = trimmed.blocks.get("2817x1881");
+  assert.equal(zoomBlocks.reduce((sum, r) => sum + r.w * r.h, 0), zoom.width * zoom.height);
+  const roomy = await build(400e6, levels, gpu => {
+    gpu.denoiseSourceSelector.cache.grain.split = true;
+    gpu.observeGradeMemory = true;
+    gpu.grainMemorySample = { unifiedMemory: true, gradeCacheTrim: false, receivedAt: performance.now() };
+    gpu.reserveDenoiseGpu = async (_kind, allocations) => { reservations.push(allocations); };
+  });
+  assert.ok(reservations.at(-1).fitTileScratch > 0);
+  assert.deepEqual([...roomy.blocks.keys()].sort(), [...blocks.keys()].sort());
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
   assert.deepEqual([...small.renderer.denoiseGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);

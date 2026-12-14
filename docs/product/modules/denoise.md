@@ -1,3 +1,12 @@
+## December 14 — Clean Grain Fit on the Neo
+
+V1-079. A 50 MP photo could exhaust the host reserve with a single Fit
+reduction. Steve approved using the existing 512 px native tiles in place
+of extra 1024 × 768 scratch and preparing optional zoom levels on demand
+while the [large Grade condition](memory-and-caches.md#december-14--large-grade-photos-on-unified-memory)
+applies. Fit and the first zoom may take longer. Keep the same full native
+reconstruction, sampling positions, required guides and approved appearance.
+
 ## December 14 — Clean Grain delivery scheduling
 
 Steve approved one outstanding full-image render tile per CPU worker

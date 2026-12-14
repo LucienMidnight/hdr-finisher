@@ -8,9 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 29 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-079** — Protect the 2 GB host reserve during GPU Clean Grain Fit and return to Library. Check optional zoom work and wide-tile scratch on the unchanged two-edit Sony JPEG XL test.
+
+**Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
+
+Neo coordinator on 2570a667. Steve approved the lower-memory GPU plan and two-edit repeat. Check both returns, exact Fit, zoom and the host reserve.
 
 ## Current work
 

@@ -10126,6 +10126,17 @@
       if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
       const grain = selector.cache.grain;
       const { width, height } = grain;
+      // A large Grade source already trims Library caches on the 8 GB
+      // unified profile. Reuse the native tile workspace in that case.
+      // Fit and a required HSL companion still get the full native pass.
+      const gradeReduction = clean && grain.split && this.observeGradeMemory
+        && !beforeSubmit && !displayRegion && !measurementOnly && !hslGuide;
+      if (this.observeGradeMemory && (gradeReduction || levels.length) && (!this.grainMemorySample
+          || (this.grainMemorySample.unifiedMemory && performance.now() - this.grainMemorySample.receivedAt >= 5000))) {
+        await this.refreshGrainMemorySample(signal);
+        if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
+      }
+      const trim = gradeReduction && this.grainMemorySample?.gradeCacheTrim;
       const textureLimit = device.limits.maxTextureDimension2D;
       const dispatchEdge = 8 * device.limits.maxComputeWorkgroupsPerDimension;
       const workEdge = Math.min(textureLimit, dispatchEdge);
@@ -10142,7 +10153,7 @@
       const margin = (grainSourceMargin(grain, controls));
       const alignmentPad = grain.split ? 2 * (SPLIT_GRAIN_ALIGNMENT - 1) : 0;
       const checkpoint = checkpointKey && this.denoiseGrainReduced.get(checkpointKey);
-      const fitTile = allowWideTile && grain.split && width > ADAPTIVE_DENOISE_TILE
+      const fitTile = allowWideTile && !trim && grain.split && width > ADAPTIVE_DENOISE_TILE
         && height > ADAPTIVE_DENOISE_TILE && checkpoint?.wideTile !== false
         && SPLIT_GRAIN_FIT_TILE.width + 2 * margin + alignmentPad <= workEdge ? SPLIT_GRAIN_FIT_TILE : null;
       const fitScratchBytes = fitTile ? this.splitCleanGrainScratchBytes(margin, fitTile) : 0;
@@ -10190,8 +10201,6 @@
         for (const [id, entry] of stale) {
           if (id !== undo && (!entry.hslGuideSourceKey || entry.hslGuideSourceKey !== grain.sourceKey)) this.releaseDenoiseGrainReduced(id);
         }
-        if (this.observeGradeMemory && this.grainMemorySample?.unifiedMemory
-          && performance.now() - this.grainMemorySample.receivedAt >= 5000) await this.refreshGrainMemorySample();
       }
       let extraBytes = 0;
       // This reduction's own working set comes first; then leave half of what remains.
@@ -10201,6 +10210,7 @@
         this.denoiseGrainReducedBytes() + proxy.width * proxy.height * 16, this.grainMemorySnapshot(), ownBytes) : 0;
       // Caller provides levels in zoom-policy priority order (35%, 45%, 68% first).
       for (const level of extraLevels) {
+        if (trim && !level.hslCompanion) continue;
         const ratios = [height / level.height, width / level.width];
         const reach = Math.ceil(Math.max(1, ...ratios));
         // Its rows near a strip's end must find their support inside the strip.

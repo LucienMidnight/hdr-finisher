@@ -1,3 +1,12 @@
+## December 14 — Large Grade photos on unified memory
+
+For V1-079 Steve approved reusing the existing 8 GiB large Grade source
+condition (`gradeCacheTrim`, 384 MB retained) for full-frame Clean Grain
+preview work. Use the existing native tile workspace and defer optional
+middle zoom pictures until requested. Keep the required compact HSL guide,
+the original native source and all admission checks. The cache shares,
+host reserve, memory reader and delivery policy stay unchanged.
+
 ## December 14 — Library source transfer on unified memory
 
 Reserve the largest simultaneous stage for reduced EXR, AVIF, ordinary
