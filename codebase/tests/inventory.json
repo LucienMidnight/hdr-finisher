@@ -1449,7 +1449,7 @@
       "test_count": 33,
       "seconds": {
         "windows": 0.323,
-        "mac": 0.4653
+        "mac": 0.2024
       },
       "markers": [],
       "requirements": [],
@@ -1883,7 +1883,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.1051,
-        "mac": 0.0555
+        "mac": 0.0273
       },
       "markers": [],
       "requirements": [],
@@ -3920,7 +3920,7 @@
       "test_count": 98,
       "seconds": {
         "windows": 11.2908,
-        "mac": 5.9516
+        "mac": 5.9204
       },
       "markers": [
         "needs_native_helper",
@@ -4707,7 +4707,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 1.7039,
-        "mac": 0.4654
+        "mac": 0.4599
       },
       "markers": [
         "parametrize",
@@ -4945,7 +4945,7 @@
       "test_count": 74,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.4711
+        "mac": 0.4467
       },
       "markers": [
         "parametrize"
@@ -5240,7 +5240,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.0393
+        "mac": 0.0386
       },
       "markers": [],
       "requirements": [],
@@ -5302,7 +5302,7 @@
       "test_count": 44,
       "seconds": {
         "windows": 21.2979,
-        "mac": 6.3149
+        "mac": 6.3256
       },
       "markers": [
         "parametrize",
@@ -5491,10 +5491,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library pictures behavior and regression contracts.",
-      "test_count": 25,
+      "test_count": 26,
       "seconds": {
         "windows": 3.1299,
-        "mac": 1.1976
+        "mac": 1.2174
       },
       "markers": [
         "parametrize",
@@ -5598,10 +5598,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library rgb behavior and regression contracts.",
-      "test_count": 71,
+      "test_count": 72,
       "seconds": {
         "windows": 23.3658,
-        "mac": 5.7899
+        "mac": 6.089
       },
       "markers": [
         "needs_native_helper",
@@ -5623,7 +5623,7 @@
       "test_count": 59,
       "seconds": {
         "windows": 0.1277,
-        "mac": 0.0219
+        "mac": 0.0216
       },
       "markers": [],
       "requirements": [],
@@ -5910,7 +5910,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.2479,
-        "mac": 0.1227
+        "mac": 0.1287
       },
       "markers": [
         "needs_native_helper",

@@ -142,7 +142,12 @@ Camera DNG preparation shares the bounded import workers. Header planning
 leaves PNG pixels untouched. Heavy original previews can share admitted room
 with development while camera and fast previews keep priority. Framed GPU
 sources download into one buffer, released after the last tier unless
-explicitly retained for a retry. The full-folder check remains open.
+explicitly retained for a retry. A DNG tile reuses its upload scratch and
+reads directly from the mapped GPU result. Large original-file profiles
+and JPEG XL previews process bounded rows on the shared CPU pool.
+At `f3e0e913`, the [mixed-folder survey](../../technical/briefs/v1-stabilization.md#december-14--whole-folder-checkpoint)
+showed 50/50 once with the display locked. Unlocked use, the untagged EXR
+source colour and the full editing journey remain open.
 
 ## November 29: stored thumbnails follow the current rendition
 

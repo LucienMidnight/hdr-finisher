@@ -13,6 +13,41 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · Whole-folder checkpoint
+
+On `stabilization/v1`, `f3e0e913`, the [unchanged 90-second survey](../../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
+passed once at **50/50**. The display was locked. The window still drew
+5,397 frames and every grant ran at background priority. This is evidence
+for coverage under those conditions. The unlocked foreground repeat and
+Library → heavy Grade → save → 50 MP export → Library remain open in
+V1-023. No endurance run, package or push. Last hosted pass remains
+`1a969224`. Ask Steve before pushing and check the exact pushed hash.
+
+- V1-070. All five original first-screen misses appeared by 27.195 s.
+  Both saved Sony grades used fresh developments. The two DNGs appeared
+  by 26.209 s. V1-074 concerns cancellation during Single navigation.
+- V1-071. Both large photos were admitted, with no reserve violation.
+  The EXR arrived at 29.623 s, less than half a second before the
+  scheduled scroll. Gain-map AVIF arrived at 76.308 s. The original
+  2 GB reserve, 4 GB planning ceiling and 250 ms drawing checks held.
+  [Memory and wait records](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+  include the failed trials. The EXR has no source colour metadata.
+  Its labelled Library assumption agrees with Grade given the same
+  choice. The original colour space remains unverified.
+- V1-072. Both JPEG XL previews appeared without fallback. Separate
+  [finished-pixel checks](#v1-072--jpeg-xl-source-colour-on-the-neo)
+  exercised the GPU explicitly. Unknown or unsupported colour stays
+  manual. The Windows reference check is separate.
+
+The [separate Single run](../../../codebase/output/quick-library-check/v1-070-single-f3e0e913/report.json)
+on `f3e0e913` passed all ten requested photos and sharp presentations.
+The slowest step still took 11.30 s. This run does not replace the
+V1-074 cancellation trace. [Final local suites](../../../codebase/output/v1-070/final/)
+passed 5,592 Python with 113 skips, 1,937 editor with one platform skip
+and all 73 desktop tests. The inventory and catalogue were regenerated.
+Keep [the local probe and verification logs](../../../codebase/output/v1-070/)
+on this Mac. No images, projects or archived sidecars were changed.
+
 ## V1-070 · Cold grid and source transfer
 
 December 14, Neo, based on `1a969224`. Use the existing bounded import pool
@@ -24,8 +59,9 @@ The two isolated preparations of DJI_0071 produced the same 576 MB payload
 (SHA-256 `5b236dbb3a30704ed13f8f21b3a5ec924699f993df0c8490b75d2ee3cf8ab612`).
 
 [Survey evidence](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
-still fails. Both DNGs, the DJI TIFF and both saved Sony grades appeared
-before scrolling. The separate clipped-target TIFF never started. Trace competition for memory with V1-071, including the second
+for the first trial failed. Both DNGs, the DJI TIFF and both saved Sony grades appeared
+before scrolling. The separate clipped-target TIFF never started.
+Trace competition for memory with V1-071, including the second
 screen panorama. Keep the original folder, scroll and drawing deadlines.
 V1-074 remains a separate verified Single cancellation fix.
 
@@ -59,7 +95,7 @@ The first 16-bit XYZ intermediate failed the independent HDR check in shadows
 passed [all eight comparisons](../../../codebase/output/v1-070/jxl-float.log)
 and [Grade versus GPU](../../../codebase/output/v1-070/jxl-float-grade.log).
 Worst mean 0.021, p99.9 0.216, limits <1 and ≤3. Separate Windows oracle
-unchanged. Whole-folder and grouped verification follow.
+unchanged. See the [whole-folder checkpoint](#december-14--whole-folder-checkpoint).
 
 The same [GPU capture](../../../codebase/output/v1-070/verify.js) on the
 [EXR and gain-map AVIF](../../../codebase/output/v1-070/v1-071-grade.log)
@@ -110,8 +146,7 @@ all quality limits. The first native Amount delay stays open in V1-031.
 
 See the [Neo baseline follow-up](#december-14--neo-baseline-follow-up)
 for V1-061 and V1-010. Both are verified on the Neo. Windows baseline
-checks remain blocked. Continue the [mixed-folder investigation](#v1-023--mixed-folder-on-the-neo)
-with V1-070. The last authorised push reached `1a969224`, including the
+checks remain blocked. See the [latest Library result](#december-14--whole-folder-checkpoint). The last authorised push reached `1a969224`, including the
 [DNG fix](#v1-074--cancelled-dng-preparation). Steve confirmed all three
 hosted suites passed. Ask before a further push.
 
@@ -876,10 +911,9 @@ distinguish three problems.
   refused unresolved colour and the CPU completed them. The original
   checker missed both events. Replaying the trace through the new check
   found both. The two run-copy hashes match the curated files. Neither
-  has an HDR Finisher marker or a resolved standard profile on this Neo.
+  had an HDR Finisher marker or a resolved standard profile in that run.
   The [native reader](../../product/modules/import-and-raw.md#november-13-bounded-jpeg-xl-metadata-helper-p1-d)
-  is absent. Do not infer colour from the filename. Correct colour and
-  the complete mixed-folder journey remain unverified.
+  was absent. See the [subsequent Mac fix](#v1-072--jpeg-xl-source-colour-on-the-neo).
 
 The repeat Library → heavy Grade → save → 50 MP export → Library workflow
 still needs a separate quiet test. No endurance run.

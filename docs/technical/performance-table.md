@@ -8,6 +8,24 @@ picture and next animation frame. Keep the 5% timing tolerance and 250 ms
 drawing and main-thread limits. These are cold observations without a
 controlled before/after speed comparison.
 
+- [V1-070–072, f3e0e913](../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
+  passed the unmodified 90-second survey once at 50/50, zero source
+  fallbacks, zero reclaims. macOS was locked, all grants background.
+  The driver observed 5,397 frames, no reported gap ≥50 ms and a longest
+  main-thread block of 61 ms. First/ten/forty at 0.5/0.9/36.5 s.
+  The [per-photo record](../../codebase/output/quick-library-check/v1-071-f3e0e913/photos.json)
+  shows the last of the five original misses at 27.195 s, EXR at 29.623 s
+  and gain-map AVIF at 76.308 s. The 25 s gap between pictures on the
+  second screen is still visible. [Independent census](../../codebase/output/quick-library-check/v1-071-f3e0e913/memory.jsonl)
+  360 samples, peak 2.887 GB, minimum available 3.951 GB, final 1.269 GB.
+  Background coverage only. The EXR has little margin for run-to-run
+  variation. Confirm in foreground before qualifying the Neo.
+- [Separate Single check at f3e0e913](../../codebase/output/quick-library-check/v1-070-single-f3e0e913/report.json)
+  under the same locked screen. All ten requested pictures and sharp
+  presentations matched, opening 14/363 ms, median sharp step 985.5 ms,
+  slowest 11.30 s. Frame gap 200 ms, main-thread block 225 ms.
+  Independent peak 2.80 GB, minimum available 3.69 GB, last two seconds
+  below 1.27 GB. No fallback. No timed cancellation claim for this run.
 - V1-070 on `1a969224` plus local changes. The [bounded DNG run](../../codebase/output/quick-library-check/v1-070-bands/report.json)
   and [first release attempt](../../codebase/output/quick-library-check/v1-070-release/report.json)
   both failed at 44/50 and breached the reserve, with just 1.53 and 1.34 GB

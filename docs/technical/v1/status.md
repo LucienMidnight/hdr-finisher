@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 25 · P2 3 · P3 0. 29 blocked across all phases.
+**Outstanding** — P0 3 · P1 24 · P2 3 · P3 0. 29 blocked across all phases.
 
-**Next · V1-070** — Investigate cold RAW preparation on the first screen. V1-074 addressed cancelled DNG reads during Single navigation. The grid still needs all five photos before the first scroll.
+**Next · V1-023** — Separate viewport from whole-folder and Single checks. Repeat Library to heavy Grade to 50 MP export and back. Inspect the reserve and settled footprint.
 
-**Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
+**Finish when** — Supported images display, old work releases, memory guards hold and no unexpected CPU fallback occurs. Seek separate permission for endurance.
 
-Neo coordinator on fbe8eda4. [49/50](../briefs/v1-stabilization.md#v1-070-and-v1-071-follow-up) recovered all five by 27.50 s under background priority. Confirm in foreground with V1-071. Single cancellation remains separate.
+Neo coordinator on f3e0e913. [Background survey](../briefs/v1-stabilization.md#december-14--whole-folder-checkpoint) 50/50, 2.89 GB peak, 3.95 GB minimum available, no fallback. V1-070 and V1-072 passed. V1-071 admission passed but EXR colour is unverified. Next use an unlocked, idle Neo for the foreground survey and the editing and export journey. Keep V1-074 Single separate.
 
 ## Current work
 

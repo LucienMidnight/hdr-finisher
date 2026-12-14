@@ -131,7 +131,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0751 | 0.043 |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0173 | 0.0101 |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0383 | 0.0098 |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 33 | 0.323 | 0.4653 |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 33 | 0.323 | 0.2024 |  |
 | tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.1847 | 0.1233 |  |
 | tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 27 | 0.076 | 0.0384 |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | 0.0941 |  |
@@ -162,7 +162,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0049 | 0.0039 |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.0267 | 0.0199 |  |
 | tests/library-tile-pool.test.js | completed surfaces are reused without disposal and the recent pool stays bounded | 3 | 0.0017 | 0.002 |  |
-| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 5 | 0.1051 | 0.0555 |  |
+| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 5 | 0.1051 | 0.0273 |  |
 | tests/library-zoom.test.js | 100% needs detail unless the Fit picture on screen is full size | 5 | 0.0024 | 0.0023 |  |
 | tests/local-adjustment-drafts.test.js | tool clicks create selected unused drafts; another type converts and the lit tool creates anew | 5 | 0.0366 | 0.0082 |  |
 | tests/local-detail-passes.test.js | only shader-active Detail needs packed bands | 3 | 0.0663 | 0.0033 |  |
@@ -290,7 +290,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_export_timing.py | Checks export timing behavior and regression contracts. | 7 | 0.0794 | 0.1442 |  |
 | tests/test_export_y4m.py | Checks export y4m behavior and regression contracts. | 28 | 0.6703 | 0.0746 |  |
 | tests/test_exposure_admission.py | Checks exposure admission behavior and regression contracts. | 12 | 0.0862 | 0.0094 |  |
-| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 98 | 11.2908 | 5.9516 | needs_native_helper; windows_only; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
+| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 98 | 11.2908 | 5.9204 | needs_native_helper; windows_only; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
 | tests/test_file_gate.py | The Library's file gate: which files are listed and read (design section 6.9, edge cases F1-F18). | 38 | 1.0569 | 0.3916 | windows_only; pytest.mark.skipif(not WINDOWS, reason="Windows file attributes"); pytest.mark.skipif(not WINDOWS, reason="Windows junctions") |
 | tests/test_film_character.py | Stock metadata and saved ownership; rendering equations remain unchanged. | 23 | 0.0655 | 0.044 |  |
 | tests/test_film_controls.py | Physical paper/development controls; measured source data stays immutable. | 31 | 3.3465 | 3.5379 |  |
@@ -338,7 +338,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5152 | 0.561 |  |
 | tests/test_import_opening.py | Checks import opening behavior and regression contracts. | 10 | 0.0402 | 0.0322 |  |
 | tests/test_instrument_work.py | Checks instrument work behavior and regression contracts. | 2 | 0.1867 | 0.1806 |  |
-| tests/test_jpegxl_helper_fallback.py | Checks jpegxl helper fallback behavior and regression contracts. | 14 | 1.7039 | 0.4654 | pytest.mark.skipif(sys.platform != 'darwin', reason='Bundled Mac LittleCMS float interface') |
+| tests/test_jpegxl_helper_fallback.py | Checks jpegxl helper fallback behavior and regression contracts. | 14 | 1.7039 | 0.4599 | pytest.mark.skipif(sys.platform != 'darwin', reason='Bundled Mac LittleCMS float interface') |
 | tests/test_jpegxl_marker_validation.py | Bad typed marker values must be reported as a JPEG XL input error. | 5 | 0.0392 | 0.0079 |  |
 | tests/test_large_avif_import_performance.py | Checks large avif import performance behavior and regression contracts. | 1 | 0.0003 | 0.0001 | needs_test_photos; pytest.mark.skipif(not LARGE_AVIF, reason="Set HDR_FINISHER_LARGE_AVIF to run the local 40+ MP AVIF gate.") |
 | tests/test_launcher.py | Checks launcher behavior and regression contracts. | 7 | 0.4021 | 0.2951 |  |
@@ -352,7 +352,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2205 | 0.0677 |  |
 | tests/test_library_edge_fallback.py | Scoped reconstruction timing, cancellation and isolation after GPU rejection. | 10 | 0.5823 | 0.0056 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit recovery") |
 | tests/test_library_embedded_jpeg.py | Checks library embedded jpeg behavior and regression contracts. | 11 | 0.0402 | 0.0925 | needs_test_photos; Conditional skip: not path.exists(); pytest.skip('Mixed v1 fixture required: ' + name) |
-| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 74 | 0.8527 | 0.4711 |  |
+| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 74 | 0.8527 | 0.4467 |  |
 | tests/test_library_file_cache_index.py | Checks library file cache index behavior and regression contracts. | 16 | 1.1291 | 0.2812 |  |
 | tests/test_library_file_commands.py | Checks library file commands behavior and regression contracts. | 43 | 7.5071 | 1.1217 | windows_only; Conditional skip: os.name != 'nt'; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.skip('Windows named streams') |
 | tests/test_library_file_delete.py | Checks library file delete behavior and regression contracts. | 52 | 18.7519 | 1.4498 | mac_only; windows_only; Conditional skip: kind == 'link'; Conditional skip: not library_recycle.available(photo); Conditional skip: os.name != 'nt'; Conditional skip: os.name == 'nt' and getattr(e, 'winerror', None) == 1314; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.mark.skipif(os.name != 'nt', reason='Only Windows offers explicit permanent deletion.'); pytest.mark.skipif(sys.platform!='darwin',reason='macOS Trash registers in-app Undo.'); pytest.skip('This disposable drive has no Bin'); pytest.skip('Windows did not grant symlink creation'); pytest.skip('Windows explicit RecycleItem') |
@@ -367,11 +367,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.2549 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 3.0355 |  |
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9462 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
-| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 9 | 0.2345 | 0.0393 |  |
+| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 9 | 0.2345 | 0.0386 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 21.2979 | 6.3149 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 21.2979 | 6.3256 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3376 |  |
@@ -383,15 +383,15 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6643 | 0.6405 |  |
 | tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 7.2522 |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 17.1539 | 2.948 |  |
-| tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 25 | 3.1299 | 1.1976 |  |
+| tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 26 | 3.1299 | 1.2174 |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 12.3324 | 11.6268 |  |
 | tests/test_library_raw.py | Checks library raw behavior and regression contracts. | 15 | 1.503 | 0.8801 |  |
 | tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 39 | 1.9204 | 1.3289 |  |
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.7859 | 0.1821 |  |
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
-| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 71 | 23.3658 | 5.7899 | needs_native_helper; needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | 0.0219 |  |
+| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 72 | 23.3658 | 6.089 | needs_native_helper; needs_test_photos |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | 0.0216 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 1.624 | 0.1031 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |
@@ -407,7 +407,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_linked_sdr_tail_probe.py | Checks linked sdr tail probe behavior and regression contracts. | 8 | 0.0122 | 0.0053 |  |
 | tests/test_linux_launcher.py | Checks linux launcher behavior and regression contracts. | 1 | 0.0003 | 0.0003 | posix_only; pytest.mark.skipif(os.name == "nt", reason="POSIX parent-process behavior") |
 | tests/test_loader_fixtures.py | Checks loader fixtures behavior and regression contracts. | 61 | 0.8659 | 0.2575 | needs_test_photos |
-| tests/test_loader_interpretation.py | A manual interpretation resolves both fields and starts from encoded pixels. | 10 | 0.2479 | 0.1227 | needs_native_helper; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform.") |
+| tests/test_loader_interpretation.py | A manual interpretation resolves both fields and starts from encoded pixels. | 10 | 0.2479 | 0.1287 | needs_native_helper; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform.") |
 | tests/test_local_adjustments.py | Checks local adjustments behavior and regression contracts. | 117 | 4.5107 | 3.1723 |  |
 | tests/test_log_noise.py | Checks log noise behavior and regression contracts. | 5 | 0.0045 | 0.0023 |  |
 | tests/test_log_timeline.py | Checks log timeline behavior and regression contracts. | 1 | 0.5373 | 0.0554 |  |
