@@ -25,9 +25,10 @@ Keep the earlier V1-002 references for the historical renderer and retain
 all quality limits. The first native Amount delay stays open in V1-031.
 
 See the [Neo baseline follow-up](#december-14--neo-baseline-follow-up)
-for V1-061 and V1-010. The V1-041 test fix at
-`efe5bbf6` needs hosted verification after the next authorised push.
-GitHub was last updated to `d874c91b`. Ask before pushing.
+for V1-061 and V1-010. Both are verified on the Neo. Windows baseline
+checks remain blocked. Continue the [mixed-folder investigation](#v1-023--mixed-folder-on-the-neo)
+with V1-070. Steve approved a backup push of this branch after verification.
+Check the hosted V1-041 result for the pushed commit.
 
 [Review on the Neo](../../../codebase/output/v1-008/index.html) ·
 [Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·
@@ -126,9 +127,6 @@ Mac interrupted scan. No full release or package run.
 **Later review, one item at a time.** These are pending, with no change
 to the affected behaviour overnight.
 
-- V1-061. All 61 expected files and the three protected projects matched.
-  Two additional saved edits belong to IMG_0790 and _DSC7970. Keep them
-  in place until Steve chooses where to preserve them.
 - V1-062. A Build Proof request can be cancelled as the last highlight
   measurement arrives. The proposed fix waits for the current edit and
   still cancels on a real edit, photo change or user cancellation.

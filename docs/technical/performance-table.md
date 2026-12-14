@@ -14,7 +14,7 @@ controlled before/after speed comparison.
   summary used the sixth value, 1,630 ms. Peak 2.78 GB, minimum available
   3.87 GB. No source fallback.
 - [Stricter Single check](../../codebase/output/quick-library-check/v1-069-single/report.json)
-  on the same product with V1-069. Open first/sharp 16/417 ms, ten steps
+  on the same product with V1-069 (committed as `cbed512a`). Open first/sharp 16/417 ms, ten steps
   first picture 4–13,353 ms, median sharp draw 1,058.5 ms. All expected
   paths and sharp pictures held at presentation. Longest frame gap 200 ms,
   main-thread block 216 ms. Peak 2.86 GB, minimum available 3.52 GB,
