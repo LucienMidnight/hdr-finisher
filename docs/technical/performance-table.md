@@ -1,3 +1,28 @@
+## December 14, 2026 — Integrated Sony delivery on MacBook Neo
+
+V1-081 at `a097074d` on AC, 8 GB A18 Pro, shared lock, separate quiet
+runs with the [same single-photo recipe](#december-14-2026--sony-batch-worker-comparison-on-macbook-neo).
+[One integrated batch job](../../codebase/output/v1-081/integrated/integrated-run.json)
+took **87.84 s** from submission through publication including 5.15 s
+of RAW development, 40.53 s of Clean Grain, 5.89 s of rendering, 31.50 s
+encoding and 3.54 s validation. One correction. Longest progress gap
+12.35 s. [Independent Proof](../../codebase/output/v1-081/integrated/compare.log)
+took **95.45 s**. Both SHA-256 values matched the original delivery
+`d45e6135fd3807ee243e746771350c2e50f8e1aacb1a8611b0a8f999dae7f16f`.
+[Batch](../../codebase/output/v1-081/integrated/integrated-pressure.json)
+and [Proof](../../codebase/output/v1-081/integrated/proof-pressure.json)
+peaked at 2.175 and 2.904 GB, with at least 5.154 and 4.037 GB available.
+CPU delivery policy, three tiles, RAW measurement logged CPU fallback.
+20 similar outputs at this rate would take 29 min 17 s. Projection only.
+The earlier instrumented baseline ran once with extra tracing.
+
+[First in-app run](../../codebase/output/library-grade-delivery-jxl/integrated.log)
+failed after one validated export in 114.92 s. The [trace](../../codebase/output/library-grade-delivery-jxl/integrated-backend.log)
+shows the first screen request 14 ms after the test marked the thumbnail
+visible. The driver mistook the gap for idle and reported a restart five
+seconds later. [Memory](../../codebase/output/library-grade-delivery-jxl/integrated-memory.json)
+held for the observed 551 samples. This run did not verify both returns.
+
 ## December 14, 2026 — Sony batch worker comparison on MacBook Neo
 
 V1-081, `e6182c0c`, A18 Pro 8 GB on AC, shared lock, one photo per

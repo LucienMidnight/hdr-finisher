@@ -23,6 +23,14 @@ passed (351 passed, three skipped). Tests compare guided and ordinary
 resampling to NumPy and check grouped 10, 12 and 16 bit brightness maps
 on unordered spans, reused decoder memory and long and partial groups.
 
+[Integrated measurements](../performance-table.md#december-14-2026--integrated-sony-delivery-on-macbook-neo)
+at `a097074d` match the original bytes in batch and independent Proof.
+The first in-app run failed the idle check between visible thumbnail and
+scheduled screen work. The driver now requires fresh accepted SDR and HDR
+captures before declaring idle. Same 90 s deadline, queue and failure
+checks, five-second recheck and both edits. Syntax and a replay of the
+incomplete and two previous complete returns passed.
+
 Clean Grain GPU preview remains in use. The experimental export route
 is test-only. For Clean Grain, the existing streamed delivery accepts
 JPEG formats and excludes JPEG XL. At 8660 × 5784 the non-streamed GPU

@@ -156,17 +156,26 @@ async function cycle(page, file, exposure, monitor) {
   } finally {
     fs.rmSync(output, { force:true });
   }
+  // Each edit schedules SDR and HDR after the new thumbnail is visible.
+  // The queues can still be empty in that first frame. Count only captures
+  // from this return in the single-photo fixture.
+  const previousCaptures = await page.evaluate(() =>
+    document.querySelector("#library-frame").contentWindow.HDRLibraryScreenPreviews.snapshot().captures.length);
   await page.evaluate(() => activateWorkflowTab("import"));
   await pictured(before);
   mark("returned");
-  const idle = () => {
+  const idle = previous => {
     const lib = document.querySelector("#library-frame").contentWindow;
-    return !lib.HDRLibraryGrants.snapshot().jobs.length &&
+    const {pending, captures} = lib.HDRLibraryScreenPreviews.snapshot();
+    const current = captures.slice(previous);
+    return !pending && ["sdr", "hdr"].every(lane =>
+      current.some(capture => capture.lane === lane && capture.stage === "accepted")) &&
+      !lib.HDRLibraryGrants.snapshot().jobs.length &&
       Object.values(lib.HDRLibraryScenes.snapshot()).every(queue => !queue.jobs.length && !queue.failures.length);
   };
-  await page.waitForFunction(idle);
+  await page.waitForFunction(idle, previousCaptures);
   await page.waitForTimeout(5000);
-  assert.ok(await page.evaluate(idle), "Work restarted after returning to Library");
+  assert.ok(await page.evaluate(idle, previousCaptures), "Work restarted after returning to Library");
   assert.ok(fs.readFileSync(file + ".hdrf").equals(bytes));
   const events = await page.evaluate(() => document.querySelector("#library-frame").contentWindow.journeyErrors);
   assert.deepEqual(events, []);
