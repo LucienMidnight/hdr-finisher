@@ -182,12 +182,13 @@ def test_signed_input_keeps_exact_hdr_cap_in_every_compression_mode(exposure, mo
 
 @pytest.mark.parametrize("half_size", [False, True])
 @pytest.mark.parametrize("phase", [0, 1, 2, 3])
-def test_grade_parallel_signed_ahd_matches_serial_across_band_seams(monkeypatch, half_size, phase):
+@pytest.mark.parametrize("width", [119, 1793])
+def test_grade_parallel_signed_ahd_matches_serial_across_band_seams(monkeypatch, half_size, phase, width):
     from hdr_finisher import signed_raw
     from hdr_finisher.import_bands import grade_import_bands
 
     monkeypatch.setattr(signed_raw, "logical_cpus", lambda: 6)
-    sensor = np.random.default_rng(29).integers(0, 8192, (271, 119), np.uint16)
+    sensor = np.random.default_rng(29).integers(0, 8192, (271, width), np.uint16)
     pattern = np.roll(np.array([[0, 1], [1, 2]]), (phase // 2, phase % 2), axis=(0, 1))
     black = np.array([[100, 200], [300, 400]], np.float32)
     matrix = np.array([[.57, .18, .25], [.24, .61, .15], [.10, .15, .75]], np.float32)
@@ -195,3 +196,30 @@ def test_grade_parallel_signed_ahd_matches_serial_across_band_seams(monkeypatch,
     with grade_import_bands():
         actual = signed_raw.demosaic(sensor, pattern, black, matrix, half_size=half_size)
     assert actual.tobytes() == expected.tobytes()
+
+
+def test_cancelled_parallel_tiles_leave_no_partial_image_or_live_workers(monkeypatch):
+    import weakref
+    from hdr_finisher import signed_raw
+    from hdr_finisher.import_bands import grade_import_bands
+
+    monkeypatch.setattr(signed_raw, "logical_cpus", lambda: 2)
+    destinations = []
+    allocate = signed_raw.empty_source_array
+
+    def remember(shape):
+        destination = allocate(shape)
+        destinations.append(weakref.ref(destination))
+        return destination
+
+    monkeypatch.setattr(signed_raw, "empty_source_array", remember)
+    sensor = np.zeros((513, 1025), np.uint16)
+    with grade_import_bands():
+        try:
+            signed_raw.demosaic(sensor, [[0, 1], [1, 2]], np.zeros((2, 2)), np.eye(3),
+                                cancelled=lambda: True)
+        except InterruptedError:
+            pass
+        else:
+            pytest.fail("Cancelled tile must not publish an image")
+    assert destinations and destinations[0]() is None

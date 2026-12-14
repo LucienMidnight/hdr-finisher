@@ -13,14 +13,44 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · Foreground Library
+
+Steve chose to retain the existing warning on DSC01287.exr. Library labels
+the linear Rec.709 assumption, Grade requires a choice and the true source
+colour remains unverified. The HDR and SDR comparisons check the stated
+interpretation only. V1-071 covers safe admission and that behaviour.
+
+The [unlocked survey](../../../codebase/output/quick-library-check/v1-023-unlocked-7f7ab165/report.json)
+at `7f7ab165` showed 45/50. The saved DSC04375.ARW exceeded the GPU
+preflight budget including drawing room, as before. Its CPU development
+used GPU Inpaint. At the scroll, cancellation left the helper charged
+about 1.1 GB for the remainder. The new lifetime test reproduced a
+traceback retaining the source. Four subsequent requests waited for room.
+The helper now drops errors on last use and reduces the repaired pixels
+without two unused full-resolution peak searches. This is independent
+of the V1-074 Single fix.
+
+RAW reconstruction now uses bounded tiles where they fit. Pixel cleanup
+still counts whole connected components before deciding which sites to
+repair. [Two real DJI payloads](../../../codebase/output/v1-023-fg/cleanup.log)
+matched the [original hashes](../../../codebase/output/v1-023-fg/before.log).
+The [local foreground trial](../../../codebase/output/quick-library-check/v1-023-clean/report.json)
+on that base plus these changes reached 50/50. The last first-screen
+picture had only 0.591 s in hand. A further test caught completed pool
+callables retaining the destination on cancellation. Release those captured
+arrays after the last worker stops. All 242 focused checks then passed.
+[Grouped checks](../../../codebase/output/v1-023-fg/final/) passed 5,603
+Python, 1,937 editor and 73 desktop tests with 113 Python skips and one
+editor skip. Inventory refreshed for the two changed suites.
+See the [performance history](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+for failed trials and the remaining long AVIF wait.
+
 ## December 14 · Whole-folder checkpoint
 
 On `stabilization/v1`, `f3e0e913`, the [unchanged 90-second survey](../../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
 passed once at **50/50**. The display was locked. The window still drew
 5,397 frames and every grant ran at background priority. This is evidence
-for coverage under those conditions. The unlocked foreground repeat and
-Library → heavy Grade → save → 50 MP export → Library remain open in
-V1-023. No endurance run, package or push. Last hosted pass remains
+for coverage under those conditions. The [foreground follow-up](#december-14--foreground-library) belongs to V1-023. No endurance run, package or push. Last hosted pass remains
 `1a969224`. Ask Steve before pushing and check the exact pushed hash.
 
 - V1-070. All five original first-screen misses appeared by 27.195 s.

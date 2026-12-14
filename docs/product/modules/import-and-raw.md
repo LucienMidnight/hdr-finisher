@@ -1,3 +1,15 @@
+### December 14, 2026 — Bounded RAW preparation on the Neo
+
+Parallel signed AHD can process 256-pixel squares when all workers,
+including eight pixels of overlap on each side, fit the existing strip
+allowance. Keep even Bayer origins, the same native filter and the same
+half-size sampling. Join the workers on failure and cancellation. Smaller
+scratch allowances retain the strip path. Hot-pixel and speck cleanup
+gather contiguous phase samples and visit candidate coordinates in batches.
+Keep all neighbours in the area test and the same thresholds, noise fit,
+border handling, light protection and rounding. Both DJI developments
+matched the previous full float32 payloads byte for byte.
+
 ### December 2, 2026: faster Grade RAW speck cleanup
 
 Independent Bayer phases now run two at a time where full-session RAW

@@ -5299,10 +5299,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 44,
+      "test_count": 46,
       "seconds": {
         "windows": 21.2979,
-        "mac": 6.3256
+        "mac": 6.9139
       },
       "markers": [
         "parametrize",
@@ -6848,10 +6848,10 @@
       "suite": "python",
       "area": "signed",
       "purpose": "Checks signed raw development behavior and regression contracts.",
-      "test_count": 37,
+      "test_count": 46,
       "seconds": {
         "windows": 0.1336,
-        "mac": 0.0497
+        "mac": 0.4063
       },
       "markers": [
         "parametrize"

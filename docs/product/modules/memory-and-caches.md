@@ -8,7 +8,10 @@ The GPU reservation stays in place throughout. Check payload length and
 wait for the backend stream to close before allocating GPU buffers.
 For gain-map AVIF, transport integer codes only if every decoder sample
 round-trips bit for bit. Keep float32 otherwise. No allowance, rate or
-physical reserve changes. Whole-folder verification remains open.
+physical reserve changes. The [foreground survey](../../technical/briefs/v1-stabilization.md#december-14--foreground-library)
+also checks the saved repair path. Release the failed preparation's traceback
+when its last consumer leaves. Keep the decoder hold until all active RAW
+workers have stopped, including on cancellation.
 
 ## December 14 — Local resized delivery source
 

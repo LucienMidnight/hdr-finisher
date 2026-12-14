@@ -363,6 +363,57 @@ def test_cpu_fallback_hands_only_requested_size_to_draw_before_store(tmp_path, m
     assert not library_live._cpu_flights
 
 
+def test_repaired_pixels_reach_both_scene_sizes_from_one_replay(tmp_path, monkeypatch):
+    from hdr_finisher import saved_grades
+    from hdr_finisher.retouch_recipe import InpaintRecipe
+    from hdr_finisher.sessions import SessionStore
+    path = photo(tmp_path)
+    root = tmp_path / "cache"
+    saved = SessionStore().prepare_session(path, owns_source_path=False).edit_document().model_dump(mode="json")
+    saved["repairs"] = [dict(id="first", name="Dust", enabled=True, recipe=InpaintRecipe(
+        source_size=(800, 400), search_rect=(0, 0, 64, 64), points=[dict(x=.05, y=.05)]).model_dump(mode="json"))]
+    calls = []
+    def replay(document, session, checkpoint):
+        calls.append(document.repairs[0].id)
+        return np.full_like(session.image, .25)
+    monkeypatch.setattr(saved_grades, "recover_repairs", replay)
+    develop_cpu(root, path, saved, 640, edges=[640, 2560])
+    service = LivePictures(root, LibraryMarks(root))
+    for size, width in [(640, 640), (2560, 800)]:
+        scene = service.cache.cached(path, size, quality(saved))
+        body, w, h, stride, *_ = service.cache.pixels(scene["key"], "hdr")
+        assert w == width
+        rgba = np.frombuffer(body, np.float16).reshape(h, stride // 2)[:, :w * 4].reshape(h, w, 4)
+        np.testing.assert_array_equal(rgba[:, :, :3], .25)
+    assert calls == ["first"]
+
+
+def test_cancelled_preparation_releases_pixels_without_waiting_for_gc(tmp_path, monkeypatch):
+    import gc
+    import weakref
+    from concurrent.futures import CancelledError
+    from hdr_finisher import library_live
+    sources = []
+    def interrupted(*args, **kwargs):
+        pixels = np.zeros((64, 64, 3), np.float32)
+        sources.append(weakref.ref(pixels))
+        raise CancelledError("scroll")
+    monkeypatch.setattr(library_live, "_develop_cpu", interrupted)
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        try:
+            develop_cpu(tmp_path / "profile", photo(tmp_path), None, 640)
+        except CancelledError as error:
+            assert str(error) == "scroll"
+        else:
+            pytest.fail("Cancellation must reach the caller")
+        assert sources and sources[0]() is None
+    finally:
+        if enabled:
+            gc.enable()
+
+
 def test_changed_photo_during_memory_encoding_never_publishes(tmp_path, monkeypatch):
     from hdr_finisher.library_pictures import LibraryPictureCache
     cache = LibraryPictureCache(tmp_path / "profile")

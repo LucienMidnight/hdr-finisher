@@ -8,6 +8,24 @@ picture and next animation frame. Keep the 5% timing tolerance and 250 ms
 drawing and main-thread limits. These are cold observations without a
 controlled before/after speed comparison.
 
+- V1-023, unlocked foreground at `7f7ab165`. [45/50](../../codebase/output/quick-library-check/v1-023-unlocked-7f7ab165/report.json).
+  The repaired Sony was cancelled after 5.33 s of work. Helper 53822
+  retained 1.10 GB until the end. Peak 3.368 GB, minimum available 3.006 GB.
+  The HEIC, gain-map AVIF and both panorama JPEG and PNG waited in vain.
+- Local changes on the same Neo and base. [Repair replay](../../codebase/output/quick-library-check/v1-023-replay/report.json)
+  restored all five but left 1.5 s for the EXR. [RAW tiles](../../codebase/output/quick-library-check/v1-023-tiles/report.json)
+  gave it 2.3 s. Both failed at 49/50. A [TIFF queue and browser yield trial](../../codebase/output/quick-library-check/v1-023-bands/report.json)
+  also failed at 49/50 and recorded a 310 ms main-thread block. Removed
+  that trial. Isolated DJI_0071 and DJI_0072 preparation fell from
+  3.15/3.05 s to 2.21/2.15 s with tiles and sparse cleanup. One pair,
+  read-only, no speed claim for the whole app.
+- [Unlocked with cleanup](../../codebase/output/quick-library-check/v1-023-clean/report.json)
+  on the same base before the final cancellation release. 50/50, all 58
+  foreground, no unexpected fallback. EXR 24.671 s, repaired Sony 29.409 s,
+  gain-map AVIF 80.172 s. Longest interval between pictures 26.1 s.
+  [364 samples](../../codebase/output/quick-library-check/v1-023-clean/memory.jsonl),
+  2.718 GB peak, 3.780 GB minimum available. Drawing gap 50 ms, longest
+  main-thread block 64 ms. The previous test's limited margin still matters.
 - [V1-070–072, f3e0e913](../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
   passed the unmodified 90-second survey once at 50/50, zero source
   fallbacks, zero reclaims. macOS was locked, all grants background.

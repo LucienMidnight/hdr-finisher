@@ -45,29 +45,70 @@ def demosaic(sensor, pattern, black, matrix, *, rows=256, half_size=False, cance
     result = empty_source_array(((height + step - 1) // step, (width + step - 1) // step, 3))
     library = _library()
     halo = 8
-    workers = 1
-    if parallel_import_enabled():
-        # Count each band's two halos against the old single-band scratch
-        # envelope. Even band origins keep the Bayer phase and half-size
-        # sampling aligned. The native filter only reaches five rows.
-        scratch_rows = rows + 2 * halo
-        workers = min(logical_cpus(), max(1, scratch_rows // (16 + 2 * halo)))
-        rows = ((scratch_rows // workers - 2 * halo) // 2) * 2
 
-    def band(top):
+    def region(top, bottom, left, right):
         if cancelled is not None and cancelled():
             raise InterruptedError("RAW development cancelled")
-        bottom = min(height, top + rows)
         first, last = max(0, top - halo), min(height, bottom + halo)
-        strip = source[first:last].astype(np.float32, order="C")
+        start, stop = max(0, left - halo), min(width, right + halo)
+        strip = source[first:last, start:stop].astype(np.float32, order="C")
         for phase_row in range(2):
             for phase_column in range(2):
                 strip[phase_row::2, phase_column::2] -= levels[phase_row, phase_column]
         output = np.empty((*strip.shape, 3), dtype=np.float32)
-        status = library.signed_ahd(strip, strip.shape[0], width, cfa, transform, output)
+        status = library.signed_ahd(strip, *strip.shape, cfa, transform, output)
         if status:
             raise MemoryError(f"Signed AHD strip failed ({status})")
-        result[top // step:(bottom + step - 1) // step] = output[top - first:bottom - first:step, ::step]
+        result[top // step:(bottom + step - 1) // step, left // step:(right + step - 1) // step] = (
+            output[top - first:bottom - first:step, left - start:right - start:step])
+
+    workers = 1
+    if parallel_import_enabled():
+        # Keep all active inputs, native scratch and outputs within one
+        # original strip, including the halo on all four sides. AHD reads
+        # five neighbours. Even origins preserve Bayer and half-size phase.
+        scratch_rows = rows + 2 * halo
+        workers = min(logical_cpus(), max(1, scratch_rows // (16 + 2 * halo)))
+        tile = 256
+        if workers > 1 and width > tile and workers * (tile + 2 * halo)**2 <= scratch_rows * width:
+            # Pull work as cores become free. Only the disjoint interiors
+            # reach the result. Join every worker even on cancellation.
+            from threading import Event, Lock
+            pending = iter((y, x) for y in range(0, height, tile) for x in range(0, width, tile))
+            lock, stop = Lock(), Event()
+            failures = []
+
+            def worker(_):
+                try:
+                    while not stop.is_set():
+                        with lock:
+                            item = next(pending, None)
+                        if item is None:
+                            break
+                        y, x = item
+                        region(y, min(y + tile, height), x, min(x + tile, width))
+                except BaseException as error:
+                    stop.set()
+                    with lock:
+                        failures.append(error)
+
+            # Futures must not own exceptions whose traceback reaches the
+            # worker and its arrays. Keep the error only until all tiles stop.
+            for _ in run_bands(worker, range(workers)):
+                pass
+            if failures:
+                # A pool thread can still reference the completed callable
+                # after it marks its future done. Drop the captured arrays.
+                del result, source
+                try:
+                    raise failures[0]
+                finally:
+                    failures.clear()
+            return result
+        rows = ((scratch_rows // workers - 2 * halo) // 2) * 2
+
+    def band(top):
+        region(top, min(height, top + rows), 0, width)
 
     starts = range(0, height, rows)
     for offset in range(0, len(starts), workers):

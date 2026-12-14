@@ -192,6 +192,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
         interpretation.update(color_space=assumed["color_space"],
             transfer_function=interpretation.get("transfer_function") or assumed["transfer_function"])
     source = prepared.get("source") if prepared is not None else None
+    repaired = prepared.get("repaired_pixels") if prepared is not None else None
     saved = validate_saved(EditDocument, document) if document else None
     if source is None:
         if xtrans: raw_threads(logical_cpus())
@@ -203,7 +204,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
                     interpretation_override=SourceInterpretationOverride.model_validate(interpretation),
                     hdr_reference_white_nits=inputs["hdr_reference_white_nits"],
                     library_edge=5120 if edge <= 2560 and not inputs.get("repairs") else None,
-                    **({"eager_peak_candidates":False} if rejected_gpu_pixels.get() and not inputs.get("repairs") else {}))
+                    **({"eager_peak_candidates":False} if rejected_gpu_pixels.get() or inputs.get("repairs") else {}))
         finally:
             if xtrans:
                 raw_threads(native_threads())
@@ -212,9 +213,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
             if wanted and wanted != source.source_fingerprint_sha256:
                 raise ValueError("The source photo changed; its saved grade cannot be shown.")
             if saved.repairs:
-                from .retouch_source import install_repaired_source
                 from .saved_grades import recover_repairs
-                from .sessions import _source_mip_identity
                 source.repairs = saved.repairs
                 from concurrent.futures import CancelledError
                 def checkpoint():
@@ -226,7 +225,12 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
                     with source_work(priority=15, cancelled=cancelled, cpu_only=True):
                         pixels = recover_repairs(saved, source, checkpoint)
                         source.repairs = saved.repairs
-                        install_repaired_source(source, pixels, _source_mip_identity(source))
+                        # Only the reduction consumes these pixels. Publishing to
+                        # Grade's render cache would index both native frames for
+                        # a peak search that this Library session never requests.
+                        repaired = source.retain_source_pixels(pixels)
+                        if prepared is not None:
+                            prepared["repaired_pixels"] = repaired
                 finally:
                     if source.retouch_worker is not None:
                         source.retouch_worker.close()
@@ -267,7 +271,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
                 default.interpretation_override = SourceInterpretationOverride.model_validate(inputs["interpretation_override"])
             metadata["default_document"] = default.model_dump(mode="json")
         item = cache.build(path, size, source_quality, cancelled,
-            (reduce(source.image, size),
+            (reduce(source.image if repaired is None else repaired, size),
              reduce(source.sdr_reference_image, size) if source.sdr_reference_image is not None else None, metadata), defer_store=draw_first, cache_epoch=cache_epoch)
         if size == edge:
             result = item
@@ -346,8 +350,12 @@ def develop_cpu(root, path, document, edge, cancelled=None, progress=None, draw_
     finally:
         with _cpu_condition:
             flight["users"].remove(demand)
-            if not flight["users"] and _cpu_flights.get(key) is flight:
-                del _cpu_flights[key]
+            if not flight["users"]:
+                if _cpu_flights.get(key) is flight:
+                    del _cpu_flights[key]
+                # The exception traceback points back to this flight and can
+                # keep the cancelled decoder's native frames alive until GC.
+                flight.pop("error", None)
                 # Finished cancellation callbacks may still close over this flight.
                 # They must not retain its full decoded source or packed results.
                 flight["prepared"].clear()

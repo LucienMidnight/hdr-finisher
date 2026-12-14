@@ -371,7 +371,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 21.2979 | 6.3256 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 46 | 21.2979 | 6.9139 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3376 |  |
@@ -463,7 +463,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 9 | 17.8412 | 10.8634 |  |
 | tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 15 | 1.6216 | 0.8259 |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0253 | 0.0076 |  |
-| tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 37 | 0.1336 | 0.0497 |  |
+| tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 46 | 0.1336 | 0.4063 |  |
 | tests/test_signed_shadows.py | Checks signed shadows behavior and regression contracts. | 18 | 0.0601 | 0.0202 |  |
 | tests/test_source_primaries.py | Independent transfer equations and asymmetric colours catch forced BT.2020. | 37 | 0.208 | 0.0869 |  |
 | tests/test_source_space_luminance_mask.py | A luminance mask under straighten or perspective is finished before the warp. | 7 | 0.8683 | 0.5431 |  |

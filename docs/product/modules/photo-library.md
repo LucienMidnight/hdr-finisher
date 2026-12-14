@@ -146,8 +146,16 @@ explicitly retained for a retry. A DNG tile reuses its upload scratch and
 reads directly from the mapped GPU result. Large original-file profiles
 and JPEG XL previews process bounded rows on the shared CPU pool.
 At `f3e0e913`, the [mixed-folder survey](../../technical/briefs/v1-stabilization.md#december-14--whole-folder-checkpoint)
-showed 50/50 once with the display locked. Unlocked use, the untagged EXR
-source colour and the full editing journey remain open.
+showed 50/50 once with the display locked. The unlocked repeat exposed
+a separate cancelled development holding the repaired source on the helper.
+The last consumer now releases the failure traceback as well as the prepared
+pixels. Reuse the same repaired pixels for both preview sizes, without
+building Grade's native peak index on either version of the Library source.
+
+**December 14, Steve.** Keep the existing “assumed linear Rec.709” warning
+for the untagged DSC01287.exr. Grade still requires a choice. Leave the
+actual source colour unverified. Never write the assumption into a grade
+or infer the photographer's export settings from the preview.
 
 ## November 29: stored thumbnails follow the current rendition
 

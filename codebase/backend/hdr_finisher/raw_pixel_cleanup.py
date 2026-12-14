@@ -101,7 +101,7 @@ def cleanup_thresholds():
 
 
 def _normalise(sensor, black, spans):
-    image = np.asarray(sensor, dtype=np.float32).copy()
+    image = np.array(sensor, dtype=np.float32, copy=True, order="C")
     for phase in range(4):
         plane = image[phase // 2::2, phase % 2::2]
         plane -= black[phase]
@@ -209,24 +209,28 @@ def _hot_repairs(image, config):
     noise = np.asarray([[phase['a'], phase['b']] for phase in config['noise']], dtype=np.float32)
     steps = np.float32(1.0) / np.asarray(config['spans'], dtype=np.float32)
     minimum_excess = config.get('thresholds', (HOT_SIGMA, MINIMUM_EXCESS))[1]
-    height, width = image.shape
     for phase, (shot, read) in enumerate(noise):
         first_row = HALO + phase // 2
         first_column = HALO + phase % 2
-        centre = image[first_row:height - HALO:2, first_column:width - HALO:2]
+        # All eight comparisons read the same Bayer phase. Gather it once
+        # instead of walking the strided sensor nine times.
+        plane = np.ascontiguousarray(image[phase // 2::2, phase % 2::2])
+        inset = HALO // 2
+        centre = plane[inset:-inset, inset:-inset]
         largest = np.full_like(centre, -np.inf)
         for delta_row, delta_column in OFFSETS:
-            np.maximum(largest, image[first_row + delta_row:height - HALO + delta_row:2,
-                                      first_column + delta_column:width - HALO + delta_column:2], out=largest)
+            y, x = inset + delta_row // 2, inset + delta_column // 2
+            np.maximum(largest, plane[y:y + centre.shape[0], x:x + centre.shape[1]], out=largest)
         variance = shot * np.maximum(centre, 0) + read + steps[phase] ** 2 / 12
         floor = (np.float32(-minimum_excess) * np.sqrt(read + steps[phase] ** 2 / 12)
                  if minimum_excess < 0 else MINIMUM_EXCESS)
         proposed = centre - largest > np.maximum(HOT_SIGMA * np.sqrt(variance), floor)
-        local_rows, local_columns = np.nonzero(proposed)
-        for start in range(0, len(local_rows), CANDIDATE_BATCH):
-            batch = slice(start, start + CANDIDATE_BATCH)
-            rows = first_row + 2 * local_rows[batch]
-            columns = first_column + 2 * local_columns[batch]
+        del plane, centre, largest, variance
+        sites = np.flatnonzero(proposed)
+        for start in range(0, len(sites), CANDIDATE_BATCH):
+            rows, columns = np.divmod(sites[start:start + CANDIDATE_BATCH], proposed.shape[1])
+            rows = first_row + 2 * rows
+            columns = first_column + 2 * columns
             rows, columns = _vetted_hot_sites(image, rows, columns, phase, colours, noise, steps)
             if len(rows):
                 first = np.stack([image[rows - dy, columns - dx] for dy, dx in DIRECTIONS]).astype(np.float64)

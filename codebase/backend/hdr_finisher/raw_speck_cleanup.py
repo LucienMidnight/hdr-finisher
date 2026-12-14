@@ -28,7 +28,7 @@ def tame_plane(plane, shot, read, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
     The floor can be overridden for qualification, not through the app. Count component
     size before the always-on neighbour-similarity veto, reading unchanged input.
     """
-    source = np.asarray(plane, dtype=np.float32)
+    source = np.ascontiguousarray(plane, dtype=np.float32)
     if (source.ndim != 2 or not np.isfinite(source).all()
             or not np.isfinite([shot, read, threshold, absolute_floor]).all()
             or min(shot, read, absolute_floor) < 0 or shot + read <= 0
@@ -53,7 +53,10 @@ def tame_plane(plane, shot, read, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
     result = source.copy()
     if not candidates.any():
         return result
-    eligible = candidates.copy()
+    del centre
+    # Test component size on the complete candidate mask, including
+    # neighbours below the absolute floor. Only survivors need indices.
+    eligible = candidates & (np.abs(residual) > absolute_floor)
     for polarity in (residual > 0, residual < 0):
         same_sign = candidates & polarity
         if not same_sign.any():
@@ -62,11 +65,12 @@ def tame_plane(plane, shot, read, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
             same_sign.astype(np.uint8), connectivity=8)
         rejected = np.zeros(count, bool)
         rejected[1:] = stats[1:, cv2.CC_STAT_AREA] > MAX_AREA
-        eligible &= ~rejected[labels]
-    rows, columns = np.nonzero(eligible & (np.abs(residual) > absolute_floor))
-    for start in range(0, len(rows), CANDIDATE_BATCH):
-        batch = slice(start, start + CANDIDATE_BATCH)
-        batch_rows, batch_columns = rows[batch], columns[batch]
+        if rejected.any():
+            eligible &= ~rejected[labels]
+        del labels, stats, rejected
+    indices = np.flatnonzero(eligible)
+    for start in range(0, len(indices), CANDIDATE_BATCH):
+        batch_rows, batch_columns = np.divmod(indices[start:start + CANDIDATE_BATCH], source.shape[1])
         samples = source[batch_rows, batch_columns]
         noise = sigma[batch_rows, batch_columns]
         support = np.zeros(len(samples), np.uint8)
@@ -149,7 +153,11 @@ def apply(sensor, config, threshold=2.5, *, cancelled=None, absolute_floor=ABSOL
             first_row, first_column = top + phase // 2, phase % 2
             rows, columns = slice(first_row - first, bottom - first, 2), slice(first_column, None, 2)
             before, after = original[rows, columns], filtered[rows, columns]
-            changed_rows, changed_columns = np.nonzero(before != after)
+            changed = np.flatnonzero(before != after)
+            if not changed.size:
+                continue
+            changed_rows, changed_columns = np.divmod(changed, before.shape[1])
+            del changed
             changed_count += _store_repairs(sensor, changed_rows * 2 + first_row, changed_columns * 2 + first_column,
                 after[changed_rows, changed_columns], black[phase], spans[phase], repairs)
     return changed_count

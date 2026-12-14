@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 24 · P2 3 · P3 0. 29 blocked across all phases.
+**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 28 blocked across all phases.
 
 **Next · V1-023** — Separate viewport from whole-folder and Single checks. Repeat Library to heavy Grade to 50 MP export and back. Inspect the reserve and settled footprint.
 
 **Finish when** — Supported images display, old work releases, memory guards hold and no unexpected CPU fallback occurs. Seek separate permission for endurance.
 
-Neo coordinator on f3e0e913. [Background survey](../briefs/v1-stabilization.md#december-14--whole-folder-checkpoint) 50/50, 2.89 GB peak, 3.95 GB minimum available, no fallback. V1-070 and V1-072 passed. V1-071 admission passed but EXR colour is unverified. Next use an unlocked, idle Neo for the foreground survey and the editing and export journey. Keep V1-074 Single separate.
+Neo coordinator on 7f7ab165 plus local changes. [Foreground Library](../briefs/v1-stabilization.md#december-14--foreground-library) improved from 45/50 to 50/50. V1-071 warning retained by decision. Verify the final cancellation change and the 50 MP editing journey. V1-074 Single remains separate.
 
 ## Current work
 
