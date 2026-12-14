@@ -98,6 +98,14 @@ passed with one skip, plus six monitor checks. A live Neo observer sample
 reported the normal percentage source and pressure level 1. The previous
 21 low readings have no recorded pressure code and remain failures.
 
+At `60471aa0` the [grouped checks](../../../codebase/output/v1-080/final/)
+passed 5,616 Python, 1,955 editor and 73 desktop cases. 113 Python cases
+and one editor case skipped. The Starlette test client deprecation warning
+remains. Refreshed the inventory and catalogue. Next decision for Steve
+is whether to convert the stored preview in batches of rows, require
+identical encoder inputs and repeat both edits under the same memory guard.
+No further slow run, hosted CI or release qualification at this checkpoint.
+
 The [grouped suites](../../../codebase/output/v1-079/final/) at `2866ef65`
 passed 5,616 Python, 1,955 editor and 73 desktop checks. There were
 113 Python skips, one editor skip and a Starlette test client deprecation

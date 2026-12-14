@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
 
-Neo coordinator on c37776c2. The independent observer now labels each reading. Keep all 21 earlier reserve breaches. Await Steve’s decision on batching preview conversion and another slow run.
+Neo coordinator on 60471aa0. The independent observer now labels each reading. All 7,644 grouped checks that ran passed. Keep the 21 previous low samples. Await Steve’s decision on batching stored preview conversion and another two-edit run.
 
 ## Current work
 
