@@ -9,7 +9,9 @@ The older remediation plans below describe their original revisions.
 
 **December 14 · V1-041.** The [checks on changes](../../technical/development.md#checks-on-changes)
 cover the editor and desktop JavaScript separately, plus portable Python.
-The first hosted run started on `d874c91b`. This check has no publishing
+The [hosted repeat](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49212325634/job/151394658370)
+passed all three on `ede88b03` after the interrupted-scan test fix.
+This check has no publishing
 permissions. The existing desktop build and release checks still apply.
 
 **December 14 · V1-010.** The release plan calls out unsupported default

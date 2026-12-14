@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 27 · P2 4 · P3 0. 31 blocked across all phases.
+**Outstanding** — P0 3 · P1 26 · P2 3 · P3 0. 30 blocked across all phases.
 
-**Next · V1-074** — Check whether a cancelled window grant reaches the DNG reader when a new selection preempts it. Preserve the decode hold through actual shutdown.
+**Next · V1-070** — Investigate cold RAW preparation on the first screen. V1-074 addressed cancelled DNG reads during Single navigation. The grid still needs all five photos before the first scroll.
 
-**Finish when** — A released request stops safely without a picture error or fallback. A new request can proceed. Verify the real Single sequence with the unchanged budgets and photo quality.
+**Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
 
-Neo coordinator at ede88b03. The new check reproduced the missed stop, then passed with the fix. All ten real Single steps passed with one cancelled DNG releasing in 86 ms. Record the committed revision in the handoff.
+Neo coordinator at 00e852dd. See the [first-screen timeline](../briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo). The active photos need full development. Preserve the current saved grades, schedule, memory limits and 30-second scroll. V1-071 and V1-072 cover the other failures.
 
 ## Current work
 
@@ -30,8 +30,8 @@ Neo coordinator at ede88b03. The new check reproduced the missed stop, then pass
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-008 · 2d56994d · Neo. Steve approved the [hybrid appearance](../briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial). All 40 slider restores and five reopened views matched. Fit, brightness, detail, Library and delivery checks passed. [Blue S edge colour](../../product/modules/denoise.md#7-open-work-and-next-steps) is future work. V1-031 covers responsiveness.
-- V1-061 · 897cf644 · Neo. Verified both saved edits byte for byte before removal and by SHA-256 afterward. All 61 expected files and three protected projects matched. [Local archive details](../briefs/v1-stabilization.md#december-14--neo-baseline-follow-up).
 - V1-073 · c0a01837 · Neo. [Locked plan and platform notes](../briefs/v1-stabilization.md#december-14--neo-baseline-follow-up) retain all 134 commands. Subprocess, resume, skipped retry and history checks passed. Four selected PC-only skips no longer supply Mac pass timings.
 - V1-010 · c0a01837 · Neo. [Baseline and repeat](../briefs/v1-stabilization.md#december-14--neo-baseline-follow-up) cover d3fd7d53 and the 897cf644 app. Exact 61-file set, three protected hashes, 1,935 editor, 73 desktop and 5,568 Python passes. Rechecked the plan only. Windows coverage and release qualification remain open.
 - V1-069 · cbed512a · Neo. [Ten Single steps](../briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo) passed on the 897cf644 app with this check. Replayed two JPEG XL fallbacks and verified missed keys, return and median. The survey failed at 43/50. V1-070–072 remain open.
+- V1-041 · ede88b03 · [GitHub macOS run](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49212325634/job/151394658370) passed 1,935 editor, 73 desktop and 5,323 portable Python checks. The interrupted Library scan passed in 2.78 s. No release was published.
+- V1-074 · 00e852dd · Neo. [DNG cancellation](../briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation) reproduced, then passed with the fix. Memory held until shutdown, independent errors retained. Ten Single steps and full fast suites passed locally.

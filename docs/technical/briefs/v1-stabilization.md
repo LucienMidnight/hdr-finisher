@@ -27,8 +27,10 @@ all quality limits. The first native Amount delay stays open in V1-031.
 See the [Neo baseline follow-up](#december-14--neo-baseline-follow-up)
 for V1-061 and V1-010. Both are verified on the Neo. Windows baseline
 checks remain blocked. Continue the [mixed-folder investigation](#v1-023--mixed-folder-on-the-neo)
-with V1-070. Steve approved a backup push of this branch after verification.
-Check the hosted V1-041 result for the pushed commit.
+with V1-070. The authorised push to `stabilization/v1` reached `ede88b03`.
+[Hosted checks](#v1-041-and-v1-068--checks-on-changes) passed. The
+[DNG fix](#v1-074--cancelled-dng-preparation) at `00e852dd` was verified
+locally afterward. Ask before a further push.
 
 [Review on the Neo](../../../codebase/output/v1-008/index.html) ·
 [Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·
@@ -436,8 +438,8 @@ included all areas. No release driver ran as part of the plan.
 
 The baseline Library interruption test passed with an old non-strict
 macOS expected failure from 0.9.1 CI. V1-041 subsequently removed the
-marker. The hosted check, focused release run and installer work remain
-outstanding.
+marker. See the [hosted result](#v1-041-and-v1-068--checks-on-changes).
+The focused release run and installer work remain outstanding.
 
 ### December 14 · Neo baseline follow-up
 
@@ -901,7 +903,15 @@ why the helper missed the deadline. Use two seconds of elapsed time
 and hold the simulated walk until the parent confirms the requested
 result. Keep cancellation checkpoints, one scan, and the 5/2/8 second
 startup, foreground and completion deadlines. No app code changed.
-Local verification passed. Hosted confirmation needs a new push.
+Local verification passed.
+
+**Hosted repeat, December 14.** The [read-only GitHub job](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49212325634/job/151394658370)
+on `ede88b03` passed all three suites. Editor JavaScript passed 1,935
+with one skip. Desktop passed 73. Portable Python passed 5,271 plus 52
+serial with 113 skips in total. The previously failing interrupted scan
+ran in the serial phase and passed in 2.78 s. V1-041 is verified. No
+installer, private media or publication. Later local work needs its own
+hosted run.
 
 The Mac interrupted-scan test passed without the old 0.9.1 expected-failure
 marker. Removed the exception, keeping the deadlines. In V1-068, a worker

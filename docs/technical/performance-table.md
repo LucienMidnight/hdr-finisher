@@ -33,7 +33,8 @@ controlled before/after speed comparison.
   disqualify the run. See [the seven misses](briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo).
 
 **V1-074 · Cancelled DNG work.** One more [cold Single run](../../codebase/output/quick-library-check/v1-074-single/report.json)
-on the 8 GB Neo at `ede88b03` with V1-074, same profile settings, power,
+on the 8 GB Neo at `ede88b03` with V1-074 (committed as `00e852dd`),
+same profile settings, power,
 fixture, lock, window and pace. No competing test or heavy host work.
 First photo visible/sharp in 16/401 ms. All ten steps matched. Median
 sharp time 1,045.5 ms. Longest frame gap 200 ms and main-thread block
