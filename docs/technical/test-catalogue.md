@@ -104,7 +104,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 30 | 0.2854 | 0.18 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0688 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0138 |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 36 | 0.6387 | 0.4843 |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 36 | 0.6387 | 0.5181 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0108 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 29 | 0.1427 | 0.0954 |  |
 | tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0475 |  |

@@ -13,6 +13,17 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-080 Sony 110% capture
+
+The [large-photo check](../performance-table.md#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo)
+passed HDR Fit with colour cleanup off. Its next opacity assertion failed
+at 110%. It captures the canvas in the frame callback, after tiled GPU
+validation. The [Film check](../../../codebase/tests/helpers/film-parity-capture.cjs)
+already handles a fresh, blank swap texture at that point. This is a
+possible explanation, pending evidence from the same submitted frame.
+Preserve the workload, native sample positions, opacity and colour limits.
+The test removed its temporary pixel files. Retain the original failure.
+
 ## December 14 · V1-079 Sony preview memory
 
 At `8b412184` the Neo stayed unlocked for the [two-edit diagnostic](../performance-table.md#december-14-2026--sony-return-with-the-bounded-export-queue-on-macbook-neo).
@@ -36,7 +47,31 @@ under the large Grade condition, plus a repeat of both edits. The
 [simulation](../../../codebase/output/v1-079/before.log) first reproduced
 the three unnecessary levels. [115 focused checks](../../../codebase/output/v1-079/focused.log)
 passed with the narrower plan, including the compact HSL guide, requested
-zoom coverage and ordinary wide-tile scheduling. Real-app verification pending.
+zoom coverage and ordinary wide-tile scheduling.
+
+At `2866ef65` the [repeat](../performance-table.md#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo)
+used 146 MB for the GPU reduction and passed the first cycle. Both full-size
+files and saved pictures validated. The second SDR thumbnail finished in
+5.15 s with the original 15 s deadline. The second memory assertion failed.
+Fifteen low samples overlapped the start of CPU delivery and thumbnail
+preparation. Six overlapped saving the HDR screen preview. Trace the two
+allocations independently. The timing alone does not establish causation.
+Keep V1-023, V1-078 and V1-079 open.
+
+The [sample breakdown](../../../codebase/output/v1-079/reserve-analysis.log)
+shows 2.633 GB app peak in the two seconds after the first HDR screen
+capture versus 2.574 GB after the second. Only the second breached the
+reserve. All 21 low values, like the 60 in the previous run, were multiples
+of a 16 KiB page. None could come from the normal whole-percentage reading.
+This is consistent with the conservative [Mach reading](../../product/modules/memory-and-caches.md#november-13-8-gb-mac-native-preflight-and-failed-photo-admission).
+The logs do not distinguish a pressure warning from an unavailable reading.
+The scheduler also withheld upkeep for system reserve in both periods.
+Keep the low readings as failures, including the one after the file validated.
+
+The [grouped suites](../../../codebase/output/v1-079/final/) at `2866ef65`
+passed 5,616 Python, 1,955 editor and 73 desktop checks. There were
+113 Python skips, one editor skip and a Starlette test client deprecation
+warning. Refreshed the inventory and catalogue. No hosted or release run.
 
 ## December 14 · V1-078 Library thumbnail during export
 

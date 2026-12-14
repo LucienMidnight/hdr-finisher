@@ -1,3 +1,42 @@
+## December 14, 2026 — Smaller Clean Grain tiles on MacBook Neo
+
+At `2866ef65` on the 8 GB Neo, shared lock, unlocked 1408 × 794, AC,
+no concurrent suite or build. Same DSC00636.ARW and
+[two-edit driver](../../codebase/output/library-grade-delivery-jxl/narrow.log).
+The [trace](../../codebase/output/library-grade-delivery-jxl/narrow-backend.log)
+shows one GPU Fit reduction with 512 px tiles. Its reservation was
+146,171,632 bytes, down from 898,385,200. No wide scratch or extra zoom
+pictures. The first exact Fit took 7.82 s from the grid. Clean Grain
+reduction took 6.46 s. Reopening the saved grade took 45 ms to exact Fit.
+Host services were active at exit and initial available memory differed
+between runs. Use the timings as observations only.
+
+Full-size 8660 × 5784, +0.25 and +0.50 EV, same Clean Grain defaults,
+1000-nit guarantee, Q100 16-bit Rec.2020 PQ JPEG XL HDR. Both decoded
+and validated. Publication took 236.25 and 242.96 s on the normal CPU
+delivery path. Library displayed the updated pictures 575 and 534 ms later.
+Second SDR thumbnail draw completed in 5.15 s including 3.38 s preparing
+two tiles. HDR draw took 3.01 s. Both saved grades and idle checks passed.
+No failed picture or GPU rejection. The RAW and export measurements
+still log “CPU fallback” for the direct CPU paths.
+
+**Failed system reserve.** [2,346 samples](../../codebase/output/library-grade-delivery-jxl/narrow-memory.jsonl)
+show a 2.633 GB app peak and 1.824 GB final charge. The first cycle held
+at least 3.694 GB available. On the second, 15 samples fell below 2 GB
+from 2.42–5.99 s into export while Library prepared the saved thumbnails
+(minimum 1.581 GB). Six more fell below the reserve around the stored
+HDR screen preview write after returning (minimum 1.497 GB).
+The [observer](../../codebase/output/library-grade-delivery-jxl/narrow-memory.json)
+retains the first violation. The later low is in the raw samples.
+
+Separate [50 MP comparison](../../codebase/output/v1-079/parity.log),
+same Neo under the lock, 301.45 s. Explicit GPU and CPU reference routes
+captured all 16 cases. With colour cleanup off, HDR Fit passed ΔE ITP
+mean 0.101, p99 0.956. HDR 110% failed opacity before colour comparison.
+No pass for later cases. The [backend trace](../../codebase/output/v1-079/parity-backend.log)
+shows both GPU Fit reductions used the narrower plan. V1-080 investigates
+the submitted image and the delayed canvas read.
+
 ## December 14, 2026 — Sony return with the bounded export queue on MacBook Neo
 
 V1-078 and V1-079. **Failed on the first memory check** at `8b412184`
