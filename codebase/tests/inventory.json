@@ -172,10 +172,10 @@
       "suite": "node",
       "area": "audit",
       "purpose": "changing exportLongEdge keeps old Proof pixels stale until refreshing with export's finishing",
-      "test_count": 8,
+      "test_count": 21,
       "seconds": {
         "windows": null,
-        "mac": 0.3291
+        "mac": 1.4619
       },
       "markers": [],
       "requirements": [],

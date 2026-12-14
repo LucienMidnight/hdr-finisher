@@ -23,7 +23,7 @@ Therefore, a 1,000-nit-authored result may appear closer to SDR on a 400-nit dis
 
 1. Open **Proof**.
 2. Select a delivery format and proof size.
-3. Click **Build proof**.
+3. Click **Build proof** once. If highlights are still being measured, Proof waits and then builds automatically. Editing the photo, changing delivery settings, switching photos or turning Proof off cancels the queued build.
 4. Use **Auto** or **Force SDR** in the Delivered preview switches.
 
 The proof is generated from encoded media, not merely from the live working image. That catches encoder metadata, quantization, gamut, and endpoint behavior that an unencoded simulation could miss.

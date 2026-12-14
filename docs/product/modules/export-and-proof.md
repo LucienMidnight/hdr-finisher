@@ -1,3 +1,12 @@
+## December 14 — Build Proof during highlight measurement
+
+Steve approved keeping one click queued while the current highlight
+reading finishes. Show the wait, include the final reading and let a
+display refresh restart measurement for the same edit. Cancel on a real
+edit, a different photo, changed delivery settings or turning Proof off.
+Explain a failed or parked measurement and allow retry. The previous file
+stays stale until a successful build. Encoding and colour are unchanged.
+
 ## December 14 — Full-size dark RAW delivery on the Neo
 
 With the prepared Clean Grain renderer, independent default CPU exports

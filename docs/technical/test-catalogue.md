@@ -40,7 +40,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/audit-f2-smart-scope.test.js | a Smart Album counts, shows and copies only photos belonging to the selected canonical pin | 2 | unknown | 0.0151 |  |
 | tests/audit-f3-batch-admission.test.js | Quick export cannot replace the paused batch or its Resume controls | 3 | unknown | 0.0128 |  |
 | tests/audit-f3-compare.test.js | cold CPU Compare shows the other rendition then restores | 3 | unknown | 0.3107 |  |
-| tests/audit-f3-proof-finishing.test.js | changing exportLongEdge keeps old Proof pixels stale until refreshing with export's finishing | 8 | unknown | 0.3291 |  |
+| tests/audit-f3-proof-finishing.test.js | changing exportLongEdge keeps old Proof pixels stale until refreshing with export's finishing | 21 | unknown | 1.4619 |  |
 | tests/audit-summary.test.js | calculates paired deltas and applies strict thresholds without flagging drain time | 5 | 0.684 | 0.3861 |  |
 | tests/backend-log.test.js | slow diagnostic disk has bounded buffers and reports omitted records | 1 | 0.0199 | 0.0088 |  |
 | tests/backend-startup.test.js | delivery capture does not preload the backend in ordinary Python startup | 8 | 13.0249 | 6.5878 |  |
@@ -504,7 +504,7 @@ Drivers with multiple areas appear in each area. Requirements and platform notes
 
 #### `desktop/tests/proof-grade-diagnostic.js`
 
-Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. See V1-062 for the separate immediate-click case.
+Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. Set HDR_FINISHER_EARLY_PROOF=1 with DSC00950 to separately check one early AVIF click through the actual highlight redraw.
 
 - Expected minutes: Windows unknown; Mac 0.390.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

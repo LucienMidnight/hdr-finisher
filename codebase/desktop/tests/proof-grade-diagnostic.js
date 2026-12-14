@@ -30,6 +30,29 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
     const source = path.basename(project) === 'DSC00950.hdrfinisher'
       ? require('../../tests/helpers/reuse-test-photo.cjs').source('DSC00950.ARW') : null;
     if (source) await global.HDRFinisherElectronTestHarness.selectRelinkSource(source);
+    const early = process.env.HDR_FINISHER_EARLY_PROOF === "1";
+    if (early) await page.evaluate(() => {
+      // Hold the real measurement before it can invalidate the first build.
+      // Keep the renderer, inputs, measurement and delivery request intact.
+      const schedule = scheduleExactHighlightAnchor;
+      const gate = Promise.withResolvers();
+      window.releaseAnchor = gate.resolve;
+      scheduleExactHighlightAnchor = request => {
+        if (request.lane === "hdr") {
+          scheduleExactHighlightAnchor = schedule;
+          const renderer = state.gpuPreview;
+          const measure = renderer.measureEditingPeak;
+          renderer.measureEditingPeak = async function (...args) {
+            if (args.at(-1)?.highlightAnchorOnly) {
+              window.anchorHeld = true;
+              await gate.promise;
+            }
+            return measure.apply(this, args);
+          };
+        }
+        schedule(request);
+      };
+    });
     await page.evaluate(async ({project, source}) => {
       const selected = await desktop.grantProjectPath(project, 'project-open');
       const relink = source ? await desktop.relinkSource() : null;
@@ -42,8 +65,50 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
     await page.waitForFunction(() => typeof state !== "undefined" && state.session?.session_id && state.acceptedPresentation, null, { timeout: 180000 });
     const gradeNotice = await leaveSavedGradeAsIs(page);
     await page.evaluate(() => applyPreviewResolution("1024"));
-    // A late highlight measurement can change the grade and invalidate an
-    // in-progress Proof. Compare against the settled picture we capture.
+    if (early) {
+      await page.waitForFunction(() => window.anchorHeld &&
+        Array.from(exactHighlightAnchorInflight.values()).some(flight => flight.current()), null, { timeout: 30000 });
+      await page.locator('[data-workflow-tab="proof"]').click();
+      await page.locator("#chrome-proof-format").selectOption("avif_gain_map");
+      const builds = [];
+      page.on("request", request => {
+        if (request.method() === "POST" && request.url().endsWith("/proof/artifact")) builds.push(request.postDataJSON());
+      });
+      await page.locator("#chrome-proof-refresh").click();
+      await page.waitForFunction(() => els.chromeProofRefresh.disabled
+        && els.chromeProofStatus.textContent.includes("Waiting for highlight"), null, {timeout: 5000});
+      assert.equal(builds.length, 0);
+      // A display refresh can supersede a reading on the Neo. Exercise
+      // that restart as well as the resulting highlight redraw.
+      const generation = await page.evaluate(() => {
+        invalidatePreview("hdr", {markDirty: false, preserveQueuedProof: true});
+        void settlePreview("hdr");
+        window.releaseAnchor();
+        return state.previewGeneration.hdr;
+      });
+      await page.waitForFunction(() => {
+        if (!state.proofDirty && state.proofArtifact?.format === "avif_gain_map") {
+          return els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0;
+        }
+        if (!els.chromeProofRefresh.disabled) throw Error(JSON.stringify({
+          message: els.chromeProofStatus.textContent, generation: state.previewGeneration.hdr,
+          highlights: proofHighlightState("hdr"), measurements: editingMeasurementsForDelivery(),
+        }));
+        return false;
+      }, null, {timeout: 240000});
+      const result = await page.evaluate(() => ({
+        measurements: editingMeasurementsForDelivery(), revision: state.editRevision,
+        generation: state.previewGeneration.hdr, fallback: state.proofArtifact.fallback_reason,
+      }));
+      assert.equal(builds.length, 1);
+      assert.ok(result.generation > generation, "The last highlight reading must trigger a redraw");
+      assert.ok(Number.isFinite(result.measurements.hdr.anchor));
+      assert.equal(builds[0].editing_measurements.hdr.anchor, result.measurements.hdr.anchor);
+      assert.equal(builds[0].edit_revision, result.revision);
+      console.log("PASS early Build Proof", JSON.stringify(result));
+      return;
+    }
+    // Compare against the settled picture we capture.
     await page.waitForFunction(() => !pendingHighlightAnchors.size && !exactHighlightAnchorInflight.size
       && state.acceptedPresentation?.exact && state.acceptedPresentation.lane === "hdr"
       && state.acceptedPresentation?.generation === state.previewGeneration.hdr, null, { timeout: 120000 });

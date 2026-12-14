@@ -1316,7 +1316,7 @@ function bindEvents() {
   window.addEventListener("hdrfinisher:highlight-anchor-measured", (event) => {
     const lane = event.detail?.lane;
     if (!state.session || lane !== state.currentView) return;
-    invalidatePreview(lane, { markDirty: false });
+    invalidatePreview(lane, { markDirty: false, preserveQueuedProof: true });
     debouncePreview(lane);
   });
   window.addEventListener("hdrfinisher:highlight-anchor-needed", (event) => {
@@ -1359,7 +1359,7 @@ function bindEvents() {
         state.gpuPreview?.invalidateSurfaces?.();
         renderReadouts();
         if (state.session) {
-          invalidatePreview(state.currentView, { markDirty: false });
+          invalidatePreview(state.currentView, { markDirty: false, preserveQueuedProof: true });
           settlePreview(state.currentView).catch(() => null);
         }
       });

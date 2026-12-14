@@ -26,6 +26,12 @@ controlled before/after speed comparison.
   [364 samples](../../codebase/output/quick-library-check/v1-023-clean/memory.jsonl),
   2.718 GB peak, 3.780 GB minimum available. Drawing gap 50 ms, longest
   main-thread block 64 ms. The previous test's limited margin still matters.
+- [Unlocked repeat at 06a5e457](../../codebase/output/quick-library-check/v1-023-06a5e457/report.json)
+  failed at 49/50. The EXR was cancelled after 2.5 s on scroll. Repaired
+  Sony 24.791 s, gain-map AVIF 78.926 s, no unexpected fallback.
+  [369 samples](../../codebase/output/quick-library-check/v1-023-06a5e457/memory.jsonl),
+  peak 3.190 GB, minimum available 3.264 GB, final 1.014 GB.
+  Drawing gap 51 ms, longest main-thread block 79 ms.
 - [V1-070–072, f3e0e913](../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
   passed the unmodified 90-second survey once at 50/50, zero source
   fallbacks, zero reclaims. macOS was locked, all grants background.

@@ -38,7 +38,7 @@ function proofHarness() {
       return response({});
     },
   });
-  vm.runInContext(declarations("currentOutputFinishing", "currentExportSettings", "requestSessionExport") + "\n"
+  vm.runInContext(declarations("pendingHighlightAnchors", "exactHighlightAnchorInflight", "proofHighlightState", "currentOutputFinishing", "currentExportSettings", "requestSessionExport") + "\n"
     + frontendSource("proofing-ui.js"), ctx);
   return {ctx, els, state, requests, opened, artifact, response, build: () => els.chromeProofRefresh.fire("click")};
 }
@@ -120,4 +120,128 @@ test("a finishing change during encoding or an external-link request cannot appr
   assert.equal(state.proofDirty, true);
   assert.equal(els.openProofExternal.disabled, true);
   assert.deepEqual(opened, []);
+});
+
+function measuringProof() {
+  const harness = proofHarness();
+  const {ctx, state} = harness;
+  Object.assign(state, {
+    gpuPreview: {available: true}, previewGeneration: {hdr: 1}, editRevision: 7,
+    acceptedPresentation: {lane: "hdr", generation: 1, exact: true},
+  });
+  const queue = vm.runInContext("pendingHighlightAnchors", ctx);
+  const flights = vm.runInContext("exactHighlightAnchorInflight", ctx);
+  queue.set("hdr", {sessionId: "photo"});
+  const timers = [];
+  ctx.window.setTimeout = resolve => timers.push(resolve);
+  const next = async () => {
+    assert.equal(timers.length, 1);
+    timers.shift()();
+    await new Promise(setImmediate);
+  };
+  return {...harness, queue, flights, timers, next};
+}
+
+test("Build Proof waits through the queue, running measurement and linked redraw and sends the current anchor once", async () => {
+  const {ctx, state, els, requests, build, queue, flights, next} = measuringProof();
+  ctx.syncGlobalEditState = async () => {
+    state.editRevision++;
+    ctx.window.HDRProofing.invalidate("hdr");
+    return true;
+  };
+  const pending = build();
+  await new Promise(setImmediate);
+  assert.match(els.chromeProofStatus.textContent, /Waiting for highlight/);
+  assert.equal(els.chromeProofRefresh.disabled, true);
+  await build();
+  queue.clear();
+  flights.set("reading", {sessionId: "photo", request: {lane: "hdr"}, controller: new AbortController()});
+  await next();
+  assert.equal(requests.length, 0);
+  ctx.editingMeasurementsForDelivery = () => ({hdr: {anchor: 0.25}});
+  state.previewGeneration.hdr++;
+  for (const lane of ["sdr", "hdr"]) ctx.window.HDRProofing.invalidate(lane, {preserveQueuedProof: true});
+  flights.clear();
+  await next();
+  assert.equal(requests.length, 0);
+  state.acceptedPresentation.generation++;
+  await next();
+  await pending;
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].body.edit_revision, 8);
+  assert.equal(requests[0].body.editing_measurements.hdr.anchor, 0.25);
+  assert.equal(state.proofDirty, false);
+});
+
+for (const [reason, interrupt] of Object.entries({
+  edit: ({ctx}) => ctx.window.HDRProofing.invalidate("hdr"),
+  revision: ({state}) => state.editRevision++,
+  photo: ({state}) => state.session = {session_id: "another"},
+  import: ({state}) => state.importGeneration = 2,
+  cancel: ({els}) => els.chromeProofToggle.fire("click"),
+  reset: ({ctx}) => ctx.window.HDRProofing.reset(),
+  size: ({els}) => els.chromeProofSize.fire("change"),
+  finishing: ({els}) => els.exportLongEdge.value = "1200",
+})) {
+  test(`an early Proof request stops on ${reason} while highlights settle`, async () => {
+    const h = measuringProof();
+    const pending = h.build();
+    await new Promise(setImmediate);
+    interrupt(h);
+    h.queue.clear();
+    await h.next();
+    await pending;
+    assert.equal(h.requests.length, 0);
+    assert.equal(h.els.chromeProofRefresh.disabled, false);
+  });
+}
+
+test("a parked highlight measurement explains why Proof cannot proceed and allows retry", async () => {
+  const {build, els, requests, state, queue} = measuringProof();
+  Object.assign(state.acceptedPresentation, {exact: false, reducedNotice: "reduced"});
+  await build();
+  assert.match(els.chromeProofStatus.textContent, /measurement could not finish/);
+  assert.equal(els.chromeProofRefresh.disabled, false);
+  assert.equal(requests.length, 0);
+  queue.clear();
+  state.acceptedPresentation.exact = true;
+  await build();
+  assert.equal(requests.length, 1);
+});
+
+test("other photos, lanes and superseded highlight readings cannot block Proof", async () => {
+  const {build, requests, queue, flights} = measuringProof();
+  queue.set("hdr", {sessionId: "other"});
+  const controller = new AbortController();
+  flights.set("other", {sessionId: "photo", request: {lane: "sdr"}, controller});
+  const aborted = new AbortController();
+  aborted.abort();
+  flights.set("obsolete", {sessionId: "photo", request: {lane: "hdr"}, controller: aborted});
+  await build();
+  assert.equal(requests.length, 1);
+});
+
+test("a failed reading cannot start an unmeasured encode", async () => {
+  const {build, queue, next, requests, els} = measuringProof();
+  const pending = build();
+  await new Promise(setImmediate);
+  queue.clear();
+  await next();
+  await pending;
+  assert.match(els.chromeProofStatus.textContent, /highlight reading is unavailable/);
+  assert.equal(requests.length, 0);
+  assert.equal(els.chromeProofRefresh.disabled, false);
+});
+
+test("a real edit while display telemetry is still loading cancels the early click", async () => {
+  const {ctx, build, requests, els} = proofHarness();
+  const display = Promise.withResolvers();
+  const fetch = ctx.fetch;
+  ctx.fetch = async (...args) => { await display.promise; return fetch(...args); };
+  const pending = build();
+  ctx.window.HDRProofing.invalidate("hdr");
+  display.resolve();
+  await pending;
+  assert.equal(requests.length, 0);
+  assert.equal(els.chromeProofRefresh.disabled, false);
 });

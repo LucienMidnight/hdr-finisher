@@ -3017,7 +3017,7 @@
           "HDR_FINISHER_TEST_PROJECT": "{project}"
         }
       },
-      "brief": "Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. See V1-062 for the separate immediate-click case.",
+      "brief": "Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file and a 1000-nit simulation. Wait for late highlight measurements before capture. A cancelled build fails with its status. Set HDR_FINISHER_EARLY_PROOF=1 with DSC00950 to separately check one early AVIF click through the actual highlight redraw.",
       "expectedMinutes": {
         "win": null,
         "mac": null

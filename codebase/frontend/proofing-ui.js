@@ -123,9 +123,13 @@
 
   async function prepareProofBuild(force) {
     if (buildPreparation || phase === "updating") return;
-    const preparation = { sessionId: state.session.session_id };
+    const preparation = {
+      sessionId: state.session.session_id, importGeneration: state.importGeneration,
+      lane: state.currentView, finishingKey: JSON.stringify(currentOutputFinishing()),
+    };
     const current = () => buildPreparation === preparation && state.proofEnabled
-      && state.session?.session_id === preparation.sessionId;
+      && state.session?.session_id === preparation.sessionId && state.importGeneration === preparation.importGeneration
+      && state.currentView === preparation.lane;
     buildPreparation = preparation;
     renderProofUi();
     try {
@@ -133,13 +137,42 @@
       if (!current()) return;
       // Acknowledging a queued edit invalidates Proof. Let it finish before
       // taking the request's edit revision and starting the new build.
+      preparation.syncingEdits = true;
       const applied = await syncDenoiseEditState() && await syncGlobalEditState()
         && await (state.editCommandQueue || Promise.resolve(true));
       if (!current()) return;
+      preparation.syncingEdits = false;
       if (!applied) {
         showProofFailure("Proof paused because the latest edit could not be saved. Review the edit error and try again.");
         return;
       }
+      // Keep the click through highlight and display redraws. An edit
+      // acknowledged above may have advanced the revision before this wait.
+      const revision = state.editRevision;
+      const deadline = Date.now() + 120000;
+      let measurementPending = false;
+      for (;;) {
+        const highlights = proofHighlightState(preparation.lane);
+        if (highlights === "pending") measurementPending = true;
+        if (highlights === "ready") {
+          if (measurementPending && !Number.isFinite(editingMeasurementsForDelivery()[preparation.lane]?.anchor)) {
+            showProofFailure("Proof paused because the highlight reading is unavailable. Check the grade and try again.");
+            return;
+          }
+          break;
+        }
+        if (highlights === "parked" || highlights === "suspended" || Date.now() >= deadline) {
+          showProofFailure("Proof paused because highlight measurement could not finish. Return to Grade and try again when the preview is ready.");
+          return;
+        }
+        if (!preparation.waitingForHighlights) {
+          preparation.waitingForHighlights = true;
+          renderProofUi();
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 40));
+        if (!current() || state.editRevision !== revision) return;
+      }
+      if (!checkProofFinishing() || !current()) return;
       buildPreparation = null;
       await refreshProof({ force });
     } catch (error) {
@@ -175,19 +208,20 @@
     }
   }
 
-  function invalidateProof() {
+  function invalidateProof(_lane, { preserveQueuedProof = false } = {}) {
     if (!state.session) return;
     artifactDirty = true;
-    markProofDirty();
+    markProofDirty(preserveQueuedProof || buildPreparation?.syncingEdits);
   }
 
   function checkProofFinishing() {
     // Also called from render/open and after async work. A preset can write
     // controls directly without firing input, and a live encode owns the
     // finishing settings it was started with, not the current controls.
-    const expected = buildingFinishingKey ?? (state.proofDirty ? null : artifactFinishingKey);
+    const expected = buildPreparation?.finishingKey ?? buildingFinishingKey ?? (state.proofDirty ? null : artifactFinishingKey);
     if (expected === null || expected === JSON.stringify(currentOutputFinishing())) return true;
-    invalidateProof();
+    artifactDirty = true;
+    markProofDirty();
     return false;
   }
 
@@ -195,9 +229,9 @@
     // Proof generation is intentionally explicit; settled grades only update the authored preview.
   }
 
-  function markProofDirty() {
+  function markProofDirty(preserveQueuedProof = false) {
     state.proofDirty = true;
-    if (phase === "updating") cancelPendingProof();
+    if (phase === "updating" || (buildPreparation && !preserveQueuedProof)) cancelPendingProof();
     else cancelPendingReference();
     phase = state.proofArtifact ? "stale" : "idle";
     errorMessage = "";
@@ -547,6 +581,7 @@
   function proofStatusMessage(encoderReady) {
     if (!state.session) return "Import an image to begin proofing.";
     if (!encoderReady) return state.capabilities[capabilityForFormat[state.proofFormat]]?.detail || "The selected encoder is unavailable.";
+    if (buildPreparation?.waitingForHighlights) return "Waiting for highlight measurement before building Proof…";
     if (phase === "error") return state.proofArtifact ? `${errorMessage} The last valid proof remains available.` : errorMessage;
     if (phase === "updating") return state.proofArtifact
       ? "Building from the delivery settings. The previous proof remains visible until the new one is ready."

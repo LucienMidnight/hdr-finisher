@@ -197,6 +197,27 @@ function resumeHighlightAnchorMeasurement(lane) {
   }
 }
 
+// An exact frame can still be awaiting its highlight reading. A changed
+// reading in turn requests another frame, which can queue a new reading.
+function proofHighlightState(lane) {
+  const sessionId = state.session?.session_id;
+  const accepted = state.acceptedPresentation;
+  const current = accepted?.lane === lane && accepted.generation === state.previewGeneration[lane];
+  const queued = pendingHighlightAnchors.get(lane)?.sessionId === sessionId;
+  if (queued && current && !accepted.exact && accepted.reducedNotice) return "parked";
+  if (queued) return "pending";
+  for (const flight of exactHighlightAnchorInflight.values()) {
+    if (flight.sessionId === sessionId && flight.request.lane === lane && !flight.controller.signal.aborted) {
+      return "pending";
+    }
+  }
+  if (state.suspendedHighlightAnchor?.sessionId === sessionId
+    && state.suspendedHighlightAnchor.request.lane === lane) return "suspended";
+  if (state.gpuPreview?.pendingHighlightKeys?.size) return "redrawing";
+  if (state.gpuPreview?.available && accepted?.lane === lane && !current) return "redrawing";
+  return "ready";
+}
+
 function scheduleExactHighlightAnchor(request) {
   const { lane, key } = request;
   // Renderer deduplication is for dispatched work, not for a request that
@@ -313,7 +334,7 @@ async function measureExactHighlightAnchor({ lane, key, used, retryRevision = tr
       if (mismatched) state.lastMismatchedAnchorKey = result.highlightAnchor.key;
       if (mismatched
         || Math.abs(measured / Math.max(Number(used) || measured, 1e-9) - 1) > 0.0001) {
-        invalidatePreview(lane, { markDirty: false });
+        invalidatePreview(lane, { markDirty: false, preserveQueuedProof: true });
         debouncePreview(lane);
       }
       return measured;

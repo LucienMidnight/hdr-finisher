@@ -28,7 +28,7 @@ async function initializeDesktopBridge() {
     state.gpuPreview?.invalidateSurfaces?.();
     renderReadouts();
     if (state.session) {
-      invalidatePreview(state.currentView, { markDirty: false });
+      invalidatePreview(state.currentView, { markDirty: false, preserveQueuedProof: true });
       settlePreview(state.currentView).catch(() => null);
     }
   });

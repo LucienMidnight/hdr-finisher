@@ -2036,7 +2036,7 @@ function previewInfoFromResponse(response, kind) {
   };
 }
 
-function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinkedSdr = true } = {}) {
+function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinkedSdr = true, preserveQueuedProof = false } = {}) {
   // All Grade edits invalidate the view here, including history, bypass and
   // source changes. Geometry alone can reuse the prepared Bayer sensor.
   const renderer = state.gpuPreview;
@@ -2061,7 +2061,7 @@ function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinke
   clearGeometryMapCapacityRefusals();
   if (state.zoomScopeTimer && lane === state.currentView) clearZoomScopeRefresh();
   if (cascadeLinkedSdr && lane === "hdr" && state.adjustments?.sdr?.linked_to_hdr) {
-    invalidatePreview("sdr", { local: true, markDirty: false });
+    invalidatePreview("sdr", { local: true, markDirty: false, preserveQueuedProof });
   }
   if (markDirty && !local) markGlobalEditDirty();
   // A newer edit makes the pending catch-up obsolete; it would render the old
@@ -2086,7 +2086,7 @@ function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinke
     // Dimming here made every slider input look like the overlay toggled off.
     els.previewOverlay.dataset.stale = "true";
   }
-  window.HDRProofing?.invalidate(lane);
+  window.HDRProofing?.invalidate(lane, { preserveQueuedProof });
   renderCompareStatus();
   updateExportAvailability();
   // The generation bump is what moves the viewer to Updating. Reporting it

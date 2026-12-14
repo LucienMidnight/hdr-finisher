@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 28 blocked across all phases.
+**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 26 blocked across all phases.
 
-**Next · V1-023** — Separate viewport from whole-folder and Single checks. Repeat Library to heavy Grade to 50 MP export and back. Inspect the reserve and settled footprint.
+**Next · V1-062** — Queue one early Build Proof click through the current highlight reading and display refresh. Stop on actual edits, changed delivery settings, session changes or cancellation.
 
-**Finish when** — Supported images display, old work releases, memory guards hold and no unexpected CPU fallback occurs. Seek separate permission for endurance.
+**Finish when** — One request reaches the correct current file or gives a clear reason. No stale picture or duplicate encode. Keep the settled AVIF and JPEG comparison.
 
-Neo coordinator on 7f7ab165 plus local changes. [Foreground Library](../briefs/v1-stabilization.md#december-14--foreground-library) improved from 45/50 to 50/50. V1-071 warning retained by decision. Verify the final cancellation change and the 50 MP editing journey. V1-074 Single remains separate.
+Neo coordinator at 06a5e457 plus local changes. Steve approved keeping the click. [Early and settled Proof](../briefs/v1-stabilization.md#december-14--v1-062-early-proof) and grouped suites passed. Record the local revision.
 
 ## Current work
 

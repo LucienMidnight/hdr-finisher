@@ -13,6 +13,26 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-062 early Proof
+
+Steve approved waiting for the current highlight measurement. The first
+trial still lost a click when the Mac [reported a display change](../../../codebase/output/v1-062/trace5.log).
+Both redraws now preserve the queued click while the photo, edit and
+settings remain current. A blocked reading gives a reason and permits
+retry. No change to encoding, simulation or export.
+
+On the Neo at `06a5e457` plus these changes the [early test](../../../codebase/output/v1-062/early-verified.log)
+held a real DSC00950 measurement, clicked once, forced a display redraw
+and released the reading. One AVIF request included the final highlight
+value and edit revision. The [settled test](../../../codebase/output/v1-062/settled-verified.log)
+also passed AVIF and Ultra HDR JPEG, Force SDR on the same file and
+1,000-nit simulation. No GPU fallback. See the [31 focused checks](../../../codebase/output/v1-062/target.log)
+for cancellation and failure cases. The editor check flagged
+two moved tooltip line references. Regenerated those references without
+changing the wording. [Grouped checks](../../../codebase/output/v1-062/final/)
+passed 5,603 Python, 1,950 editor and 73 desktop tests. 113 Python checks
+and one editor check skipped.
+
 ## December 14 · Foreground Library
 
 Steve chose to retain the existing warning on DSC01287.exr. Library labels
@@ -44,6 +64,12 @@ Python, 1,937 editor and 73 desktop tests with 113 Python skips and one
 editor skip. Inventory refreshed for the two changed suites.
 See the [performance history](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
 for failed trials and the remaining long AVIF wait.
+
+The [repeat at 06a5e457](../../../codebase/output/quick-library-check/v1-023-06a5e457/report.json)
+drew 49/50. The repaired Sony drew first this time. The EXR received its
+grant with only 2.5 s left and was cancelled on scroll. Reserve and drawing
+limits held. V1-023 remains open. V1-063 also has approval to preserve each
+original’s own native settings where Fit supplied none.
 
 ## December 14 · Whole-folder checkpoint
 
@@ -277,11 +303,6 @@ Mac interrupted scan. No full release or package run.
 **Later review, one item at a time.** These are pending, with no change
 to the affected behaviour overnight.
 
-- V1-062. A Build Proof request can be cancelled as the last highlight
-  measurement arrives. The proposed fix waits for the current edit and
-  still cancels on a real edit, photo change or user cancellation.
-- V1-063. Compare can lose both pictures at 100%. Use each original’s
-  native colour settings when Fit settings are absent.
 - V1-064. Navigate in Always mode can disappear on the next import.
   Restore it only when the current import completes.
 - V1-031 and 033. Judge the initial Amount response at
