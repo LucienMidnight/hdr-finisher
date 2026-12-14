@@ -13,6 +13,21 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-079 stored preview rows
+
+Steve approved converting stored Library previews in batches of rows and
+one more locked Sony two-edit test with macOS pressure logging. The
+[original writer](../../../codebase/output/v1-079-rows/before.log) read the
+invalid last row even after cancellation. All [59 focused checks](../../../codebase/output/v1-079-rows/focused.log)
+passed with 64-row batches, including byte equality for SDR, capped HDR
+and uncapped HDR. The existing Starlette warning remains.
+
+For a seeded 2560 × 1710 half-float buffer, [traced allocations](../../../codebase/output/v1-079-rows/encoder-input.log)
+up to the encoder fell from 368 to 40 MB HDR and 276 to 23 MB SDR against
+`8e563811`. Both input hashes and all encoding options matched. This excludes
+the original input and encoder. The 2 GB system reserve still applies
+throughout both exports and returns, including the earlier thumbnail overlap.
+
 ## December 14 · V1-080 Sony 110% capture
 
 The [large-photo check](../performance-table.md#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo)

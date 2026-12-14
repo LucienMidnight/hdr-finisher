@@ -1,6 +1,7 @@
 """Persistent finished pictures: identity, independent eviction and HDR ceiling."""
 import json
 import numpy as np
+import pytest
 from colour.models import eotf_ST2084
 from hdr_finisher.library_screen_previews import StoredScreenPreviews
 
@@ -11,6 +12,62 @@ def setup_cache(tmp_path):
     document = {'global_adjustments': {'hdr': {'highlight_section_enabled': True}}}
     cache = StoredScreenPreviews(tmp_path / 'app', lambda path: document)
     return photo, document, cache
+
+
+@pytest.mark.parametrize("lane,cap", [("hdr", 1000), ("hdr", None), ("sdr", None)])
+def test_screen_encoder_gets_the_same_bytes_as_full_frame_conversion(tmp_path, monkeypatch, lane, cap):
+    import imagecodecs
+    from hdr_finisher.color import acescg_to_linear_bt2020
+    from hdr_finisher.jpegxl import _pq_oetf, _srgb_oetf
+
+    photo, _, cache = setup_cache(tmp_path)
+    identity = dict(cache.identity(str(photo), 2560, 1440, lane), cap_nits=cap, white=160)
+    # Odd width, padded rows, partial last batch, and unused nonfinite alpha.
+    height, width = 139, 251
+    rows = np.full((height, 256, 4), np.nan, dtype="<f2")
+    rows[:, :width, :3] = np.random.default_rng(79).uniform(-.03, 1.5, (height, width, 3))
+    pixels = rows[:, :width, :3].astype(np.float32)
+    if lane == "hdr":
+        nits = np.clip(acescg_to_linear_bt2020(pixels) * (identity["white"] / .18), 0, 10000)
+        if cap is not None:
+            np.minimum(nits, cap, out=nits)
+        expected = np.round(_pq_oetf(nits) * 65535).astype(np.uint16)
+    else:
+        expected = np.round(_srgb_oetf(np.clip(pixels, 0, 1)) * 255).astype(np.uint8)
+
+    encode = imagecodecs.jpegxl_encode
+    calls = []
+    def checked_encode(samples, **options):
+        assert samples.shape == expected.shape and samples.dtype == expected.dtype
+        assert samples.tobytes() == expected.tobytes()
+        calls.append(options["bitspersample"])
+        return encode(samples, **options)
+
+    monkeypatch.setattr(imagecodecs, "jpegxl_encode", checked_encode)
+    assert cache.write(identity, rows.tobytes(), width, height, rows.strides[0])
+    assert calls == [16 if lane == "hdr" else 8]
+
+
+def test_cancelled_screen_conversion_stops_before_later_rows_and_never_publishes(tmp_path, monkeypatch):
+    from hdr_finisher import jpegxl
+
+    photo, _, cache = setup_cache(tmp_path)
+    identity = cache.identity(str(photo), 2560, 1440, "hdr")
+    pixels = np.ones((137, 32, 4), dtype="<f2")
+    pixels[-1, 0, 0] = np.inf
+    converted = []
+    pq = jpegxl._pq_oetf
+    def track(nits):
+        converted.append(len(nits))
+        return pq(nits)
+
+    monkeypatch.setattr(jpegxl, "_pq_oetf", track)
+    args = identity, pixels.tobytes(), 32, len(pixels), pixels.strides[0]
+    assert not cache.write(*args, cancelled=lambda: bool(converted))
+    assert len(converted) == 1 and 0 < converted[0] < len(pixels)
+    with pytest.raises(ValueError, match="Invalid finished screen preview pixels"):
+        cache.write(*args)
+    assert cache.read(identity) is None
 
 
 def test_restart_reuses_finished_picture_and_rejects_changed_identity(tmp_path):

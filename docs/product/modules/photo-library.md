@@ -1,3 +1,10 @@
+### December 14, 2026 — Saving finished screen previews
+
+Steve approved converting saved HDR and SDR previews in groups of rows.
+Keep the same linear input, highlight limit, encoded samples, colour tags
+and single JPEG XL encode per preview. A cancelled conversion can now
+stop between groups without publishing a partial picture.
+
 ### December 14, 2026 — Compare at 100%
 
 Steve approved retaining each unedited original’s native colour settings

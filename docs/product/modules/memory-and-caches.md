@@ -1,3 +1,10 @@
+## December 14 — Temporary memory for saved Library previews
+
+V1-079. The writer now converts 64 rows at a time. Only the packed RGB
+samples and original input span the entire picture. Conversion buffers
+are released before encoding. Keep the existing cache identity, protection,
+eviction rules and all host and app limits.
+
 ## December 14 — Independent host reserve evidence
 
 V1-079. Keep the original available byte count and hard reserve. Each

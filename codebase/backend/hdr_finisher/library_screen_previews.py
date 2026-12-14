@@ -18,7 +18,34 @@ from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
 VERSION = 'stored-screen-preview-jxl-v8:' + PICTURE_VERSION
 LIMIT_BYTES = 10 * 1024**3
+_CONVERSION_ROWS = 64
 _lock = RLock()
+
+
+def _screen_samples(identity, body, width, height, stride, cancelled):
+    """Keep only the packed encoder input at full size during colour conversion."""
+    from .color import acescg_to_linear_bt2020
+    from .jpegxl import _pq_oetf, _srgb_oetf
+
+    rows = np.frombuffer(body, dtype='<f2').reshape(height, stride // 2)
+    rgba = rows[:, :width*4].reshape(height, width, 4)
+    hdr = identity['lane'] == 'hdr'
+    samples = np.empty((height, width, 3), dtype=np.uint16 if hdr else np.uint8)
+    for top in range(0, height, _CONVERSION_ROWS):
+        if top and cancelled():
+            return None
+        batch = slice(top, top + _CONVERSION_ROWS)
+        pixels = rgba[batch, :, :3].astype(np.float32)
+        if not np.isfinite(pixels).all():
+            raise ValueError('Invalid finished screen preview pixels')
+        if hdr:
+            nits = np.clip(acescg_to_linear_bt2020(pixels) * (identity['white'] / .18), 0, 10000)
+            if identity['cap_nits'] is not None:
+                np.minimum(nits, identity['cap_nits'], out=nits)
+            samples[batch] = np.round(_pq_oetf(nits) * 65535)
+        else:
+            samples[batch] = np.round(_srgb_oetf(np.clip(pixels, 0, 1)) * 255)
+    return samples
 
 
 class StoredScreenPreviews:
@@ -131,27 +158,18 @@ class StoredScreenPreviews:
 
     def write(self, identity, body, width, height, stride, cancelled=lambda: False, source_width=None, source_height=None, protected=False, grade_picture=False):
         import imagecodecs
-        from .color import acescg_to_linear_bt2020
-        from .jpegxl import _pq_oetf, _srgb_oetf
         started = perf_counter()
         if identity is None or cancelled() or not self.cache.preferences()['enabled']:
             return False
-        rows = np.frombuffer(body, dtype='<f2').reshape(height, stride // 2)
-        pixels = rows[:, :width*4].reshape(height, width, 4)[..., :3].astype(np.float32)
-        if not np.isfinite(pixels).all():
-            raise ValueError('Invalid finished screen preview pixels')
+        samples = _screen_samples(identity, body, width, height, stride, cancelled)
+        if samples is None or cancelled():
+            return False
         if identity['lane'] == 'hdr':
-            nits = np.clip(acescg_to_linear_bt2020(pixels) * (identity['white'] / .18), 0, 10000)
-            if identity['cap_nits'] is not None:
-                np.minimum(nits, identity['cap_nits'], out=nits)
-            samples = np.round(_pq_oetf(nits) * 65535).astype(np.uint16)
             tags = dict(bitspersample=16, primaries=imagecodecs.JPEGXL.PRIMARIES.BT2100,
                         transfer=imagecodecs.JPEGXL.TRANSFER_FUNCTION.PQ)
         else:
-            samples = np.round(_srgb_oetf(np.clip(pixels, 0, 1)) * 255).astype(np.uint8)
             tags = dict(bitspersample=8, primaries=imagecodecs.JPEGXL.PRIMARIES.SRGB,
                         transfer=imagecodecs.JPEGXL.TRANSFER_FUNCTION.SRGB)
-        if cancelled(): return False
         encoded = imagecodecs.jpegxl_encode(samples, distance=.4, effort=3, decodingspeed=1,
             lossless=False, usecontainer=True, numthreads=os.cpu_count() or 1, **tags)
         if cancelled(): return False
