@@ -588,6 +588,37 @@ def original_preview_candidate(path):
     return True
 
 
+def _original_rgb_profile(image, profile):
+    """Apply the same transform to disjoint rows, keeping scratch bounded."""
+    from .cpu_budget import CpuExecutor, native_threads
+    if image.width * image.height < 8_000_000 or native_threads() == 1:
+        return ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(BytesIO(profile)),
+                                         ImageCms.createProfile("sRGB"), outputMode="RGB")
+    # One LittleCMS transform per worker. No shared mutable transform or
+    # writes to the image while workers are reading it.
+    from threading import local
+    transforms = local()
+    output = Image.new("RGB", image.size)
+    destination = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    output.info["icc_profile"] = destination
+    rows = max(1, min(128, 1_000_000 // image.width))
+
+    def convert(y):
+        if not hasattr(transforms, "rgb"):
+            transforms.rgb = ImageCms.buildTransform(ImageCms.ImageCmsProfile(BytesIO(profile)),
+                ImageCms.ImageCmsProfile(BytesIO(destination)), "RGB", "RGB")
+        strip = image.crop((0, y, image.width, min(y + rows, image.height)))
+        ImageCms.applyTransform(strip, transforms.rgb, inPlace=True)
+        return y, strip
+
+    with CpuExecutor() as pool:
+        for start in range(0, image.height, rows * native_threads()):
+            stops = range(start, min(start + rows * native_threads(), image.height), rows)
+            for y, strip in pool.map(convert, stops):
+                output.paste(strip, (0, y))
+    return output
+
+
 def original_preview(path, edge):
     """Decode a plain SDR file for display, without developing or saving a grade."""
     path = Path(path)
@@ -612,12 +643,17 @@ def original_preview(path, edge):
     else:
         with Image.open(path) as source:
             width, height = source.size
-            if source.getexif().get(274) in {5, 6, 7, 8}: width, height = height, width
+            orientation = source.getexif().get(274, 1)
+            if orientation in {5, 6, 7, 8}: width, height = height, width
             source.draft("RGB", (edge, edge))
-            image = ImageOps.exif_transpose(source).convert("RGB")
+            if suffix == ".png" and orientation == 1 and source.mode == "RGB":
+                source.load()
+                image = source
+            else:
+                image = ImageOps.exif_transpose(source).convert("RGB")
             profile = source.info.get("icc_profile")
             if profile:
-                image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(BytesIO(profile)), ImageCms.createProfile("sRGB"), outputMode="RGB")
+                image = _original_rgb_profile(image, profile)
     width, height = (width, height) if suffix != ".jxl" else image.size
     image.thumbnail((edge, edge))
     output = BytesIO()

@@ -470,6 +470,10 @@ window.HDRLibraryRGB = (() => {
     // one distortion footprint and one output tile, then one reduction plane.
     const planes=Array.from({length:3},()=>new Float32Array(w*h));
     const samples=new Float32Array(sw*sh*3),peaks=new Float32Array(4),source=new Float32Array(mosaic.buffer,mosaic.byteOffset,mosaic.byteLength/4);
+    // Every upload fences before the next tile. Reuse this single bounded
+    // footprint instead of leaving a camera frame of temporary arrays to GC.
+    const cap=Math.min(16*1024*1024,device.limits.maxStorageBufferBindingSize);
+    const packedTile=new Float32Array(Math.floor(Math.min(cap,mosaic.byteLength)/4));
     let tiles=0,maxSourceBytes=0;
     try {
       const uniform=make(352,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST),dng=make(160,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);
@@ -480,7 +484,6 @@ window.HDRLibraryRGB = (() => {
       }
       const render=async(x,y,tw,th)=>{
         const box=dngFootprint(warp,x,y,tw,th),bytes=box.width*box.height*12;
-        const cap=Math.min(16*1024*1024,device.limits.maxStorageBufferBindingSize);
         if(bytes>cap){
           if(tw===1&&th===1)throw Error("DNG footprint exceeds the bounded GPU tile allowance.");
           if(tw>=th&&tw>1){const a=Math.floor(tw/2);await render(x,y,a,th);await render(x+a,y,tw-a,th);}
@@ -501,12 +504,12 @@ window.HDRLibraryRGB = (() => {
         for(let c=0;c<3;c++){const k=warp.coefficients[warp.coefficients.length===1?0:c];df.set(k.slice(0,4),c*8);df.set(k.slice(4),c*8+4);}
         df.set([...warp.center,warp.radius,0],24);df.set([...warp.affine_x,x],28);df.set([...warp.affine_y,y],32);du.set([warp.width,warp.height,box.left,box.top],36);device.queue.writeBuffer(dng,0,data);
         await timed("upload",async()=>{
-          const packed=new Float32Array(bytes/4);let slice=performance.now();
+          const packed=packedTile.subarray(0,bytes/4);let slice=performance.now();
           for(let r=0;r<box.height;r++){
             packed.set(source.subarray(((box.top+r)*warp.width+box.left)*3,((box.top+r)*warp.width+box.left+box.width)*3),r*box.width*3);
             if(performance.now()-slice>=4){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');await yieldToWindow();slice=performance.now();}
           }
-          await uploadBuffer(device,input,new Uint8Array(packed.buffer),packed.byteLength,signal,beforeSubmit?.local);
+          await uploadBuffer(device,input,new Uint8Array(packed.buffer,0,bytes),packed.byteLength,signal,beforeSubmit?.local);
         });
         await permit();
         if(gains)await timed("gain_map",async()=>dispatch("DNG_TILE_GAIN",[uniform,input,dng,gains],box.width,box.height));
@@ -525,14 +528,16 @@ window.HDRLibraryRGB = (() => {
           enc.copyBufferToBuffer(sample,0,staging,off*4,sampleFloats*4);
           beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
           await staging.mapAsync(GPUMapMode.READ);
-          const all=new Float32Array(staging.getMappedRange().slice(0));staging.unmap();free(staging);
+          const all=new Float32Array(staging.getMappedRange());
           let at=0;
           for(let c=0;c<3;c++){const a=all.subarray(at,at+planeFloats);at+=planeFloats;for(let r=0;r<th;r++)planes[c].set(a.subarray(r*tw,(r+1)*tw),(y+r)*w+x);}
           for(let c=0;c<3;c++)peaks[c]=Math.max(peaks[c],all[at+c]);at+=peakFloats;
           const a=all.subarray(at,at+sampleFloats);
           for(let r=(st-y%st)%st;r<th;r+=st)for(let c=(st-x%st)%st;c<tw;c+=st){
-            const local=(Math.floor(r/st)*tsw+Math.floor(c/st))*3,global=((y+r)/st*sw+(x+c)/st)*3;samples.set(a.subarray(local,local+3),global);
+            const local=(Math.floor(r/st)*tsw+Math.floor(c/st))*3,global=((y+r)/st*sw+(x+c)/st)*3;
+            samples[global]=a[local];samples[global+1]=a[local+1];samples[global+2]=a[local+2];
           }
+          staging.unmap();free(staging);
         });
         for(const b of [input,...out,pk,sample])free(b);
       };

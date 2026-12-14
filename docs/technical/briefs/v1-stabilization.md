@@ -68,6 +68,23 @@ DSC01287 has no chromaticities or colour ID. This checks consistency under
 the existing labelled Library assumption only. It cannot establish the
 author's colour space. Grade still requires a choice.
 
+### V1-070 and V1-071 follow-up
+
+At `08f9ece7` the [unchanged survey](../../../codebase/output/quick-library-check/v1-072-08f9ece7/report.json)
+showed 48/50 without a fallback or memory violation. The screen was
+locked and grants had background priority. This cannot certify foreground
+speed. Both JPEG XL files showed their original-file previews. The deliberate
+GPU check above separately covers their colour. The gain-map AVIF and
+panorama displayed. DSC01226 and DSC01287 still missed the first screen.
+
+Next trial uses bounded strips for large embedded profile previews,
+preserving the sRGB output profile and all 640 px PNG samples (pixel SHA-256
+`c6051c42d8f2cb0d7fa331a9b905f992eada22c5e56c4aa5926c920f9917303c`).
+DNG reuses one tile input and copies from mapped GPU memory before unmapping.
+All [59 geometry cases](../../../codebase/output/v1-070/geometry.log) passed,
+including cancellation and allocation failure. Staged reservations refuse
+concurrent decode, reopening after GPU use and native-size requests.
+
 ## December 14 · V1-008 hybrid trial
 
 **Decision and handoff.** Steve approved the hybrid at `2d56994d` on

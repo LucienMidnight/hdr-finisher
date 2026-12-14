@@ -28,6 +28,15 @@ controlled before/after speed comparison.
   serial utility accounted for most AVIF time. Both JPEG XL files also
   used the [GPU](../../codebase/output/v1-070/jxl-float-grade.log). These
   correctness probes do not establish cold folder throughput.
+- [V1-072, 08f9ece7](../../codebase/output/quick-library-check/v1-072-08f9ece7/report.json)
+  showed 48/50 with no fallback. First/ten/forty at 0.5/0.9/38.3 s.
+  Independent peak 3.35 GB, minimum available 3.18 GB and last two seconds
+  below 1.27 GB. DSC01226 and DSC01287 missed the scroll. The display
+  was locked and every request was background priority despite the
+  drawing probe recording 5,393 frames. Exclude from foreground timing.
+  The large PNG took 7.13 s on that first screen. One isolated, locked
+  640 px PNG preparation on the same base took 2.12 s, 1.44 s with row
+  transforms. Matching decoded pixels and embedded sRGB. Diagnostic only.
 - [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
   on `897cf644`. The opening and ten steps matched the first eleven paths.
   Median sharp draw 1,068.5 ms, calculated from the ten records. The old

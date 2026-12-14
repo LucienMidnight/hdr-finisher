@@ -214,3 +214,30 @@ def test_staged_source_keeps_decode_gpu_and_reserve_guards(monkeypatch):
         assert client.post(url, json=payload).json()["granted"]  # renewal
         client.delete(url)
         assert job.decode_holds == 0
+
+
+def test_staged_reservation_cannot_reopen_while_transferring_or_after_gpu_start(monkeypatch):
+    import asyncio
+    import pytest
+    from fastapi import HTTPException
+
+    s = Scheduler()
+    monkeypatch.setattr(library_grants, "scheduler", s)
+    s.gpu_budget = 1_000_000_000
+    job = s.ask("test", "window", "picture.exr", "source", 380_000_000, gpu_bytes=400_000_000,
+                gpu_unified=True, payload_bound=120_000_000)
+
+    async def refused(edge=640):
+        with pytest.raises(HTTPException) as failure:
+            async with library_grants.backend_grant(job.path, token=job.id, edge=edge):
+                pytest.fail("Two reservations must never share the same working room")
+        assert failure.value.status_code == 409
+
+    async def run():
+        await refused(100000)
+        async with library_grants.backend_grant(job.path, token=job.id):
+            await refused()
+        assert s.gpu_refine(job.id, job.gpu_bytes)
+        await refused()
+
+    asyncio.run(run())

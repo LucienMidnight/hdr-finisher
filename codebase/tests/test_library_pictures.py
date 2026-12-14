@@ -303,3 +303,20 @@ def test_original_candidate_uses_avif_headers_without_pixels(tmp_path, monkeypat
     monkeypatch.setattr(avif_info, 'inspect_avif', lambda path: {'gain_map_present': gain_map, 'transfer_char': transfer})
     monkeypatch.setattr(Image.Image, 'load', lambda *a, **k: pytest.fail('Pixels read during discovery'))
     assert original_preview_candidate(path) is expected
+
+
+def test_large_original_profile_preserves_all_rows(monkeypatch):
+    from PIL import ImageCms
+    from io import BytesIO
+    from hdr_finisher.library_pictures import _original_rgb_profile
+    from hdr_finisher import cpu_budget
+    monkeypatch.setattr(cpu_budget, "native_threads", lambda: 3)
+    pixels = np.random.default_rng(21).integers(0, 256, (2027, 4000, 3), dtype=np.uint8)
+    source = Image.fromarray(pixels)
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    expected = ImageCms.profileToProfile(source, ImageCms.ImageCmsProfile(BytesIO(profile)),
+                                         ImageCms.createProfile("sRGB"), outputMode="RGB")
+    result = _original_rgb_profile(source, profile)
+    assert result.tobytes() == expected.tobytes()
+    assert ImageCms.getProfileName(ImageCms.ImageCmsProfile(BytesIO(result.info["icc_profile"]))) == ImageCms.getProfileName(
+        ImageCms.ImageCmsProfile(BytesIO(expected.info["icc_profile"])))

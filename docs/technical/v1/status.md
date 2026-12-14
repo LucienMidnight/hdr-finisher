@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 26 · P2 3 · P3 0. 29 blocked across all phases.
+**Outstanding** — P0 3 · P1 25 · P2 3 · P3 0. 29 blocked across all phases.
 
-**Next · V1-072** — Check DSC01302.jxl and jpeg_xl_16_bit_p3_color.jxl source interpretation. The GPU source refused both before dispatch and CPU thumbnails appeared. Preserve the manual gate for unknown colour and verify both renditions against an independent reference.
+**Next · V1-070** — Investigate cold RAW preparation on the first screen. V1-074 addressed cancelled DNG reads during Single navigation. The grid still needs all five photos before the first scroll.
 
-**Finish when** — Resolve the source colour safely without guessing. No unexpected GPU fallback. Compare Grade and Library at the existing limits. Keep the Windows oracle separate.
+**Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
 
-Neo coordinator on f4a4bad4 plus the approved Mac helper. [Independent HDR and SDR comparisons](../briefs/v1-stabilization.md#v1-072--jpeg-xl-source-colour-on-the-neo) passed after keeping XYZ in float. Verify the survey and grouped suites.
+Neo coordinator on 08f9ece7. The [locked-screen survey](../briefs/v1-stabilization.md#v1-070-and-v1-071-follow-up) missed DSC01226 and DSC01287. Verify bounded profile rows and DNG tiles in the original foreground survey.
 
 ## Current work
 

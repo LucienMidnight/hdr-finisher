@@ -115,6 +115,9 @@ async def backend_grant(path, kind="source", priority=10, token=None, cancelled=
     with scheduler.lock:
         if not own and not scheduler.valid(token, str(path), kind):
             raise HTTPException(409, "Library grant expired; request it again.")
+        job = scheduler.jobs[token]
+        if job.payload_bound and (job.decode_holds or getattr(job, "gpu_started", False) or edge > 2560):
+            raise HTTPException(409, "Library source needs a fresh transfer reservation.")
         held = scheduler.hold_decode(token, all_kinds=True)
     outcome = "finished"
     try:
