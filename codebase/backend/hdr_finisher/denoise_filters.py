@@ -36,6 +36,11 @@ def library():
             native.colour_guides_relative.restype = None
     except AttributeError:
         pass
+    if hasattr(native, "clean_grain_sample") and hasattr(native, "clean_grain_lift"):
+        native.clean_grain_sample.argtypes = [floats] * 2 + [ctypes.c_int] * 6
+        native.clean_grain_sample.restype = None
+        native.clean_grain_lift.argtypes = [floats] * 7 + [ctypes.c_int] * 5
+        native.clean_grain_lift.restype = None
     if hasattr(native, "deep_clean_ahd"):
         cfa = np.ctypeslib.ndpointer(dtype=np.int32, flags=("C_CONTIGUOUS", "ALIGNED"))
         native.deep_clean_ahd.argtypes = [floats, ctypes.c_int, ctypes.c_int, cfa, floats, floats, floats]
@@ -59,4 +64,32 @@ def apply(function, values, *args):
     vertical, output = np.empty_like(source), np.empty_like(source)
     height, width, *channels = source.shape
     function(source, vertical, output, height, width, channels[0] if channels else 1, *args)
+    return output
+
+
+def grain_resample(values, shape, scale, guides=()):
+    """Return None for older helpers or layouts outside the native tile contract."""
+    native = library()
+    if not (hasattr(native, "clean_grain_sample") and hasattr(native, "clean_grain_lift")):
+        return None
+    if not supports(values) or scale not in (2, 4, 8):
+        return None
+    channels = 1 if values.ndim == 2 else values.shape[2]
+    height, width = shape
+    if (channels > 3 or height <= 0 or width <= 0
+            or int(height) * int(width) * channels > np.iinfo(np.int32).max):
+        return None
+    coarse = values.shape[:2]
+    if guides:
+        layouts = (shape, shape + (2,), coarse, coarse + (2,), coarse)
+        if (channels != 2 or len(guides) != len(layouts)
+                or any(a.shape != layout or not supports(a) for a, layout in zip(guides, layouts))):
+            return None
+    source = np.require(values, requirements=("C", "A"))
+    output = np.empty(shape + values.shape[2:], np.float32)
+    if guides:
+        arrays = [np.require(a, requirements=("C", "A")) for a in guides]
+        native.clean_grain_lift(source, output, *arrays, height, width, *coarse, scale)
+    else:
+        native.clean_grain_sample(source, output, height, width, *coarse, scale, channels)
     return output

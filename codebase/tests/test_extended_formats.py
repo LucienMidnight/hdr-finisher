@@ -1122,6 +1122,37 @@ def test_streamed_ordinary_jxl_ceiling_matches_import_decoder(tmp_path, precisio
     np.testing.assert_array_equal(_decoded_jpegxl_channel_nits(payload), decoded_channel_nits(output, 'jpegxl_hdr'))
 
 
+@pytest.mark.parametrize("bits", [10, 12, 16])
+def test_grouped_jxl_ceiling_preserves_every_decoded_span(monkeypatch, bits):
+    from hdr_finisher import exporters, jpegxl_stream
+    from hdr_finisher.color import normalize_to_acescg
+    from hdr_finisher.hdr_ceiling import channel_nits
+
+    # Deliver rows out of order, reuse the decoder buffer, split a long span,
+    # and cross the descriptor bound before the last partial group.
+    shape = (3, 65539)
+    maximum = (1 << bits) - 1
+    codes = np.random.default_rng(81).integers(0, maximum + 1, (*shape, 3), dtype=np.uint16)
+    codes[0, :2] = (0, 0, 0), (maximum, maximum, maximum)
+    expected = np.empty(shape, np.float32)
+
+    def decode(payload, visit, *, expected_shape, bits):
+        assert expected_shape == shape
+        scratch = np.empty_like(codes[0])
+        for y, width in ((2, shape[1]), (0, 241), (1, 256)):
+            for x in range(0, shape[1], width):
+                part = codes[y, x:x + width]
+                samples = part[None].astype(np.float32) * np.float32(1.0 / maximum)
+                expected[y, x:x + width] = channel_nits(normalize_to_acescg(samples, "BT.2020", "PQ"))[0]
+                scratch[:len(part)] = part
+                visit(x, y, scratch[:len(part)])
+                scratch[:len(part)] = 0
+
+    monkeypatch.setattr(jpegxl_stream, "decode", decode)
+    measured = exporters._integer_jpegxl_channel_nits(b"fixture", shape, bits)
+    assert measured.tobytes() == expected.tobytes()
+
+
 def test_high_fidelity_physical_refusal_does_not_suggest_a_larger_app_budget(tmp_path, monkeypatch):
     from hdr_finisher import exporters, app_memory
     from hdr_finisher.resource_preflight import ResourceSnapshot

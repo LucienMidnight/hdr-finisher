@@ -22,6 +22,63 @@ static int boundary(int position, int length, int reflect_low, int reflect_high)
     return position;
 }
 
+/* Clean Grain uses four cell-centred taps in row-major order. Keep each
+ * operation in float32 and preserve the NumPy reference's accumulation order.
+ * A brightness guide selects the two-component edge-aware reconstruction. */
+static void grain_resample(const float *values, float *out, int height, int width,
+                           int rows, int columns, int scale, int channels,
+                           const float *fine_y, const float *fine_uv,
+                           const float *coarse_y, const float *coarse_uv, const float *sigma) {
+    for (int y = 0; y < height; ++y) {
+        float sy = (y + .5f) / scale - .5f;
+        int y0 = (int)floorf(sy);
+        float ry = sy - y0;
+        for (int x = 0; x < width; ++x) {
+            float sx = (x + .5f) / scale - .5f;
+            int x0 = (int)floorf(sx);
+            float rx = sx - x0;
+            int i = y * width + x;
+            float sum[3] = {0}, density = 0;
+            for (int dy = 0; dy < 2; ++dy) {
+                int row = boundary(y0 + dy, rows, 0, 0);
+                for (int dx = 0; dx < 2; ++dx) {
+                    int j = row * columns + boundary(x0 + dx, columns, 0, 0);
+                    float weight = (dy ? ry : 1 - ry) * (dx ? rx : 1 - rx);
+                    if (fine_y) {
+                        float light = coarse_y[j];
+                        float delta = (fine_y[i] - light) / (.005f + .16f * (light < 0 ? 0 : light));
+                        float noise = .13f + 2 * sigma[j];
+                        float u = (fine_uv[2*i] - coarse_uv[2*j]) / noise;
+                        float v = (fine_uv[2*i+1] - coarse_uv[2*j+1]) / noise;
+                        weight /= (1 + delta * delta) * (1 + (u*u + v*v));
+                        density += weight;
+                    }
+                    for (int k = 0; k < channels; ++k)
+                        sum[k] += values[j*channels+k] * weight;
+                }
+            }
+            if (density < 1e-12f) density = 1e-12f;
+            for (int k = 0; k < channels; ++k)
+                out[i*channels+k] = fine_y ? sum[k] / density : sum[k];
+        }
+    }
+}
+
+API void clean_grain_sample(const float *values, float *out, int height, int width,
+                            int rows, int columns, int scale, int channels) {
+    if (channels < 1 || channels > 3) return;
+    grain_resample(values, out, height, width, rows, columns, scale, channels,
+                   NULL, NULL, NULL, NULL, NULL);
+}
+
+API void clean_grain_lift(const float *values, float *out, const float *fine_y,
+                          const float *fine_uv, const float *coarse_y,
+                          const float *coarse_uv, const float *sigma,
+                          int height, int width, int rows, int columns, int scale) {
+    grain_resample(values, out, height, width, rows, columns, scale, 2,
+                   fine_y, fine_uv, coarse_y, coarse_uv, sigma);
+}
+
 static float spline(float first, float second, float centre, float fourth, float fifth) {
     float value = 0.0f;
     value += first * 0.0625f;

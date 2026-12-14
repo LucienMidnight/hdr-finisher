@@ -13,6 +13,27 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-081 integration
+
+Steve approved both calculations and 10–15 minutes of additional locked
+verification. Rebuilt the optional denoise filters with the project’s
+ordered float flags. [Eight direct checks](../../../codebase/output/v1-081/integrated/initial.log)
+and the [focused suites](../../../codebase/output/v1-081/integrated/focused.log)
+passed (351 passed, three skipped). Tests compare guided and ordinary
+resampling to NumPy and check grouped 10, 12 and 16 bit brightness maps
+on unordered spans, reused decoder memory and long and partial groups.
+
+Clean Grain GPU preview remains in use. The experimental export route
+is test-only. For Clean Grain, the existing streamed delivery accepts
+JPEG formats and excludes JPEG XL. At 8660 × 5784 the non-streamed GPU
+trial requires at least 4,709,860,608 bytes for float32 RGB input,
+288 MiB and 76 bytes per pixel. Including the existing 1.3 GB minimum
+starting charge requires 6.01 GB against 4 GB on the Neo. This is the
+[admission calculation](../../../codebase/backend/hdr_finisher/gpu_delivery.py),
+not a measured GPU time. Do not force the trial or relax the guard.
+Preserve the [earlier GPU observations](../performance-table.md#december-13-2026--v1-002-clean-grain-delivery-macbook-neo)
+on other inputs separately.
+
 ## December 14 · V1-081 normal RAW export time
 
 Steve counts 50 MP as normal and wants about a minute per photo. Track

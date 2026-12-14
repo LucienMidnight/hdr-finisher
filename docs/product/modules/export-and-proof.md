@@ -1,3 +1,13 @@
+## December 14 — Grouped JPEG XL ceiling verification
+
+V1-081. Steve approved grouping the short integer JPEG XL decode spans
+before applying the same PQ, colour and peak calculations. Copy callback
+data before it expires. Keep at most 65,536 RGB samples and 256 spans
+in each conversion group and write each span back at its own coordinates.
+Preserve 10, 12 and 16 bit sample scaling, the decoded correction map,
+the strict peak guarantee, all retries and validation. Float JPEG XL
+and the separate high fidelity checker are unchanged.
+
 ## December 14 — Normal RAW export and batch pace
 
 Steve’s v1 stabilisation target is about one minute per normal RAW,

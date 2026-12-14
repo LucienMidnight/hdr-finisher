@@ -1742,23 +1742,57 @@ def _peak_ceiling(settings: ExportSettings, adjustments: AdjustmentState) -> flo
     return delivery_ceiling_nits(adjustments) if adjustments.hdr.highlight_section_enabled or settings.guarantee_hdr_peak else None
 
 
+def _integer_jpegxl_channel_nits(payload, shape, bits):
+    """Amortise the colour transform across short, possibly unordered spans."""
+    from .jpegxl_stream import decode
+    from .color import normalize_to_acescg
+    from .hdr_ceiling import channel_nits
+
+    result = np.empty(shape, dtype=np.float32)
+    buffer = np.empty((min(result.size, 65536), 3), dtype=np.uint16)
+    factor = np.float32(1.0 / ((1 << bits) - 1))
+    spans = []
+    used = 0
+
+    def flush():
+        nonlocal used
+        if not used:
+            return
+        samples = buffer[None, :used].astype(np.float32)
+        samples *= factor
+        nits = channel_nits(normalize_to_acescg(samples, "BT.2020", "PQ"))[0]
+        offset = 0
+        for x, y, length in spans:
+            result[y, x:x + length] = nits[offset:offset + length]
+            offset += length
+        spans.clear()
+        used = 0
+
+    def visit(x, y, pixels):
+        nonlocal used
+        # libjxl owns the memory only until this callback returns. Bound both
+        # the copied samples and the span list, including very narrow images.
+        while len(pixels):
+            if used == len(buffer) or len(spans) == 256:
+                flush()
+            count = min(len(pixels), len(buffer) - used)
+            buffer[used:used + count] = pixels[:count]
+            spans.append((x, y, count))
+            used += count
+            pixels = pixels[count:]
+            x += count
+
+    decode(payload, visit, expected_shape=shape, bits=bits)
+    flush()
+    return result
+
+
 def _decoded_jpegxl_channel_nits(payload: bytes) -> np.ndarray:
     from .jpegxl import _probe_basic_info
     info = _probe_basic_info(payload)
     bits = info.get("bits_per_sample")
     if bits in (10, 12, 16) and not info.get("exponent_bits_per_sample"):
-        from .jpegxl_stream import decode
-        from .color import normalize_to_acescg
-        from .hdr_ceiling import channel_nits
-        shape = (info["height"], info["width"])
-        result = np.empty(shape, dtype=np.float32)
-        def visit(x, y, pixels):
-            samples = pixels[None].astype(np.float32)
-            samples *= np.float32(1.0 / ((1 << bits) - 1))
-            image = normalize_to_acescg(samples, "BT.2020", "PQ")
-            result[y, x:x + len(pixels)] = channel_nits(image)[0]
-        decode(payload, visit, expected_shape=shape, bits=bits)
-        return result
+        return _integer_jpegxl_channel_nits(payload, (info["height"], info["width"]), bits)
     with TemporaryDirectory(prefix="hdr_finisher_ceiling_") as temp_dir:
         path = Path(temp_dir) / "check.jxl"
         path.write_bytes(payload)

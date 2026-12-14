@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 20 · P2 5 · P3 0. 27 blocked across all phases.
 
-**Next · V1-081** — Review the two measured changes for integration. Preserve three tiles, one photo worker, exact verification and the original delivery workload.
+**Next · V1-081** — Check integrated Clean Grain and JPEG XL verification against the original batch file, independent Proof, both Sony returns and protected memory limits.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on e6182c0c. [Full-size batch worker comparison](../performance-table.md#december-14-2026--sony-batch-worker-comparison-on-macbook-neo) took 231.74 s current and 98.77 s experimental. Same file bytes, headless only. No app change. Steve to decide on integration. The 60 s target and 20-photo batch remain open.
+Neo coordinator on 85a5ebd6. Steve approved both integrations and 10–15 minutes of locked checks. Focused tests passed. Keep the original three-tile limit. The non-streamed GPU trial cannot fit this 50 MP JPEG XL job.
 
 ## Current work
 

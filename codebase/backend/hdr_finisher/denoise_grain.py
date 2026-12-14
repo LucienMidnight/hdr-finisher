@@ -897,6 +897,7 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
     size = adaptive.TILE_SIZE
 
     if controls.method == "clean_grain" and denoise_quality.PREPARED_GRAIN:
+        @split.delivery_tile()
         def mix(origin):
             rgb, spots, shift, _, _, _ = _blend_tile(
                 read, height, width, origin, size, downstream, model, controls, fit,

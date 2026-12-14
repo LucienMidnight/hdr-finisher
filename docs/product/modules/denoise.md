@@ -1,3 +1,13 @@
+## December 14 — Ordered Clean Grain delivery calculations
+
+Steve approved the two V1-081 optimisations. The prepared CPU tile uses
+the existing native filter library for four-tap interpolation and the
+brightness and colour guided lift. Keep the original tap order, float32
+rounding, edge handling and three-tile scheduling. Unsupported layouts,
+offset lookups and older libraries still use NumPy. The delivery scope
+ends on tile return or error. Grade previews and Deep Clean keep their
+existing implementations. See [verification](../../technical/briefs/v1-stabilization.md#december-14--v1-081-integration).
+
 ## December 14 — Normal RAW export investigation
 
 V1-081. The approved hybrid took about 147 s of each 50 MP Sony export

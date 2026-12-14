@@ -5,16 +5,34 @@ frame. Only the physical right and bottom edges may have partial pool cells.
 The caller trims the support of each stage before publishing a tile.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import cv2
 import numpy as np
 
 from . import denoise_adaptive as ad
 from . import denoise_grain as ship
+from . import denoise_filters
 
 LUMA, CHROMA = ship.LUMA, ship.CHROMA
 BAND_SIGMA_RATIO = (1., 1., .963727, .956410, .988937)
 ALIGNMENT = 4
 WAVELET_MARGIN = 76
+
+
+# Preview and Deep Clean also use these functions. Only the delivery tile
+# currently being reconstructed opts into the compiled loops.
+_delivery_tile = ContextVar("clean_grain_delivery_tile", default=False)
+
+
+@contextmanager
+def delivery_tile():
+    token = _delivery_tile.set(True)
+    try:
+        yield
+    finally:
+        _delivery_tile.reset(token)
 
 
 def colour_margin(splotches, fringes, large, protect):
@@ -55,6 +73,10 @@ def neighbours(shape, coarse, scale, origin=(0, 0)):
 
 
 def sample(values, shape, scale, origin=(0, 0)):
+    if _delivery_tile.get() and origin == (0, 0):
+        native = denoise_filters.grain_resample(values, shape, scale)
+        if native is not None:
+            return native
     result = np.zeros(shape + values.shape[2:], np.float32)
     for idx, area in neighbours(shape, values, scale, origin):
         result += values[idx] * (area if values.ndim == 2 else area[..., None])
@@ -90,6 +112,10 @@ def _variance(y, model):
 
 
 def _lift(coarse, fine_y, fine_c, y, c, sigma, scale):
+    if _delivery_tile.get():
+        native = denoise_filters.grain_resample(coarse, fine_y.shape, scale, (fine_y, fine_c, y, c, sigma))
+        if native is not None:
+            return native
     result = np.zeros(fine_y.shape + (2,), np.float32)
     density = np.zeros_like(fine_y)
     for idx, w in neighbours(fine_y.shape, coarse, scale):

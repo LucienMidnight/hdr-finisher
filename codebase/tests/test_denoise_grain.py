@@ -609,6 +609,40 @@ def test_native_warmup_runs_visible_tiles_together(tmp_path, monkeypatch):
 
 
 @pytest.mark.needs_native_helper
+def test_clean_grain_native_delivery_matches_numpy_at_edges_and_on_strided_inputs(monkeypatch):
+    from hdr_finisher import denoise_clean_split as split, denoise_filters
+
+    if not hasattr(denoise_filters.library(), "clean_grain_lift"):
+        pytest.skip("Rebuild optional native filters for Clean Grain delivery.")
+    rng = np.random.default_rng(81)
+
+    def values(shape):
+        # Views into a wider buffer exercise non-contiguous tile crops.
+        return rng.normal(.08, .14, (*shape, 2)).astype(np.float32)[..., 0]
+
+    for shape in ((1, 1), (23, 37), (14, 4), (87, 117)):
+        for scale in (2, 4, 8):
+            coarse = tuple(-(-n // scale) for n in shape)
+            for tail in ((), (2,), (3,)):
+                a = values(coarse + tail)
+                actual = denoise_filters.grain_resample(a, shape, scale)
+                assert actual.tobytes() == split.sample(a, shape, scale).tobytes()
+            uv = values(coarse + (2,))
+            guides = (values(shape), values(shape + (2,)), values(coarse),
+                      values(coarse + (2,)), abs(values(coarse)))
+            actual = denoise_filters.grain_resample(uv, shape, scale, guides)
+            assert actual.tobytes() == split._lift(uv, *guides, scale).tobytes()
+
+    source = values((137, 259, 3))
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain", amount=.6)
+    render = grain._grain_tile_renderer(source, model, controls)
+    result = render((0, 0))
+    monkeypatch.setattr(denoise_filters, "grain_resample", lambda *args: None)
+    assert result.tobytes() == render((0, 0)).tobytes()
+
+
+@pytest.mark.needs_native_helper
 def test_native_colour_correction_matches_numpy_bytes(monkeypatch):
     import pytest
     from hdr_finisher import denoise_filters, denoise_grain
