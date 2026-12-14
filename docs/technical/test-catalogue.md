@@ -10,17 +10,17 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core | 35 | 37.85 + 0.00 | 9 | 21.19 + 0.00 | 3 |
-| All areas | 134 | 125.69 + 0.00 | 26 | 68.20 + 2.87 | 11 |
-| export-proof | 58 | 71.87 + 0.00 | 14 | 36.52 + 0.00 | 6 |
-| film | 47 | 58.17 + 0.00 | 11 | 30.81 + 2.80 | 4 |
-| bloom | 39 | 43.72 + 0.00 | 9 | 22.52 + 0.00 | 5 |
-| library | 71 | 62.30 + 0.00 | 17 | 36.66 + 0.07 | 5 |
-| masks | 54 | 61.95 + 0.00 | 13 | 32.17 + 0.00 | 4 |
-| detail | 46 | 50.88 + 0.00 | 10 | 28.77 + 2.20 | 6 |
-| geometry | 39 | 39.34 + 0.00 | 9 | 21.71 + 0.00 | 4 |
-| preview | 67 | 75.69 + 0.00 | 14 | 43.19 + 2.87 | 5 |
-| ui | 70 | 57.99 + 0.00 | 13 | 30.00 + 0.00 | 4 |
+| Core | 35 | 37.85 + 0.00 | 9 | 21.14 + 0.00 | 4 |
+| All areas | 134 | 125.69 + 0.00 | 26 | 68.01 + 2.87 | 15 |
+| export-proof | 58 | 71.87 + 0.00 | 14 | 36.48 + 0.00 | 7 |
+| film | 47 | 58.17 + 0.00 | 11 | 30.76 + 2.80 | 5 |
+| bloom | 39 | 43.72 + 0.00 | 9 | 22.48 + 0.00 | 6 |
+| library | 71 | 62.30 + 0.00 | 17 | 36.46 + 0.07 | 9 |
+| masks | 54 | 61.95 + 0.00 | 13 | 32.12 + 0.00 | 5 |
+| detail | 46 | 50.88 + 0.00 | 10 | 28.73 + 2.20 | 7 |
+| geometry | 39 | 39.34 + 0.00 | 9 | 21.66 + 0.00 | 5 |
+| preview | 67 | 75.69 + 0.00 | 14 | 43.15 + 2.87 | 6 |
+| ui | 70 | 57.99 + 0.00 | 13 | 29.95 + 0.00 | 5 |
 
 ## Everyday tests
 
@@ -196,7 +196,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.1016 | 0.0316 |  |
 | tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 7 | 0.0407 | 0.0143 |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.1288 | 0.0167 |  |
-| tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 33 | 31.0523 | 8.4462 | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
+| tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 35 | 31.0523 | 8.2692 | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 25 | 0.0365 | 0.0153 |  |
 | tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 8 | 0.004 | 0.0025 |  |
 | tests/render-plan-admission.test.js | a recorded graph produces an identical plan every time | 23 | 0.0724 | 0.0163 |  |
@@ -1453,10 +1453,10 @@ Selected-photo native detail shows Fit immediately and reuses one full-size deve
 
 Live Library HDR and SDR pictures agree with Grade before any thumbnail codec, including saved Portra stock, grain and halation; opt-in real-photo thumbnail/quick and screen comparisons. Use --cn-only on any platform for a synthetic shadow with omitted, off and on Clean Grain settings in saved sidecars. Verify both Library renditions against the CPU reference and require a visible Color Splotches response with identical pictures across inactive mottle settings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
-- Expected minutes: Windows unknown; Mac 0.047.
+- Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Default Windows run requires DSC06615.ARW and tests/fixtures/sdr_gradient.png. The --cn-only check generates its own small TIFF and sidecars in scratch.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/library-precision-rendition.js`
 
@@ -1590,19 +1590,19 @@ JXL/AVIF/HEIF precision, transfer, scene tiers and cached/native reuse against G
 
 Cold source Exposure and next-photo navigation on shared unmodified RAWs, optional simultaneous Focus. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
-- Expected minutes: Windows unknown; Mac 0.045.
+- Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; IMG_3129.CR2. Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_EXPOSURE_CULLING_FOLDER to that shared fixture.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
 
 #### `tests/library-focus-camera.js`
 
 Cold camera-JPEG Focus, rapid filmstrip/fullscreen navigation, cancellation and delayed native refinement without developing photos. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
-- Expected minutes: Windows unknown; Mac 0.047.
+- Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_FOCUS_CAMERA_FOLDER to that shared fixture.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
 
 #### `tests/library-gpu-raw.js`
 
@@ -1707,10 +1707,10 @@ Focus and Exposure on undeveloped RAW camera previews: aligned within 1 CSS px, 
 
 Completed live thumbnail surfaces survive scrolling beyond one screen without backend work or lost pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
-- Expected minutes: Windows 0.719; Mac 0.053.
+- Expected minutes: Windows 0.719; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/library-temporary-recovery.js`
 
@@ -1955,7 +1955,7 @@ library fullscreen raw. Runs assertions and captures in an isolated Electron app
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): .ARW; DSC04761.ARW; photo-0.ARW; photo-1.ARW; photo-2.ARW.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/library-grade-reverts.js`
 
@@ -2164,7 +2164,7 @@ Disposable prepared screen preview restart timing and decoded HDR compression ce
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/2026/20261017 badminton/DSC07202.ARW; DSC07202.ARW.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/performance/grade-open-contention.js`
 
@@ -2245,7 +2245,7 @@ M7/M8 measurement only; run through tests/run-in-electron.js at 2560x1440. Runs 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/performance/library-fullscreen-speed-trial.py`
 
@@ -2290,7 +2290,7 @@ Opt-in large-folder index-first timing, first grid thumbnail, complete disk chec
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Platforms: win. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. The default invocation skips on macOS and Linux.
 
 #### `tests/performance/library-mark-acceptance.py`
 

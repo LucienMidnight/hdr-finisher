@@ -27,7 +27,7 @@ function readTimings(file = FILE) {
   return fs.existsSync(file) ? validateTimings(JSON.parse(fs.readFileSync(file,'utf8'))) : {schemaVersion:1, drivers:{}};
 }
 function usable(row) {
-  return !row.interrupted && !row.timedOut && !row.partial && !row.error && !row.signal
+  return !row.interrupted && !row.timedOut && !row.partial && !row.error && !row.signal && !row.skipReason
     && row.exitCode === 0
     && Number.isFinite(row.durationSeconds) && row.durationSeconds >= 1;
 }

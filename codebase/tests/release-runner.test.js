@@ -180,6 +180,48 @@ function isolatedRunner(t) {
   const states=()=>fs.readdirSync(path.join(root,'output/release-checks'),{withFileTypes:true}).filter(e=>e.isDirectory()).map(e=>JSON.parse(fs.readFileSync(path.join(root,'output/release-checks',e.name,'state.json'),'utf8')));
   return {root,run,states,projects,git};
 }
+test('a platform gap keeps the driver selected and historical failures visible', t => {
+  const fixture=isolatedRunner(t);
+  const file=path.join(fixture.root,'tests/release/drivers.json');
+  const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
+  const driver=manifest.drivers[0].path;
+  manifest.drivers[0].platforms={os:[process.platform==='win32'?'mac':'win']};
+  fs.writeFileSync(file,JSON.stringify(manifest));
+  const history=path.join(fixture.root,'output/release-checks');
+  fs.mkdirSync(history);
+  fs.writeFileSync(path.join(history,'history.jsonl'),[
+    {driver,exitCode:1,durationSeconds:120},
+    {driver,exitCode:0,durationSeconds:3},
+  ].map(row=>JSON.stringify(row)).join('\n'));
+  const plan=fixture.run('--driver',driver,'--plan');
+  assert.equal(plan.status,0,plan.stderr);
+  assert.match(plan.stdout,/Platform gap: tests\/pass\.js/);
+  assert.match(plan.stdout,/History estimate: 4\.0 minutes/);
+  assert.match(plan.stdout,/tests\/pass\.js \[core; node\]/);
+});
+test('PC-only skips survive resume without becoming passes or successful timing samples', t => {
+  const fixture=isolatedRunner(t);
+  const file='tests/pass.js';
+  fs.writeFileSync(path.join(fixture.root,file),"console.log('Skipped: PC-only badminton RAW culling check.');");
+  fixture.git('commit','-qam','PC-only driver');
+  for(let i=0;i<2;i++){
+    const run=fixture.run('--driver',file);
+    assert.equal(run.status,0,run.stderr+run.stdout);
+    assert.match(run.stdout,/0 passed, 1 skipped/);
+    assert.match(run.stdout,/skipped: tests\/pass\.js: PC-only badminton/);
+  }
+  const entry=fixture.states()[0].results[file];
+  assert.equal(entry.classification,'skipped');
+  assert.equal(entry.attempts.length,1);
+  const attempt={...entry.attempts[0],driver:file,durationSeconds:4};
+  const summary=JSON.parse(fs.readFileSync(path.resolve(attempt.log,'../../summary.json'),'utf8'));
+  assert.equal(summary.verdict,'SKIPPED');
+  assert.equal(summary.skips[file],'PC-only badminton RAW culling check.');
+  assert.deepEqual(runner.estimate([{path:file}],[attempt]).unknown,[file]);
+  assert.equal(require('./release/timings.cjs').usable(attempt),false);
+  assert.equal(runner.attemptPolicy(file,[attempt],{drivers:{}}).source,'unmeasured default');
+  assert.equal(runner.classify([{exitCode:1,timedOut:true},attempt],{failures:[]},file),'timeout');
+});
 test('real subprocess run resumes completed work, retries once, classifies failures and writes history', t => {
   const fixture=isolatedRunner(t);
   const first=fixture.run('--tier','core','--stop-after','1');

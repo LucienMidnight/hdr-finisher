@@ -12,6 +12,12 @@ cover the editor and desktop JavaScript separately, plus portable Python.
 The first hosted run started on `d874c91b`. This check has no publishing
 permissions. The existing desktop build and release checks still apply.
 
+**December 14 · V1-010.** The release plan calls out unsupported default
+invocations and keeps them selected. The runner lists explicit PC-only skips
+separately from passes, preserves earlier failures on a skipped retry and
+excludes skip durations from completed test timings. The Neo still needs
+the Windows results for those workflows.
+
 ## December 10, 2026 — One live status line (Steve)
 
 The shared bar shows one activity on Grade, Library, Export and Proof. Errors

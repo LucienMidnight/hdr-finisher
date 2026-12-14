@@ -5952,13 +5952,10 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
           "The driver exercises its private read-only RAW corpus on Windows and skips on other platforms."
         ]
       }
@@ -6060,13 +6057,10 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
           "The driver exercises its private read-only RAW corpus on Windows and skips on other platforms."
         ]
       }
@@ -6242,14 +6236,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     },
@@ -9638,14 +9629,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     },
@@ -14960,14 +14948,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     },
@@ -15147,14 +15132,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     },
@@ -15186,14 +15168,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     },
@@ -16389,14 +16368,11 @@
       ],
       "platforms": {
         "os": [
-          "win",
-          "mac",
-          "linux"
+          "win"
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The default invocation skips on macOS and Linux."
         ]
       }
     }

@@ -75,6 +75,10 @@ function command(row, out, list) {
   return { executable: (method === 'python' || posixSampler) ? require('../../tools/lib/platform.cjs').pythonExecutable() : method === 'powershell' ? 'powershell.exe' : process.execPath, args, env: Object.fromEntries(Object.entries(row.launch.env || {}).map(([key, value]) => [key, expand(value)])) };
 }
 // Historical results supply estimates only; never count them as current passes.
+function supportsPlatform(row, platform = process.platform) {
+  const os = { win32: 'win', darwin: 'mac' }[platform] || platform;
+  return !row.platforms?.os || row.platforms.os.includes(os);
+}
 function history(output = OUTPUT, root = ROOT) {
   const records = require('./timings.cjs').fallbackRecords(require('./timings.cjs').readTimings(path.join(root, 'tests/release/timings.json')));
   for (const folder of ['prerelease-0.9-2026-10-09', 'prerelease-0.9.1-2026-10-16']) {
@@ -88,7 +92,10 @@ function history(output = OUTPUT, root = ROOT) {
   }
   const file = path.join(output, 'history.jsonl');
   if (fs.existsSync(file)) for (const line of fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)) records.push(JSON.parse(line));
-  return records;
+  // Old PC-only launches exited zero on the Mac without running assertions.
+  // Keep failed launches visible, but never import those start-up times again.
+  const unsupported = new Set(require('./drivers.json').drivers.filter(row => !supportsPlatform(row)).map(row => row.path));
+  return records.filter(row => row.exitCode !== 0 || !unsupported.has(row.driver));
 }
 function failureHeaders(log, known, driver) {
   const signatures = known.failures.filter(f => f.driver === driver && f.messages.every(m => log.includes(m)));
@@ -121,7 +128,7 @@ function estimate(rows, records, known = {failures:[]}) {
   let seconds = 0, retrySeconds = 0;
   const unknown = [], evidence = [];
   for (const row of rows) {
-    const prior = records.filter(record => record.driver === row.path && !record.interrupted
+    const prior = records.filter(record => record.driver === row.path && !record.interrupted && !record.skipReason
       && !record.timedOut && !record.error && !record.signal && record.exitCode !== 86 && !launchFailed(record.exitCode)
       && Number.isFinite(record.durationSeconds) && record.durationSeconds > 0).at(-1);
     if (!prior) { unknown.push(row.path); continue; }
@@ -135,6 +142,10 @@ function estimate(rows, records, known = {failures:[]}) {
   return { seconds, retrySeconds, unknown, evidence };
 }
 function classify(attempts, known, driver) {
+  // A skipped retry cannot supply the successful result needed for a flaky pass.
+  if (attempts.at(-1)?.skipReason && attempts.at(-1).exitCode === 0) {
+    return attempts.length === 1 ? 'skipped' : classify(attempts.slice(0, -1), known, driver);
+  }
   if (attempts[0]?.exitCode === 0) return 'passed';
   if (attempts.at(-1)?.exitCode === 0) return 'flaky';
   if (attempts.some(a => a.timedOut)) return 'timeout';
@@ -166,7 +177,7 @@ function attemptPolicy(driver, records, timings = require('./timings.cjs').readT
       typicalSeconds, multiplier, source:'timings.json'};
   }
   const prior = records.filter(r => r.driver === driver && r.exitCode === 0
-    && !r.interrupted && !r.timedOut && !r.partial && !r.error
+    && !r.interrupted && !r.timedOut && !r.partial && !r.error && !r.skipReason
     && Number.isFinite(r.durationSeconds) && r.durationSeconds >= 1).at(-1);
   return {deadlineMs:prior ? Math.max(300000, prior.durationSeconds*3000) : 900000,
     typicalSeconds:null, source:prior ? 'local successful history' : 'unmeasured default'};
@@ -271,6 +282,10 @@ async function execute(row, state, out, list, hooks, deadline, known) {
     checkProjects(state.fixtures);
     if (git('rev-parse', 'HEAD') !== state.revision) throw Error('STOP: HEAD moved during the run; results cover different revisions.');
     const driverLog = cleanLog(fs.readFileSync(log, 'utf8'));
+    // Only the whole-driver PC-only marker counts. Individual scenario
+    // messages and Node's TAP skip totals do not skip a driver.
+    const skipReason = result.exitCode === 0 && driverLog.match(/^Skipped: (PC-only .+)$/m)?.[1];
+    if (skipReason) result.skipReason = skipReason;
     const gpuSafetyFallbacks = fallbackNotes(driverLog);
     const record = { ...result, ...(gpuSafetyFallbacks.length ? { gpuSafetyFallbacks } : {}), deadlineMs:policy.deadlineMs, typicalSeconds:policy.typicalSeconds, deadlineSource:policy.source, recordedAt: new Date().toISOString(), platform: process.platform, log, durationSeconds: (Date.now() - started) / 1000, interrupted: hooks.stopped(), command: invocation.args };
     fs.appendFileSync(path.join(OUTPUT, 'history.jsonl'), JSON.stringify({ driver: row.path, revision: state.revision, run: out, ...record }) + '\n');
@@ -350,6 +365,9 @@ async function main(args = process.argv.slice(2)) {
   for (const file of selection.unmapped) console.log(`Unmapped changed file: ${file}`);
   console.log(`History estimate: ${minutes.toFixed(1)} minutes (includes ${(timing.retrySeconds / 60).toFixed(1)} for previously failing drivers' retries).${timing.unknown.length ? ` INCOMPLETE: no history for ${timing.unknown.length} drivers; no guessed times.` : ''}`);
   for (const file of timing.unknown) console.log(`No timing history: ${file}`);
+  for (const row of selection.rows) if (!supportsPlatform(row)) {
+    console.log(`Platform gap: ${row.path} (default check requires ${row.platforms.os.join(' or ')}; still selected)`);
+  }
   if (options.approvedReleaseMinutes) console.log(`Explicitly approved release cap: ${policyMinutes} minutes (including resumed work).`);
   if (options.mode === 'release' && minutes > policyMinutes) console.log(`STOP: the release estimate exceeds the ${policyMinutes}-minute cap. Ask Steve before running.`);
   else if (options.mode === 'release' && minutes > 45) console.log(`Estimate exceeds the 45-minute target; the ${policyMinutes}-minute release cap still applies.`);
@@ -428,14 +446,27 @@ async function main(args = process.argv.slice(2)) {
     require('./timings.cjs').updateTimings(history().filter(item => !item.partial));
     require('../../tools/test-catalogue.cjs').generate();
   }
-  const counts = { passed: 0, flaky: 0, known: 0, new: 0, timeout: 0, unfinished: 0 };
+  const counts = { passed: 0, skipped: 0, flaky: 0, known: 0, new: 0, timeout: 0, unfinished: 0 };
   for (const file of state.drivers) counts[state.results[file]?.classification || 'unfinished']++;
-  const verdict = fatal ? 'STOPPED: safety check failed' : capReached ? 'STOPPED: time cap reached; ask Steve' : counts.unfinished ? 'INTERRUPTED: rerun the same command to resume' : counts.new || counts.known || counts.timeout ? 'NOT READY' : counts.flaky ? 'PASS WITH FLAKY CHECKS' : 'PASS';
+  const verdict = fatal ? 'STOPPED: safety check failed'
+    : capReached ? 'STOPPED: time cap reached; ask Steve'
+    : counts.unfinished ? 'INTERRUPTED: rerun the same command to resume'
+    : counts.new || counts.known || counts.timeout ? 'NOT READY'
+    : counts.flaky ? 'PASS WITH FLAKY CHECKS'
+    : !counts.passed ? 'SKIPPED'
+    : counts.skipped ? 'PASS WITH PLATFORM SKIPS' : 'PASS';
   const lines = [verdict, `Revision ${revision}; ${Object.entries(counts).map(([key, count]) => `${count} ${key}`).join(', ')}; ${(state.elapsedMs / 60000).toFixed(1)} minutes.`];
+  const skips = {};
   for (const file of state.drivers) {
     const result = state.results[file];
     if (!result || result.classification === 'passed') continue;
-    const last = result.attempts.at(-1);
+    const reason = result.attempts.at(-1)?.skipReason;
+    if (reason) {
+      skips[file] = reason;
+      lines.push(`skipped: ${file}: ${reason}`);
+      if (result.classification === 'skipped') continue;
+    }
+    const last = result.attempts.findLast(attempt => !attempt.skipReason);
     const message = last ? summaryFailureMessage(cleanLog(fs.readFileSync(last.log, 'utf8')), known, file) : '';
     const timeouts = timeoutDetails(result.attempts);
     const detail = timeouts.map(a=>`timeout attempt ${a.attempt}: deadline ${a.deadlineSeconds}s, measured typical ${a.typicalSeconds ?? 'unknown'}s (${a.source})`).join('; ');
@@ -451,7 +482,7 @@ async function main(args = process.argv.slice(2)) {
   }
   if (fatal) lines.push(fatal);
   fs.writeFileSync(path.join(out, 'summary.txt'), lines.join('\n') + '\n');
-  write(path.join(out, 'summary.json'), { verdict, counts, revision, elapsedMs: state.elapsedMs, fixtures: state.fixtures, fatal, gpuSafetyFallbacks, timeouts: Object.fromEntries(Object.entries(state.results).filter(([,r])=>timeoutDetails(r.attempts).length).map(([file,r])=>[file,timeoutDetails(r.attempts)])) });
+  write(path.join(out, 'summary.json'), { verdict, counts, skips, revision, elapsedMs: state.elapsedMs, fixtures: state.fixtures, fatal, gpuSafetyFallbacks, timeouts: Object.fromEntries(Object.entries(state.results).filter(([,r])=>timeoutDetails(r.attempts).length).map(([file,r])=>[file,timeoutDetails(r.attempts)])) });
   console.log(lines.join('\n'));
   process.exitCode = fatal || counts.new || counts.known || counts.timeout ? 1 : counts.unfinished ? 130 : 0;
   return { out, state, counts };

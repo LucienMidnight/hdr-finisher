@@ -460,6 +460,38 @@ All 61 manifest entries then passed with no missing, changed or extra files.
 All three protected projects matched the November 29 receipt and remained
 read-only. No RAW changed. No files from the archive were staged for Git.
 
+**Fast checks on the Neo.** [Original run](../../../codebase/output/v1-010/897cf644/)
+on `897cf644` passed 1,930 editor, 73 desktop and 5,568 Python checks.
+The [repeat](../../../codebase/output/v1-010/verified/) on the same application
+with the exact fixture set and V1-069 and V1-073 test changes passed
+1,935 editor, 73 desktop and 5,568 Python checks (5,515 parallel-safe
+and 53 serial). No failures. Both runs skipped the Windows failed-start
+case and 129 Python checks. The [skip list](../../../codebase/output/v1-010/verified/python.log)
+covers Windows and filesystem behaviour, opt-in Trash and second-volume
+cases, native image helpers, offline research, a private PC corpus and
+an opt-in large AVIF. The test client still warns about its HTTP dependency.
+These results supplement the frozen baseline. They do not qualify a release.
+
+**Selection.** The [original locked plan](../../../codebase/output/v1-010/897cf644/plan.log)
+and [corrected plan](../../../codebase/output/v1-010/897cf644/platform-plan.log)
+contain the same 35 core and 99 area commands across nine areas. The three
+extra delivery variants and four separate full-tier checks in the table above
+still need explicit coverage. Since the baseline, V1-026, 027, 029 and 022
+added separate full-tier checks and V1-016 added a diagnostic. See those
+rows for results. The PC audit and the Mac fixes above retain their original
+verdicts. No focused run, build or release qualification here.
+
+**Platform gaps.** Twenty earlier local logs confirm that Exposure Culling,
+Focus Camera, Scroll Cache and default Live Picture exited zero after
+printing a PC-only skip. The eight committed Mac samples measured startup
+alone. Removed those samples. The plan now shows 69.0 known minutes with
+8.0 for retries and 15 unknown durations, including those four. The runner
+keeps all commands and distinguishes skips in both summaries. Synthetic
+Live Picture with `--cn-only` is separate. The fifth platform gap is the
+Windows JPEG XL colour oracle. It can fail on the Neo. Do not count it as
+a skip without an actual skip. Keep the PC checks in V1-067 and the
+Neo colour issue in V1-072.
+
 ### V1-011 · Large RAW delivery
 
 On December 14 the Neo reproduced all four GPU refusals at `4c6f043e`.

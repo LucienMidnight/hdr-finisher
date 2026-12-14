@@ -55,15 +55,25 @@ latest timed result failed. A restricted single-case historical invocation is
 not used to estimate an entire matrix. Historical timings can predate driver
 changes; they are estimates, never proof that today's code passed.
 
+The plan flags default invocations outside their listed platforms. They
+remain selected. A driver exiting zero with a whole-driver `Skipped: PC-only`
+line is reported as skipped in both summaries. A skip alone returns zero and
+supplies no passing check or successful timing. A skipped retry retains the
+original failure. Platform requirements still apply. The Windows-only
+JPEG XL colour oracle can fail on the Mac and is never assumed to have
+skipped. Run Library Live Picture with `--cn-only` separately for its portable
+synthetic check.
+
 ## Safety, interruption and results
 
 Commit tracked-file changes before a real run. Untracked briefs are allowed.
 Each run records HEAD and SHA-256 hashes for the same three protected projects
 used by the 0.9.0 sweep. Hashes are checked on resume, after every driver and at
 the end; a mismatch stops work without restoring or writing the projects. A
-revision change also stops the run. Drivers run sequentially with
-`HDR_FINISHER_ELECTRON_WINDOW_SIZE=2560x1440`; a global lock prevents two runner
-selections from overlapping. The shared Electron launcher supports standalone
+revision change also stops the run. Drivers run sequentially at the machine
+window size (1408 × 794 on the Neo and 2560 × 1440 on the PC). Wrap both
+commands above with the shared GPU lock in AGENTS.md. The internal runner
+lock only serialises runner selections. The shared Electron launcher supports standalone
 main entry points and the desktop Playwright browser branch without adapters.
 Native drivers keep their existing separate launcher and disposable profiles.
 

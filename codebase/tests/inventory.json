@@ -2358,10 +2358,10 @@
       "suite": "node",
       "area": "release",
       "purpose": "every standalone JS driver is listed once and all listed files exist",
-      "test_count": 33,
+      "test_count": 35,
       "seconds": {
         "windows": 31.0523,
-        "mac": 8.4462
+        "mac": 8.2692
       },
       "markers": [],
       "requirements": [],
