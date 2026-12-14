@@ -217,4 +217,3 @@ async function cycle(page, file, exposure, monitor) {
     }
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
-

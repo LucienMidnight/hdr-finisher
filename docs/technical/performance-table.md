@@ -1,3 +1,34 @@
+## December 14, 2026 — Three Clean Grain delivery tiles on MacBook Neo
+
+V1-023, V1-078 and V1-079 at `b20e83b0`. [Two edits passed](../../codebase/output/library-grade-delivery-jxl/three.log)
+under the shared GPU lock, 8 GB Neo on AC, unlocked 1408 × 794,
+2 GiB graphics setting. Same DSC00636.ARW, +0.25 and +0.50 EV,
+default Clean Grain, 8660 × 5784 Q100 16-bit PQ JPEG XL HDR with
+1000-nit guarantee. No parallel test, build or profiling. WindowServer
+and T3 showed activity [at launch](../../codebase/output/library-grade-delivery-jxl/three.before)
+and [at exit](../../codebase/output/library-grade-delivery-jxl/three.after).
+Use timings for the observed wait only. Starting available memory also
+differed from the [previous run](#december-14-2026--saved-preview-rows-on-macbook-neo).
+
+[Backend](../../codebase/output/library-grade-delivery-jxl/three-backend.log)
+confirmed three concurrent tiles allowed for each delivery. Initial exact
+Fit took 8.12 s from the grid and the second 35 ms. GPU reduction reserved
+146 MB. Both CPU exports validated after one ceiling retry each. Save to
+export start was under 20 ms. Export to publication took 285.08 and
+287.70 s, about 46–51 s longer than the previous observations. Denoise
+accounted for 147.48 and 146.68 s compared with 97.08 and 101.36 s.
+No speed qualification. Both RAW and export/Proof measurements retain
+the direct “CPU fallback” labels. No GPU picture rejection or failed draw.
+
+Updated pictures appeared 525 and 508 ms after publication. Saved thumbnail
+draws completed in 1.34–2.43 s against 15 s. Both saved grades and idle
+checks passed. [2,718 independent samples](../../codebase/output/library-grade-delivery-jxl/three-memory.jsonl)
+all recorded normal pressure. System minimum 3.694 GB available. Backend
+peak in the first 15 s of export two was 689 MB. [Whole app](../../codebase/output/library-grade-delivery-jxl/three-memory.json)
+peaked at 2.551 GB and settled at 1.797 then 1.858 GB. No observer
+error or memory violation. This checks the two-edit journey only.
+The original Ultra HDR refusal and earlier reserve failures stand.
+
 ## December 14, 2026 — Saved preview rows on MacBook Neo
 
 V1-079 at `a4475aea`, 8 GB, AC, unlocked 1408 × 794 under the shared

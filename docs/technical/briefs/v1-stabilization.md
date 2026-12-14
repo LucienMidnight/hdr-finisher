@@ -24,6 +24,37 @@ processing kept six. Use the unchanged 8 GB unified memory condition and
 384 MB Grade threshold against the input byte count. The backend records
 the selected limit for each mapped Clean Grain reconstruction.
 
+**Verified V1-079, V1-078 and V1-023 on the Neo.** At `b20e83b0`
+the [same two Sony edits](../performance-table.md#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo)
+passed. Both full-size 16-bit PQ JPEG XL deliveries validated. Both
+saved grades, current pictures and idle checks passed. Every thumbnail
+finished in under 2.44 s against the 15 s deadline. All 2,718 samples recorded
+normal pressure with at least 3.69 GB available. The app settled below
+1.86 GB after each return. The slower CPU denoise is the cost of the
+lower concurrency. Allow about 4 min 45 s to 4 min 48 s per export in this example.
+No change to the approved look, delivery policy, deadlines or limits.
+
+Keep the smaller GPU Fit plan at `2866ef65`, the [submitted-frame
+verification](#december-14--v1-080-sony-110-capture), saved preview change
+at `a4475aea` and fair thumbnail scheduling at `91f218f8`. V1-023 also
+uses the two [foreground folder surveys](#december-14--foreground-library)
+and separate [Single checks](#v1-023--mixed-folder-on-the-neo) on their
+recorded revisions. The earlier failed trials below remain evidence.
+Full-size Ultra HDR remains unavailable for this photo. No automatic
+format switch, resizing, endurance test or release qualification.
+
+[Grouped checks](../../../codebase/output/v1-079-three/final/) at `b20e83b0`
+passed 5,621 Python, 1,955 editor and 73 desktop cases. 113 Python cases
+and one editor case skipped. The existing Starlette test client warning
+remains. Refreshed the measured inventory and catalogue. A trailing blank
+line in the shared delivery driver was removed after verification. Its
+executable content is unchanged. Run logs and raw samples stay local.
+
+All 26 remaining entries have recorded dependencies. The three P0 checks
+require Windows. Next step is Steve’s approval to push `stabilization/v1`
+and check the three hosted suites on the pushed commit. The last hosted
+pass at this checkpoint is `1a969224`. No push, package or release run.
+
 ## December 14 · V1-079 stored preview rows
 
 Steve approved converting stored Library previews in batches of rows and

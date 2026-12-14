@@ -8,13 +8,9 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
+**Outstanding** — P0 3 · P1 19 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-079** — Reduce peak CPU Clean Grain memory during large delivery on the 8 GB Neo. Keep the same tiles, saved previews, exact pixels and 2 GB reserve.
-
-**Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
-
-Neo coordinator on 2152ec6f. Steve approved a maximum of three concurrent tiles for large Clean Grain deliveries on 8 GB unified memory. Byte equality and focused checks passed. Repeat the two Sony edits under the existing memory guard.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
@@ -30,8 +26,8 @@ Neo coordinator on 2152ec6f. Steve approved a maximum of three concurrent tiles 
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-073 · c0a01837 · Neo. [Locked plan and platform notes](../briefs/v1-stabilization.md#december-14--neo-baseline-follow-up) retain all 134 commands. Subprocess, resume, skipped retry and history checks passed. Four selected PC-only skips no longer supply Mac pass timings.
-- V1-010 · c0a01837 · Neo. [Baseline and repeat](../briefs/v1-stabilization.md#december-14--neo-baseline-follow-up) cover d3fd7d53 and the 897cf644 app. Exact 61-file set, three protected hashes, 1,935 editor, 73 desktop and 5,568 Python passes. Rechecked the plan only. Windows coverage and release qualification remain open.
-- V1-069 · cbed512a · Neo. [Ten Single steps](../briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo) passed on the 897cf644 app with this check. Replayed two JPEG XL fallbacks and verified missed keys, return and median. The survey failed at 43/50. V1-070–072 remain open.
 - V1-041 · ede88b03 · [GitHub macOS run](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49212325634/job/151394658370) passed 1,935 editor, 73 desktop and 5,323 portable Python checks. The interrupted Library scan passed in 2.78 s. No release was published.
 - V1-074 · 00e852dd · Neo. [DNG cancellation](../briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation) reproduced, then passed with the fix. Memory held until shutdown, independent errors retained. Ten Single steps and full fast suites passed locally.
+- V1-023 · b20e83b0 · Neo. Both [50/50 foreground surveys](../briefs/v1-stabilization.md#december-14--foreground-library), separate Single coverage and the [two Sony edits](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency) passed on their recorded builds. No endurance or release qualification.
+- V1-078 · b20e83b0 · Neo. [Four thumbnail draws](../performance-table.md#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo) took 1.34–2.43 s within 15 s. Both full-size JPEG XL files, saved pictures, idle and memory checks passed. No rejected GPU picture.
+- V1-079 · b20e83b0 · Neo. [Three concurrent delivery tiles](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency), 64-row stored preview conversion and smaller GPU Fit retained at least 3.69 GB available across 2,718 readings with normal pressure. App peak 2.551 GB. Large CPU exports took about 4 min 45 s to 4 min 48 s each.
