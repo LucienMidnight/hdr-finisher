@@ -15,11 +15,20 @@ a scope change. Preserve the existing quality, memory and timing limits.
 
 ## December 14 morning report
 
-**First decision for Steve** — approve backing up the local commits on
-`stabilization/v1`. The earlier five commits are on GitHub through
-`31677ca1`. This next push will run the new read-only GitHub checks.
-It will leave main, installers and published versions alone. All review
-pictures and example files remain on the Neo.
+**Morning update.** Steve approved the 20 commits from `31677ca1` to
+`d874c91b`. After pushing and fetching, the Neo and GitHub matched on
+`stabilization/v1`. The named baseline `d3fd7d53` is in that history.
+[Read-only checks](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49196003963)
+started. No change to main, installers or published versions.
+Review pictures and example files remain on the Neo.
+
+**V1-008.** Steve found substantially more noise and too much mottle on
+the corrected camera body. Keep the earlier Stronger result as the visual
+target for the proposed trial. Separate fine colour speckle from broad
+patches. Test preparing the stronger repair once and mixing it live.
+Check preparation cost, slider feedback, unchanged detail, brightness,
+tile joins, saved edits, Library and Proof/Export agreement. No new
+appearance or relaxation approved.
 
 **What changed.** Prepared Clean Grain keeps the shared measurement and
 now protects brightness in Grade, Proof and Export. At Fit both controls
@@ -28,7 +37,7 @@ frames matched the settled frames. Existing enabled grades and presets
 can look and export differently. Stronger mottle removal stays saved but
 inactive. Colour grain is still visible on the camera body. Keep the
 [corrected comparisons](../../../codebase/output/v1-004/corrected.html)
-and both earlier versions for Steve. Check the camera at 100% first.
+and both earlier versions for Steve. The camera was reviewed at 100%.
 The three dark RAW Proofs matched the exports exactly. Lossy compression
 exceeded the advisory HDR difference target on all three. The brightness
 and delivery limits held.
@@ -55,7 +64,7 @@ to the affected behaviour overnight.
   native colour settings when Fit settings are absent.
 - V1-064. Navigate in Always mode can disappear on the next import.
   Restore it only when the current import completes.
-- V1-008, 031 and 033. Judge the shadows, initial Amount response at
+- V1-031 and 033. Judge the initial Amount response at
   100% (410 ms in one check) and the Sony export wait. Retouch, Film
   Grain, Bloom and the remaining visual reviews are still open.
 - V1-040. Confirm the first public save promise before freezing examples.
@@ -315,8 +324,8 @@ runner and catalogue subset passed 37 with the same Node skip.
 
 ### December 14 · v1 checklist
 
-Local baseline `d3fd7d53` on `stabilization/v1`, pending an approved branch
-backup in V1-006. Use this revision for the initial inventory and reproductions.
+Baseline `d3fd7d53` on `stabilization/v1`, backed up in V1-006.
+Use this revision for the initial inventory and reproductions.
 Record fixes against it. A release candidate still needs separate qualification.
 
 | Requirement | Evidence or remaining work |
@@ -672,7 +681,7 @@ The original Desktop release workflow only ran manually or on version
 tags. It ran desktop JavaScript and Python after native builds, missing
 the editor suite. The new [workflow](../../../.github/workflows/deterministic.yml)
 uses a read-only macOS job, no private media, upload, package or GPU.
-An authorised push to stabilization/v1 will trigger the first hosted run.
+The authorised push to stabilization/v1 triggered the first hosted run.
 Keep that result separate from the local checks.
 
 On the Neo, an archive without Git metadata broke ten JavaScript tests

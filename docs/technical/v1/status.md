@@ -4,17 +4,25 @@
 
 [Release brief](../briefs/v1-stabilization.md) · [Performance](scorecard.md) · [Thread prompts](threads.md) · [Register](issues.jsonl)
 
-**Phase 0 · Consolidation** — release pending.
+**Phase 1 · Baseline** — release pending.
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 27 · P2 4 · P3 0. 34 blocked across all phases.
+**Outstanding** — P0 3 · P1 26 · P2 4 · P3 0. 33 blocked across all phases.
 
 Resolve the dependencies below before advancing.
 
 ## Current work
 
-- **V1-006 · Confirm the v1 checklist and freeze the baseline** (P1, Neo, blocked) — Steve to authorise the local backup on stabilization/v1. See the [morning report](../briefs/v1-stabilization.md#december-14-morning-report). Confirm remote ancestry and zero divergence, then inspect the new non-publishing checks.
+- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Needs the Windows photo set and PC.
+- **V1-010 · Measure baseline coverage on the frozen commit** (P1, Neo, blocked) — Resolve the two extra sidecars in V1-061 and confirm the exact curated inventory. Re-plan if the revision changes.
+- **V1-013 · Check CPU tile and strip exactness** (P0, Windows, blocked) — Windows handover of the agreed revision.
+- **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
+- **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, blocked) — Windows handover and independent process sampling.
+- **V1-065 · Verify current Detail and picker coverage on Windows** (P1, Windows, blocked) — Physical Windows checkout, shared lock and exFAT volume. Mac cannot verify Windows file semantics.
+- **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — Windows media inventory and Steve for any missing personal original.
+- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — PC, Windows-only decoder and browser prerequisites. Use V1-014/015 for independent delivery and memory, V1-021 for file ownership and V1-051 for physical checks.
+- **V1-061 · Resolve two extra saved edits in the curated folder** (P1, Neo, blocked) — Steve’s decision on IMG_0790.CR2.hdrf and _DSC7970.ARW.hdrf. Leave both in place.
 
 ## Evidence and handoff
 

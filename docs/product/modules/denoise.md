@@ -1,3 +1,13 @@
+## December 14 — Clean Grain camera review
+
+Steve reviewed the corrected prepared result and found considerably more
+noise and too much colour mottle on the dark body of DSC00786 at 100%.
+Amount was 60%, Color Noise 75% and Color Splotches 100%. Both fast
+versions show fine colour speckle. The earlier Stronger result remains
+the reference for V1-008. The fixed preparation changes fine noise and
+omits the earlier broad repair. Their separate contributions still need
+a controlled comparison. Keep the brightness fix and shared measurement.
+
 ## December 14 — Denoise comparisons stay offline
 
 V1-043. Launching with either old QUAL-1 variable now gives the standard
