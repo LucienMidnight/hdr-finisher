@@ -1,3 +1,25 @@
+## December 14, 2026 — Sony return with the bounded export queue on MacBook Neo
+
+V1-078 and V1-079. **Failed on the first memory check** at `8b412184`
+with the queue fix `91f218f8`. [Unchanged two-edit diagnostic](../../codebase/output/library-grade-delivery-jxl/bounded.log)
+under the shared GPU lock on the unlocked 8 GB Neo, AC, 1408 × 794.
+No concurrent build or suite. Host services active at exit. Exclude speed
+comparisons. Original DSC00636.ARW, Clean Grain defaults, +0.25 EV.
+Grid to exact Fit 7.95 s. The two 640 px SDR tiles completed in 1.51 s
+and the HDR pair in 1.58 s during export. The [backend log](../../codebase/output/library-grade-delivery-jxl/bounded-backend.log)
+shows one large Fit reservation and no failed picture or rejected GPU
+result. Grade ran on GPU. The normal CPU Clean Grain delivery took 235.06 s
+to publish the 8660 × 5784 Q100 16-bit Rec.2020 PQ JPEG XL HDR file.
+Validation decoded it. The new Library picture appeared 0.52 s later.
+
+The [1,192 process samples](../../codebase/output/library-grade-delivery-jxl/bounded-memory.jsonl)
+show a 2.986 GB app peak and 2.223 GB final charge, inside 4 GB.
+Available system memory fell below 2 GB in 13 samples during GPU Clean
+Grain preparation (minimum 0.948 GB) and 47 after returning to Library
+(minimum 1.510 GB). All 928 export samples held at least 3.436 GB available.
+The [memory guard](../../codebase/output/library-grade-delivery-jxl/bounded-memory.json)
+stopped the driver before +0.50 EV. The second thumbnail remains unverified.
+
 ## December 14, 2026 — Full-size JPEG XL returns on the MacBook Neo
 
 V1-023 and V1-076. Shared lock on the 8 GB Neo, 1408 × 794. DSC00636.ARW

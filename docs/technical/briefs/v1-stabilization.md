@@ -13,6 +13,24 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-079 Sony preview memory
+
+At `8b412184` the Neo stayed unlocked for the [two-edit diagnostic](../performance-table.md#december-14-2026--sony-return-with-the-bounded-export-queue-on-macbook-neo).
+The first JPEG XL HDR file validated and both thumbnail renditions completed
+during export. The independent observer found 60 readings below the 2 GB
+reserve outside export. The first memory assertion stopped the run before
+the second save. Retain V1-078 and V1-023.
+
+This time there was only one large Fit reservation, so the V1-076 duplicate
+display failure did not recur. The earlier run started with 5.669 GB available
+and this one with 4.553 GB. The app peaks were within 13 MB of each other.
+The app reported no pressure when it reserved 898 MB for Fit, including
+294 MB for wider tiles and about 351 MB for extra levels. The independent
+observer recorded the first breach less than a second later. The return
+also prepared 2560 px Library previews. Keep all measurements and the
+existing macOS pressure reader. Investigate smaller GPU tiles and delaying
+optional zoom work when memory is tight. Neither is yet a verified fix.
+
 ## December 14 · V1-078 Library thumbnail during export
 
 On the second save the 640 px SDR draw requested its two Clean Grain tiles
@@ -42,10 +60,9 @@ on six workers produced identical float32 bytes to `10045ed0`, including
 alpha and the partial edge tiles. The [grouped suites](../../../codebase/output/v1-078/final/)
 passed 5,616 Python, 1,955 editor and 73 desktop checks. 113 Python and
 one editor case skipped. The test client deprecation warning remains.
-The Neo was locked at preflight. Run the already approved two-edit
-`tests/performance/library-grade-delivery-jxl.js` diagnostic under the
-shared GPU lock once the desktop is unlocked and idle. Keep V1-023 and
-V1-078 open until both returns and the independent memory checks pass.
+The desktop was initially locked. The subsequent unlocked run stopped at
+the first memory check (V1-079). Keep V1-023 and V1-078 open until both
+returns and the independent memory checks pass.
 
 ## December 14 · V1-076 duplicate display reports
 

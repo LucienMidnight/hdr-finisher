@@ -8,13 +8,9 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 27 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 29 blocked across all phases.
 
-**Next · V1-078** — Repeat both full-size Sony edits on a quiet, unlocked Neo with the approved JPEG XL diagnostic under the shared GPU lock. Keep the 15-second deadline.
-
-**Finish when** — No failed picture work, no GPU fallback. Both 50 MP JPEG XL deliveries, current saved grades, idle and memory checks pass.
-
-Neo coordinator on 91f218f8. [Queue scheduling and byte comparison](../briefs/v1-stabilization.md#december-14--v1-078-library-thumbnail-during-export) passed. Steve already approved this run. Locked at preflight, no new measurement yet.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
