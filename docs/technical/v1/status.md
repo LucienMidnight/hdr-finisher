@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 27 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 27 blocked across all phases.
 
-**Next · V1-064** — Run view-tools-interaction.js. Always mode works on the strip, then remains parked on import for the same session after importInProgress clears. Wake the pending request from the owning import completion and test supersession.
+**Next · V1-075** — DSC00636.ARW at 8660 × 5784 fails at the upstream Ultra HDR dimension limit after the full render. Confirm a truthful early refusal for unsupported final dimensions. Keep supported outputs and original-size failure coverage.
 
-**Finish when** — No stale or lost thumbnail across imports. Complete the unchanged viewer checks, including Auto below 100%, pan, placement and visibility.
+**Finish when** — Give a clear reason before expensive work. Respect finishing dimensions and never change the requested output silently.
 
-Neo coordinator on cd22f675. Steve approved waking Navigate only after the current import finishes. Check supersession and the unchanged viewer driver.
+Neo coordinator on 25723c69. Steve approved the earlier size warning, a supported alternative and a separate full-size JPEG XL HDR check. Preserve the original failure workload.
 
 ## Current work
 
