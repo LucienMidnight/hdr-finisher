@@ -31,6 +31,15 @@ Direct draws retain their synchronous capture. No application code or
 threshold changes. All [101 focused checks](../../../codebase/output/v1-080/focused.log)
 passed before the real-app replay.
 
+The [first instrumentation attempt](../../../codebase/output/v1-080/first.log)
+at `bac8464d` failed after Fit. When both the previous hook and the retry
+marker were absent, the driver skipped installing its first capture.
+The [resulting exception](../../../codebase/output/v1-080/first-backend.log)
+triggered a reduced 4096 px CPU picture and the 40 s timeout. Keep this
+failure separate. Require an installed hook before skipping a duplicate.
+Simulated direct, tiled, recursive and cancelled submissions then passed,
+including a replacement canvas with zero alpha.
+
 ## December 14 · V1-079 Sony preview memory
 
 At `8b412184` the Neo stayed unlocked for the [two-edit diagnostic](../performance-table.md#december-14-2026--sony-return-with-the-bounded-export-queue-on-macbook-neo).

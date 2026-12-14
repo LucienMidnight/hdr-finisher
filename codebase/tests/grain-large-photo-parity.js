@@ -70,7 +70,7 @@ async function installCapture(page) {
     renderer.encodeTiledGeneration = function (...args) {
       const options = args[6];
       const capture = captures.get(options?.onFrameSubmitted);
-      if (capture && options.beforeLibrarySubmit !== capture.hook) {
+      if (capture && (!capture.hook || options.beforeLibrarySubmit !== capture.hook)) {
         capture.tiled = true;
         args[6] = { ...options, beforeLibrarySubmit() {
           options.beforeLibrarySubmit?.();
