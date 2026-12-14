@@ -3049,11 +3049,11 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 
 #### `tests/grain-large-photo-parity.js`
 
-50 MP Grade Fine and Clean Small GPU routing and finished HDR/SDR agreement at Fit and 110%, plus the Micro Fit route or its logged refusal. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only.
 
 - Expected minutes: Windows 2.366; Mac 1.667.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): DSC00636.ARW; output/grain-large-photo-parity/DSC00636.ARW.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU and explicit CPU reference captures, with both routes checked. Curated DSC00636.ARW through the shared disposable test-photo cache.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/library-clarity-cold-draw.js`
@@ -3772,11 +3772,11 @@ Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every v
 
 #### `tests/grain-large-photo-parity.js`
 
-50 MP Grade Fine and Clean Small GPU routing and finished HDR/SDR agreement at Fit and 110%, plus the Micro Fit route or its logged refusal. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only.
 
 - Expected minutes: Windows 2.366; Mac 1.667.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): DSC00636.ARW; output/grain-large-photo-parity/DSC00636.ARW.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU and explicit CPU reference captures, with both routes checked. Curated DSC00636.ARW through the shared disposable test-photo cache.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/grain-sampling.js`

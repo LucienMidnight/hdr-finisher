@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 23 · P2 4 · P3 0. 29 blocked across all phases.
 
-**Next · V1-079** — Trace the reserve breaches at the start of the second JPEG XL export and during the HDR screen preview write. Record which macOS memory reading supplies each sample. Preserve the original gates and workload.
+**Next · V1-080** — Compare the exact submitted frame with the later canvas read on the original 50 MP GPU and CPU routes. Keep all original positions and checks.
 
-**Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
+**Finish when** — All eight finished comparisons meet full opacity, route, memory and colour limits. Keep failures visible.
 
-Neo coordinator on 2866ef65. [Both edits ran](../briefs/v1-stabilization.md#december-14--v1-079-sony-preview-memory). The first cycle passed. Keep all 21 low readings from the second. V1-080 needs Steve’s approval before another slow comparison.
+Neo coordinator on 16a537c6. Steve approved a submitted-frame comparison under the shared GPU lock. Preserve the original failure, workload and all thresholds.
 
 ## Current work
 

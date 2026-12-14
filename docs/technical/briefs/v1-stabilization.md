@@ -24,6 +24,13 @@ possible explanation, pending evidence from the same submitted frame.
 Preserve the workload, native sample positions, opacity and colour limits.
 The test removed its temporary pixel files. Retain the original failure.
 
+Steve approved one locked run capturing the tiled picture at submission.
+Only the validated generation can supply the comparison. Check texture
+identity and a matching alpha sample on a replacement canvas for diagnosis.
+Direct draws retain their synchronous capture. No application code or
+threshold changes. All [101 focused checks](../../../codebase/output/v1-080/focused.log)
+passed before the real-app replay.
+
 ## December 14 · V1-079 Sony preview memory
 
 At `8b412184` the Neo stayed unlocked for the [two-edit diagnostic](../performance-table.md#december-14-2026--sony-return-with-the-bounded-export-queue-on-macbook-neo).

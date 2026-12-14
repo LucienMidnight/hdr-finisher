@@ -57,29 +57,88 @@ async function installCapture(page) {
     const render = renderer.renderTo;
     const active = { generation: 0, frame: null };
     window.largeGrainCapture = active;
-    renderer.renderTo = function (canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size, options) {
+    // The tiled renderer submits its final canvas copy before awaiting validation.
+    // Pair the publish hook with this render's own callback, including retries.
+    const encode = renderer.encodeTiledGeneration;
+    const beforeSubmit = renderer.beforeLibrarySubmit;
+    let stage;
+    renderer.beforeLibrarySubmit = function (name) {
+      beforeSubmit?.call(this, name);
+      stage = name;
+    };
+    const captures = new WeakMap();
+    renderer.encodeTiledGeneration = function (...args) {
+      const options = args[6];
+      const capture = captures.get(options?.onFrameSubmitted);
+      if (capture && options.beforeLibrarySubmit !== capture.hook) {
+        capture.tiled = true;
+        args[6] = { ...options, beforeLibrarySubmit() {
+          options.beforeLibrarySubmit?.();
+          if (stage === "tiled-publish") capture(args[1].getCurrentTexture());
+        } };
+        capture.hook = args[6].beforeLibrarySubmit;
+      }
+      return encode.apply(this, args);
+    };
+    // Diagnostic only. Read one matching texel from each texture to tell
+    // a cleared swap image from missing pixels in the submitted picture.
+    async function probe(device, texture, late) {
+      const buffer = device.createBuffer({ size: 512, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      try {
+        const encoder = device.createCommandEncoder();
+        const origin = [Math.floor(texture.width / 2), Math.floor(texture.height / 2)];
+        [texture, late].forEach((source, i) => encoder.copyTextureToBuffer(
+          { texture: source, origin }, { buffer, offset: i * 256 }, [1, 1]));
+        device.queue.submit([encoder.finish()]);
+        await buffer.mapAsync(GPUMapMode.READ);
+        const View = texture.format === "rgba16float" ? Uint16Array : Uint8Array;
+        return [0, 256].map(offset => new View(buffer.getMappedRange(offset, 8))[3]);
+      } finally { buffer.destroy(); }
+    }
+    renderer.renderTo = async function (canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size, options) {
       if (options?.applicationGeneration === undefined || options.denoiseGrainUnderlayer || options.measureOnly) {
         return render.apply(this, arguments);
       }
-      return render.call(this, canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size, {
-        ...options,
-        onFrameSubmitted: (region, hdr) => {
-          options.onFrameSubmitted?.(region, hdr);
-          if (lane !== state.currentView || !state.denoise.enabled
-              || state.denoiseRuntime[lane].status !== "ready" || longEdge !== requiredProcessingLongEdge()) return;
-          const source = canvas.getContext("webgpu").getCurrentTexture();
-          const { width, height, format } = source;
-          const old = active.frame?.texture;
-          const texture = old?.width === width && old.height === height && old.format === format ? old
-            : this.device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
-          if (old !== texture) old?.destroy();
-          const encoder = this.device.createCommandEncoder();
-          encoder.copyTextureToTexture({ texture: source }, { texture }, { width, height });
-          this.device.queue.submit([encoder.finish()]);
-          active.frame = { lane, region, texture, applicationGeneration: options.applicationGeneration };
-          active.generation++;
-        },
-      });
+      let submitted, texture, copyError;
+      const copy = source => {
+        const { width, height, format } = source;
+        texture = this.device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
+        const encoder = this.device.createCommandEncoder();
+        encoder.copyTextureToTexture({ texture: source }, { texture }, { width, height });
+        this.device.queue.submit([encoder.finish()]);
+      };
+      const accepted = (region, hdr) => {
+        options.onFrameSubmitted?.(region, hdr);
+        if (lane !== state.currentView || !state.denoise.enabled
+            || state.denoiseRuntime[lane].status !== "ready" || longEdge !== requiredProcessingLongEdge()) return;
+        if (copyError) throw copyError;
+        const late = canvas.getContext("webgpu").getCurrentTexture();
+        // Direct draws call back synchronously. Never substitute a later
+        // canvas for a missing tiled capture.
+        if (!capture.tiled && !region) copy(late);
+        if (!texture) throw Error("No submitted Grain texture for the accepted frame.");
+        active.frame?.texture.destroy();
+        active.frame = { lane, region, texture, applicationGeneration: options.applicationGeneration,
+          tiled: Boolean(submitted), canvasChanged: Boolean(submitted && submitted !== late),
+          alphaCodes: submitted && submitted !== late ? probe(this.device, texture, late).catch(String) : null };
+        texture = null;
+        active.generation++;
+      };
+      const capture = source => {
+        if (submitted) throw Error("Multiple tiled publications for one Grain frame.");
+        submitted = source;
+        // Queue behind the immediate submit in this same browser task.
+        queueMicrotask(() => {
+          try { copy(source); } catch (error) { copyError = error; }
+        });
+      };
+      captures.set(accepted, capture);
+      try {
+        return await render.call(this, canvas, session, lane, adjustments, sampler, longEdge, locals, revision, overlay, white, size,
+          { ...options, onFrameSubmitted: accepted });
+      } finally {
+        texture?.destroy();
+      }
     };
   });
 }
@@ -157,8 +216,12 @@ async function saveSamples(page, scratch, stem, lane, useGpu) {
     }
     const width = visible?.width ?? texture.width;
     const height = visible?.height ?? texture.height;
-    const offsetX = visible ? visible.x - region.x : 0;
-    const offsetY = visible ? visible.y - region.y : 0;
+    const surface = region?.surfaceRegion || region;
+    const offsetX = visible ? visible.x - surface.x : 0;
+    const offsetY = visible ? visible.y - surface.y : 0;
+    if (offsetX < 0 || offsetY < 0 || offsetX + width > texture.width || offsetY + height > texture.height) {
+      throw Error("Visible samples extend outside the submitted texture.");
+    }
     const sampledRegion = visible ? { ...visible, frameWidth: region.frameWidth, frameHeight: region.frameHeight } : null;
     // Full-width strips span the horizontal chunk joins at Fit. Widely
     // spaced rows sample different detail and tones at each zoom.
@@ -182,6 +245,7 @@ async function saveSamples(page, scratch, stem, lane, useGpu) {
       }
       const grain = state.gpuPreview.denoiseSourceSelector.cache.grain;
       return { data: tight.toBase64(), meta: { width, height: rows * tops.length, format, region: sampledRegion, tops },
+        tiled: frame.tiled, canvasChanged: frame.canvasChanged, alphaCodes: await frame.alphaCodes,
         gpu: Boolean(grain?.gpu), cpu: Boolean(grain?.token), configuredBytes: state.gpuPreview.configuredGpuBudgetBytes() };
     } finally {
       buffer.destroy();
@@ -193,7 +257,9 @@ async function saveSamples(page, scratch, stem, lane, useGpu) {
   assert.equal(sample.cpu, !useGpu, `${stem}: missing CPU prepared Grain token`);
   fs.writeFileSync(path.join(scratch, `${stem}.json`), JSON.stringify(sample.meta));
   fs.writeFileSync(path.join(scratch, `${stem}.rgba`), Buffer.from(sample.data, "base64"));
-  console.log(JSON.stringify({ case: stem, route: useGpu ? "gpu" : "cpu", sampled_pixels: sample.meta.width * sample.meta.height }));
+  console.log(JSON.stringify({ case: stem, route: useGpu ? "gpu" : "cpu", tiled: sample.tiled, canvas_changed: sample.canvasChanged,
+    submitted_and_late_alpha_codes: sample.alphaCodes, sampled_pixels: sample.meta.width * sample.meta.height }));
+  if (sample.canvasChanged) assert.ok(Array.isArray(sample.alphaCodes), String(sample.alphaCodes));
 }
 
 function compare(scratch) {
