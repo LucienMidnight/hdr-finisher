@@ -26,6 +26,12 @@ if sys.stdout is None or sys.stderr is None:
 if __name__ == "__main__":
     multiprocessing.freeze_support()
 
+    if sys.argv[1:] == ["--jpegxl-info"]:
+        import json
+        from hdr_finisher.jpegxl_stream import profile_info
+        print(json.dumps(profile_info(sys.stdin.buffer.read()), allow_nan=False))
+        raise SystemExit(0)
+
     if "--desktop-sidecar" in sys.argv and "--parent-pid" in sys.argv:
         from hdr_finisher.backend_parent_watch import watch_desktop
         watch_desktop(int(sys.argv[sys.argv.index("--parent-pid") + 1]))

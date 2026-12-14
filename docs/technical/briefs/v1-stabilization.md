@@ -40,6 +40,34 @@ Steve approved V1-072 on December 14. Read verified standard tags and
 supported embedded RGB profiles at full precision on Mac. Leave unresolved
 colour manual and keep the Windows reference check separate.
 
+## V1-072 · JPEG XL source colour on the Neo
+
+Steve approved verified tags and supported embedded RGB profiles on December
+14. Use bundled libjxl in the five-second helper for Mac. DATA governs the
+samples. Keep unsupported profiles, missing tags and failed helpers manual.
+Explicit choices still begin with the unconverted samples. Existing Mac
+JPEG XL automatic previews rebuild. No sidecar or decoder package changes.
+
+On `f4a4bad4` plus the fix, a locked 1408 × 794 Electron probe forced GPU
+development of the two real files at 640 px and read finished HDR and SDR.
+The [comparison](../../../codebase/output/v1-070/oracle.py) uses sRGB equations
+for DSC01302 and the second file's actual D50 colourants and verified linear
+curves, Bradford adaptation and CAT02 to ACEScg. ICC SHA-256
+`a0920208bda2a3cdc5e78f536f92e78ea4b8dc91855b6d55895df9859ad597fc`.
+The first 16-bit XYZ intermediate failed the independent HDR check in shadows
+(p99.9 7.05), even though Grade and Library agreed. Float LittleCMS XYZ
+passed [all eight comparisons](../../../codebase/output/v1-070/jxl-float.log)
+and [Grade versus GPU](../../../codebase/output/v1-070/jxl-float-grade.log).
+Worst mean 0.021, p99.9 0.216, limits <1 and ≤3. Separate Windows oracle
+unchanged. Whole-folder and grouped verification follow.
+
+The same [GPU capture](../../../codebase/output/v1-070/verify.js) on the
+[EXR and gain-map AVIF](../../../codebase/output/v1-070/v1-071-grade.log)
+passed four Grade comparisons (worst mean 0.029, p99.9 0.073).
+DSC01287 has no chromaticities or colour ID. This checks consistency under
+the existing labelled Library assumption only. It cannot establish the
+author's colour space. Grade still requires a choice.
+
 ## December 14 · V1-008 hybrid trial
 
 **Decision and handoff.** Steve approved the hybrid at `2d56994d` on

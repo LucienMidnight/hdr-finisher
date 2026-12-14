@@ -98,6 +98,9 @@ def library():
                 'JxlDecoderCloseInput': (None, [P]),
                 'JxlDecoderProcessInput': (I, [P]),
                 'JxlDecoderGetBasicInfo': (I, [P, C.POINTER(BasicInfo)]),
+                'JxlDecoderGetColorAsEncodedProfile': (I, [P, I, C.POINTER(ColorEncoding)]),
+                'JxlDecoderGetICCProfileSize': (I, [P, I, C.POINTER(S)]),
+                'JxlDecoderGetColorAsICCProfile': (I, [P, I, P, S]),
                 'JxlDecoderSetImageOutCallback': (I, [P, C.POINTER(PixelFormat), Scanline, P]),
                 'JxlDecoderSetImageOutBitDepth': (I, [P, C.POINTER(BitDepth)]),
             }
@@ -249,5 +252,52 @@ def decode(payload, visit, *, expected_shape, bits):
                 raise ValueError(f'JPEG XL verification decode failed (status {status}).')
         if count != expected_shape[0] * expected_shape[1]:
             raise ValueError('JPEG XL verification did not decode every pixel exactly once.')
+    finally:
+        lib.JxlDecoderDestroy(decoder)
+
+
+def profile_info(payload):
+    """Read through COLOR_ENCODING only, in the deadline-bound Mac child."""
+    import base64
+    lib = library()
+    decoder = lib.JxlDecoderCreate(None)
+    if not decoder:
+        raise MemoryError("JPEG XL profile reader unavailable")
+    basic, colour = 0x40, 0x100
+    original, data = 0, 1
+
+    def encoding(target):
+        profile = ColorEncoding()
+        if lib.JxlDecoderGetColorAsEncodedProfile(decoder, target, C.byref(profile)):
+            return None
+        return {key: getattr(profile, key) for key in
+                ("color_space", "white_point", "primaries", "transfer_function", "gamma")}
+
+    try:
+        info = BasicInfo()
+        if (lib.JxlDecoderSubscribeEvents(decoder, basic | colour)
+                or lib.JxlDecoderSetInput(decoder, payload, len(payload))):
+            raise ValueError("Invalid JPEG XL input")
+        lib.JxlDecoderCloseInput(decoder)
+        if (lib.JxlDecoderProcessInput(decoder) != basic
+                or lib.JxlDecoderGetBasicInfo(decoder, C.byref(info))
+                or lib.JxlDecoderProcessInput(decoder) != colour):
+            raise ValueError("Incomplete JPEG XL profile")
+        result = dict(schema_version=1, width=info.xsize, height=info.ysize,
+                      bits_per_sample=info.bits_per_sample,
+                      exponent_bits_per_sample=info.exponent_bits_per_sample,
+                      data_color_encoding=encoding(data), original_color_encoding=encoding(original))
+        # Never substitute ORIGINAL for DATA, or synthesise an ICC fallback
+        # for a structured encoding that we do not recognise.
+        if (result["data_color_encoding"] is None and info.uses_original_profile
+                and info.num_color_channels == 3 and not info.exponent_bits_per_sample
+                and info.bits_per_sample <= 16):
+            size = S()
+            if (not lib.JxlDecoderGetICCProfileSize(decoder, data, C.byref(size))
+                    and 128 <= size.value <= 1024 * 1024):
+                profile = C.create_string_buffer(size.value)
+                if not lib.JxlDecoderGetColorAsICCProfile(decoder, data, profile, size):
+                    result["data_icc"] = base64.b64encode(profile.raw).decode("ascii")
+        return result
     finally:
         lib.JxlDecoderDestroy(decoder)

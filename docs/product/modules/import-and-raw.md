@@ -355,6 +355,18 @@ focused W2 Python checks and full fast-suite limits are in the Library record.
 
 Reduced and full TIFF loads now apply the orientation to samples and dimensions. Integer TIFF with a valid embedded RGB ICC profile converts to float linear sRGB via libvips/LittleCMS in cancellable 128-row bands, with 16-bit device-sample precision. Malformed or non-RGB profiles and float/HDR ICC encoding remain unresolved instead of being guessed from the display name. Explicit user transfer choices still take precedence. Library recognises ICC-converted SDR, and its cached inputs and renders rebuild for the new interpretation (`d7443be9`, `70206ff3`). Focused Windows checks covered all eight orientations and real and malformed profiles. See the [completed export and TIFF brief](../../technical/archive/briefs/export-approved-followups-2026-11-27.md).
 
+### December 14 · Mac JPEG XL colour
+
+Steve approved reading standard DATA encodings and applying supported
+embedded RGB profiles at full precision. The existing five-second child
+uses bundled libjxl on Mac. RGB matrix/TRC display and input profiles on
+integer samples up to 16 bits use bundled LittleCMS with floating-point
+XYZ throughout and D50 to D65 adaptation. Profile names never select
+colour. Unknown or failed interpretations stay manual. Explicit choices
+use the encoded samples. Affected Mac source and Library caches rebuild.
+Keep the Windows helper and its separate oracle unchanged. Linux still
+needs the helper. See [V1-072](../../technical/briefs/v1-stabilization.md#v1-072--jpeg-xl-source-colour-on-the-neo).
+
 ### November 13: bounded JPEG XL metadata helper (P1-D)
 
 The metadata helper has a five-second subprocess deadline. Missing,

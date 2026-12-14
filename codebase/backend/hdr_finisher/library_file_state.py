@@ -79,7 +79,7 @@ def retarget(marks, item, delete=False):
 def pictures(root, item, delete=False):
     """Only app cache files are replaced. Originals are never opened for writing."""
     import numpy as np
-    from .library_pictures import PICTURE_VERSION
+    from .library_pictures import picture_version
     from .library_overlays import VERSION as MAP_VERSION
     from .library_cache import LibraryCache
     managed=LibraryCache(root)
@@ -102,7 +102,7 @@ def pictures(root, item, delete=False):
             if file.name.endswith('.map.npz'):
                 key=sha256(f"{MAP_VERSION}:{Path(target).resolve()}:{s.st_size}:{s.st_mtime_ns}:{meta['kind']}:{meta['quality']}".encode()).hexdigest();suffix='.map.npz'
             else:
-                key=sha256(f"{PICTURE_VERSION}:{Path(target).resolve()}:{s.st_mtime_ns}:{s.st_size}:{meta['edge']}:{meta['quality']}".encode()).hexdigest();suffix='.npz'
+                key=sha256(f"{picture_version(target)}:{Path(target).resolve()}:{s.st_mtime_ns}:{s.st_size}:{meta['edge']}:{meta['quality']}".encode()).hexdigest();suffix='.npz'
             arrays['metadata']=np.asarray(json.dumps(meta));temporary=file.parent/(key+'.file-command.tmp')
             try:
                 with temporary.open('wb') as f: np.savez_compressed(f,**arrays)

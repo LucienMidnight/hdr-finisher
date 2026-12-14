@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import json
 import math
 from pathlib import Path
@@ -30,6 +31,87 @@ _JPEGXL_PRECISIONS: dict[str, tuple[int, str, Any]] = {
 }
 
 
+def profile_cache_suffix(path):
+    return ":mac-jxl-profile-v1" if sys.platform == "darwin" and str(path).lower().endswith(".jxl") else ""
+
+
+def _rgb_profile(info):
+    """Accept only embedded matrix/TRC RGB for integer device samples."""
+    import base64
+    from io import BytesIO
+    from PIL import ImageCms
+    if (not isinstance(info.get("data_icc"), str) or info.get("data_color_encoding") is not None
+            or info.get("exponent_bits_per_sample") != 0 or not 1 <= info.get("bits_per_sample", 0) <= 16):
+        return None
+    try:
+        profile = base64.b64decode(info["data_icc"], validate=True)
+        if not 128 <= len(profile) <= 1024 * 1024 or int.from_bytes(profile[:4], "big") != len(profile):
+            return None
+        parsed = ImageCms.ImageCmsProfile(BytesIO(profile)).profile
+        if (parsed.xcolor_space.strip() == "RGB" and parsed.connection_space.strip() == "XYZ"
+                and parsed.device_class in {"mntr", "scnr"} and parsed.is_matrix_shaper):
+            return profile
+    except (ValueError, OSError, TypeError):
+        pass
+    return None
+
+
+def _profile_to_linear_srgb(encoded, profile, cancelled):
+    """Use Pillow's bundled LittleCMS with float input and float PCS.
+
+    A 16-bit integer XYZ intermediate quantizes the deepest shadows before
+    the HDR transform. Never replace a failed device transform with sRGB.
+    """
+    import ctypes as C
+    from contextlib import ExitStack
+    from colour import RGB_COLOURSPACES, xy_to_XYZ
+    from colour.adaptation import matrix_chromatic_adaptation_VonKries
+    try:
+        from PIL import _imagingcms
+        cms = C.CDLL(_imagingcms.__file__)
+        pointer, uint = C.c_void_p, C.c_uint32
+        for name, result, args in (
+            ("cmsOpenProfileFromMem", pointer, [pointer, uint]),
+            ("cmsCreateXYZProfile", pointer, []),
+            ("cmsCreateTransform", pointer, [pointer, uint, pointer, uint, uint, uint]),
+            ("cmsDoTransform", None, [pointer, pointer, pointer, uint]),
+            ("cmsDeleteTransform", None, [pointer]),
+            ("cmsCloseProfile", C.c_int, [pointer]),
+        ):
+            fn = getattr(cms, name)
+            fn.restype, fn.argtypes = result, args
+    except (ImportError, OSError, AttributeError):
+        return None
+    with ExitStack() as stack:
+        source = cms.cmsOpenProfileFromMem(profile, len(profile))
+        if not source:
+            return None
+        stack.callback(cms.cmsCloseProfile, source)
+        target = cms.cmsCreateXYZProfile()
+        if not target:
+            return None
+        stack.callback(cms.cmsCloseProfile, target)
+        # lcms2.h TYPE_RGB_FLT, TYPE_XYZ_FLT, relative colorimetric, NOOPTIMIZE.
+        transform = cms.cmsCreateTransform(source, 0x44001C, target, 0x49001C, 1, 0x100)
+        if not transform:
+            return None
+        stack.callback(cms.cmsDeleteTransform, transform)
+        srgb = RGB_COLOURSPACES["sRGB"]
+        adapt = matrix_chromatic_adaptation_VonKries(
+            np.array([0.9642, 1., 0.8249]), xy_to_XYZ(srgb.whitepoint), "Bradford")
+        matrix = (srgb.matrix_XYZ_to_RGB @ adapt).T
+        result = np.empty(encoded.shape, dtype=np.float32)
+        for top in range(0, len(encoded), 128):
+            _raise_if_cancelled(cancelled)
+            band = np.ascontiguousarray(encoded[top:top+128], dtype=np.float32)
+            xyz = np.empty_like(band)
+            cms.cmsDoTransform(transform, band.ctypes.data, xyz.ctypes.data, band.size // 3)
+            if not np.isfinite(xyz).all():
+                return None
+            result[top:top+128] = xyz @ matrix
+        return result
+
+
 def inspect_jpegxl(path: Path) -> dict[str, Any]:
     """Inspect structured libjxl DATA/ORIGINAL profiles and our optional marker."""
 
@@ -43,7 +125,8 @@ def _inspect_jpegxl_payload(payload: bytes) -> dict[str, Any]:
 
 
 def decode_jpegxl(
-    path: Path, *, cancelled: Callable[[], bool] | None = None, encoded_samples: bool = False
+    path: Path, *, cancelled: Callable[[], bool] | None = None, encoded_samples: bool = False,
+    apply_icc: bool = True,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Library may request normalized-range samples before colour conversion.
 
@@ -92,7 +175,15 @@ def decode_jpegxl(
     color_space = interpretation.get("color_space")
     transfer = interpretation.get("transfer_function")
     confident = bool(color_space and transfer)
-    if confident:
+    icc = _rgb_profile(info) if apply_icc and not app_metadata and sample_type == "integer" else None
+    if icc:
+        from .loader import _read_icc_profile_name
+        image = _profile_to_linear_srgb(encoded, icc, cancelled)
+        if image is None:
+            icc = None
+    if icc:
+        metadata_color, metadata_transfer = "sRGB", "LINEAR"
+    elif confident:
         image = encoded if encoded_samples else normalize_to_acescg_bounded(
             encoded, str(color_space), str(transfer), cancelled=cancelled
         )
@@ -112,12 +203,18 @@ def decode_jpegxl(
         "transfer_function": metadata_transfer,
         "jpegxl_input": True,
         "jpegxl_direct_hdr": transfer in {"PQ", "HLG"},
-        "jpegxl_info": {key: value for key, value in info.items() if key != "app_metadata"},
-        "needs_color_override": not confident,
+        "jpegxl_info": {key: value for key, value in info.items() if key not in {"app_metadata", "data_icc"}},
+        "needs_color_override": not (confident or icc),
     }
     if app_metadata:
         metadata["jpegxl_app_metadata"] = app_metadata
         metadata["source_reference_white_nits"] = app_metadata.get("reference_white_nits")
+    if icc:
+        name = _read_icc_profile_name(icc)
+        metadata.update(icc_converted_to_linear_srgb=True, source_icc_profile_name=name,
+                        icc_profile_name=name)
+        if encoded_samples:
+            metadata.update(sample_color_space=metadata_color, sample_transfer_function=metadata_transfer)
     if confident:
         metadata["source_color_space_label"] = color_space
         metadata["source_transfer_function_label"] = transfer
@@ -550,16 +647,23 @@ def _read_app_metadata_box(payload: bytes) -> dict[str, Any]:
     return {}
 
 
+def _mac_info_command():
+    if sys.platform != "darwin":
+        return None
+    script = [] if getattr(sys, "frozen", False) else [str(Path(__file__).resolve().parents[2] / "run_app.py")]
+    return [sys.executable, *script, "--jpegxl-info"]
+
+
 def _probe_basic_info(payload: bytes) -> dict[str, Any]:
     helper = resolve_binary("hdrf-jxl-info")
-    if helper is None:
-        # Without the native helper (Linux/macOS builds ship none yet), still
-        # read size and precision from the codestream header; colour stays
-        # behind the manual interpretation gate.
+    command = [str(helper)] if helper else _mac_info_command()
+    if not command or (not helper and _validate_app_metadata(_read_app_metadata_box(payload))):
+        # Keep our marked-file precision path. Without a working helper
+        # unmarked colour stays behind the manual interpretation gate.
         return _parse_codestream_basic_info(payload)
     try:
         result = subprocess.run(
-            [str(helper)], input=payload, capture_output=True, check=True,
+            command, input=payload, capture_output=True, check=True,
             timeout=_INFO_HELPER_TIMEOUT_SECONDS,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

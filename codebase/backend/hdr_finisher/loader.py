@@ -139,7 +139,7 @@ def load_image(
             # Manual interpretation must start from encoded samples, not from an
             # already normalized working-space image returned by the decoder.
             raw_samples = any(value is not None for value in (overrides or {}).values())
-            image, metadata = decode_jpegxl(path, cancelled=cancelled, encoded_samples=raw_samples)
+            image, metadata = decode_jpegxl(path, cancelled=cancelled, encoded_samples=raw_samples, apply_icc=not raw_samples)
             if raw_samples and metadata.get("sample_color_space"):
                 metadata["color_space"] = metadata["sample_color_space"]
                 metadata["transfer_function"] = metadata["sample_transfer_function"]

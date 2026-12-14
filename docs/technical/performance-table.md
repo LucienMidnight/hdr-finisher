@@ -22,6 +22,12 @@ controlled before/after speed comparison.
   peak 3.06 GB, minimum available 1.33 GB during the AVIF transfer.
   **Failed reserve.** DSC01226 and the EXR missed the first scroll. Both
   JPEG XL fallbacks remained. This preceded lossless transfer packing.
+- Focused 640 px GPU draws on `f4a4bad4` plus V1-072, isolated Electron,
+  1408 × 794. [Source preparation](../../codebase/output/v1-070/v1-071-grade.log)
+  took 2.32 s for the EXR and 24.50 s for both AVIF renditions. The native
+  serial utility accounted for most AVIF time. Both JPEG XL files also
+  used the [GPU](../../codebase/output/v1-070/jxl-float-grade.log). These
+  correctness probes do not establish cold folder throughput.
 - [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
   on `897cf644`. The opening and ten steps matched the first eleven paths.
   Median sharp draw 1,068.5 ms, calculated from the ten records. The old

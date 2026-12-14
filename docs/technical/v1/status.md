@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Resolve the source colour safely without guessing. No unexpected GPU fallback. Compare Grade and Library at the existing limits. Keep the Windows oracle separate.
 
-Steve approved verified tags and supported embedded RGB profiles at full precision on the Mac, December 14. Unknown colour stays manual. DSC01302 declares sRGB. The file named p3 has a linear Epson profile.
+Neo coordinator on f4a4bad4 plus the approved Mac helper. [Independent HDR and SDR comparisons](../briefs/v1-stabilization.md#v1-072--jpeg-xl-source-colour-on-the-neo) passed after keeping XYZ in float. Verify the survey and grouped suites.
 
 ## Current work
 

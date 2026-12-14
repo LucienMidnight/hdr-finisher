@@ -917,8 +917,9 @@ def test_replace_document_rejects_interpretation_without_reloading_pixels(tmp_pa
 
 
 @pytest.mark.needs_native_helper
-@pytest.mark.skipif(__import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,
-                    reason="Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only).")
+@pytest.mark.skipif(__import__("sys").platform != "darwin" and
+                    __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,
+                    reason="No structured JPEG XL colour reader on this platform.")
 @pytest.mark.parametrize("primaries,color_space", [(1, "sRGB"), (9, "BT.2020"), (11, "Display P3")])
 @pytest.mark.parametrize("transfer,name", [(1, "BT.709"), (8, "LINEAR"), (13, "sRGB"), (16, "PQ"), (18, "HLG")])
 def test_jpegxl_native_data_profile_matches_decoded_samples(tmp_path, primaries, color_space, transfer, name):

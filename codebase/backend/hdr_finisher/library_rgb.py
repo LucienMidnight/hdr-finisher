@@ -144,14 +144,20 @@ def decoded_precision(path, inputs, edge=2560, cancelled=None):
             raise NotEligible(str(error)) from error
         facts.update(effective_bits=16, orientation=metadata["orientation"])
     elif suffix == ".jxl":
-        from .jpegxl import inspect_jpegxl, _standard_data_interpretation
+        from .jpegxl import inspect_jpegxl, _standard_data_interpretation, _rgb_profile
         info = inspect_jpegxl(path)
         colour = info.get("app_metadata") or _standard_data_interpretation(info)
         override = inputs["interpretation_override"]
-        if not ((override.get("color_space") or colour.get("color_space")) and (override.get("transfer_function") or colour.get("transfer_function"))):
-            raise NotEligible("Not supported: JPEG XL source colour is unresolved. Open it in Grade to choose its source interpretation.")
-        pixels, metadata = loader.decode_jpegxl(path, encoded_samples=True)
-        if any(value is not None for value in override.values()) and metadata.get("sample_color_space"):
+        manual = any(value is not None for value in override.values())
+        unresolved = "Not supported: JPEG XL source colour is unresolved. Open it in Grade to choose its source interpretation."
+        complete = ((override.get("color_space") or colour.get("color_space"))
+                    and (override.get("transfer_function") or colour.get("transfer_function")))
+        if not complete and (manual or not _rgb_profile(info)):
+            raise NotEligible(unresolved)
+        pixels, metadata = loader.decode_jpegxl(path, encoded_samples=True, apply_icc=not manual)
+        if metadata.get("needs_color_override") and not (override.get("color_space") and override.get("transfer_function")):
+            raise NotEligible(unresolved)
+        if manual and metadata.get("sample_color_space"):
             # Overrides interpret encoded samples once, as in Grade's loader.
             metadata["color_space"] = metadata["sample_color_space"]
             metadata["transfer_function"] = metadata["sample_transfer_function"]

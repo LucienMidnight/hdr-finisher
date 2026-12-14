@@ -97,10 +97,11 @@ def classify_hdr(
         badge = "No HDR gain map or transfer metadata detected. Treating this JPEG as SDR."
         latitude = SourceLatitude.MEDIUM
     elif metadata.get("icc_converted_to_linear_srgb") and not metadata.get("user_override"):
-        # The ICC transform's output is linear, but the integer TIFF remains a
+        # The ICC transform produces linear samples for a
         # finished display-referred picture, not an ambiguous scene-linear file.
         classification = HDRClassification.SDR_ONLY
-        badge = "Embedded TIFF ICC profile applied. Treating this picture as SDR."
+        kind = "JPEG XL" if metadata.get("jpegxl_input") else "TIFF"
+        badge = f"Embedded {kind} ICC profile applied. Treating this picture as SDR."
         needs_override = False
         latitude = SourceLatitude.NARROW
     elif peak > 1.0:

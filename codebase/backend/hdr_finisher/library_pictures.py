@@ -48,16 +48,21 @@ def reduce_picture(image, edge):
     return np.stack(list(parallel_bands(channel, range(image.shape[2]))), axis=2)
 
 
+def picture_version(path):
+    from .jpegxl import profile_cache_suffix
+    return PICTURE_VERSION + profile_cache_suffix(path)
+
+
 def picture_key(path, edge, quality):
     path = Path(path).resolve(strict=True)
     stat = path.stat()
-    return sha256(f"{PICTURE_VERSION}:{path}:{stat.st_mtime_ns}:{stat.st_size}:{edge}:{quality}".encode()).hexdigest()
+    return sha256(f"{picture_version(path)}:{path}:{stat.st_mtime_ns}:{stat.st_size}:{edge}:{quality}".encode()).hexdigest()
 
 
 def indexed_picture_key(path, edge, quality, stamp):
     """Same scene identity using facts already committed to the local index."""
     size, modified = stamp
-    return sha256(f"{PICTURE_VERSION}:{path}:{modified}:{size}:{edge}:{quality}".encode()).hexdigest()
+    return sha256(f"{picture_version(path)}:{path}:{modified}:{size}:{edge}:{quality}".encode()).hexdigest()
 
 
 def default_document_key(path):
@@ -596,9 +601,14 @@ def original_preview(path, edge):
         from .color import acescg_to_linear_srgb
         pixels, metadata = decode_jpegxl(path, encoded_samples=True)
         if metadata.get("jpegxl_direct_hdr") or metadata.get("needs_color_override"): return None
-        normalized = normalize_to_acescg(pixels, metadata["sample_color_space"], metadata["sample_transfer_function"])
-        signal = _srgb_oetf(np.maximum(acescg_to_linear_srgb(normalized), 0))
-        image = Image.fromarray(np.clip(signal * 255, 0, 255).astype(np.uint8))
+        # Keep full-precision conversion scratch bounded on a quick grant.
+        rgb = np.empty(pixels.shape, dtype=np.uint8)
+        for top in range(0, len(pixels), 128):
+            band = slice(top, top + 128)
+            normalized = normalize_to_acescg(pixels[band], metadata["sample_color_space"], metadata["sample_transfer_function"])
+            signal = _srgb_oetf(np.maximum(acescg_to_linear_srgb(normalized), 0))
+            rgb[band] = np.clip(signal * 255, 0, 255).astype(np.uint8)
+        image = Image.fromarray(rgb)
     else:
         with Image.open(path) as source:
             width, height = source.size

@@ -19,6 +19,7 @@ def test_helper_failure_decodes_with_real_header_fallback(tmp_path, monkeypatch,
     path = tmp_path / "source.jxl"
     path.write_bytes(imagecodecs.jpegxl_encode(source, bitspersample=12, lossless=True))
     monkeypatch.setattr(jpegxl, "resolve_binary", lambda _: None)
+    monkeypatch.setattr(jpegxl, "_mac_info_command", lambda: None)
     expected, _ = jpegxl.decode_jpegxl(path)
     helper = tmp_path / "helper.py"
     info = {
@@ -95,3 +96,46 @@ def test_well_formed_helper_keeps_standard_colour_interpretation(tmp_path, monke
     assert jpegxl._standard_data_interpretation(result) == {
         "color_space": "Display P3", "transfer_function": "PQ",
     }
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='Bundled Mac LittleCMS float interface')
+def test_embedded_rgb_retains_device_precision_and_manual_override(tmp_path, monkeypatch):
+    import base64
+    from PIL import ImageCms
+    from hdr_finisher import loader, library_rgb
+    from hdr_finisher.library_live import recipe
+    path = tmp_path / "misleading-p3.jxl"
+    values = np.arange(128 * 3, dtype=np.uint16).reshape(8, 16, 3) + 32000
+    path.write_bytes(imagecodecs.jpegxl_encode(values, lossless=True, bitspersample=16))
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    info = dict(bits_per_sample=16, exponent_bits_per_sample=0, data_color_encoding=None,
+                data_icc=base64.b64encode(profile).decode("ascii"))
+    monkeypatch.setattr(jpegxl, "_probe_basic_info", lambda _: info)
+    pixels, metadata = jpegxl.decode_jpegxl(path, encoded_samples=True)
+    assert metadata["icc_converted_to_linear_srgb"] and not metadata["needs_color_override"]
+    assert np.unique(pixels[..., 0]).size == 128  # no 8-bit intermediate
+    assert "data_icc" not in metadata["jpegxl_info"]
+    # The darkest 16-bit neutral steps must not collapse in an integer XYZ
+    # intermediate. LittleCMS expands the embedded sRGB tone curve.
+    dark = np.repeat(np.arange(1, 17, dtype=np.float32)[None, :, None], 3, axis=2) / 65535
+    linear = jpegxl._profile_to_linear_srgb(dark, profile, None)
+    assert np.all(linear > 0) and np.all(np.diff(linear, axis=1) > 0)
+    image, _, _, analysis, reference = loader.load_image(path)
+    assert reference is not None and not analysis.needs_color_override
+    header, parts = library_rgb.decoded(path, recipe(None))
+    assert header["colour"]["authored_sdr"]
+    np.testing.assert_array_equal(np.frombuffer(parts[0], "<f4").reshape(values.shape), pixels)
+    override = dict(color_space="sRGB", transfer_function="LINEAR")
+    from hdr_finisher.color import normalize_to_acescg
+    manual = loader.load_image(path, overrides=override)[0]
+    raw = values.astype(np.float32) * np.float32(1/65535)
+    np.testing.assert_allclose(manual, normalize_to_acescg(raw, "sRGB", "LINEAR"), atol=1e-7)
+    inputs = recipe(None)
+    inputs["interpretation_override"] = override
+    _, parts = library_rgb.decoded(path, inputs)
+    np.testing.assert_array_equal(np.frombuffer(parts[0], "<f4").reshape(values.shape), raw)
+    for bad in (b"bad", ImageCms.ImageCmsProfile(ImageCms.createProfile("LAB")).tobytes()):
+        info["data_icc"] = base64.b64encode(bad).decode("ascii")
+        assert jpegxl.decode_jpegxl(path)[1]["needs_color_override"]
+        with pytest.raises(library_rgb.NotEligible):
+            library_rgb.decoded(path, recipe(None))

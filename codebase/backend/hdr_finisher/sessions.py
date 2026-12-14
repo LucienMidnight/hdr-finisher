@@ -90,12 +90,14 @@ def _source_mip_identity(session: "LoadedSession", lane: str = "hdr") -> SourceM
         (cleanup.remove_hot_pixels or cleanup.even_out_specks)
         and session.metadata.get("raw_pixel_cleanup", {}).get("supported", False)
     )
+    from .jpegxl import profile_cache_suffix
     return SourceMipIdentity(
         content_key=session.source_fingerprint_sha256,
         byte_size=session.source_byte_size,
         width=int(session.image.shape[1]),
         height=int(session.image.shape[0]),
-        decoder_version=source_decoder_version(cleanup.even_out_specks, bayer_cleanup=bayer_cleanup),
+        decoder_version=source_decoder_version(cleanup.even_out_specks, bayer_cleanup=bayer_cleanup)
+                        + profile_cache_suffix(session.source_path),
         color_transform_version=SOURCE_COLOR_TRANSFORM_VERSION,
         orientation=1,
         lane=lane,

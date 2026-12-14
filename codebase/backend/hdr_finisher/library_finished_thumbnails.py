@@ -14,7 +14,8 @@ from .library_copies import source
 from .library_documents import identity as grade_identity
 from .library_live import (finished_clean_grain_suffix, quality,
                            library_denoise_notice, retired_denoise_thumbnail_suffix, uses_raw_pixel_cleanup)
-from .library_pictures import PICTURE_VERSION
+from .library_pictures import PICTURE_VERSION, indexed_picture_key
+from .jpegxl import profile_cache_suffix
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
 VERSION = "finished-thumbnail-shared-denoise-v11:" + PICTURE_VERSION
@@ -50,7 +51,7 @@ class FinishedThumbnails:
                 continue
             state = json.loads(states[path]) if path in states else {}
             grade = state.get("desired") if state.get("pending") else state.get("indexed_grade", state.get("baseline"))
-            grade_version = (version + retired_denoise_thumbnail_suffix(grade)
+            grade_version = (version + profile_cache_suffix(physical_path) + retired_denoise_thumbnail_suffix(grade)
                              + finished_clean_grain_suffix(grade))
             value = dict(version=grade_version, path=path, lane=lane, format=format,
                          bytes=row[0], mtime_ns=row[1], grade=grade_identity(grade),
@@ -104,7 +105,7 @@ class FinishedThumbnails:
             # Publication must match the source and finishing grade that was drawn.
             from .library_grades import grade_key
             physical = source(value["path"])
-            source_key = sha256(f"{PICTURE_VERSION}:{physical}:{value['mtime_ns']}:{value['bytes']}:640:{quality(document)}".encode()).hexdigest()
+            source_key = indexed_picture_key(physical, 640, quality(document), (value["bytes"], value["mtime_ns"]))
             if document is not None:
                 from .models import EditDocument
                 from .projects import validate_saved
