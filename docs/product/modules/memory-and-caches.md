@@ -1,7 +1,11 @@
 ## December 14 — Library source transfer on unified memory
 
 Reserve the largest simultaneous stage for reduced EXR, AVIF, ordinary
-large JPEG and full-rate TIFF sources. Keep the approved decoder estimate,
+large JPEG, full-rate TIFF and qualifying camera DNG sources. For a
+mosaiced DNG with mandatory RGB corrections, require a supported plan
+and the full 28 bytes per original pixel. All decode workers join before
+streaming the single float32 RGB image. Keep the previous admission for
+linear DNG, sensor RAW, native detail, CPU work and uncertain headers. Keep the approved decoder estimate,
 both copies during transfer, and one copy plus the full GPU estimate during
 development. The latter two stages include 64 MB for framing and transport.
 The GPU reservation stays in place throughout. Check payload length and

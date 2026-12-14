@@ -263,6 +263,18 @@ def source_payload_bound(path, kind, edge, amount, reason):
     if kind != "source" or reason or edge > 2560 or amount <= MINIMUM:
         return 0
     suffix = Path(path).suffix.lower()
+    if suffix == ".dng":
+        # Only the full-rate mosaiced DNG bridge with mandatory RGB
+        # corrections returns one original-size float32 RGB image. The
+        # decoder and all AHD workers finish before the stream begins.
+        from .library_dng import inspect_source, plan
+        try:
+            inspection = inspect_source(path, edge)
+            plan(inspection)
+            pixels = inspection.fingerprint.width * inspection.fingerprint.height
+        except Exception:
+            return 0
+        return 12 * pixels if amount == pixels * RATES[suffix] else 0
     if suffix == ".exr":
         return 12 * (amount // RATES[suffix])  # one float32 RGB plane
     if suffix == ".avif":

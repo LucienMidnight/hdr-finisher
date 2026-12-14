@@ -2,7 +2,7 @@
 
 V1-023 and V1-069, 8 GB Neo, AC power, 1408 × 794, 4 GB default,
 frozen mixed v1 run copy, fresh profiles and 90 seconds each. Shared lock,
-no concurrent tests or builds. No heavy unrelated work in host snapshots.
+no concurrent tests or builds. Exclude runs with recorded interference from speed comparisons.
 Each Single sample measures a forward keypress to the matching 2560 px
 picture and next animation frame. Keep the 5% timing tolerance and 250 ms
 drawing and main-thread limits. These are cold observations without a
@@ -32,6 +32,22 @@ controlled before/after speed comparison.
   [369 samples](../../codebase/output/quick-library-check/v1-023-06a5e457/memory.jsonl),
   peak 3.190 GB, minimum available 3.264 GB, final 1.014 GB.
   Drawing gap 51 ms, longest main-thread block 79 ms.
+- [Staged camera DNG](../../codebase/output/quick-library-check/v1-023-dng-staged/report.json),
+  `e450d245` plus Compare and admission changes. Foreground 50/50, EXR
+  29.039 s and gain-map AVIF 84.440 s. Drawing gap 50 ms, longest main
+  thread block 63 ms. [362 samples](../../codebase/output/quick-library-check/v1-023-dng-staged/memory.jsonl),
+  peak 3.353 GB, minimum available 3.264 GB, last 1.480 GB.
+  No unexpected fallback. Each corrected 48 MP DNG retained 1.344 GB
+  decoder admission and 296,955,904 GPU bytes reserved. The first
+  whole-app increment included concurrent work. The independent census
+  remains authoritative. The TIFF yielded seven times during GPU priority
+  requests and finished. No grant or timing exceptions.
+- [Repeat](../../codebase/output/quick-library-check/v1-023-staged-repeat/report.json)
+  on the same changes also reached 50/50 with no unexpected fallback.
+  [364 samples](../../codebase/output/quick-library-check/v1-023-staged-repeat/memory.jsonl),
+  peak 3.258 GB, minimum available 3.436 GB, final 0.740 GB. Frame and
+  main-thread limits held. [Spotlight used a core at exit](../../codebase/output/quick-library-check/v1-023-staged-repeat/host.json).
+  Keep the coverage result and exclude timing comparisons.
 - [V1-070–072, f3e0e913](../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)
   passed the unmodified 90-second survey once at 50/50, zero source
   fallbacks, zero reclaims. macOS was locked, all grants background.

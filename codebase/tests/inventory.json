@@ -4942,10 +4942,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library estimates behavior and regression contracts.",
-      "test_count": 74,
+      "test_count": 75,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.4467
+        "mac": 0.5004
       },
       "markers": [
         "parametrize"

@@ -92,6 +92,17 @@ drew 49/50. The repaired Sony drew first this time. The EXR received its
 grant with only 2.5 s left and was cancelled on scroll. Reserve and drawing
 limits held. V1-023 remains open.
 
+The two 48 MP DJI sources previously charged all decoder scratch at
+the same time as GPU development. A supported, full-rate mosaiced DNG
+with mandatory corrections now uses the same separate stages as EXR.
+Decoder workers finish before transfer, and GPU allocation waits for the
+last stream hold. Keep both transfer copies, full GPU reservation and the
+existing 28-byte decoder rate. [176 checks](../../../codebase/output/v1-023-fg/dng-staged.log)
+passed. Both unchanged [foreground surveys](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+reached 50/50 with no source fallback. The first had under a second in
+hand for EXR. The repeat had Spotlight activity at exit. The long AVIF
+wait and repeated TIFF interruptions remain visible. No speed claim.
+
 ## December 14 · Whole-folder checkpoint
 
 On `stabilization/v1`, `f3e0e913`, the [unchanged 90-second survey](../../../codebase/output/quick-library-check/v1-071-f3e0e913/report.json)

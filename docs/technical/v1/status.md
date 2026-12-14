@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 3 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 3 · P3 0. 26 blocked across all phases.
 
-**Next · V1-063** — Run library-compare.js with Show all files. At 100% both PNGs fail reading sdr because library-compare.js overwrites native adjustments with missing Fit adjustments. Preserve the native look for an original-file preview and verify colour against the source.
+**Next · V1-023** — Separate viewport from whole-folder and Single checks. Repeat Library to heavy Grade to 50 MP export and back. Inspect the reserve and settled footprint.
 
-**Finish when** — Both sides show correct native detail. Finish pan, marks, virtual copies and saved edit beside original. Replace the obsolete kept-canvas and caption checks with evidence of the actual saved screen preview, never just a visible canvas.
+**Finish when** — Supported images display, old work releases, memory guards hold and no unexpected CPU fallback occurs. Seek separate permission for endurance.
 
-Neo coordinator on e450d245 plus changes. [Compare](../briefs/v1-stabilization.md#december-14--v1-063-compare) passed both native source comparisons and the saved-edit pair. Record local revision.
+Neo coordinator on c82ccc23 plus staged DNG admission. [Two foreground surveys](../briefs/v1-stabilization.md#december-14--foreground-library) reached 50/50. Keep V1-074 Single separate. The 50 MP journey remains open.
 
 ## Current work
 

@@ -192,6 +192,26 @@ def test_rgb_correction_dng_reserves_existing_dng_rate_without_decoding(tmp_path
     assert library_estimates.estimate_details(path,kind="cpu")== (25*width*height, "")
 
 
+def test_only_full_rate_corrected_camera_dng_can_stage_rgb_after_decode(monkeypatch):
+    from types import SimpleNamespace
+    from hdr_finisher import library_dng, library_estimates, linear_dng
+    from test_library_dng import inspection
+    source = inspection()
+    source.fingerprint = SimpleNamespace(width=8000, height=6000)
+    monkeypatch.setattr(library_dng, "inspect_source", lambda path, edge: source)
+    pixels = 8000 * 6000
+    def payload(rate=28, kind="source", edge=2560, reason=""):
+        return library_estimates.source_payload_bound("test.dng", kind, edge, pixels * rate, reason)
+    assert payload() == 12 * pixels
+    assert not payload(7) and not payload(6)
+    assert not payload(kind="cpu") and not payload(edge=100000) and not payload(reason="unknown")
+    source.route = linear_dng.DngRoute.LINEAR_DNG
+    assert not payload()
+    source.route = linear_dng.DngRoute.MOSAICED_RAW_DNG
+    source.required_opcodes = ()
+    assert not payload()
+
+
 def test_xtrans_cpu_uses_approved_exception_without_decoding(tmp_path, monkeypatch):
     import struct
     import rawpy
