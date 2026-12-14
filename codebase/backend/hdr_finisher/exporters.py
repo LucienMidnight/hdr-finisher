@@ -1571,6 +1571,28 @@ class JPEGUltraHDRExportBackend(ExportBackend):
     """Encode an SDR-first JPEG with an embedded HDR gain map using libultrahdr."""
 
     name = "jpeg_ultrahdr"
+    max_dimension = 8192  # Bundled ultrahdr_app, per axis including the frame.
+
+    def __init__(self, capability: CapabilityInfo, *, jpegxl_available: bool = False) -> None:
+        super().__init__(capability)
+        self.jpegxl_available = jpegxl_available
+
+    def _check_dimensions(self, session, settings, adjustments, layout) -> None:
+        from .finishing import geometry_output_dimensions, resolve_output_dimensions
+
+        if layout is not None:
+            width, height = layout.width, layout.height
+        else:
+            height, width = session.image.shape[:2]
+            cropped = geometry_output_dimensions(width, height, adjustments.shared.geometry)
+            width, height = resolve_output_dimensions(*cropped, settings.output_finishing)
+        if max(width, height) <= self.max_dimension:
+            return
+        message = (f"The finished image is {width:,} × {height:,} pixels. "
+                   f"Choose a long edge of {self.max_dimension:,} pixels or less for JPEG Ultra HDR.")
+        if self.jpegxl_available:
+            message += " For larger sizes, try JPEG XL HDR if your viewer supports it. It has no SDR fallback."
+        raise ExportProcessError(message)
 
     def export(self, session: object, settings: ExportSettings) -> ExportResponse:
         if self.capability.status != CapabilityStatus.AVAILABLE:
@@ -1584,11 +1606,19 @@ class JPEGUltraHDRExportBackend(ExportBackend):
                 message="JPEG Ultra HDR export requires a working ultrahdr_app binary in bin/ or on PATH.",
             )
 
+        # Refuse before the overwrite prompt, progress plan or renderer record.
+        from .photo_framing import delivery_layout
+        finishing_adjustments = _finishing_adjustments_for_export(session)
+        try:
+            layout = delivery_layout(session, settings, finishing_adjustments, streaming=True)
+            self._check_dimensions(session, settings, finishing_adjustments, layout)
+        except (ValueError, ExportProcessError) as exc:
+            return ExportResponse(accepted=False, backend=self.name, message=str(exc), output_path=settings.output_path)
+
         scratch = ExitStack()
 
         def prepare() -> _PreparedExport:
             notes: list[str] = []
-            finishing_adjustments = _finishing_adjustments_for_export(session)
             proof_directory = getattr(settings, "_proof_endpoint_directory", None)
             directory = proof_directory or Path(scratch.enter_context(TemporaryDirectory(prefix="jpeg-delivery-")))
             hdr_image, sdr_image = _render_delivery_files(session, settings, finishing_adjustments, directory,
@@ -1598,8 +1628,6 @@ class JPEGUltraHDRExportBackend(ExportBackend):
                     "The independently authored HDR and SDR renditions must have matching RGB dimensions."
                 )
 
-            from .photo_framing import delivery_layout
-            layout = delivery_layout(session, settings, finishing_adjustments, streaming=True)
             photo_rect = layout.photo if layout is not None and layout.inset else None
 
             def write(staged_output: Path) -> None:
@@ -2614,7 +2642,10 @@ def export_sample_hdr_reference(output_path: Path | None = None) -> ExportRespon
 def build_export_backends(capabilities: dict[str, CapabilityInfo]) -> dict[str, ExportBackend]:
     return {
         "avif_gain_map": AVIFGainMapExportBackend(capabilities["avif_gain_map_encoder"]),
-        "jpeg_ultrahdr": JPEGUltraHDRExportBackend(capabilities["ultrahdr_encoder"]),
+        "jpeg_ultrahdr": JPEGUltraHDRExportBackend(
+            capabilities["ultrahdr_encoder"],
+            jpegxl_available=capabilities["jpegxl_export"].status == CapabilityStatus.AVAILABLE,
+        ),
         "jpegxl_hdr": JPEGXLHDRExportBackend(capabilities["jpegxl_export"]),
         "sdr_jpegxl": SDRJPEGXLExportBackend(capabilities["jpegxl_export"]),
         "sdr_jpeg": SDRJPEGExportBackend(capabilities["pillow"]),

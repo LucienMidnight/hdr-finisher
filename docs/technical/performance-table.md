@@ -1,3 +1,12 @@
+## December 14, 2026 — Oversized Ultra HDR on the MacBook Neo
+
+V1-075, `a92b87ef` with the size guard, 8 GB, 1408 × 794, shared lock.
+[Same full-size request](../../codebase/output/library-grade-delivery/early.log)
+for DSC00636 returned the dimension warning in 2.07 ms of backend time.
+The original 130.084 s refusal followed a full render. No render submitted
+or file published this time. Trace enabled, T3 active at launch. Use for
+correctness only. Neither run qualifies as a successful Ultra HDR export.
+
 ## December 14, 2026 — 50 MP Library return on the MacBook Neo
 
 V1-023, `e450d245` plus local Compare, DNG and diagnostic changes.

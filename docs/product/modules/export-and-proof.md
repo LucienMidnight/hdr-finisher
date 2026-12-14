@@ -489,6 +489,16 @@ interactive 100 MP preview/mask caches bring the whole app to 4.91–5.27 GB.
 Bundled `avifgainmaputil combine` peaks at 2.47 GB (42 MP), 3.45 GB (61 MP) and
 5.54 GB (100 MP) regardless of `--grid` (`4×2` / `4×4` cuts `avifdec` decode RAM
 up to 9× but leaves `combine` unchanged), and `avifenc -j` leaves libaom RAM flat.
+
+**December 14 · V1-075.** Steve approved checking the final JPEG Ultra HDR
+canvas before rendering and suggesting a supported alternative. The shared
+export backend checks both axes after geometry, crop, frame and output
+resizing. Use the actual requested Proof size, including the reduced frame
+cap. Refuse above 8192 pixels per axis before overwrite or render. Report
+the size, offer a user-selected long edge, and mention JPEG XL HDR only
+when its encoder is available, including the lack of an SDR fallback.
+No automatic changes, new encoder or change to supported output pixels.
+
 `ultrahdr_app` enforces an upstream `8192 × 8192` dimension cap. For now, the app
 keeps single-tile AVIF output bytes 100% unchanged and shows a non-blocking
 warning on machines with under 16 GiB RAM when exporting AVIF gain maps above

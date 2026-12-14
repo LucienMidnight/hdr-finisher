@@ -13,6 +13,21 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-075 Ultra HDR size warning
+
+Steve approved the early refusal, the compatible-format suggestion and an
+additional full-size JPEG XL HDR journey. The shared backend uses the actual
+finished dimensions for both axes. The first focused run caught a misleading
+renderer reason inherited from the general export path. The check now runs
+before that path. [133 focused checks](../../../codebase/output/v1-075/boundary.log)
+passed with one Windows skip, including a 9216 × 72 test image explicitly
+resized to 8192 × 64 and validated by the real encoder. The [unchanged Sony request](../../../codebase/output/library-grade-delivery/early.log)
+reported 8,660 × 5,784, the 8,192 limit and JPEG XL HDR without starting
+either renderer. It remains a failed Ultra HDR delivery. No file was created.
+The new diagnostic checks Q100 16-bit PQ and retains both original-size edits,
+the existing process observer and peak guarantee. Neither case authorises
+a format change in the app.
+
 ## December 14 · V1-064 Navigate after import
 
 Steve approved resuming the waiting thumbnail after the owning upload.
@@ -49,8 +64,8 @@ or export settings. Keep this separate from the successful folder surveys.
 
 The diagnostic chose Ultra HDR for full-size delivery. This exposed the
 [documented upstream cap](../../product/modules/export-and-proof.md)
-after 130 s of preparation. V1-075 needs a decision on earlier refusal
-and a separately approved supported full-size format for the 50 MP journey.
+after 130 s of preparation. Steve subsequently approved V1-075 and
+a separate full-size JPEG XL HDR check.
 Keep the failed original-size case. No automatic resize, format switch,
 encoder change or endurance run. Test RAW hash verified, disposable sidecar
 cleaned, no personal files changed.

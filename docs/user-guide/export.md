@@ -86,6 +86,13 @@ All built-ins use original cropped dimensions, prevent enlargement, and leave ou
 
 **Best for:** a file that remains an ordinary JPEG in legacy software while revealing HDR in compatible viewers.
 
+JPEG Ultra HDR accepts up to **8,192 pixels on each side** of the finished
+image, including the frame. If the file would be too large, the app reports
+its dimensions before rendering. Set **Long edge** to 8,192 pixels or less
+to keep JPEG Ultra HDR. For a larger image, consider **JPEG XL HDR** if your
+viewer supports it. JPEG XL HDR has no SDR fallback. The app leaves the size
+and format as you set them.
+
 The export contains:
 
 - An 8-bit sRGB SDR primary JPEG

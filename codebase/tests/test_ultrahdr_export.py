@@ -834,3 +834,70 @@ def test_ultrahdr_reuses_the_sdr_inputs_only_while_the_floor_is_unchanged(
     assert len(sdr_inputs) == 2
     assert (sdr_inputs[0] != sdr_inputs[1]) == changes_positive_mask
     assert all(not path.exists() for path in paths)
+
+
+@pytest.mark.parametrize("size, finishing, rotation, crop_width, frame_px, expected", [
+    ((8660, 5784), {}, 0, 1, 0, (8660, 5784)),
+    ((8193, 6000), {}, 90, 1, 0, (6000, 8193)),
+    ((8192, 6000), {}, 0, 1, 0, None),
+    ((8660, 5784), {}, 0, .75, 0, None),
+    ((8660, 5784), {"resize_mode": "long_edge", "long_edge": 8192}, 0, 1, 0, None),
+    ((8660, 5784), {"resize_mode": "fit", "width": 9000, "height": 4000}, 0, 1, 0, None),
+    ((6000, 4000), {"resize_mode": "long_edge", "long_edge": 9000}, 0, 1, 0, None),
+    ((6000, 4000), {"resize_mode": "long_edge", "long_edge": 9000,
+                    "prevent_enlargement": False}, 0, 1, 0, (9000, 6000)),
+    ((8000, 6000), {}, 0, 1, 100, (8200, 6200)),
+    ((8000, 6000), {"resize_mode": "long_edge", "long_edge": 8192}, 0, 1, 100, None),
+])
+def test_ultrahdr_checks_finished_canvas_before_render(
+    tmp_path, monkeypatch, size, finishing, rotation, crop_width, frame_px, expected,
+):
+    from hdr_finisher.models import PhotoFraming
+
+    session = _session(np.broadcast_to(np.float32(.18), (size[1], size[0], 3)))
+    session.adjustments.shared.geometry.rotation = rotation
+    session.adjustments.shared.geometry.crop.width = crop_width
+    session.framing = PhotoFraming(enabled=bool(frame_px), frame={"unit": "px", "value": frame_px},
+                                   border={"enabled": False})
+    output = tmp_path / "canvas.jpg"
+    settings = ExportSettings(format="jpeg_ultrahdr", output_path=str(output), output_finishing=finishing)
+    before = settings.model_dump()
+    monkeypatch.setattr(exporter_module, "resolve_binary", lambda _: "ultrahdr_app")
+
+    class ReachedRender(Exception):
+        pass
+
+    def render(*args, **kwargs):
+        raise ReachedRender
+
+    monkeypatch.setattr(exporter_module, "_render_delivery_files", render)
+    for alternative in (CapabilityStatus.AVAILABLE, CapabilityStatus.MISSING, CapabilityStatus.UNVERIFIED):
+        capabilities = {key: _available_capability() for key in
+                        ("ultrahdr_encoder", "jpegxl_export", "avif_gain_map_encoder", "pillow")}
+        capabilities["jpegxl_export"].status = alternative
+        backend = exporter_module.build_export_backends(capabilities)["jpeg_ultrahdr"]
+        if expected:
+            result = backend.export(session, settings)
+            assert not result.accepted and result.fallback_reason is None
+            assert f"{expected[0]:,} × {expected[1]:,}" in result.message and "8,192" in result.message
+            assert ("JPEG XL HDR" in result.message) == (alternative == CapabilityStatus.AVAILABLE)
+        else:
+            with pytest.raises(ReachedRender):
+                backend.export(session, settings)
+        assert not output.exists()
+        assert settings.model_dump() == before
+
+
+@pytest.mark.needs_native_helper
+def test_ultrahdr_user_resize_to_exact_encoder_limit(tmp_path):
+    capability = capability_module._ultrahdr_status()
+    if capability.status != CapabilityStatus.AVAILABLE:
+        pytest.skip(capability.detail)
+    image = build_hdr_test_pattern(width=9216, height=72)
+    output = tmp_path / "boundary.jpg"
+    settings = ExportSettings(format="jpeg_ultrahdr", quality=90, output_path=str(output),
+                              output_finishing={"resize_mode": "long_edge", "long_edge": 8192})
+    result = JPEGUltraHDRExportBackend(capability).export(_session(image), settings)
+    assert result.accepted, result.message
+    with Image.open(output) as encoded:
+        assert encoded.size == (8192, 64)
