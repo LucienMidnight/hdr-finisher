@@ -196,3 +196,54 @@ test("High ISO draws a warm middle level but keeps near-native, edited geometry 
   f.state.denoise.enabled = false;
   assert.equal(f.edge(), 3952);
 });
+
+test("a duplicate Mac display report keeps the current Clean Grain Fit draw, actual changes redraw", async () => {
+  const currentDisplay = { id: "screen", colorSpace: "P3", scaleFactor: 2, colorDepth: 30 };
+  const environment = { currentDisplay, platform: "darwin" };
+  const draw = { priority: "foreground", token: { isCurrent: () => true }, request: { longEdge: 1440 } };
+  const calls = [];
+  const state = {
+    session: {}, activeWorkflow: "grade", currentView: "hdr", zoomMode: "fit",
+    denoise: { enabled: true, controls: { method: "clean_grain" } },
+    gpuPreview: { denoiseGrainReductionFlights: new Map([["fit", {}]]), invalidateSurfaces: () => calls.push("surface") },
+    renderCoordinator: { inFlight: () => draw },
+  };
+  let changed, gamut = "p3";
+  const c = vm.createContext({
+    state, els: {}, document: { addEventListener() {} }, window: { innerWidth: 1408, innerHeight: 794 },
+    desktop: { rendererReady() {}, environment: () => environment, onMenuCommand() {}, onOpenRequest() {},
+      onDisplayStateChanged(listener) { changed = listener; } },
+    buildDisplayProbe: () => ({ colorGamut: gamut, dynamicRange: "high" }),
+    gradeFitProcessingEdge: () => 1440, renderReadouts() {}, clearGpuSurfaceHdr() {},
+    invalidatePreview: (lane, options) => calls.push([lane, options.markDirty, options.preserveQueuedProof]),
+    settlePreview: async lane => calls.push(lane),
+  });
+  vm.runInContext(declarations("initializeDesktopBridge"), c);
+  await c.initializeDesktopBridge();
+  const update = (props = {}) => changed({ ...environment, currentDisplay: { ...state.desktopEnvironment.currentDisplay, ...props } });
+  const redraw = props => {
+    update(props);
+    assert.deepEqual(calls.splice(0), ["surface", ["hdr", false, true], "hdr"]);
+  };
+  update();
+  assert.deepEqual(calls, []);
+  redraw({ id: "other" });
+  redraw({ colorSpace: "Rec.2020" });
+  redraw({ scaleFactor: 1 });
+  gamut = "srgb";
+  redraw();
+  c.window.innerWidth++;
+  redraw();
+  draw.request.longEdge = 2000;
+  redraw();
+  draw.request.longEdge = 1440;
+  draw.token.isCurrent = () => false;
+  redraw();
+  draw.token.isCurrent = () => true;
+  state.gpuPreview.denoiseGrainReductionFlights.clear();
+  redraw();
+  state.activeWorkflow = "import";
+  update();
+  assert.deepEqual(calls, []);
+  redraw({ colorDepth: 24 });
+});

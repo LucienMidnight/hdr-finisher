@@ -1,3 +1,30 @@
+## December 14, 2026 — Full-size JPEG XL returns on the MacBook Neo
+
+V1-023 and V1-076. Shared lock on the 8 GB Neo, 1408 × 794. DSC00636.ARW
+8660 × 5784, Clean Grain defaults, +0.25 then +0.50 EV. Original size,
+JPEG XL HDR Q100, 16-bit integer Rec.2020 PQ, 1000-nit guarantee.
+[First attempt](../../codebase/output/library-grade-delivery-jxl/first.log)
+on `a92b87ef` with the new diagnostic validated the first file in 248.09 s.
+The GPU Fit preparation restarted on an unchanged display report. Another
+report while browsing triggered hidden Grade work. The next open missed
+the 90 s limit. Trace enabled, host services active at exit. Correctness only.
+
+[Repeat](../../codebase/output/library-grade-delivery-jxl/repeat.log) with
+the display fix on the same base. Cold grid to Fit 8.28 s, retained photo
+to verified GPU Fit 38 ms. Both deliveries validated, 245.30 and 245.32 s.
+Each used the normal CPU Clean Grain delivery policy, including 103–104 s
+Denoise and 125–127 s encoding. Grade remained on GPU. The raw sensor
+and CPU export estimates log “CPU fallback” even when requested directly
+on CPU. No rejected GPU result. One large reduction, no restart.
+[2,237 samples](../../codebase/output/library-grade-delivery-jxl/repeat-memory.jsonl)
+show 2.974 GB peak, at least 3.092 GB available, 1.879 GB last sample.
+No concurrent suite or build. WindowServer active at launch and system
+services at exit. Exclude speed comparisons. **Overall failed**. The
+[second saved SDR thumbnail](../../codebase/output/library-grade-delivery-jxl/repeat-backend.log)
+started when export did, completed neither of its two tiles in 15 s and
+raised a timeout at 16.509 s including setup. A later visible picture
+does not clear that failure. V1-078 retains the check.
+
 ## December 14, 2026 — Oversized Ultra HDR on the MacBook Neo
 
 V1-075, `a92b87ef` with the size guard, 8 GB, 1408 × 794, shared lock.

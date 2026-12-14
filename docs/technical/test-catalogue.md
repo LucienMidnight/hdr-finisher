@@ -967,6 +967,15 @@ Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Pr
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): photo-{index}.exr. Pass existing source photo paths; --gpu measures Electron request timing. Run under gpu-run-lock.py for isolated timings.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
 
+#### `tests/performance/library-grade-delivery-jxl.js`
+
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/performance/library-grade-delivery.js`
 
 Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
@@ -2264,6 +2273,15 @@ M7/M8 disposable instrument. No production patches survive this process. Runs on
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Source inputs/fixtures referenced by driver (originals read-only): DSC01287.exr. Parent driver(s): tests/performance/library-fullscreen-speed-trial.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/library-grade-delivery-jxl.js`
+
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-delivery.js`
 
@@ -4727,6 +4745,15 @@ HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): output/test-photos/DSC00264.ARW. --input RAW path; --stacked accepts a read-only .hdrf copy. --check-only keeps all functional checks without collecting picker timings. One reusable working RAW under output/test-photos. Close the plain grade before loading a working sidecar and restore any previous sidecar on exit. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/library-grade-delivery-jxl.js`
+
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-delivery.js`
 

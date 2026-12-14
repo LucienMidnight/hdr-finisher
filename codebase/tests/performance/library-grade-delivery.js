@@ -11,7 +11,8 @@ const { pythonExecutable } = require("../../tools/lib/platform.cjs");
 const { defaultAppMemoryBytes } = require("../../desktop/lib/application-preferences");
 const reusePhoto = require("../helpers/reuse-test-photo.cjs");
 const harness = global.HDRFinisherElectronTestHarness;
-const out = path.resolve("output/library-grade-delivery");
+const jxl = process.argv.includes("--full-size-jxl");
+const out = path.resolve(jxl ? "output/library-grade-delivery-jxl" : "output/library-grade-delivery");
 const name = "DSC00636.ARW";
 
 function observe() {
@@ -68,7 +69,16 @@ async function cycle(page, file, exposure, monitor) {
     && HDRGradeSaving.ready() && state.acceptedPresentation?.exact && viewerState().status === "ready"
     && state.acceptedPresentation.generation === state.previewGeneration[state.currentView]
     && state.gpuPreview?.lastPresentedFrame?.applicationGeneration === state.acceptedPresentation.generation
-    && !state.gpuDraftInFlight && !state.denoiseInputQueue?.running, name);
+    && !state.gpuDraftInFlight && !state.denoiseInputQueue?.running, name).catch(async error => {
+      console.error("Grade at timeout", await page.evaluate(() => ({
+        workflow: state.activeWorkflow, viewer: viewerState().status, ready: HDRGradeSaving.ready(),
+        exact: state.acceptedPresentation?.exact, route: state.acceptedPresentation?.grainRoute,
+        generation: state.previewGeneration[state.currentView], shown: state.acceptedPresentation?.generation,
+        gpu: state.gpuPreview?.lastPresentedFrame?.applicationGeneration,
+        denoise: state.denoiseRuntime[state.currentView]?.status, refusal: state.gpuPreview?.lastRenderRefusal,
+      })));
+      throw error;
+    });
   const pictured = previous => page.waitForFunction(({filename, previous}) => {
     const lib = document.querySelector("#library-frame").contentWindow;
     if (state.activeWorkflow !== "import") return false;
@@ -82,6 +92,12 @@ async function cycle(page, file, exposure, monitor) {
   await page.evaluate(async raw => openDesktopSelection({kind:"source", ...await desktop.grantSourcePath(raw), fromLibrary:true}), file);
   await ready();
   mark("fit");
+  if (exposure === .5) {
+    const reopened = await page.evaluate(() => ({
+      exposure: state.adjustments.hdr.exposure, route: state.acceptedPresentation?.grainRoute?.route,
+    }));
+    assert.deepEqual(reopened, {exposure:.25, route:"gpu"});
+  }
   const { width, height } = await page.evaluate(() => state.session.source);
   assert.equal(Math.round(width * height / 1e6), 50);
   await page.evaluate(() => { if (!state.denoise.enabled) return setDenoiseEnabled(true); });
@@ -106,15 +122,18 @@ async function cycle(page, file, exposure, monitor) {
   assert.equal(grade.global_adjustments.hdr.exposure, exposure);
   assert.ok(grade.denoise.enabled && grade.denoise.controls.method === "clean_grain");
   mark("saved");
-  const output = path.join(harness.userDataDirectory, "original-" + exposure + ".jpg");
+  const extension = jxl ? "jxl" : "jpg";
+  const output = path.join(harness.userDataDirectory, "original-" + exposure + "." + extension);
   try {
     await harness.selectExportPath(output);
-    const grant = await page.evaluate(() => desktop.chooseExportPath({extension:"jpg",suggestedName:"original.jpg"}));
+    const grant = await page.evaluate(ext => desktop.chooseExportPath({extension:ext, suggestedName:"original." + ext}), extension);
     mark("export");
     const response = await page.request.post(new URL("/api/session/" + id + "/export", process.env.HDR_FINISHER_URL).href, {
       timeout: 480000, data: {
-        format:"jpeg_ultrahdr", metadata_policy:"none", quality:100, jpeg_chroma_subsampling:"444",
-        jpeg_gain_map_quality:100, jpeg_gain_map_scale:"full", dithering:"off", guarantee_hdr_peak:true,
+        ...(jxl ? {format:"jpegxl_hdr", jpegxl_precision:"uint16"} : {
+          format:"jpeg_ultrahdr", jpeg_chroma_subsampling:"444", jpeg_gain_map_quality:100, jpeg_gain_map_scale:"full",
+        }),
+        metadata_policy:"none", quality:100, dithering:"off", guarantee_hdr_peak:true,
         output_finishing:{resize_mode:"original", sharpening:"off"}, output_path:output, path_grant:grant.grant
       }
     });
@@ -128,7 +147,11 @@ async function cycle(page, file, exposure, monitor) {
       "GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.",
       "Exported on the CPU. Graphics-card export for Clean Grain is still being tested.",
     ].includes(result.fallback_reason), result.fallback_reason);
-    const size = execFileSync(pythonExecutable(), ["-c", "from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)", output]);
+    const inspect = jxl
+      ? "import sys; sys.path.insert(0,'backend'); from hdr_finisher.jpegxl import inspect_jpegxl; from pathlib import Path; " +
+        "d=inspect_jpegxl(Path(sys.argv[1])); assert d['bits_per_sample']==16 and d['app_metadata']['transfer_function']=='PQ'; print(d['width'],d['height'])"
+      : "from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)";
+    const size = execFileSync(pythonExecutable(), ["-c", inspect, output]);
     assert.equal(String(size).trim(), width + " " + height);
   } finally {
     fs.rmSync(output, { force:true });

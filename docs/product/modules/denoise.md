@@ -167,6 +167,16 @@ tiles brought all four controls to 7–11 live pictures per second at 124%.
 See [measurements](../../technical/performance-table.md) and
 [cache policy](memory-and-caches.md).
 
+## December 14 — Repeated Mac display reports
+
+A duplicate report interrupted Clean Grain Fit after the large GPU
+reservation, then prepared CPU Grain in a hidden Grade view. Keep a
+current foreground reduction at the same Fit size on an unchanged Mac
+screen. The renderer rechecks the surface before presentation. Ignore
+duplicates while Library is active. Changed display capabilities and
+window sizes still redraw. Keep the same pixels, zoom levels and limits.
+[Neo replay](../../technical/briefs/v1-stabilization.md#december-14--v1-076-duplicate-display-reports).
+
 ## December 13 — Leaving Grade with Denoise enabled
 
 The Grade preview watchdog and a pending wheel zoom could independently

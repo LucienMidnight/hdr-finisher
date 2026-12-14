@@ -13,6 +13,23 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-076 duplicate display reports
+
+The [trace](../../../codebase/output/library-grade-delivery-jxl/first.log)
+recorded identical display, browser colour, scale and size on all three
+notifications. A duplicate during Fit discarded partly completed Clean
+Grain work. The hidden Grade view then prepared CPU Grain while Library
+was open. The second open missed 90 s. Ignore redundant Mac reports in
+Library and during a current, matching foreground Clean Grain Fit reduction.
+Keep actual capability, scale, window and screen changes on the redraw path.
+108 targeted checks passed, including display changes and queued Proof.
+The [original Sony replay](../../../codebase/output/library-grade-delivery/coalesced.log)
+kept one large reduction and correctly refused the oversized Ultra HDR file.
+Both [separate full-size JPEG XL deliveries](../performance-table.md#december-14-2026--full-size-jpeg-xl-returns-on-the-macbook-neo)
+validated, with correct retained exposure and memory. The second thumbnail
+failed during export (V1-078). Keep V1-023 open. No changes to the
+approved renderer, zoom levels, texture limits or memory allowance.
+
 ## December 14 · V1-075 Ultra HDR size warning
 
 Steve approved the early refusal, the compatible-format suggestion and an

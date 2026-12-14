@@ -14,6 +14,8 @@ async function initializeDesktopBridge() {
       showUploadError(error?.message || "Could not open that source image.");
     });
   });
+  const windowSize = () => [window.innerWidth, window.innerHeight].join("x");
+  let lastWindowSize = windowSize();
   desktop.onDisplayStateChanged?.((environment) => {
     const previous = state.desktopEnvironment?.currentDisplay;
     const current = environment.currentDisplay;
@@ -22,8 +24,32 @@ async function initializeDesktopBridge() {
       || JSON.stringify(previous?.physicalBounds) !== JSON.stringify(current?.physicalBounds))) {
       void window.HDRProofing?.refreshDisplayTelemetry?.().catch(() => null);
     }
-    state.displayInfo = buildDisplayProbe(environment);
+    const probe = buildDisplayProbe(environment);
+    const size = windowSize();
+    const unchanged = previous && current && size === lastWindowSize
+      && JSON.stringify(previous) === JSON.stringify(current)
+      && Object.keys(probe).every(key => state.displayInfo?.[key] === probe[key]);
+    lastWindowSize = size;
+    state.displayInfo = probe;
     state.displayInfo.gpu = state.gpuPreview?.detail || "Backend fallback";
+    const sameMacDisplay = unchanged && environment.platform === "darwin";
+    // While Library is visible, a redundant Grade draw would replace the
+    // retained GPU preparation with work intended for a non-Grade view.
+    if (sameMacDisplay && state.activeWorkflow === "import") return;
+    // A duplicate Mac display report can arrive halfway through a large
+    // reduction. That frame rechecks the surface before presentation. Keep
+    // its strips and zoom levels instead of cancelling and allocating twice.
+    if (sameMacDisplay && state.activeWorkflow === "grade"
+      && state.zoomMode === "fit" && state.denoise?.enabled && state.denoise.controls.method === "clean_grain"
+      && state.gpuPreview?.denoiseGrainReductionFlights?.size) {
+      const draw = state.renderCoordinator?.inFlight(state.currentView);
+      if (draw?.priority === "foreground" && draw.token.isCurrent()
+        && !draw.request.viewport && !draw.request.allowInactive && !draw.request.backgroundUnderlayer
+        && draw.request.longEdge === gradeFitProcessingEdge()) {
+        renderReadouts();
+        return;
+      }
+    }
     clearGpuSurfaceHdr();
     state.gpuPreview?.invalidateSurfaces?.();
     renderReadouts();

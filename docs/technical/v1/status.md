@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 27 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
 
-**Next · V1-075** — DSC00636.ARW at 8660 × 5784 fails at the upstream Ultra HDR dimension limit after the full render. Confirm a truthful early refusal for unsupported final dimensions. Keep supported outputs and original-size failure coverage.
+**Next · V1-076** — Investigate two sub-reserve samples during Clean Grain preparation on the 50 MP Library journey. Trace the cancelled and restarted reduction without changing the approved renderer.
 
-**Finish when** — Give a clear reason before expensive work. Respect finishing dimensions and never change the requested output silently.
+**Finish when** — Keep the host reserve, whole-app and GPU limits throughout. Exact GPU Fit, no unintended fallback, unchanged picture and performance checks.
 
-Neo coordinator on 25723c69. Steve approved the earlier size warning, a supported alternative and a separate full-size JPEG XL HDR check. Preserve the original failure workload.
+Neo coordinator on 554fb130. Identical Mac display reports interrupted visible Fit and started a hidden Grade redraw in Library. Verify the original and separately approved JPEG XL workloads.
 
 ## Current work
 
