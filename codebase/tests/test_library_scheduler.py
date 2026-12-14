@@ -192,6 +192,13 @@ def test_quick_previews_run_before_next_development():
     s.finish(quick.id)
     assert c.granted is not None
 
+    # A heavy original has a normal charge, not a fast-lane slot.
+    s = fresh(2*GB)
+    quick = ask(s, "original.png", GB, kind="quick")
+    assert quick.granted is not None
+    assert ask(s, "fits", GB).granted is not None
+    assert ask(s, "too-big", GB).granted is None
+
 
 def test_first_screen_finishes_before_background_development_starts():
     s = fresh(20*GB)

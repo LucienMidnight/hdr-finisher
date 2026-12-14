@@ -95,7 +95,12 @@ def decoded(path, inputs, progress=None, cancelled=None, edge=640, max_storage_b
     settings=RawImportSettings.model_validate(inputs["raw_import_settings"])
     raw_inspection=raw_import._inspect_raw(path,dng_inspection=inspection,progress=progress,cancelled=cancelled)
     decode_plan=raw_import._build_raw_decode_plan(settings,raw_inspection)
-    decoded=raw_import._execute_raw_decode(path,settings,raw_inspection,decode_plan,progress=progress,cancelled=cancelled)
+    # Share Grade's bounded import slot. A busy slot keeps this decode
+    # serial. All bands must finish before the window can release its hold.
+    from .import_bands import grade_import_bands
+    with grade_import_bands():
+        decoded = raw_import._execute_raw_decode(
+            path, settings, raw_inspection, decode_plan, progress=progress, cancelled=cancelled)
     image=np.asarray(decoded.developed,dtype=np.float32);image*=np.float32(1/65535)
     decoded.developed=np.empty((0,),np.uint16)
     h,w=image.shape[:2]

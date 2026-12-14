@@ -558,6 +558,9 @@ window.HDRLibraryRGB = (() => {
           }
           free(mid);free(settings);target.planes.push((await timed("readback",()=>read(out))).buffer);free(out);
         }free(input);
+        // Native results hand the full planes to their caller. Reduced
+        // pictures no longer need this plane once its last read is fenced.
+        if(!edges.some(edge=>reduced[edge].planes[c]===planes[c].buffer))planes[c].buffer.transfer?.(0);
       }
       if(errors.length)throw Error(errors.join("\n"));
       return {timings,memory_peak_bytes:peak,dng_tiles:tiles,dng_max_source_bytes:maxSourceBytes,errors:[...errors],peaks:{peak:peaks[0],peak_luma:peaks[1],peak_bt2020:peaks[2],sdr:0},samples,sampleShape:[sh,sw],reduced};

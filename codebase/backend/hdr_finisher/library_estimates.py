@@ -354,7 +354,7 @@ def gpu_metadata(path, document=None, edge=2560):
             # Match the decode boundary: Pillow applies JPEG/PNG EXIF turns;
             # Grade's TIFF route deliberately leaves its tag unapplied.
             if suffix in {'.jpg', '.jpeg', '.png'}:
-                from PIL import JpegImagePlugin, PngImagePlugin
+                from PIL import Image, JpegImagePlugin, PngImagePlugin
                 opener = PngImagePlugin.PngImageFile if suffix == '.png' else JpegImagePlugin.JpegImageFile
                 with opener(path) as header:
                     if edge <= 2560 and suffix != '.png' and not inputs.get('repairs'):
@@ -362,7 +362,15 @@ def gpu_metadata(path, document=None, edge=2560):
                         if not is_ultrahdr_jpeg(Path(path)):
                             header.draft("RGB", (5120, 5120))
                             width, height = header.size
-                    if int(header.getexif().get(274, 1)) in {5, 6, 7, 8}:
+                    # PNG's getexif() can inflate the entire raster looking
+                    # for metadata after IDAT. Preflight has no pixel grant.
+                    if suffix == ".png":
+                        orientation = Image.Image.getexif(header).get(274, 1)
+                        if "exif" not in header.info:
+                            meta["orientation_pending"] = True
+                    else:
+                        orientation = header.getexif().get(274, 1)
+                    if int(orientation) in {5, 6, 7, 8}:
                         width, height = height, width
             if edge <= 2560 and suffix in {'.png','.tif','.tiff'} and not inputs.get('repairs'):
                 from .library_reduced import sample_size

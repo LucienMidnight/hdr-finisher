@@ -5,6 +5,7 @@ import asyncio
 import traceback
 import json
 from hashlib import sha256
+from itertools import chain
 from contextlib import asynccontextmanager
 import os
 import time
@@ -509,7 +510,12 @@ def create_library_router(worker, browser, store=None):
     class ReservedSourceStream(StreamingResponse):
         def __init__(self, grant, header, parts):
             self.grant = grant
-            super().__init__(library_gpu_raw.frame_chunks(header, *parts), media_type="application/octet-stream")
+            # Let the receiving worker fill one correctly sized buffer.
+            chunks = library_gpu_raw.frame_chunks(header, *parts)
+            prefix = next(chunks)
+            size = len(prefix) + sum(memoryview(part).nbytes for part in parts)
+            super().__init__(chain((prefix,), chunks), media_type="application/octet-stream",
+                             headers={"Content-Length": str(size)})
             if not scheduler.hold_decode(grant, all_kinds=True):
                 raise HTTPException(409, "Library grant expired; request it again.")
 

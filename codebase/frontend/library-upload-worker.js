@@ -49,6 +49,32 @@ async function streamMessage({id,stream:{kind,key,url,total,headers},buffer}){
     }
   }catch(error){reply({ok:false,status:0,error:String(error?.message||error)});}
 }
+// Large, framed Library downloads have an exact length. Response.arrayBuffer
+// can retain a complete second set of chunks while it joins the final body.
+async function sourceBuffer(response) {
+  const length = Number(response.headers.get('content-length'));
+  if (!response.ok || !length || response.headers.get('content-type') !== 'application/octet-stream')
+    return response.arrayBuffer();
+  const reader = response.body.getReader();
+  try {
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if (value.byteLength > length - offset) throw Error('Library source exceeds its declared length.');
+      bytes.set(value, offset);
+      offset += value.byteLength;
+    }
+    if (offset !== length) throw Error('Incomplete Library source.');
+    return bytes.buffer;
+  } catch (error) {
+    await reader.cancel().catch(()=>{});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
 self.onmessage=async({data})=>{
   if(data.cancel){uploads.get(data.cancel)?.abort();return;}
   if(data?.stream){await streamMessage(data);return;}
@@ -59,7 +85,7 @@ self.onmessage=async({data})=>{
     body=null;data.body=null;
     const response=await request;
     if(responseType==='buffer'){
-      const buffer=await response.arrayBuffer(),headerEntries=[...response.headers.entries()];
+      const buffer=await sourceBuffer(response),headerEntries=[...response.headers.entries()];
       self.postMessage({id,ok:response.ok,status:response.status,body:buffer,headerEntries},[buffer]);
     }else{
       const text=await response.text();self.postMessage({id,ok:response.ok,status:response.status,text});

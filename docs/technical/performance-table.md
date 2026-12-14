@@ -8,6 +8,14 @@ picture and next animation frame. Keep the 5% timing tolerance and 250 ms
 drawing and main-thread limits. These are cold observations without a
 controlled before/after speed comparison.
 
+- V1-070 on `1a969224` plus local changes. The [bounded DNG run](../../codebase/output/quick-library-check/v1-070-bands/report.json)
+  and [first release attempt](../../codebase/output/quick-library-check/v1-070-release/report.json)
+  both failed at 44/50 and breached the reserve, with just 1.53 and 1.34 GB
+  available. [One download buffer](../../codebase/output/quick-library-check/v1-070-stream/report.json)
+  reached 46/50. Both DNGs appeared by 27.39 s and both saved Sony grades
+  by 28.84 s. Longest frame gap 51 ms. Independent samples peaked at
+  2.60 GB with 3.52 GB available at minimum. Clipped-target TIFF, EXR,
+  gain-map AVIF and panorama missed. Both JPEG XL fallbacks persisted.
 - [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
   on `897cf644`. The opening and ten steps matched the first eleven paths.
   Median sharp draw 1,068.5 ms, calculated from the ten records. The old

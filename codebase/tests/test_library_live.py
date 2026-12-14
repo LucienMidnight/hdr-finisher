@@ -686,6 +686,7 @@ def test_gpu_source_carries_existing_picture_error_revision(tmp_path):
     with TestClient(app) as client:
         response = client.post('/api/library/live-scene', json={"path":str(path),"edge":640,"gpu":True})
         assert response.status_code == 200, response.text
+        assert int(response.headers["content-length"]) == len(response.content)
         header, _ = library_gpu_raw.unframe(response.content)
         marks = LibraryMarks(profile / "library")
         assert header["failure_revision"] == PictureErrors(marks).revision(str(path))

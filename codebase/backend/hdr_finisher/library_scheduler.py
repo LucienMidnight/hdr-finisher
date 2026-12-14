@@ -79,6 +79,14 @@ class Job:
                 in {".tif", ".tiff", ".exr", ".pfm", ".hdr"})
 
     @property
+    def blocks_development(self):
+        if self.kind != "quick" or self.cls != "now":
+            return False
+        from .library_estimates import RATES
+        suffix = Path(self.path).suffix.lower()
+        return self.fast or suffix == ".dng" or suffix not in RATES
+
+    @property
     def fast(self):
         return self.kind == "quick" and self.estimate <= FAST_BYTES
 
@@ -691,7 +699,10 @@ class Scheduler:
                 elif self.gpu_reserved()+job.gpu_bytes+self.gpu_external+self.gpu_draw_room > self.gpu_budget:
                     reason = "GPU memory"
             if not reason:
-                if job.development and any(j.kind == "quick" and j.cls == "now" for j in running):
+                # Visible camera previews take priority. Large original-file
+                # reads already occupy normal working room, so let admitted
+                # developments use any remaining room alongside them.
+                if job.development and any(j.blocks_development for j in running):
                     reason = "quick previews first"
                 elif job.development and sum(bool(j.saving) for j in running) >= SAVES:
                     reason = "saving places full"

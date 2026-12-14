@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 26 · P2 3 · P3 0. 30 blocked across all phases.
+**Outstanding** — P0 3 · P1 26 · P2 3 · P3 0. 29 blocked across all phases.
 
-**Next · V1-070** — Investigate cold RAW preparation on the first screen. V1-074 addressed cancelled DNG reads during Single navigation. The grid still needs all five photos before the first scroll.
+**Next · V1-071** — Trace overlapping CPU and GPU allocations for DSC01287.exr and LR-classic-hdr-source-test-1.avif. Both waited for system reserve. Preserve the approved estimates and all memory guards.
 
-**Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
+**Finish when** — Both photos display with correct colour and no unexpected fallback. The 90-second survey must show all 50 with the original reserve, deadlines and drawing checks.
 
-Neo coordinator at 00e852dd. See the [first-screen timeline](../briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo). The active photos need full development. Preserve the current saved grades, schedule, memory limits and 30-second scroll. V1-071 and V1-072 cover the other failures.
+Trace the same system-reserve wait on the 192 MP panorama in v1-070-stream. Keep every per-format and GPU estimate and the 2 GB physical reserve.
 
 ## Current work
 

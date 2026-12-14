@@ -13,6 +13,26 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## V1-070 · Cold grid and source transfer
+
+December 14, Neo, based on `1a969224`. Use the existing bounded import pool
+for DNG, avoid a full PNG decode while planning, and let ordinary work
+share available room with heavyweight original previews. Camera previews
+retain priority. The worker fills a single exact-length download and drops
+completed buffers after the final tier. A requeued source remains owned.
+The two isolated preparations of DJI_0071 produced the same 576 MB payload
+(SHA-256 `5b236dbb3a30704ed13f8f21b3a5ec924699f993df0c8490b75d2ee3cf8ab612`).
+
+[Survey evidence](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+still fails. Both DNGs, the DJI TIFF and both saved Sony grades appeared
+before scrolling. The separate clipped-target TIFF never started. Trace competition for memory with V1-071, including the second
+screen panorama. Keep the original folder, scroll and drawing deadlines.
+V1-074 remains a separate verified Single cancellation fix.
+
+Steve approved V1-072 on December 14. Read verified standard tags and
+supported embedded RGB profiles at full precision on Mac. Leave unresolved
+colour manual and keep the Windows reference check separate.
+
 ## December 14 · V1-008 hybrid trial
 
 **Decision and handoff.** Steve approved the hybrid at `2d56994d` on
@@ -27,10 +47,9 @@ all quality limits. The first native Amount delay stays open in V1-031.
 See the [Neo baseline follow-up](#december-14--neo-baseline-follow-up)
 for V1-061 and V1-010. Both are verified on the Neo. Windows baseline
 checks remain blocked. Continue the [mixed-folder investigation](#v1-023--mixed-folder-on-the-neo)
-with V1-070. The authorised push to `stabilization/v1` reached `ede88b03`.
-[Hosted checks](#v1-041-and-v1-068--checks-on-changes) passed. The
-[DNG fix](#v1-074--cancelled-dng-preparation) at `00e852dd` was verified
-locally afterward. Ask before a further push.
+with V1-070. The last authorised push reached `1a969224`, including the
+[DNG fix](#v1-074--cancelled-dng-preparation). Steve confirmed all three
+hosted suites passed. Ask before a further push.
 
 [Review on the Neo](../../../codebase/output/v1-008/index.html) ·
 [Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·

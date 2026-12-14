@@ -1,4 +1,4 @@
-"""Bounded, Grade-import-only bands; other consumers retain serial execution."""
+"""Bounded bands shared by Grade imports and Library RAW development."""
 from .cpu_budget import CpuExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar

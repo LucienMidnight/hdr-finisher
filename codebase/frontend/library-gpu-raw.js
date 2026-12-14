@@ -1769,13 +1769,26 @@
             job.done=true;
             return job.results;
           } finally {
-            const token=job.source?.token;
+            const {token,body}=job.source || {};
             // Finished direct-scene callbacks can outlive this job. They share
             // its lexical context, so dropping the backend claim alone leaves
             // every downloaded source buffer reachable through job.source.
             // Only the explicit decoded-source cache may keep samples on yield.
             job.source=null;
-            if(token && job.retainedToken!==token && ![...decodedSources.values()].some(value=>value.token===token))
+            const cached=token && [...decodedSources.values()].some(value=>value.token===token);
+            // The final tier has fenced. A direct picture may keep its
+            // backend token, but only a requeued decode owns source bytes.
+            if(!cached && body){
+              const large=body.byteLength>(root.HDRLibraryRAM?.limit('sharp') ?? 512_000_000);
+              body.transfer?.(0);
+              // Avoid carrying the completed tile scratch into the next
+              // large transfer. Desktop exposes asynchronous V8 collection.
+              if(large && typeof root.gc==='function'){
+                try { await root.gc({type:'major',execution:'async'}); }
+                catch { /* Collection is optional. Always release the source claim. */ }
+              }
+            }
+            if(token && job.retainedToken!==token && !cached)
               await fetch("/api/library/live-source/"+token,{method:"DELETE"}).catch(()=>{});
           }
         } });
@@ -1908,7 +1921,14 @@
     }
     const info=await adapterMemory;
     const unified=!(Number(info?.bytes)>=4*1024**3);
-    if(meta)return {bytes:rawBudget(meta,edge===100000?[100000]:[640,2560,edge]),unified};
+    if(meta){
+      const edges=edge===100000?[100000]:[640,2560,edge];
+      let bytes=rawBudget(meta,edges);
+      // Late PNG metadata can swap axes. Cover both reduction layouts
+      // until the admitted decoder reads the authoritative orientation.
+      if(meta.orientation_pending)bytes=Math.max(bytes,rawBudget({...meta,width:meta.height,height:meta.width},edges));
+      return {bytes,unified};
+    }
     const response=await fetch('/api/delivery/gpu/permit',{signal});
     if(!response.ok)throw Error('GPU scheduling unavailable.');
     return {bytes:Math.max(0,(await response.json()).budget-(640*640*64+64*1024**2)),unified};

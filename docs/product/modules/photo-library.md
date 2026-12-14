@@ -136,6 +136,14 @@ visible picture releases that original import's separate hold.
 
 ### November 28, 2026: source too large for the configured GPU
 
+## December 14 · Cold grid on the Neo
+
+Camera DNG preparation shares the bounded import workers. Header planning
+leaves PNG pixels untouched. Heavy original previews can share admitted room
+with development while camera and fast previews keep priority. Framed GPU
+sources download into one buffer, released after the last tier unless
+explicitly retained for a retry. The full-folder check remains open.
+
 ## November 29: stored thumbnails follow the current rendition
 
 If HDR is toggled while a saved thumbnail is loading, Library discards the

@@ -92,3 +92,18 @@ test('cancelling a stream detaches its abort listener and never starts a replace
  upload.cancel();
  assert.equal(getEventListeners(signal,'abort').length,0);assert.equal(created,1);
 });
+
+test('source downloads fill one exact buffer and reject short or extra data',async()=>{
+ const context={Uint8Array,AbortController,self:{}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../frontend/library-upload-worker.js'),'utf8'),context);
+ const read=length=>{
+   const response=new Response(new ReadableStream({start(controller){
+     controller.enqueue(Uint8Array.of(1,2));controller.enqueue(Uint8Array.of(3));controller.close();
+   }}),{headers:{'content-type':'application/octet-stream','content-length':String(length)}});
+   response.arrayBuffer=()=>assert.fail('joined a second complete body');
+   return context.sourceBuffer(response);
+ };
+ assert.deepEqual([...new Uint8Array(await read(3))],[1,2,3]);
+ await assert.rejects(read(4),/Incomplete/);
+ await assert.rejects(read(2),/exceeds/);
+});

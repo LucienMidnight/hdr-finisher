@@ -25,6 +25,10 @@ def test_header_dimensions_without_decoding(tmp_path,monkeypatch,suffix):
     monkeypatch.setattr(Image.Image,"load",lambda *args,**kwargs:pytest.fail("pixels decoded during admission"))
     assert dimensions(path) == (300,200)
     assert estimate(path) == 64_000_000
+    if suffix == ".png":
+        from hdr_finisher.library_estimates import gpu_metadata
+        plan = gpu_metadata(path, edge=640)
+        assert (plan["width"], plan["height"]) == (300, 200)
 
 
 def test_dng_uses_full_source_header_not_thumbnail(tmp_path):

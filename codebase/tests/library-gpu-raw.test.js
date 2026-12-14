@@ -308,7 +308,7 @@ for (const late of [false, true]) test(`different GPU tiers share one source wit
   const source=fs.readFileSync(require.resolve('../frontend/library-gpu-raw'),'utf8');
   let unblock,entered;
   const gate=new Promise(resolve=>{unblock=resolve;}),started=new Promise(resolve=>{entered=resolve;});
-  let reads=0,releases=0;const reductions=[];
+  let reads=0,releases=0,download;const reductions=[];
   const meta={source_job:'owner',path:'photo',identity:[],mosaic_bytes:0,width:1280,height:640};
   const header=Buffer.from(JSON.stringify(meta)),body=Buffer.alloc(4+header.length);
   body.writeUInt32LE(header.length);header.copy(body,4);
@@ -323,7 +323,7 @@ for (const late of [false, true]) test(`different GPU tiers share one source wit
       return {samples:[],peaks:{},timings:{},reduced:Object.fromEntries(edges.map(edge=>[edge,{width:Math.min(edge,1280),height:320,planes:[new ArrayBuffer(4)]}]))};
     },
     root:{HDRLibraryUpload:{
-      fetchSource:async()=>{reads++;if(!late){entered();await gate;}return {ok:true,status:200,headers:{get:()=>''},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.length)};},
+      fetchSource:async()=>{reads++;if(!late){entered();await gate;}return {ok:true,status:200,headers:{get:()=>''},arrayBuffer:async()=>download=body.buffer.slice(body.byteOffset,body.byteOffset+body.length)};},
       send:async(_url,{body,parts})=>{body=parts?.[0] || body;const n=new DataView(body).getUint32(0,true);const h=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,n)));return {ok:true,text:JSON.stringify({edge:h.edge,width:h.width})};}
     }}
   };
@@ -337,6 +337,7 @@ for (const late of [false, true]) test(`different GPU tiers share one source wit
   cancel.abort();unblock();await rejected;
   assert.equal((await large).edge,2560);
   assert.equal(reads,1);assert.equal(releases,1);
+  assert.equal(download.byteLength,0,'Release the backing memory as soon as both sizes finish');
   assert.equal(completedJob.source,null,'Completed shared work must relinquish its downloaded samples even while picture callbacks keep the job alive');
   assert.deepEqual(reductions.flat().sort((a,b)=>a-b),[640,2560]);
 });
