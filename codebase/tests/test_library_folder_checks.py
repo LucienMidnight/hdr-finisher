@@ -200,7 +200,12 @@ def _controlled_worker(connection, root, parent_pid, paused):
             with marker.open("a") as stream:
                 stream.write("one scan\n")
             (Path(value).parent / "started.txt").touch()
-            for _ in range(100):
+            # Keep the real scan in progress until the parent has verified
+            # the requested result. A fixed count of sleeps also measures
+            # how often a low-priority helper gets scheduled on a busy Mac.
+            release = marker.with_name("resume.txt")
+            earliest_finish = time.monotonic() + 2
+            while time.monotonic() < earliest_finish or not release.exists():
                 if cancelled():
                     from concurrent.futures import CancelledError
                     raise CancelledError()
@@ -229,6 +234,7 @@ def test_requested_check_interrupts_a_running_scan_without_restarting_it(tmp_pat
         _, requested = helper.submit_library("scan", path=str(selected), background=True, checking=True, priority=20)
         assert len(requested.result(timeout=2)["photos"]) == 1
         assert time.monotonic() - started < 2 and not background.done()
+        (tmp_path / "resume.txt").touch()
         assert len(background.result(timeout=8)["photos"]) == 1
         assert (tmp_path / "scan-count.txt").read_text() == "one scan\n"
     finally:

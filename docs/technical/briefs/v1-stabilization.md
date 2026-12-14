@@ -88,7 +88,8 @@ cleanup. Keep the comparison pages on the Neo until owner review.
 `d874c91b`. After pushing and fetching, the Neo and GitHub matched on
 `stabilization/v1`. The named baseline `d3fd7d53` is in that history.
 [Read-only checks](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49196003963)
-started. No change to main, installers or published versions.
+passed both JS suites and exposed one interrupted Library scan timeout
+in Python. See V1-041. No change to main, installers or published versions.
 Review pictures and example files remain on the Neo.
 
 **V1-008.** Steve found substantially more noise and too much mottle on
@@ -766,6 +767,17 @@ the historical revision passed all five Denoise comparisons. CI requests
 full history. FastAPI 0.162.6, Starlette 1.10.0 and httpx 0.28.1 passed
 `pip check` and the request tests. Starlette warns about its fallback to
 httpx. Keep this warning visible while the tests also use httpx directly.
+
+**Hosted result, December 14.** Both JavaScript suites passed on
+`d874c91b`. The [portable Python job](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49196003963/job/151341994574)
+completed the requested folder check in time but timed out on the
+background scan. The test simulated two seconds with 100 separate
+20 ms sleeps in a low-priority process. The log does not establish
+why the helper missed the deadline. Use two seconds of elapsed time
+and hold the simulated walk until the parent confirms the requested
+result. Keep cancellation checkpoints, one scan, and the 5/2/8 second
+startup, foreground and completion deadlines. No app code changed.
+Local verification passed. Hosted confirmation needs a new push.
 
 The Mac interrupted-scan test passed without the old 0.9.1 expected-failure
 marker. Removed the exception, keeping the deadlines. In V1-068, a worker

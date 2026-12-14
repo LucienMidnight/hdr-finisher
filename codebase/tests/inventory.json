@@ -5124,7 +5124,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 13.0815,
-        "mac": 4.3328
+        "mac": 3.5736
       },
       "markers": [
         "serial",
