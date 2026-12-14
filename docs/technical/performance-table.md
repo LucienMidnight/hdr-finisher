@@ -7,7 +7,8 @@ took **87.84 s** from submission through publication including 5.15 s
 of RAW development, 40.53 s of Clean Grain, 5.89 s of rendering, 31.50 s
 encoding and 3.54 s validation. One correction. Longest progress gap
 12.35 s. [Independent Proof](../../codebase/output/v1-081/integrated/compare.log)
-took **95.45 s**. Both SHA-256 values matched the original delivery
+took **95.45 s** after opening the grade. Both SHA-256 values matched
+the original delivery
 `d45e6135fd3807ee243e746771350c2e50f8e1aacb1a8611b0a8f999dae7f16f`.
 [Batch](../../codebase/output/v1-081/integrated/integrated-pressure.json)
 and [Proof](../../codebase/output/v1-081/integrated/proof-pressure.json)
@@ -22,6 +23,52 @@ shows the first screen request 14 ms after the test marked the thumbnail
 visible. The driver mistook the gap for idle and reported a restart five
 seconds later. [Memory](../../codebase/output/library-grade-delivery-jxl/integrated-memory.json)
 held for the observed 551 samples. This run did not verify both returns.
+
+**Both app edits passed** at `6fbc23f3` with the same renderer and
+a stricter wait for the current SDR and HDR captures. Unlocked 1408 × 794,
+same original, +0.25 and +0.50 EV, no competing test. [Request to publication](../../codebase/output/library-grade-delivery-jxl/handoff.log)
+was **113.377 and 114.628 s** versus [285.075 and 287.695 s](#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo)
+at `b20e83b0`. This measures the app export request with the photo open.
+It excludes the separate return to Library. Both validated at 8660 × 5784.
+The [backend](../../codebase/output/library-grade-delivery-jxl/handoff-backend.log)
+recorded 58.0–58.4 s denoising, 10.1–10.7 s rendering, 40.4–40.7 s
+encoding including correction at 1000.00134 nits and 4.0 s validation.
+GPU Fit and reopen, CPU export by policy, three tiles. RAW and export
+noise measurements log “CPU fallback” on their direct CPU paths.
+No rejected GPU draw. Both saved grades and all four preview writes held.
+The updated grid picture was observed 0.47–0.48 s after publication,
+including file inspection. Idle checks finished 46.8–47.8 s after that.
+
+[Process tree](../../codebase/output/library-grade-delivery-jxl/handoff-memory.json)
+peaked at 2.451 GB, settled at 1.794 and 1.813 GB. At least 3.522 GB
+available with normal pressure in all [1,363 samples](../../codebase/output/library-grade-delivery-jxl/handoff-memory.jsonl).
+[Quiet start](../../codebase/output/library-grade-delivery-jxl/handoff.before).
+[BiomeAgent at exit](../../codebase/output/library-grade-delivery-jxl/handoff.after)
+and a brief macOS activity spike after the run. Exclude shutdown from
+timing. The Mac was quiet again before the next check.
+
+**GPU opportunity.** The same trace shows 1.32 s for GPU calibration
+and 6.49 s for the reduction from the native source in chunks up to
+4090 × 512 to a 1285 px Fit preview. It omits full-resolution readback
+and delivery. At the measured worker pace, other stages take 47.31 s.
+Replacing only Clean Grain leaves about 12.69 s for that entire stage
+including transfer. In the app the other stages took 55–56 s. A GPU
+speedup alone may still fall short. No 50 MP GPU export timing.
+
+**Separate [ceiling fixture](../../codebase/output/v1-081/integrated/ceiling.json)**
+at `6fbc23f3`, same Neo, serial after host activity subsided. The 1068 ×
+1600 DSC00264-derived case passed CPU and GPU export, both Proof sizes
+and all six full-size byte comparisons. Ultra HDR took 1.43–1.69 s,
+AVIF gain map 5.89–6.06 s and JPEG XL HDR 3.82–3.86 s. Highest decoded
+AVIF sample 1003.23 nits, within this fixture’s existing 1% allowance.
+The explicit Sony guarantee still allows no overshoot. [Run log](../../codebase/output/v1-081/integrated/ceiling.log).
+
+Local [launcher](../../codebase/output/v1-081/integrated/compare.sh),
+[batch](../../codebase/output/v1-081/integrated/run.py) and
+[Proof](../../codebase/output/v1-081/integrated/proof.py) used separate
+profiles and the rebuilt native library. The worker used the integrated
+code without the experimental calculation wrappers. Setup, test exports
+and profiles were disposable. Retain the reports and diagnostic logs.
 
 ## December 14, 2026 — Sony batch worker comparison on MacBook Neo
 

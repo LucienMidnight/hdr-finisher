@@ -6804,7 +6804,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.",
+      "brief": "Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, fresh SDR and HDR captures before idle, five seconds of continued idle and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. V1-075 blocks this 8660 px original before rendering. Keep the original unsupported workload. Keep the memory evidence on failure.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6843,10 +6843,10 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.",
+      "brief": "Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and independent process-tree memory. Require fresh SDR and HDR captures after each return, idle queues and a five-second recheck. Keep the Ultra HDR failure case separate.",
       "expectedMinutes": {
         "win": null,
-        "mac": null
+        "mac": 6
       },
       "deadlineMinutes": 15,
       "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",

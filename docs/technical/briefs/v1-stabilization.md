@@ -31,6 +31,26 @@ captures before declaring idle. Same 90 s deadline, queue and failure
 checks, five-second recheck and both edits. Syntax and a replay of the
 incomplete and two previous complete returns passed.
 
+On `6fbc23f3` [both Sony returns](../../../codebase/output/library-grade-delivery-jxl/handoff.log)
+passed. The driver checked the reopened exposure, exact GPU Fit, both
+accepted CPU exports, unchanged sidecar bytes, new picture, both captures,
+idle queues, recorded errors and memory. The backend logged all four
+screen writes. App peak 2.451 GB, minimum available 3.522 GB. The
+[separate ceiling test](../../../codebase/output/v1-081/integrated/ceiling.json)
+passed all three formats on both renderers, both Proof sizes and every
+full-size file comparison. The smaller fixture retains its normal codec
+allowance. Both Sony exports still corrected the first encode under the
+strict guarantee. The 8660 px Ultra HDR refusal remains separate.
+
+[Full local suites](../../../codebase/output/v1-081/integrated/final/)
+passed 1,955 editor, 73 desktop and 5,625 Python cases. One editor skip,
+113 Python skips and the existing Starlette warning. All four new cases
+ran. Updated both affected inventory entries and the two driver briefs.
+The six-minute Mac estimate comes from the complete JPEG XL journey.
+[Catalogue and runner checks](../../../codebase/output/v1-081/integrated/final/catalogue.log)
+passed with one skip. Inventory and generated handoff checks passed.
+Local only. No hosted run for these changes.
+
 Clean Grain GPU preview remains in use. The experimental export route
 is test-only. For Clean Grain, the existing streamed delivery accepts
 JPEG formats and excludes JPEG XL. At 8660 × 5784 the non-streamed GPU
@@ -40,7 +60,21 @@ starting charge requires 6.01 GB against 4 GB on the Neo. This is the
 [admission calculation](../../../codebase/backend/hdr_finisher/gpu_delivery.py),
 not a measured GPU time. Do not force the trial or relax the guard.
 Preserve the [earlier GPU observations](../performance-table.md#december-13-2026--v1-002-clean-grain-delivery-macbook-neo)
-on other inputs separately.
+on other inputs separately. Even the streamed JPEG default has an
+18 MP size limit for this path. The [delivery renderer](../../../codebase/frontend/gpu-delivery.js)
+first loads a native source and draws a full-size creative texture.
+Streaming its final rows alone cannot establish safe 50 MP operation.
+
+**Next decision.** V1-081 is still active. In this recipe Clean Grain
+takes 40.53 of 87.84 s through the worker, and about 58 of 113–115 s
+in the app. Test the cost of reading back native GPU sections before
+considering any renderer change. Count setup, transfers and checks.
+On the worker, 12.69 s remains for denoising at the one-minute goal if
+other stages stay constant. A 6.49 s GPU Fit reduction is encouraging
+but leaves out full-sized output. Preserve the approved hybrid, every
+quality check, the CPU reference and all memory guards. Require approval
+for further slow tests. No default-grade time or measured 20-photo queue
+yet. V1-082 remains separate, with a longest 12.35 s progress gap.
 
 ## December 14 · V1-081 normal RAW export time
 
@@ -52,9 +86,9 @@ differences within 5% to avoid chasing scheduling noise. Require identical
 results for a regrouped calculation. No proxy or estimate qualifies a batch.
 
 [Diagnosis and experiments](../performance-table.md#december-14-2026--normal-raw-export-investigation-on-macbook-neo)
-identify two independent costs. Clean Grain and JPEG XL processing each
-exceed the whole target. Keep three concurrent reconstruction tiles and
-one batch worker on the Neo. Two isolated trials preserved exact bytes
+identify two independent costs. Before integration, Clean Grain and JPEG XL
+processing each exceeded the whole target. Keep three concurrent
+reconstruction tiles and one batch worker on the Neo. Two isolated trials preserved exact bytes
 while combining repeated calculations. Leave the experimental GPU
 delivery route excluded. Keep the earlier Ultra HDR refusal, all peak
 checks and the approved Clean Grain look.
@@ -62,20 +96,15 @@ checks and the approved Clean Grain look.
 Steve authorised a [full-size comparison](../performance-table.md#december-14-2026--sony-batch-worker-comparison-on-macbook-neo)
 through the actual batch worker. One photo per queue. Both 50 MP
 Sony files matched byte for byte after the same correction. Worker time
-fell from 231.74 to 98.77 s. The experiment is local to the diagnostic.
-It still exceeds the target by 39 s. Current Clean Grain and HDR checks
-accounted for most of the wait. Neither adding simultaneous photos nor
+fell from 231.74 to 98.77 s. That diagnostic exceeded the
+target by 39 s. Clean Grain and HDR checks accounted for most of the
+wait. Neither adding simultaneous photos nor
 changing the peak guarantee is proposed.
 
-V1-081 remains open. Next decision for Steve is whether to integrate
-the two calculations behind exact checks. Require full-size Export and
-Proof agreement, ordinary app memory and fallback verification, default
-grades and the 20-photo batch before claiming completion. Reassess the
-remaining time after integration. Keep the V1-082 progress gap separate.
-The [standard checks](../../../codebase/output/v1-081/checks/) passed
+At this earlier diagnostic checkpoint, the [standard checks](../../../codebase/output/v1-081/checks/) passed
 1,955 editor, 73 desktop and 5,621 Python cases with one editor skip,
-113 Python skips and the existing Starlette warning. Production code and
-test drivers unchanged. No push or hosted run.
+113 Python skips and the existing Starlette warning. Steve subsequently
+approved the [integration](#december-14--v1-081-integration).
 
 ## December 14 · V1-079 CPU delivery concurrency
 

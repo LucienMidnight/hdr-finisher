@@ -3252,10 +3252,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 35,
+      "test_count": 36,
       "seconds": {
         "windows": 8.5325,
-        "mac": 26.9362
+        "mac": 23.0497
       },
       "markers": [
         "needs_native_helper",
@@ -3266,8 +3266,10 @@
         "needs_native_helper"
       ],
       "platform_notes": [
+        "Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift')",
         "Conditional skip: not hasattr(native, 'colour_guides')",
         "Conditional skip: variant and (not hasattr(native, 'colour_guides_relative'))",
+        "pytest.skip(\"Rebuild optional native filters for Clean Grain delivery.\")",
         "pytest.skip(\"Run machine setup to build the optional native filters.\")",
         "pytest.skip(\"Run machine setup to rebuild the optional native filters.\")"
       ]
@@ -3917,10 +3919,10 @@
       "suite": "python",
       "area": "extended",
       "purpose": "Checks extended formats behavior and regression contracts.",
-      "test_count": 98,
+      "test_count": 101,
       "seconds": {
         "windows": 11.2908,
-        "mac": 5.9204
+        "mac": 6.8702
       },
       "markers": [
         "needs_native_helper",

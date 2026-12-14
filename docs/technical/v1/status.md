@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 20 · P2 5 · P3 0. 27 blocked across all phases.
 
-**Next · V1-081** — Repeat both Sony edits with the strengthened idle check and verify HDR ceilings. Keep 60 s and the full 20-photo queue open.
+**Next · V1-081** — Check whether native GPU Clean Grain sections can be read back fast enough within existing limits before considering a delivery change. Ask Steve before more slow tests.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator. Integrated batch and independent Proof matched original bytes. First app run failed the idle check in the gap before screen requests. Require both fresh captures. GPU trial exceeds memory.
+Neo coordinator. Integrated at a097074d. [Both returns and independent Proof](../performance-table.md#december-14-2026--integrated-sony-delivery-on-macbook-neo) passed with the stronger Library check at 6fbc23f3. The batch file matched original bytes in 87.84 s. In-app requests took 113–115 s. Full-frame GPU delivery would exceed 4 GB. Default grades and the full queue remain unmeasured.
 
 ## Current work
 

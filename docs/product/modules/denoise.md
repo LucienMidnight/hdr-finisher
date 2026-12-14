@@ -16,8 +16,11 @@ combined interpolation and edge-aware colour reconstruction into ordered
 float32 loops. Interior tiles took about half the time with the same bytes.
 In the [headless batch comparison](../../technical/performance-table.md#december-14-2026--sony-batch-worker-comparison-on-macbook-neo)
 the denoising stage took 49 s instead of 114 s. The final files matched.
-No production renderer change. Keep the approved appearance and memory
-policy. Check whole-app results and Proof agreement before adoption.
+Steve subsequently approved integration. [Integrated checks](../../technical/performance-table.md#december-14-2026--integrated-sony-delivery-on-macbook-neo)
+measured 40.53 s for Clean Grain in the worker and 58.0–58.4 s in the
+app. Both returns passed and the independent Proof matched the original
+delivery exactly. The existing full-frame GPU trial exceeds the Neo memory
+ceiling for this source. Keep the approved appearance and memory policy.
 
 ## December 14 — Large Clean Grain CPU deliveries on the Neo
 

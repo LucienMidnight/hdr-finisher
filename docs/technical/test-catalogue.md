@@ -251,7 +251,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 14 | 0.2526 | 0.1883 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0248 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1745 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 35 | 8.5325 | 26.9362 | needs_native_helper; Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 36 | 8.5325 | 23.0497 | needs_native_helper; Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift'); Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Rebuild optional native filters for Clean Grain delivery."); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
@@ -290,7 +290,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_export_timing.py | Checks export timing behavior and regression contracts. | 7 | 0.0794 | 0.1442 |  |
 | tests/test_export_y4m.py | Checks export y4m behavior and regression contracts. | 28 | 0.6703 | 0.0746 |  |
 | tests/test_exposure_admission.py | Checks exposure admission behavior and regression contracts. | 12 | 0.0862 | 0.0094 |  |
-| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 98 | 11.2908 | 5.9204 | needs_native_helper; windows_only; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
+| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 101 | 11.2908 | 6.8702 | needs_native_helper; windows_only; pytest.mark.skipif(__import__("sys").platform != "darwin" and                     __import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="No structured JPEG XL colour reader on this platform."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
 | tests/test_file_gate.py | The Library's file gate: which files are listed and read (design section 6.9, edge cases F1-F18). | 38 | 1.0569 | 0.3916 | windows_only; pytest.mark.skipif(not WINDOWS, reason="Windows file attributes"); pytest.mark.skipif(not WINDOWS, reason="Windows junctions") |
 | tests/test_film_character.py | Stock metadata and saved ownership; rendering equations remain unchanged. | 23 | 0.0655 | 0.044 |  |
 | tests/test_film_controls.py | Physical paper/development controls; measured source data stays immutable. | 31 | 3.3465 | 3.5379 |  |
@@ -969,16 +969,16 @@ Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Pr
 
 #### `tests/performance/library-grade-delivery-jxl.js`
 
-Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and independent process-tree memory. Require fresh SDR and HDR captures after each return, idle queues and a five-second recheck. Keep the Ultra HDR failure case separate.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 6.000.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-delivery.js`
 
-Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, fresh SDR and HDR captures before idle, five seconds of continued idle and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. V1-075 blocks this 8660 px original before rendering. Keep the original unsupported workload. Keep the memory evidence on failure.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2276,16 +2276,16 @@ M7/M8 disposable instrument. No production patches survive this process. Runs on
 
 #### `tests/performance/library-grade-delivery-jxl.js`
 
-Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and independent process-tree memory. Require fresh SDR and HDR captures after each return, idle queues and a five-second recheck. Keep the Ultra HDR failure case separate.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 6.000.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-delivery.js`
 
-Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, fresh SDR and HDR captures before idle, five seconds of continued idle and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. V1-075 blocks this 8660 px original before rendering. Keep the original unsupported workload. Keep the memory evidence on failure.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4748,16 +4748,16 @@ HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection
 
 #### `tests/performance/library-grade-delivery-jxl.js`
 
-Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and memory after idle. Keep the Ultra HDR failure case separate.
+Additional diagnostic. Edit DSC00636.ARW twice from Library with Clean Grain, save, export original-size Q100 16-bit JPEG XL HDR with peak guarantee, verify PQ, dimensions, renderer policy, saved grade, returned picture and independent process-tree memory. Require fresh SDR and HDR captures after each return, idle queues and a five-second recheck. Keep the Ultra HDR failure case separate.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 6.000.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, bundled JPEG XL encoder and decoder, supported process census and a quiet unlocked desktop.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-delivery.js`
 
-Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, fresh SDR and HDR captures before idle, five seconds of continued idle and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. V1-075 blocks this 8660 px original before rendering. Keep the original unsupported workload. Keep the memory evidence on failure.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
