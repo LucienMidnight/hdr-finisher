@@ -136,15 +136,20 @@ async function scenario(config) {
       await wait(()=>config.busy ? HDRLibraryScenes.snapshot().sources.jobs.some(j=>j.state==='running') && document.querySelector('#grid-space .library-cell') : document.querySelector('#grid-space .library-cell canvas[data-picture-key]'),60000);
       if(HDRLibrary.getSnapshot().sort!=='name')throw Error('Folder did not use name sort');
       if(config.idle)await wait(()=>HDRLibraryScenes.snapshot().sources.jobs.length===0,60000);
-      async function measure(index,action){
+      async function measure(index,expected,action){
         mark(index===0?'single open':'single step '+index);
+        if(!expected)throw Error(stage+': no photo at the requested position');
         const at=performance.now();action();
         const selected=HDRLibrary.getSnapshot().selected;
+        if(selected!==expected)throw Error(stage+': expected '+expected+', selected '+selected);
         const prepared=!!document.querySelector(`#single-picture[data-picture-path]`) && document.getElementById('single-picture').dataset.picturePath===selected;
+        const hasSharpPicture=()=>{
+          const canvas=document.getElementById('single-picture');
+          return visible(canvas)&&canvas.dataset.picturePath===expected&&Number(canvas.dataset.pictureEdge)===2560;
+        };
         let first=null, full=null;
         await wait(()=>{
-          const canvas=document.getElementById('single-picture');
-          const sharp=visible(canvas)&&canvas.dataset.picturePath===selected&&Number(canvas.dataset.pictureEdge)===2560;
+          const sharp=hasSharpPicture();
           const standin=[...document.querySelectorAll('#single-stage [data-picture-path]')].some(e=>visible(e)&&e.dataset.picturePath===selected);
           if(first===null&&(sharp||standin)){first=-1;requestAnimationFrame(()=>{first=performance.now();});}
           if(sharp){full=performance.now();return true;}return false;
@@ -152,6 +157,7 @@ async function scenario(config) {
         // The updated canvas has reached a compositor opportunity on the next frame.
         await frame();
         const shownAt=performance.now();
+        if(!hasSharpPicture()||HDRLibrary.getSnapshot().selected!==expected)throw Error(stage+': picture changed before presentation');
         const ms=shownAt-at;
         const app=events.filter(e=>e.stage==='picture_navigation_to_present'&&e.path===selected&&e.at>=at&&e.sharp_draw).at(-1);
         const record={index,name:nameOf(selected),path:selected,ms:Math.round(ms),wall_ms:Math.round(ms),first_ms:Math.round((first>0?first:shownAt)-at),canvas_updated_ms:Math.round(full-at),appMs:app?Math.round(app.duration_ms):null,prepared,started_ms:at,presented_ms:shownAt};
@@ -160,16 +166,19 @@ async function scenario(config) {
       }
       if(config.hdr&&!HDRLibrary.getSnapshot().hdr)document.getElementById('hdr-button').click();
       const singleAt=performance.now();
-      const open=await measure(0,()=>{(config.diagnosticPhoto?[...document.querySelectorAll('#grid-space .library-cell')].find(c=>c.dataset.path.endsWith(config.diagnosticPhoto)):document.querySelector('#grid-space .library-cell')).click();document.getElementById('single-view').click();if(config.fullscreen)document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'f',bubbles:true}));});
+      const cell=config.diagnosticPhoto?[...document.querySelectorAll('#grid-space .library-cell')].find(c=>c.dataset.path.endsWith(config.diagnosticPhoto)):document.querySelector('#grid-space .library-cell');
+      const open=await measure(0,cell?.dataset.path,()=>{cell.click();document.getElementById('single-view').click();if(config.fullscreen)document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'f',bubbles:true}));});
+      const paths=HDRLibrary.getSnapshot().paths, startIndex=paths.indexOf(open.path);
+      if(startIndex<0)throw Error('Single opened a photo outside the folder');
       const steps=[];let lastAt=open.started_ms;
       for(let i=1;i<=config.steps;i++){
         await sleep(Math.max(0,config.pace-(performance.now()-lastAt)));
-        const step=await measure(i,()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})));
+        const step=await measure(i,paths[startIndex+i],()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})));
         steps.push(step);lastAt=step.started_ms;
       }
       for(let i=1;config.back&&i<=config.steps;i++){
         await sleep(Math.max(0,config.pace-(performance.now()-lastAt)));
-        const step=await measure(config.steps+i,()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})));
+        const step=await measure(config.steps+i,paths[startIndex+config.steps-i],()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})));
         step.back=true;steps.push(step);lastAt=step.started_ms;
       }
       if(config.detail){
@@ -188,9 +197,12 @@ async function scenario(config) {
         detail={click_to_draw_ms:performance.now()-detailAt,gpu_scene_bytes:HDRLibraryGpuRaw.nativeBytes?.() || 0};
       }
       const times=steps.map(s=>s.ms).sort((a,b)=>a-b);
+      const middle=Math.floor(times.length/2);
+      const median=times.length%2?times[middle]:times.length?(times[middle-1]+times[middle])/2:null;
       single={detail,first_photo:open.name,open_ms:open.ms,open_wall_ms:open.ms,open_first_ms:open.first_ms,open,steps,
         step_mean_ms:times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):null,
-        step_median_ms:times.length?times[Math.floor(times.length/2)]:null,step_max_ms:times.at(-1)??null,elapsed_ms:Math.round(performance.now()-singleAt),
+        step_median_ms:median,
+        step_max_ms:times.at(-1)??null,elapsed_ms:Math.round(performance.now()-singleAt),
         timing_note:'Library performance.now(): input dispatch to matching 2560 canvas update plus the next animation frame. No CDP. This measures compositor opportunity, not physical display scanout.'};
     }
     mark('observe');

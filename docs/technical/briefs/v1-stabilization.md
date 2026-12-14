@@ -473,7 +473,7 @@ an opt-in large AVIF. The test client still warns about its HTTP dependency.
 These results supplement the frozen baseline. They do not qualify a release.
 
 **Selection.** The [original locked plan](../../../codebase/output/v1-010/897cf644/plan.log)
-and [corrected plan](../../../codebase/output/v1-010/897cf644/platform-plan.log)
+and [corrected plan](../../../codebase/output/v1-010/verified/plan.log) at `c0a01837`
 contain the same 35 core and 99 area commands across nine areas. The three
 extra delivery variants and four separate full-tier checks in the table above
 still need explicit coverage. Since the baseline, V1-026, 027, 029 and 022
@@ -751,6 +751,51 @@ on the standard CPU Clean Grain route produced identical files. These
 jobs can share cached work. V1-016 separately tested fresh sessions.
 The next photo had no repairs and the RAW sidecar bytes stayed unchanged.
 See `codebase/output/v1-022/` and V1-020 for shutdown with competing edits.
+
+### V1-023 · Mixed folder on the Neo
+
+December 14 at `897cf644`. The [two Single checks](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo)
+and whole-folder survey used separate runs. V1-069 now checks the path of
+the clicked cell and each expected neighbour, then confirms the sharp
+picture is still there on the presentation frame. A simulated missed key
+fails even with the old sharp picture visible. Forward and reverse steps
+and even-count median passed. This changes only the test.
+
+All 50 photos were visited with `--survey --all-files`. The
+[per-photo grants](../../../codebase/output/quick-library-check/v1-023-survey-897cf644/photos.json)
+and [page events](../../../codebase/output/quick-library-check/v1-023-survey-897cf644/scenario.json)
+distinguish three problems.
+
+- V1-070. At the first scroll, 30 seconds in, DJI_0071-2.tif,
+  DSC04375_DxO_clipped_target.tif and saved grades DSC00264.ARW and
+  DSC01226.ARW were cancelled before a source grant. DJI_0072.DNG was
+  cancelled during development. The [scheduler log](../../../codebase/output/quick-library-check/v1-023-survey-897cf644/backend.log)
+  shows all four waiting for room while still visible. The priority change
+  came at 30.006 s, after the scroll. The 4 GB allowance minus 1.30 GB
+  startup leaves at most 2.70 GB before caches. One 1.64 GB DJI request
+  plus even the smaller 1.72 GB Sony request cannot fit together.
+  DJI_0071 started at 16.19 s, spent 6.90 s in RAW preparation and
+  released its place at 25.27 s. That left only 4.73 s for DJI_0072.
+  Investigate the source preparation cost before changing priorities.
+  DSC04375.ARW itself displayed after a
+  preflight decision to use the CPU for the oversized source. Its GPU
+  reservation plus drawing room exceeded the 2 GiB budget. It used GPU
+  Inpaint. Keep the original limits and current grade.
+- V1-071. DSC01287.exr waited on the system reserve until that same scroll.
+  LR-classic-hdr-source-test-1.avif was still waiting at the end. The AVIF
+  needed 3.53 GB with 4.81 GB free and a 2 GB reserve. Its combined
+  estimate included 1.42 GB for GPU work. No budget or route change.
+- V1-072. Both JPEG XL thumbnails displayed after GPU source preparation
+  refused unresolved colour and the CPU completed them. The original
+  checker missed both events. Replaying the trace through the new check
+  found both. The two run-copy hashes match the curated files. Neither
+  has an HDR Finisher marker or a resolved standard profile on this Neo.
+  The [native reader](../../product/modules/import-and-raw.md#november-13-bounded-jpeg-xl-metadata-helper-p1-d)
+  is absent. Do not infer colour from the filename. Correct colour and
+  the complete mixed-folder journey remain unverified.
+
+The repeat Library → heavy Grade → save → 50 MP export → Library workflow
+still needs a separate quiet test. No endurance run.
 
 ### V1-024 · Retouch checks before owner review
 

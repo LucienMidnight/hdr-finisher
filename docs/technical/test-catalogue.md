@@ -193,7 +193,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 6 | 0.0939 | 0.1043 |  |
 | tests/process-tree.test.js | a stale parent ID does not pull an older unrelated process into the tree | 18 | 0.9445 | 0.1035 | test('a killed child that is not yet collected counts as stopped', { skip: process.platform === 'win32' && 'Windows has no zombie processes' }, () => { |
 | tests/project-io.test.js | desktop project open owns grant shape and optional relink grant | 7 | 0.0371 | 0.0208 |  |
-| tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.1016 | 0.0316 |  |
+| tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 23 | 0.1016 | 0.0351 |  |
 | tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 7 | 0.0407 | 0.0143 |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.1288 | 0.0167 |  |
 | tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 35 | 31.0523 | 8.2692 | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
@@ -2420,7 +2420,7 @@ Measures experimental hot-pixel GPU output against the reference. Runs assertion
 
 #### `tools/quick-library-check.cjs`
 
-Plain Electron Library acceptance, including opt-in --batch5c screen-pixel capture on copied photos. Runs the Node recipe and checks assertions or diagnostic output. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Plain Electron Library acceptance, including opt-in --batch5c screen-pixel capture on copied photos. Runs the Node recipe and checks assertions or diagnostic output. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error. Single checks the requested path on every step, including return navigation. On macOS, a GPU source fallback fails the check even if the CPU subsequently produces a picture.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

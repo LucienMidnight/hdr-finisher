@@ -2316,10 +2316,10 @@
       "suite": "node",
       "area": "quick",
       "purpose": "unset quick switch touches no app, page, filesystem or backend capability",
-      "test_count": 20,
+      "test_count": 23,
       "seconds": {
         "windows": 0.1016,
-        "mac": 0.0316
+        "mac": 0.0351
       },
       "markers": [],
       "requirements": [],

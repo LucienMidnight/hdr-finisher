@@ -1,3 +1,14 @@
+### December 14, 2026 — Neo mixed-folder acceptance remains open
+
+The Single check verifies the expected neighbour in folder order and the
+displayed screen preview through the next animation frame. The quick check
+reports GPU source fallbacks and fails on macOS even if a CPU thumbnail
+appears. Explicit CPU selection before a GPU attempt stays separate.
+Ten Single steps passed. The [whole-folder check](../../technical/briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo)
+showed 43 of 50 photos. Keep the first-screen cancellations, two large
+memory requests and unresolved JPEG XL colour open in V1-070–072.
+No change to the app, cache sizes, quality or timing requirements.
+
 ### December 13, 2026 — Keep Grade paused in Library
 
 Keeping a photo open in Grade while browsing Library must leave the

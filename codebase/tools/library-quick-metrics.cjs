@@ -17,6 +17,12 @@ function coverage(files,shown){
 function visibility(probe){
  return {valid:probe?.hidden===false&&probe.native_hidden===false&&probe.frames>0,hidden:probe?.hidden??null,native_hidden:probe?.native_hidden??null,frames:probe?.frames??0};
 }
+// A later picture can hide a failed GPU route. Count the handoff once, at
+// the source boundary, separately from CPU selection before any GPU work.
+function sourceFallbacks(events,openedAt){
+ return (events||[]).filter(e=>e.stage==='picture_source_gpu_fallback'&&e.at>=openedAt)
+  .map(({path,reason})=>({path,reason}));
+}
 function viewportCoverage(files,seen,shown){
  const normalize=path=>String(path).replaceAll('\\','/');
  const visited=new Set((seen||[]).map(row=>normalize(row.path)));
@@ -60,4 +66,4 @@ function photoDiagnostics(files,events,openedAt,log,grants={},work={},facts={},a
  for(const group of Object.values(types)){group.action_to_picture_s.sort((a,b)=>a-b);group.request_to_picture_s.sort((a,b)=>a-b);group.first_picture_s.sort((a,b)=>a-b);group.wait_reasons=[...new Set(group.wait_reasons)];}
  return {photos:[...rows.values()],by_type:types};
 }
-module.exports={pictures,coverage,visibility,photoDiagnostics,viewportCoverage};
+module.exports={pictures,coverage,visibility,photoDiagnostics,viewportCoverage,sourceFallbacks};

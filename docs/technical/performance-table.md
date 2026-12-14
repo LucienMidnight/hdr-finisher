@@ -1,3 +1,37 @@
+## December 14, 2026 — Library Single and scrolling on the MacBook Neo
+
+V1-023 and V1-069, 8 GB Neo, AC power, 1408 × 794, 4 GB default,
+frozen mixed v1 run copy, fresh profiles and 90 seconds each. Shared lock,
+no concurrent tests or builds. No heavy unrelated work in host snapshots.
+Each Single sample measures a forward keypress to the matching 2560 px
+picture and next animation frame. Keep the 5% timing tolerance and 250 ms
+drawing and main-thread limits. These are cold observations without a
+controlled before/after speed comparison.
+
+- [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
+  on `897cf644`. The opening and ten steps matched the first eleven paths.
+  Median sharp draw 1,068.5 ms, calculated from the ten records. The old
+  summary used the sixth value, 1,630 ms. Peak 2.78 GB, minimum available
+  3.87 GB. No source fallback.
+- [Stricter Single check](../../codebase/output/quick-library-check/v1-069-single/report.json)
+  on the same product with V1-069. Open first/sharp 16/417 ms, ten steps
+  first picture 4–13,353 ms, median sharp draw 1,058.5 ms. All expected
+  paths and sharp pictures held at presentation. Longest frame gap 200 ms,
+  main-thread block 216 ms. Peak 2.86 GB, minimum available 3.52 GB,
+  final two seconds below 1.28 GB. No source fallback.
+- The slowest step in both was DJI_0071.DNG, 9.69–13.35 s without a
+  quick draw. In the latter [trace](../../codebase/output/quick-library-check/v1-069-single/backend.log)
+  the selection waited about 7 s while DJI_0072 finished RAW preparation,
+  followed by about 6 s preparing and presenting DJI_0071. Both RAWs had
+  more than one preparation. Check cancellation and ownership before any
+  change to speed or memory.
+- [Scrolling survey](../../codebase/output/quick-library-check/v1-023-survey-897cf644/report.json)
+  on `897cf644` failed at 43/50. First, tenth and fortieth pictures
+  appeared at 0.5, 1.1 and 58.7 s. No drawing gap reached the 50 ms
+  recording threshold. Longest main-thread block 63 ms. Peak 2.67 GB,
+  minimum available 3.87 GB. The two JPEG XL CPU recoveries also
+  disqualify the run. See [the seven misses](briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo).
+
 ## December 14, 2026 — Hybrid Clean Grain on the MacBook Neo
 
 V1-008 on the 8 GB Neo, measured on `a54b97ae` with changes committed

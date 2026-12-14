@@ -8,19 +8,17 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 25 · P2 4 · P3 0. 31 blocked across all phases.
+**Outstanding** — P0 3 · P1 26 · P2 5 · P3 0. 31 blocked across all phases.
 
-**Next · V1-073** — Keep all selected checks. Flag unsupported defaults and distinguish whole-driver skips from passes, including on resume and retry. Remove skip-only Mac timings.
+**Next · V1-069** — Check each opening, forward and return step against the intended path. Correct the median for even sample counts and flag Mac GPU source fallbacks.
 
-**Finish when** — Actual skips are identified in both summaries and supply no successful timing. An earlier failure survives a skipped retry.
+**Finish when** — Reject missed navigation even if the old picture is sharp. Verify the ten-step sequence, median and original memory and drawing limits. Report both JPEG XL fallbacks on survey replay.
 
-Neo coordinator at 897cf644. Verify the release summary, history and locked plan on the committed runner.
+Neo coordinator at 897cf644. V1-023 exposed an upper-middle timing reported as the median and an unchecked selection change.
 
 ## Current work
 
 - **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Needs the Windows photo set and PC.
-- **V1-010 · Measure baseline coverage on the frozen commit** (P1, Neo, blocked) — The exact fixture set and both fast phases passed. Confirm the revised platform report under V1-073.
-- **V1-073 · Separate platform skips from passed release checks** (P1, All, active)
 - **V1-013 · Check CPU tile and strip exactness** (P0, Windows, blocked) — Windows handover of the agreed revision.
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
 - **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, blocked) — Windows handover and independent process sampling.

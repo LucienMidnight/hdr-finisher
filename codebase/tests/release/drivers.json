@@ -1627,7 +1627,7 @@
         ],
         "requires": "Use an existing output/test-photos copy; choose --folder, --idle, --hdr or --popout as appropriate."
       },
-      "brief": "Plain Electron Library acceptance, including opt-in --batch5c screen-pixel capture on copied photos. Runs the Node recipe and checks assertions or diagnostic output. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "Plain Electron Library acceptance, including opt-in --batch5c screen-pixel capture on copied photos. Runs the Node recipe and checks assertions or diagnostic output. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error. Single checks the requested path on every step, including return navigation. On macOS, a GPU source fallback fails the check even if the CPU subsequently produces a picture.",
       "expectedMinutes": {
         "win": null,
         "mac": null

@@ -74,6 +74,19 @@ test('picture progress uses page time, ignores pre-browse events and duplicate d
  assert.equal(result.shown.get('D:/copy/a.jpg'),.15);assert.equal(result.preview.get('D:/copy/a.jpg'),.1);
  assert.equal(result.shown.size,1);
 });
+test('a displayed CPU result does not hide a GPU fallback or turn planned CPU work into a failure',()=>{
+ const {sourceFallbacks}=require('../tools/library-quick-metrics.cjs');
+ const events=[
+  {at:99,path:'prior',stage:'picture_source_gpu_fallback'},
+  {at:120,path:'raw',stage:'picture_source_cpu_selected',reason:'gpu-too-large'},
+  {at:150,path:'image',stage:'picture_development_gpu_fallback',reason:'device lost'},
+  {at:160,path:'image',stage:'picture_source_gpu_fallback',reason:'device lost'},
+  {at:180,path:'image',stage:'picture_source_cpu_completed'},
+  {at:200,path:'image',stage:'picture_shown'},
+ ];
+ assert.deepEqual(sourceFallbacks(events,100),[{path:'image',reason:'device lost'}]);
+});
+
 test('photo coverage includes every eligible photo, not just the pictured subset',()=>{
  const {coverage}=require('../tools/library-quick-metrics.cjs');
  const files=Array.from({length:33},(_,index)=>`/photos/${index}.jpg`);
@@ -181,7 +194,7 @@ test('diagnostics retain renderer progress and native visibility without an unbo
  assert.equal(webContents.listenerCount('console-message'),0);
 });
 
-function observation(initiallyHidden=false) {
+function observation(initiallyHidden=false,single=null) {
  const source=fs.readFileSync(path.join(__dirname,'../tools/quick-library-scenario.js'),'utf8');
  const listeners=new Map(),frames=new Map(),intervals=new Set();
  let nextFrame=0,clock=0;
@@ -196,11 +209,43 @@ function observation(initiallyHidden=false) {
   HDRLibrary:{getSnapshot:()=>({total:1,paths:['/photo.jpg']}),browse:async()=>{}},
   HDRLibraryScenes:{snapshot:()=>({})},HDRLibraryGrants:{snapshot:()=>({})},
   fetch:async()=>({ok:true}),localStorage:{setItem(){}}};
- const result=vm.runInNewContext(`(${source})({folder:'/photos',seconds:1})`,context);
+ const config={folder:'/photos',seconds:1};
+ if(single){
+  const paths=['/other/a.jpg','/photos/a.jpg','/photos/b.jpg','/photos/c.jpg'];
+  let index=0;
+  const canvas={dataset:{pictureEdge:'2560'},getBoundingClientRect:()=>({width:100})};
+  const select=i=>{index=i;canvas.dataset.picturePath=paths[i];};
+  const cell={dataset:{path:paths[1]},click:()=>select(1)};
+  document.querySelector=selector=>selector.startsWith('#grid-space')?cell:canvas;
+  document.getElementById=id=>id==='single-view'?{click(){}}:id==='single-picture'?canvas:null;
+  document.body={dispatchEvent:({key})=>{if(!single.stuck)select(index+(key==='ArrowRight'?1:-1));}};
+  context.KeyboardEvent=function(type,{key}){this.key=key;};
+  context.getComputedStyle=()=>({display:'block',visibility:'visible'});
+  context.HDRLibrary.getSnapshot=()=>({paths,selected:paths[index],sort:'name'});
+  Object.assign(config,{singleMode:true,steps:single.steps,back:single.back,pace:0});
+ }
+ const result=vm.runInNewContext(`(${source})(${JSON.stringify(config)})`,context);
  return {result,frames,intervals,listeners,
-  draw(){const pending=[...frames.values()];frames.clear();for(const callback of pending)callback(clock);},
+  draw(ms=0){clock+=ms;const pending=[...frames.values()];frames.clear();for(const callback of pending)callback(clock);},
   hide(){document.hidden=true;document.visibilityState='hidden';for(const callback of [...listeners.get('visibilitychange')||[]])callback();}};
 }
+
+test('Single checks each forward and return picture and averages the two middle step times',async()=>{
+ const check=observation(false,{steps:2,back:true});
+ for(const ms of [7,60,20,10,41,1]){await new Promise(setImmediate);check.draw(ms);}
+ const {single,errors}=await check.result;
+ assert.equal(errors.length,0);
+ assert.deepEqual(Array.from(single.steps,s=>s.name),['b.jpg','c.jpg','b.jpg','a.jpg']);
+ assert.equal(single.step_median_ms,30.5);
+});
+
+test('Single rejects a missed arrow even when the old sharp picture still matches the selection',async()=>{
+ const check=observation(false,{steps:1,stuck:true});
+ await new Promise(setImmediate);check.draw(7);
+ const result=await check.result;
+ assert.equal(result.stage,'single step 1');
+ assert.match(result.errors.join('\n'),/b\.jpg.*a\.jpg/);
+});
 
 test('visible observation still waits for an actual animation frame',async()=>{
  const check=observation();let settled=false;check.result.then(()=>{settled=true;});
