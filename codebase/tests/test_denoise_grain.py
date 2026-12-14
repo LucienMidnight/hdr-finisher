@@ -605,6 +605,35 @@ def test_colour_shader_uses_the_cpu_offsets_and_ramp_bounds():
             }
 
 
+def test_prepared_shadow_controls_separate_speckle_mottle_and_brightness():
+    y, x = np.mgrid[:133, :167].astype(np.float32)
+    source = np.full((133, 167, 3), .007, np.float32)
+    source += np.sin(x / 11)[..., None] * .003 * grain.CHROMA[0]
+    source += np.cos((x + y) / 17)[..., None] * .003 * grain.CHROMA[1]
+    source += np.random.default_rng(24).normal(0, .001, source.shape).astype(np.float32)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    recipe = adaptive.AdaptiveControls(method="clean_grain", amount=.6, grain_evenness=0)
+
+    def sweep(key):
+        return [adaptive.resolve_adaptive(source, model, replace(recipe, **{key: value}))
+                for value in (0, .5, 1)]
+
+    for key in ("color_splotches", "color_noise"):
+        off, half, full = sweep(key)
+        for result in (half, full):
+            np.testing.assert_allclose(result @ grain.LUMA, off @ grain.LUMA, rtol=5e-7, atol=1e-8)
+        # Broad colour variation and fine chroma both have a useful midpoint.
+        def residual(image):
+            uv = image @ grain.CHROMA.T
+            return np.linalg.norm(uv if key == "color_splotches" else np.diff(uv, axis=1))
+
+        assert residual(off) > residual(half) > residual(full)
+    for key in ("luminance", "amount"):
+        off, half, full = sweep(key)
+        assert (off @ grain.LUMA).std() > (half @ grain.LUMA).std() > (full @ grain.LUMA).std()
+    np.testing.assert_array_equal(off, source)
+
+
 def test_prepared_grain_brightness_bands_and_bypass():
     from hdr_finisher import denoise_clean_split as split
 
@@ -612,10 +641,10 @@ def test_prepared_grain_brightness_bands_and_bypass():
     model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
     controls = adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85,
                                           color_noise=0, grain_evenness=0)
-    fixed = replace(controls, color_noise=.9)
+    fixed = replace(controls, luminance=.4, color_noise=.9)
     wave, _, _ = split.wavelet(source, model, fixed, None)
     all_sizes = adaptive.resolve_adaptive(source, model, controls)
-    np.testing.assert_allclose(all_sizes, source + (wave - source).mean(axis=-1, keepdims=True),
+    np.testing.assert_allclose(all_sizes, source + ((wave - source) @ split.LUMA)[..., None],
                                rtol=5e-7, atol=1e-8)
     off = dict(finest_noise=0, fine_noise=0, medium_noise=0, coarse_noise=0)
     np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, replace(controls, **off)), source)
@@ -626,7 +655,8 @@ def test_prepared_grain_brightness_bands_and_bypass():
         assert np.any(delta)
         contributions.append(delta)
         half = adaptive.resolve_adaptive(source, model, replace(single, amount=.4))
-        weight = (1 - np.exp(-1)) / (1 - np.exp(-2))
+        rate = 8 if size in ("finest_noise", "fine_noise") else 2
+        weight = (1 - np.exp(-rate / 2)) / (1 - np.exp(-rate))
         np.testing.assert_allclose(half, source + delta * weight, rtol=5e-7, atol=1e-8)
     np.testing.assert_allclose(all_sizes, source + sum(contributions), rtol=5e-7, atol=1e-8)
     np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, replace(fixed, amount=0)), source)
@@ -655,7 +685,7 @@ def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_
     assert np.any(original != delivery)
     for flag in ("0", "1"):
         monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
-        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v2"
+        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v3"
         for saved in (False, True):
             recipe = replace(controls, stronger_mottle_removal=saved)
             np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, recipe), delivery)

@@ -1,3 +1,26 @@
+## December 14, 2026 — Hybrid Clean Grain on the MacBook Neo
+
+V1-008 working tree on `a54b97ae`, 8 GB Neo. Same heavy DSC05622
+grade, 1408 × 794 at 2×, seed 5678, scopes collapsed. With corrected
+detail, [quiet Fit replay](../../codebase/output/v1-008/quiet/matrix.json)
+took 6.96 s from first enable to exact idle. Amount and Color Splotches
+each displayed 31 of 31 inputs at 29.5 and 28.6 fps, starting within
+17 ms. Both held and settled samples matched. No loading or fallback.
+Peak 2.172 GB during gestures and 3.159 GB for the process tree.
+
+[First hybrid before detail correction](../../codebase/output/v1-008/first-review/quiet/matrix.json)
+took 6.98 s to idle and displayed all 31 Fit changes at 29.5 and
+28.8 fps. At 95% first response took 177 and 69 ms. At 100% it took 748 and 127 ms. Zoomed drags ran at
+14.4–15.4 fps. No fallback, loading message or change on release
+in any of the six gestures. Peak 3.028 GB in gestures and 3.594 GB
+across the process tree. No memory or timing allowance changed.
+
+The first native Amount draw still used 24 split cores in three
+batches. It took 410 ms in the previous replay. The new preparation
+includes a wider search and larger tile overlap. This run does not
+isolate their share of the added delay. Steve to judge the first
+native drag before further timing in V1-031.
+
 ## December 14, 2026 — Library viewport on the MacBook Neo
 
 V1-023, `4d823f85`, 8 GB at 1408 × 794. One locked default 90 s check

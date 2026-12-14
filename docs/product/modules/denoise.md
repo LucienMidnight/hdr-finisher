@@ -4,9 +4,48 @@ Steve reviewed the corrected prepared result and found considerably more
 noise and too much colour mottle on the dark body of DSC00786 at 100%.
 Amount was 60%, Color Noise 75% and Color Splotches 100%. Both fast
 versions show fine colour speckle. The earlier Stronger result remains
-the reference for V1-008. The fixed preparation changes fine noise and
-omits the earlier broad repair. Their separate contributions still need
-a controlled comparison. Keep the brightness fix and shared measurement.
+the reference for V1-008. Steve approved a trial with that appearance
+target and live controls. He wants control over the trade between
+texture and colour, and would remove Color Splotches if 100% always
+improved the picture.
+
+**Hybrid under review.** The fast trial left fine coloured speckle and
+omitted the wider patch repair. Bringing the repair back alone would
+leave the fine noise. Reusing it with a stronger colour blend removed
+much of the speckle but left coarse brightness noise in the camera
+body. Each of the four live brightness bands now follows the ACEScg
+luminance of the complete reconstructed band. Keep the gentler response
+for medium and coarse texture. Bring fine brightness and colour closer
+to the prepared result at the default settings. The top of the colour
+range has less effect, especially at high Amount. Zero Amount still
+bypasses the effect. Colour changes retain the V1-009 brightness guard.
+
+The first hybrid prepared too much brightness cleanup. The unchanged
+Detail check found no texture above its sharpening threshold at native
+scale. Preparing everything at the normal defaults restored detail but
+missed the HDR limit at full strength. Keep the colour preparation at
+Amount 80 and Color Noise 90. Reduce its Luminance from 85 to 40.
+This puts the brightness solve close to the default edit while retaining
+strong colour cleanup. These are internal preparation values. Users
+still start at Amount 60, Luminance 50 and Color Noise 75.
+
+Prepare the older subtractive correction once with the same 112 px
+overlap. Include it in the Splotches blend regardless of the hidden
+preference. Reuse existing work planes. Storing the full correction
+missed the HDR limit, even with a wider scale search. Centre the spot
+contribution at half strength in the 16-byte record and keep five scales.
+The noise measurement and limits are unchanged. Regenerate finished
+Library pictures. Existing Clean Grain edits, presets and exports may
+look different without changing their stored values.
+
+**Keep Color Splotches adjustable at 100% by default.** On DSC00786,
+100% left less broad shadow variation than 50%. In DSC05622 the iris
+lost some warmth, even with edge protection. The effect on DSC05293
+was smaller but the chair also became less warm. Use Luminance and
+Color Noise for the main balance. Back off Splotches to recover colour
+in small features. The [five-photo review](../../../codebase/output/v1-008/index.html)
+and [test notes](../../technical/briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial)
+await Steve’s visual decision. No reference pictures replaced.
 
 ## December 14 — Denoise comparisons stay offline
 
@@ -30,8 +69,8 @@ confirmed full-size CPU Proof and Export agreement. Compression remains
 a separate visual review consideration.
 
 The prepared recipe retains the stored Stronger mottle removal value
-but hides the checkbox and ignores that value. Color Splotches still
-works. V1-008 keeps shadow cleanup open for Steve’s review before launch,
+but hides the checkbox and ignores that value. The December 14 hybrid
+uses the stronger repair within Color Splotches. V1-008 keeps shadow cleanup open for Steve’s review before launch,
 especially the camera body. The earlier approved V1-002 checks remain
 available as historical references in the unpackaged test harness.
 Their results describe the split renderer only.
@@ -157,7 +196,7 @@ when releasing a slider is unacceptable.
 V1-004 retired that launcher and the environment override. The
 [decision above](#december-13--clean-grain-for-v1) applies to every launch.
 
-**What gets prepared.** Reuse the existing shared noise model and
+**Original trial preparation, superseded by the December 14 hybrid.** Reuse the existing shared noise model and
 Evenness fit. Work on native pixels with the existing margins. Compute
 one wavelet result at Amount 80, Luminance 85, Color Noise 90, Detail
 Recovery 50 and all four sizes 50. Keep four separate brightness

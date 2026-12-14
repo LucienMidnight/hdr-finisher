@@ -13,6 +13,75 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-008 hybrid trial
+
+Steve approved testing the earlier shadow repair in the faster renderer.
+Test 0%, 50% and 100% separately for Amount, Luminance, Color Noise and
+Color Splotches. Keep the control if full strength damages a subject.
+Use the existing brightness, finished colour, edge, delivery and memory
+limits. Aim for the same 20–30 fps at Fit, with no change on release.
+Assess visual differences against the approved Stronger crops, including
+fine speckle, larger patches, fabric warmth, skin and coloured edges.
+Record first preparation separately from warm controls. First review
+decision for Steve is whether the hybrid cleans the camera sufficiently
+for v1. Leave the references unchanged pending owner review.
+
+[Review on the Neo](../../../codebase/output/v1-008/index.html) ·
+[Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·
+[Slider timing](../performance-table.md#december-14-2026--hybrid-clean-grain-on-the-macbook-neo)
+
+**Recommendation.** Keep Color Splotches at 100% by default with a
+slider. On the camera body the broad colour variation at 0/50/100
+was 2.62 / 1.73 / 1.06. At the saved edit, earlier Stronger was 1.10
+and the previous fast version 2.28. Fine lightness variation fell from
+2.16 to 0.54, still above the earlier 0.39. At Amount 100 the same
+measure reached 0.40. The blue S at the saved settings is slightly
+less saturated than the earlier version. Check its edge at 200%.
+On the portrait iris the mean tint strength at those same slider stops
+fell from 2.11 through 1.77 to 1.41. The chair lost some warmth too.
+These Lab readings describe screenshots. They cannot establish how much
+of the colour change was real detail. See the JSON for regions and method.
+
+Ten regions on five curated Sony RAWs, including the ISO 100 flower.
+Each of the 120 samples changed just one setting. All 40 restorations
+matched the presented original. A fresh launch reproduced the original
+five hybrid views and the full-size DSC00512 Ultra HDR file byte for
+byte. Proof and Export matched on both launches. Project hashes held.
+The prior approvals are unchanged.
+
+The first hybrid failed the existing Detail check. At native size
+no sample in its pattern qualified for sharpening at Threshold 10.
+The stronger wavelet solve had already removed too much texture.
+Preparing both components at the normal defaults restored texture but
+missed the HDR tail limit at full strength (3.11 against 3.0). Reducing
+preparation Luminance alone to 40 kept fine texture. The unchanged
+sharpening test passed in preview and delivery. Steve authorised
+another 20–25 minutes of serial checks for this correction.
+
+[GPU and CPU comparison](../../../codebase/output/v1-008/detail-parity2.log)
+passed brightness, channel floors, seams, Fit resume, fused and separate
+processing, HDR and SDR at three strengths. Two early packing trials
+missed the HDR 3.0 limit. Centring the spot contribution and projecting
+complete bands onto scene luminance gave a worst HDR p99.9 of 2.61.
+[Library](../../../codebase/output/v1-008/detail-library.log) and
+[delivery](../../../codebase/output/v1-008/detail-gpu-delivery.log) passed.
+No unexpected fallback or relaxed limits. First Amount update at 100%
+remains open with Steve in V1-031.
+
+The [three full-size dark RAW checks](../../../codebase/output/v1-008/detail-dark.log)
+repeated the V1-016 result. Independent Proof and Export frames and
+files agreed, and pre-encode and decoded peaks passed. The advisory
+lossy comparison still exceeded target in all three HDR versions and
+at the Sony SDR 99.9th percentile.
+Exclude delivery timings from speed comparisons. Indexing was active
+during the first run.
+
+Grouped Neo verification passed 5,568 Python with 129 skips, 1,930
+editor JavaScript with one Windows skip, and 73 desktop JavaScript.
+All real-app runs held the shared lock, about 48 minutes total including
+the approved extra work. Output went from 33.8 GB to 33.9 GB after
+cleanup. Keep the comparison pages on the Neo until owner review.
+
 ## December 14 morning report
 
 **Morning update.** Steve approved the 20 commits from `31677ca1` to
@@ -23,12 +92,8 @@ started. No change to main, installers or published versions.
 Review pictures and example files remain on the Neo.
 
 **V1-008.** Steve found substantially more noise and too much mottle on
-the corrected camera body. Keep the earlier Stronger result as the visual
-target for the proposed trial. Separate fine colour speckle from broad
-patches. Test preparing the stronger repair once and mixing it live.
-Check preparation cost, slider feedback, unchanged detail, brightness,
-tile joins, saved edits, Library and Proof/Export agreement. No new
-appearance or relaxation approved.
+the corrected camera body. The hybrid trial above uses the earlier
+Stronger result as the appearance target. Steve’s visual review is open.
 
 **What changed.** Prepared Clean Grain keeps the shared measurement and
 now protects brightness in Grade, Proof and Export. At Fit both controls
@@ -65,7 +130,7 @@ to the affected behaviour overnight.
 - V1-064. Navigate in Always mode can disappear on the next import.
   Restore it only when the current import completes.
 - V1-031 and 033. Judge the initial Amount response at
-  100% (410 ms in one check) and the Sony export wait. Retouch, Film
+  100% (748 ms before the detail correction) and the Sony export wait. Retouch, Film
   Grain, Bloom and the remaining visual reviews are still open.
 - V1-040. Confirm the first public save promise before freezing examples.
 

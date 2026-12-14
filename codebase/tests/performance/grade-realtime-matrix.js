@@ -596,8 +596,10 @@ async function main() {
       assert.deepEqual(report.machine[field], before.machine[field], `Incompatible comparison machine field: ${field}`);
     }
     if (!displayTransport && selected[0].id !== 'clean-enable-cold') {
+      const enableStart = performance.now();
       await page.evaluate(() => setDenoiseEnabled(true));
       await ready(page, 60_000);
+      report.initialDenoiseToIdleMs = performance.now() - enableStart;
     }
     let block, viewport;
     for (const [index, c] of selected.entries()) {

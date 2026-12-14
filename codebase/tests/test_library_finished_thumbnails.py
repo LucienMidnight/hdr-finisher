@@ -189,7 +189,7 @@ def test_prepared_grain_invalidates_all_split_indexed_surfaces(tmp_path, monkeyp
         monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
         assert identities() == current
     for suffix in (":clean-grain-split-v2", ":clean-grain-split-v2:cn-v2", ":clean-grain-split-v2:cn-v3",
-                   ":clean-grain-split-v2:cn-v4", ":clean-grain-prepared-v1"):
+                   ":clean-grain-split-v2:cn-v4", ":clean-grain-prepared-v1", ":clean-grain-prepared-v2"):
         with monkeypatch.context() as old:
             for module in (library_finished_thumbnails, library_screen_previews):
                 old.setattr(module, "finished_clean_grain_suffix", lambda _: suffix)

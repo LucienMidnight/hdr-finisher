@@ -886,9 +886,50 @@ function cpuProofPair(page,work,name) {
   };
 }
 
+// Sample the same native region, changing one saved control at a time.
+// Restoring the saved value must reproduce the original presented pixels.
+async function reviewSliderStops(page, name, spec, first, settings) {
+  const [, , zoom] = spec;
+  const controls = settings.controls;
+  const rows = [];
+  const stops = ["color_splotches","color_noise","luminance","amount"];
+  for (const control of stops) {
+    let previous = controls[control];
+    for (const stop of [0, .5, 1, "restore"]) {
+      const restoring = stop === "restore";
+      const value = restoring ? controls[control] : stop;
+      if (previous !== value) {
+        const after = await page.evaluate(async ([control,value]) => {
+          const before = state.acceptedPresentation.generation;
+          await commitDenoiseControl(control,value);
+          return before;
+        },[control,value]);
+        await ready(page,{method:"clean_grain", zoom, after});
+      }
+      const label = control + "-" + (restoring ? "restore" : value*100);
+      const shot = await baselineScreenshot(page,name,spec,label);
+      assert.equal(shot.route,"gpu");
+      assert.deepEqual(shot.controls,{...controls,[control]:value});
+      assert.deepEqual(shot.sourceRect,first.sourceRect);
+      const file = path.join(output,shot.file);
+      const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      if (restoring) {
+        assert.equal(hash,first.sha256,control+" did not restore the original picture");
+        fs.unlinkSync(file);
+      } else {
+        rows.push({control,value,file:shot.file,sha256:hash});
+      }
+      previous = value;
+    }
+    console.log(name,spec[0],control,"0/50/100 restored");
+  }
+  return rows;
+}
+
 // Run the author and each replay in separate Electron processes. Each replay
 // must read the exact same project, including the saved mottle preference.
 async function reviewCleanGrainRecipe(page) {
+  const sliders = process.argv.includes("--slider-comparison");
   const record = process.argv.includes("--record-projects");
   assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain),true);
   const capture = process.argv.includes("--capture-correction");
@@ -900,6 +941,11 @@ async function reviewCleanGrainRecipe(page) {
     ["DSC05622.ARW", [["eye","Eye and lashes",200,4450,1547],["cheek","Skin texture",100,4172,1770]]],
     ["DSC00512.ARW", [["logo","Logo and earbud rim",200,2460,1968]]],
   ];
+  if (sliders) {
+    cases[0][1].push(["redT","Red T and its surround",100,5576,456]);
+    cases.push(["DSC05293.ARW", [["chair","Warm chair",100,760,4488],["table","Table",100,3256,4736],["seat","Booth seat",100,6176,3728]]],
+      ["DSC04375.ARW", [["clean","ISO 100",100,3360,2320]]]);
+  }
   const digest = file => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
   const selected = cases.filter(([name]) => !only || name === only);
   assert.ok(selected.length,"Unknown recipe photo");
@@ -964,11 +1010,14 @@ async function reviewCleanGrainRecipe(page) {
       const view = {key,subject,zoom,file:crop.file,sourceRect:crop.sourceRect,sha256:digest(path.join(output,crop.file))};
       if (!record) {
         const original = reference.views.find(r => r.key === key);
-        assert.deepEqual(view.sourceRect,original.sourceRect);
+        if (original) assert.deepEqual(view.sourceRect,original.sourceRect);
+        else assert.ok(sliders && capture && key === "redT","Missing reference for "+key);
         if (!capture) assert.equal(view.sha256,original.sha256,"Reopen changed "+key);
       }
       result.views.push(view);
       console.log(variant,key,view.sourceRect,view.sha256.slice(0,12));
+      if (sliders) view.sliders = await reviewSliderStops(page,name,
+        [key,subject,zoom,x,y,960,600],view,denoise);
     }
     if (logo && !record) {
       await page.evaluate(() => setZoomMode("fit"));

@@ -367,7 +367,9 @@ def _split_tile(read, height, width, origin, size, downstream, model, controls, 
     pixels, core, _ = _region(read, height, width, origin, size, split.WAVELET_MARGIN + downstream)
     clean = controls.method == "clean_grain"
     if prepared:
-        controls = adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85, color_noise=.9)
+        # Keep the prepared colour cleanup strong and brightness close to
+        # the default edit. Lost detail cannot be restored by the live mix.
+        controls = adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.4, color_noise=.9)
     result = split.wavelet(pixels, model, controls, fit, separate_evenness=clean,
                            band_core=core if prepared else None)
     base, source_y, qvar = result[:3]
@@ -400,20 +402,21 @@ def _blend_tile(read, height, width, origin, size, margin, model, controls, fit,
     if splotches or fringes:
         fringe, spots = split.colour_deltas(wave, source_y, qvar, controls,
                                             splotches=splotches, fringes=fringes)
-        if spots is not None and controls.stronger_mottle_removal and not prepared:
+        if spots is not None and (prepared or controls.stronger_mottle_removal):
             base, full, stock = _cn_endpoints(wave, fringe, spots, shift, qvar, core)
             stock_only = _clipped_cn_fringe(wave[core], fringe, spots, core, base, stock)
-            stock_delta = spots[core]
             if stock_only is not None:
                 full = np.where(stock_only[..., None], stock, full)
-            # Keep the exact stock blend unless a channel floor engages
-            # before full strength. That case needs the raw spot vector.
-            unchanged = np.all(full == stock, axis=-1)
-            if unchanged.any():
-                start = base[unchanged]
-                raw_end = apply_colour(start, stock_delta[unchanged], 1)
-                unchanged[unchanged] = np.all((start < 0) | (raw_end >= 0), axis=-1)
-                stock_only = unchanged if stock_only is None else stock_only | unchanged
+            if not prepared:
+                stock_delta = spots[core]
+                # Keep the exact stock blend unless a channel floor engages
+                # before full strength. That case needs the raw spot vector.
+                unchanged = np.all(full == stock, axis=-1)
+                if unchanged.any():
+                    start = base[unchanged]
+                    raw_end = apply_colour(start, stock_delta[unchanged], 1)
+                    unchanged[unchanged] = np.all((start < 0) | (raw_end >= 0), axis=-1)
+                    stock_only = unchanged if stock_only is None else stock_only | unchanged
         else:
             fringe = None if fringe is None else fringe[core]
             base = split.apply(wave[core], fringe, None, 0)
@@ -426,15 +429,18 @@ def _blend_tile(read, height, width, origin, size, margin, model, controls, fit,
     if not prepared:
         return base, spot_uv, shift, resolved, stock_delta, stock_only
 
-    def response(value):
-        return np.float32(expm1(-2 * value) / expm1(-2))
+    def response(value, rate):
+        return np.float32(expm1(-rate * value) / expm1(-rate))
 
     strength = controls.amount * controls.luminance / (.8 * .85)
     weights = np.array([
-        response(strength * controls.size_multiplier(i) * (1.5 - controls.detail_recovery if i < 2 else 1))
+        response(strength * controls.size_multiplier(i) * (1.5 - controls.detail_recovery if i < 2 else 1),
+                 8 if i < 2 else 2)
         for i in range(4)
     ])
-    colour = response(controls.amount * controls.color_noise / (.8 * .9))
+    # Approach the prepared colour endpoint without overshooting it.
+    # Keep the zero endpoint and the independent luminance weights exact.
+    colour = np.float32(1 - (1 - controls.amount * controls.color_noise) ** 8)
     rgb = source + (bands @ weights)[..., None]
     # Zero mean in opponent space is not zero ACEScg luminance. Reapply
     # the colour-only bound against the live brightness, not the fixed solve.
@@ -816,7 +822,7 @@ def _split_colour_margin(controls, splotches, fringes, broad):
     from . import denoise_clean_cn as cn, denoise_clean_split as split
 
     return (split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
-            + (cn.MARGIN if splotches and controls.stronger_mottle_removal and not denoise_quality.PREPARED_GRAIN else 0))
+            + (cn.MARGIN if splotches and (denoise_quality.PREPARED_GRAIN or controls.stronger_mottle_removal) else 0))
 
 
 def _cn_endpoints(rgb, fringe, spots, shift, qvar, core):

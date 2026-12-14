@@ -1,5 +1,17 @@
 # Realtime Grade drag ledger
 
+## December 14 — Hybrid shadow repair
+
+V1-008 on the Neo, `a54b97ae` with working edits. Run the wider colour
+search when preparing the layers. Keep only the blend on the slider
+path. After the detail correction, the quiet Fit replay showed all
+31 changes on each slider at 34–35 ms per picture after 6.96 s to
+first idle. [Six initial heavy DSC05622 drags](../performance-table.md#december-14-2026--hybrid-clean-grain-on-the-macbook-neo)
+kept the held picture on release. First enable to exact idle took 6.98 s.
+Fit kept 34–35 ms per picture. At 95% and 100% it took 65–69 ms.
+First Amount feedback at 100% slipped to 748 ms on the first hybrid.
+Keep that distinct from warm cadence. V1-031 needs Steve’s judgement before more speed work.
+
 ## December 14 — Clean Grain after brightness repair
 
 Neo, heavy DSC05622, V1-009 edits on `d8a1751e`. Choose the shared

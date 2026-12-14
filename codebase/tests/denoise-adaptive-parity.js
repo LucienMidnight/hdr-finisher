@@ -47,7 +47,7 @@ function halfToFloat(bits) {
 async function checkSplitGrainSeams(page) {
   const result = await page.evaluate(async () => {
     const renderer = state.gpuPreview;
-    await renderer.ensureSplitCleanGrainPipelines();
+    await renderer.ensureCleanGrainMottlePipelines(3);
     const { device } = renderer;
     // Both physical edges end in partial quarter cells. There are exact
     // native, wide and non-aligned strip boundaries in the interior.
@@ -84,7 +84,7 @@ async function checkSplitGrainSeams(page) {
     const separate = { ...fused, boxXY: null, bandXY: null, colourBoxes: null };
     async function capture(tile, regions, stages = fused) {
       pipelines.split = stages;
-      const scratch = renderer.createSplitCleanGrainScratch(228, tile);
+      const scratch = renderer.createSplitCleanGrainScratch(340, tile);
       const selector = { cache: { model, grain, adaptiveScratch: scratch } };
       const filtered = device.createTexture({ size: [width, height], format: "rgba32uint",
         usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
@@ -224,7 +224,7 @@ fn brightnessProbe(@builtin(global_invocation_id) id: vec3u) {
       const direct = renderer.createDenoiseTexture(crop.width, crop.height, "cropped-packed-blend-test");
       const rowBytes = Math.ceil(crop.width * 8 / 256) * 256;
       const bytes = rowBytes * crop.height;
-      const scratch = preparedBands && renderer.createSplitCleanGrainScratch(228, wideTile);
+      const scratch = preparedBands && renderer.createSplitCleanGrainScratch(340, wideTile);
       const brightness = device.createTexture({ size: [crop.width, crop.height], format: "rgba32float",
         usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
       const readback = device.createBuffer({ size: bytes * 5, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });

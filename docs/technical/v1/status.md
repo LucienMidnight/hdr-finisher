@@ -8,9 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 26 · P2 4 · P3 0. 33 blocked across all phases.
+**Outstanding** — P0 3 · P1 26 · P2 4 · P3 0. 32 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-008** — Compare fine colour speckle and broad mottle separately against the earlier approved Stronger result. Test whether the earlier shadow repair can be prepared once, then mixed live. Preserve brightness, detail and the shared noise estimate.
+
+**Finish when** — Steve accepts shadow cleanup or the revised recipe passes the visual review, live-drag, saved-edit, Library and delivery checks with unchanged limits.
+
+Neo coordinator, hybrid on a54b97ae. Grade, Library, independent Proof and Export, saved edits and fast suites passed. See the [five-photo comparison](../../../codebase/output/v1-008/index.html) and [review notes](../briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial).
 
 ## Current work
 

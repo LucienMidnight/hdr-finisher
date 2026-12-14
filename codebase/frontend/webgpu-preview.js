@@ -31,9 +31,10 @@
     const protect = controls.protectColorEdges === true;
     const large = splotches && controls.splotchSize === "large";
     const colour = splotches ? (large ? (protect ? 152 : 100) : (protect ? 68 : 52)) : fringes ? 48 : 0;
-    // Only the split reference uses the saved mottle repair.
-    const cn = splotches && controls.strongerMottleRemoval !== false
-      && !preparedBands(controls) && !controls.cleanGrainUpgrade;
+    // Prepare the shadow repair once. Only the historical split recipe
+    // needs a separate stock record at resize time.
+    const cn = splotches && !controls.cleanGrainUpgrade
+      && (preparedBands(controls) || controls.strongerMottleRemoval !== false);
     const mottle = cn ? 3 : splotches ? ({8: 1, 9: 2, 10: 3}[controls.cleanGrainUpgrade] || 0) : 0;
     const broad = cn ? CLEAN_GRAIN_CN_MARGIN : [0, 40, 200, 80][mottle];
     return { splotches, fringes, protect, large, colour, broad, mottle, cn, margin: SPLIT_GRAIN_WAVELET_MARGIN + colour + broad };
@@ -85,13 +86,15 @@
   // Keep the controls out of layer preparation. The renderer, CPU and
   // compact guides evaluate the same curves at their requested settings.
   function grainLayerWeights(controls) {
-    const response = x => Math.expm1(-2 * x) / Math.expm1(-2);
+    // Fine speckle needs nearly the whole correction at the default edit.
+    // Keep the gentler response for medium and broad texture.
+    const response = (x, rate) => Math.expm1(-rate * x) / Math.expm1(-rate);
     const luma = controls.amount * controls.luminance / (.8 * .85);
     const detail = 1.5 - controls.detailRecovery;
     const bands = [controls.finestNoise, controls.fineNoise, controls.mediumNoise, controls.coarseNoise];
     return {
-      noise: bands.map((size, i) => response(luma * 2 * (size ?? .5) * (i < 2 ? detail : 1))),
-      strength: [controls.colorSplotches, controls.grainEvenness, 2, response(controls.amount * controls.colorNoise / (.8 * .9))],
+      noise: bands.map((size, i) => response(luma * 2 * (size ?? .5) * (i < 2 ? detail : 1), i < 2 ? 8 : 2)),
+      strength: [controls.colorSplotches, controls.grainEvenness, 2, 1 - (1 - controls.amount * controls.colorNoise) ** 8],
     };
   }
 
@@ -9152,7 +9155,7 @@
           }
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
-            name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
+            name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : (name === "liftWave" || name === "saveBands") ? layout.wave : layout.shared,
               compute: { module, entryPoint } }),
           ])));
           adaptive.splitLayouts = { shared, wave, pack };
@@ -9209,7 +9212,7 @@
         if (mottle === 2) stages.push(...shared(["2Gaussian","AWWeights","AWPeak","AWNormalize","AWProject","AWSmooth"]),
           ["AWDesired","wave"]);
         if (mottle === 3) stages.push(...shared(["2Gaussian","CNSigma","CNNlm","CNEdge","CNGuide","CNMark","CNBackground"]),
-          ["CNDelta","wave"]);
+          ["CNDelta","wave"], ["Layers","shared"]);
         Object.assign(adaptive.split, Object.fromEntries(await Promise.all(stages.map(async ([stage,kind]) => [`mottle${stage}`, await device.createComputePipelineAsync({
           layout:device.createPipelineLayout({bindGroupLayouts:[layouts[kind]]}),
           compute:{module,entryPoint:`splitMottle${stage}Main`, ...(stage === "CNNlm" && {
@@ -10117,7 +10120,7 @@
         levelKey, measurementOnly = false, hslGuide = false } = {}) {
       const start = performance.now();
       const clean = controls.method === "clean_grain";
-      const cn = clean && splitCleanGrainPlan(controls).cn;
+      const cn = clean && !preparedBands(controls) && splitCleanGrainPlan(controls).cn;
       const layers = preparedBands(controls);
       const [horizontal, vertical, baseVertical] = await this.ensureDenoiseGrainResizePipelines();
       if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
@@ -11274,8 +11277,10 @@
       const held = source.region || { x: 0, y: 0, width: frameWidth, height: frameHeight };
       const live = { amount: weights[0], luminance: weights[1], colorNoise: weights[2], detailRecovery: weights[3], ...sizes };
       const layers = !reduction && grain?.split && preparedBands(sizes) ? grainLayerWeights(live) : null;
+      // Retain the strong colour solve. Keep brightness close to the
+      // default edit so fine detail survives preparation for the live mix.
       const strengths = adaptiveDenoiseStrengths(layers ? {
-        amount: .8, luminance: .85, colorNoise: .90, detailRecovery: .5,
+        amount: .8, luminance: .4, colorNoise: .90, detailRecovery: .5,
         finestNoise: .5, fineNoise: .5, mediumNoise: .5, coarseNoise: .5,
       } : live);
       const tiles = [];
@@ -11508,7 +11513,8 @@
     }
 
     encodeSplitCleanGrain(dispatch, stages, scratch, region, tile, destination, held, strengths, sizes, model, fit, candidate, source, layers) {
-      const { n, h, q } = scratch;
+      const { h, q } = scratch;
+      const n = scratch.n.slice();
       const origin = rect => [rect.x || 0, rect.y || 0];
       const extent = rect => [rect.width, rect.height];
       const scaled = (rect, factor) => ({ width: Math.ceil(rect.width / factor), height: Math.ceil(rect.height / factor) });
@@ -11655,13 +11661,14 @@
       blur(quarter, q[6], q[7], q[5], 4);
       band(quarter, quarter, q[6], q[5], q[2], q[7], q[10], 4, false, q[9]);
 
-      run("liftWave", area, fineDelta, n[0], { from: half, offset: inset,
-        noise: [...origin(held), ...extent(quarter)], bindings: {
-          aux: n[6], aux2: h[7], aux3: h[3], sum: source.texture, waveQuarter: q[10], waveQuarterGuide: q[4],
-        } });
-
-      if (layers) run("saveBands", area, n[4], n[6], { from: half, offset: inset,
-        noise: [0, 0, ...extent(quarter)], bindings: { aux: h[7], aux2: q[10] } });
+      const wave = { from: half, offset: inset, noise: [...origin(held), ...extent(quarter)],
+        bindings: { aux: n[6], aux2: h[7], aux3: h[3], sum: source.texture, waveQuarter: q[10], waveQuarterGuide: q[4] } };
+      run("liftWave", area, fineDelta, n[0], wave);
+      if (layers) {
+        // Keep the native guide alive through both lifts, then reuse it.
+        run("saveBands", area, n[4], n[1], wave);
+        [n[1], n[6]] = [n[6], n[1]];
+      }
 
       let fringe, spots;
       if (plan.colour) {
@@ -11830,6 +11837,18 @@
           });
         }
         const bindings = {aux:fringe,aux2:spots,aux3:fix};
+        if (layers) {
+          // Reuse the dead blur plane for fringe and repaired spot vectors.
+          // n[6] still holds all four brightness bands, including at Fit.
+          run("mottleLayers", area, n[0], n[4], {size:tile, offset:trim, bindings});
+          const prepared = {aux:n[4], aux3:n[6], sum:source.texture};
+          const blend = {size:tile, offset:origin(held), step:2, ...layers};
+          if (candidate.cleanGrainDelta) run("pack", area, n[0], null,
+            {...blend, bindings:{...prepared,packed:candidate.texture}});
+          else run("output", area, n[0], null, {...blend, axis:candidate.grainEndpoints ? 1 : 0,
+            bindings:{...prepared,out:candidate.texture}});
+          return;
+        }
         if (candidate.cleanGrainDelta) run("mottlePack", area, n[0], null, {size:tile, offset:trim, step:mode,
           bindings:{...bindings,packed:candidate.texture}});
         else run("mottleOutput", area, n[0], null, {size:tile, offset:trim, step:mode,

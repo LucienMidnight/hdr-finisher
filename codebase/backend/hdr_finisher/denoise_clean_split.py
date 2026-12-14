@@ -162,9 +162,9 @@ def wavelet(rgb, model, controls, fit, *, separate_evenness=False, band_core=Non
 
     l = g2 - 1
     half_fix = band * l
-    native_chroma_delta = (fine[..., 1:] + _lift(
-        half_fix[..., 1:], y, native_c, hy, hc, hnoise, 2
-    ) + _lift(coarse[..., 1:], y, native_c, qy, qc, noise, 4))
+    half_uv = _lift(half_fix[..., 1:], y, native_c, hy, hc, hnoise, 2)
+    coarse_uv = _lift(coarse[..., 1:], y, native_c, qy, qc, noise, 4)
+    native_chroma_delta = fine[..., 1:] + half_uv + coarse_uv
     half_y = sample(half_fix[..., 0], shape, 2)
     coarse_y = sample(coarse[..., 0], shape, 4)
     native_luma_delta = (fine[..., 0] + half_y + coarse_y) * np.float32(1 / np.sqrt(3))
@@ -176,13 +176,16 @@ def wavelet(rgb, model, controls, fit, *, separate_evenness=False, band_core=Non
     if band_core is not None:
         # Only the colour analysis needs the fixed solve's halo. Keep four
         # independent brightness corrections for the output core alone.
+        # Project each complete band onto scene luminance. The arithmetic
+        # mean alone leaves the Y component of green/magenta noise behind
+        # when the live colour control is constrained to preserve Y.
+        weights = ad.OPPONENT @ LUMA
         bands = np.stack((
-            first[..., 0][band_core] * (g0[..., 0][band_core] - 1),
-            second[..., 0][band_core] * (g1[..., 0][band_core] - 1),
-            half_y[band_core],
-            coarse_y[band_core],
+            (first[band_core] * (g0[band_core] - 1)) @ weights,
+            (second[band_core] * (g1[band_core] - 1)) @ weights,
+            half_y[band_core] * weights[0] + half_uv[band_core] @ weights[1:],
+            coarse_y[band_core] * weights[0] + coarse_uv[band_core] @ weights[1:],
         ), axis=-1)
-        bands *= np.float32(1 / np.sqrt(3))
         return base, y, qvar, y_shift, bands
     return (base, y, qvar, y_shift) if separate_evenness else (base, y, qvar)
 

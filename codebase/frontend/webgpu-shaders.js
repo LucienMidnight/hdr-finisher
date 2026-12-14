@@ -539,13 +539,14 @@ fn grainPeak(v: vec4f) -> f32 {
 fn grainCompress(v: vec4f, scale: f32) -> u32 {
   return pack4x8snorm(sign(v) * sqrt(abs(v) / scale));
 }
-// Anchor the record at the full correction. Near black, subtracting noise
+// Anchor at full brightness and colour cleanup with the spot slider
+// centred to share rounding error across its range. Subtracting noise
 // can leave a signal smaller than the rounding error of individual bands.
 fn grainReference(y: vec4f, uv: vec2f) -> vec3f {
   return cleanGrainRgbDelta(uv) + dot(y,vec4f(1.));
 }
 fn packGrainLayers(layers: GrainLayers) -> vec4u {
-  let reference = layers.source.rgb + grainReference(layers.bands,layers.colour.xy);
+  let reference = layers.source.rgb + grainReference(layers.bands,layers.colour.xy + .5*layers.colour.zw);
   let peak = max(abs(layers.source.w),max(grainPeak(layers.bands),grainPeak(layers.colour)));
   let first = clamp(ceil(6.*log2(max(peak,exp2(-26.))))+156.,0.,255.);
   // Try five nearby shared scales once at preparation time. Minimise the
@@ -583,7 +584,7 @@ fn unpackGrainLayers(fields: vec4u) -> GrainLayers {
   let reference = vec3f(unpack2x16float(fields.x),unpack2x16float(fields.y & 65535u).x);
   let bands = y*abs(y)*scale;
   let colour = uv*abs(uv)*scale;
-  return GrainLayers(vec4f(reference-grainReference(bands,colour.xy),shift*abs(shift)*scale),bands,colour);
+  return GrainLayers(vec4f(reference-grainReference(bands,colour.xy + .5*colour.zw),shift*abs(shift)*scale),bands,colour);
 }
 `;
 
@@ -1794,8 +1795,8 @@ fn splitSpotLiftMain(@builtin(global_invocation_id) id: vec3u) {
 fn splitSaveFineMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
   let p = splitShifted(id);
-  let first = textureLoad(srcTex,p,0).x;
-  let both = textureLoad(auxTex,p,0).x;
+  let first = dot(fromOpponent(textureLoad(srcTex,p,0).xyz),ACES_LUMA);
+  let both = dot(fromOpponent(textureLoad(auxTex,p,0).xyz),ACES_LUMA);
   textureStore(dstTex,vec2i(id.xy),vec4f(first,both-first,0.,0.));
 }
 @compute @workgroup_size(8,8)
@@ -1803,9 +1804,11 @@ fn splitSaveBandsMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
   let p = splitShifted(id);
   let fine = textureLoad(srcTex,vec2i(id.xy),0).xy;
-  let medium = splitSample(auxTex,p,splitCoarseSize(),2.).x;
-  let broad = splitSample(aux2Tex,p,vec2i(ap.model.zw),4.).x;
-  textureStore(dstTex,vec2i(id.xy),vec4f(fine,medium,broad)*INV_SQRT3);
+  let guide = textureLoad(auxTex,p,0).xyz;
+  let medium = splitLift(aux2Tex,aux3Tex,p,guide,splitCoarseSize(),2.,false);
+  let broad = splitLift(waveQuarter,waveQuarterGuide,p,guide,vec2i(ap.model.zw),4.,false);
+  textureStore(dstTex,vec2i(id.xy),vec4f(fine,
+    dot(fromOpponent(medium.xyz),ACES_LUMA),dot(fromOpponent(broad.xyz),ACES_LUMA)));
 }
 fn splitGrainLayers(id: vec3u) -> GrainLayers {
   let at = vec2i(ap.tile.xy) + vec2i(id.xy);
@@ -1814,7 +1817,11 @@ fn splitGrainLayers(id: vec3u) -> GrainLayers {
   let wave = textureLoad(srcTex,p,0);
   var base = wave.rgb;
   var spot = vec2f(0.);
-  if (ap.frame.z > .5) {
+  if (ap.frame.z > 1.5) {
+    let repaired = textureLoad(auxTex,vec2i(id.xy),0);
+    base = cleanGrainBound(wave.rgb,repaired.xy);
+    spot = repaired.zw;
+  } else if (ap.frame.z > .5) {
     let fringe = textureLoad(auxTex,vec2i(id.xy),0).xy;
     base = cleanGrainBound(wave.rgb,fringe);
     let end = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,vec2i(id.xy),0).xy);
@@ -1916,21 +1923,17 @@ fn m2CNSubtractive(before: vec2f, base: vec2f, wanted: vec2f) -> vec2f {
   return delta*clamp(-2.*dot(before,delta)/max(dot(delta,delta),1e-30),0.,1.);
 }
 
-fn splitCnRecord(id: vec3u, boundedStock: bool) -> vec4u {
-  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
-  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  let wave = textureLoad(srcTex,at-scratchOrigin(),0);
-  let fringe = textureLoad(auxTex,p,0).xy;
-  let base = cleanGrainBound(wave.rgb,fringe);
-  let spots = textureLoad(aux2Tex,p,0).xy;
-  let stock = cleanGrainBound(wave.rgb,fringe+spots);
-  let stockUV = toOpponent(stock-base).yz;
+// xy is the repaired spot endpoint relative to the fringe base.
+// z selects repair (+1), unchanged (0), or clipped fringe (-1). The
+// historical split record must use its bounded stock bytes when clipped.
+fn splitCnCorrection(id: vec3u, wave: vec4f, fringe: vec2f, spots: vec2f,
+                     base: vec3f, stock: vec3f) -> vec3f {
   if (any(fringe!=vec2f(0.))) {
     let rawBase = wave.rgb+cleanGrainRgbDelta(fringe);
     let rawEnd = wave.rgb+cleanGrainRgbDelta(fringe+spots);
     if (any((wave.rgb>=vec3f(0.)) & ((rawBase<vec3f(0.)) | (rawEnd<vec3f(0.))))
       || any((base>=vec3f(0.)) & (stock<vec3f(0.)))) {
-      return cleanGrainRecord(base,wave.w,stockUV);
+      return vec3f(0.,0.,-1.);
     }
   }
   let fix = textureLoad(aux3Tex,vec2i(id.xy),0);
@@ -1940,9 +1943,41 @@ fn splitCnRecord(id: vec3u, boundedStock: bool) -> vec4u {
     if (any(delta!=vec2f(0.))) {
       var end = stock + m2ChromaRgb(delta);
       if (all(stock>=vec3f(0.))) { end = cleanGrainBound(stock,delta); }
-      return vec4u(cleanGrainRecord(base,wave.w,toOpponent(end-base).yz).xyz,
-        cleanGrainStockWord(select(spots,stockUV,boundedStock)));
+      return vec3f(toOpponent(end-base).yz,1.);
     }
+  }
+  return vec3f(0.);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitMottleLayersMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let wave = textureLoad(srcTex,at-scratchOrigin(),0);
+  let fringe = textureLoad(auxTex,p,0).xy;
+  let base = cleanGrainBound(wave.rgb,fringe);
+  let spots = textureLoad(aux2Tex,p,0).xy;
+  let stock = cleanGrainBound(wave.rgb,fringe+spots);
+  let stockUV = toOpponent(stock-base).yz;
+  let correction = splitCnCorrection(id,wave,fringe,spots,base,stock);
+  textureStore(dstTex,vec2i(id.xy),vec4f(fringe,select(stockUV,correction.xy,correction.z>0.)));
+}
+
+fn splitCnRecord(id: vec3u, boundedStock: bool) -> vec4u {
+  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let wave = textureLoad(srcTex,at-scratchOrigin(),0);
+  let fringe = textureLoad(auxTex,p,0).xy;
+  let base = cleanGrainBound(wave.rgb,fringe);
+  let spots = textureLoad(aux2Tex,p,0).xy;
+  let stock = cleanGrainBound(wave.rgb,fringe+spots);
+  let stockUV = toOpponent(stock-base).yz;
+  let correction = splitCnCorrection(id,wave,fringe,spots,base,stock);
+  if (correction.z<0.) { return cleanGrainRecord(base,wave.w,stockUV); }
+  if (correction.z>0.) {
+    return vec4u(cleanGrainRecord(base,wave.w,correction.xy).xyz,
+      cleanGrainStockWord(select(spots,stockUV,boundedStock)));
   }
   // An unchanged full-strength endpoint must keep the stock bytes. A raw
   // vector is still needed at partial strength if its floor engages early.

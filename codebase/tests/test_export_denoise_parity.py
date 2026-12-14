@@ -301,15 +301,15 @@ def test_wavelet_only_clean_grain_export_is_exactly_the_reconstruction(monkeypat
     lane.controls.clean_splotches = lane.controls.clean_fringes = False
     model = denoise_adaptive.estimate_adaptive_model(image)
     if prepared:
-        fixed = denoise_adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.85, color_noise=.9)
+        fixed = denoise_adaptive.AdaptiveControls(method="clean_grain", amount=.8, luminance=.4, color_noise=.9)
         wave, _, _, _, bands = wavelet(image, model, fixed, None, band_core=np.s_[:, :])
         # The authored 80/70/60/30 edit weights the two finest bands by 1.2.
-        def weight(value):
-            return np.float32(expm1(-2 * value) / expm1(-2))
+        def weight(value, rate):
+            return np.float32(expm1(-rate * value) / expm1(-rate))
 
-        fine, broad = weight(.8 * .7 / (.8 * .85) * 1.2), weight(.8 * .7 / (.8 * .85))
+        fine, broad = weight(.8 * .7 / (.8 * .85) * 1.2, 8), weight(.8 * .7 / (.8 * .85), 2)
         expected = image + (bands @ np.array([fine, fine, broad, broad]))[..., None]
-        expected = mix_prepared(expected, ((wave - image) @ CHROMA.T) * weight(.8 * .6 / (.8 * .9)))
+        expected = mix_prepared(expected, ((wave - image) @ CHROMA.T) * np.float32(1 - (1 - .8 * .6) ** 8))
     else:
         monkeypatch.setattr(denoise_quality, "PREPARED_GRAIN", False)
         controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())
