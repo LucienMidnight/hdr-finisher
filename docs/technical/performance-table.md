@@ -1,3 +1,58 @@
+## December 15, 2026 — Sony native GPU readback on MacBook Neo
+
+V1-081 diagnostic on `6c869e9e` plus test files, 8 GB A18 Pro on AC.
+Two serial runs on a quiet unlocked Mac at 1408 × 794 under the shared
+lock. Waited out macOS asset activity before the repeat. No delivery
+switch, GPU override or change to Grade. **Both runs failed the system
+reserve in the separate reference process after Electron quit.**
+
+[First GPU run](../../codebase/output/grain-native-readback/first/gpu.json)
+and [repeat](../../codebase/output/grain-native-readback/second/gpu.json).
+Original DSC00636.ARW, +0.25 EV HDR, default hybrid Clean Grain with
+100% Color Splotches. Captured all 50,089,440 native pixels in 36 sections
+up to 4096 × 512 with the reconstruction border. Used the normal GPU
+reservation and Grade's half-float input and output. Each readback
+completed before reusing the buffer. Reassembled in float32 for the
+same CPU HDR finish as the independent full-precision reference.
+
+**Stage estimate 9.94 and 10.19 s**, within 5% of each other. This adds
+1.87–1.89 s from enabling Clean Grain to the start of Fit reduction,
+7.24–7.34 s for the separate native pass and 0.83–0.96 s for assembly.
+Of the native pass, 1.93–2.01 s fetched source regions, 4.54–4.56 s
+ran reconstruction and waited for the GPU, 59–64 ms copied and mapped
+the results, and 0.62–0.63 s wrote the buffers. Excludes the intervening
+6.34–6.40 s Fit reduction, test fixture copy, shutdown, RAW development,
+finishing and encoding. The native pass reused the live calibrated
+selector and scratch. A cold worker transfer and its memory remain untested.
+Substituting 10.19 s for 40.53 s in the [87.84 s worker](#december-14-2026--integrated-sony-delivery-on-macbook-neo)
+gives 57.50 s before any added integration costs. This is a projection,
+with only 2.50 s to spare. No GPU file or 20-photo batch was delivered.
+
+[Initial comparison](../../codebase/output/grain-native-readback/first/comparison.json)
+and [repeat](../../codebase/output/grain-native-readback/second/comparison.json)
+covered every pixel, with no missing, transparent or non-finite samples.
+Mean ΔE ITP 0.03449, p99.9 0.07757, both peaks exactly 1000 nits before
+encoding. [GPU trace](../../codebase/output/grain-native-readback/second/backend.log)
+shows the direct CPU RAW and export noise measurements labelled “CPU
+fallback”. GPU selected for Clean Grain. No GPU image rejection.
+[First](../../codebase/output/grain-native-readback/first/memory.json)
+and [second](../../codebase/output/grain-native-readback/second/memory.json)
+Electron censuses peaked at 1.877 and 1.880 GB, minimum available
+3.436 and 3.350 GB, normal pressure across 94 and 97 samples.
+
+[First log](../../codebase/output/grain-native-readback/first/attempt.log).
+The test left the disposable grade dirty and needed owned cleanup at
+quit. [Offline process](../../codebase/output/grain-native-readback/first/reference-memory.json)
+peaked at 2.673 GB with 32 of 308 samples below reserve, minimum 1.426 GB.
+[Repeat log](../../codebase/output/grain-native-readback/second/attempt.log).
+Saving only the cached test grade and checking the quit event confirmed
+clean exit. File-backed RAW and 32-row colour comparison removed the
+late pressure episode. [Offline process](../../codebase/output/grain-native-readback/second/reference-memory.json)
+peaked at 2.052 GB. Five of 308 samples still fell below 2 GB, minimum
+1.595 GB, from +9.29 to +10.33 s after monitoring began. This predates
+the final comparison. Do not discount these samples or treat the
+separate process peaks as evidence for simultaneous delivery.
+
 ## December 14, 2026 — Integrated Sony delivery on MacBook Neo
 
 V1-081 at `a097074d` on AC, 8 GB A18 Pro, shared lock, separate quiet

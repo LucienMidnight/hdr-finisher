@@ -13,6 +13,37 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 GPU readback diagnostic
+
+Steve authorised another 3–5 minutes under the shared lock, test only.
+Use the same 8660 × 5784 Sony, default Clean Grain with 100% Color
+Splotches and +0.25 EV HDR. Keep the existing Fit setup separate.
+Compare setup plus native reconstruction, transfer and assembly against
+40.53 s for CPU denoising, allowing 5% run variation. The worker has
+12.69 s left for this stage at a minute per file. Require complete,
+finite, opaque pixels. Compare every pixel after the same HDR finish,
+before encoding, with mean ΔE ITP ≤0.5 and p99.9 ≤3. The tighter mean
+guard keeps differences below visibility. Preserve the strict 1000-nit
+ceiling, 4 GB app ceiling, GPU reservations, 2 GB reserve and route checks.
+A pass here cannot qualify delivery or prove the total wait.
+
+[Both attempts](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
+passed full coverage, colour and peak checks in roughly ten seconds of
+combined denoise and transfer stages. Neither qualified the run. The
+separate reference process breached the reserve after Electron closed.
+The repeat fixed the test's unsaved edit at quit. The 32-row comparison
+matched the original whole-image result. Keep the five early low-memory
+samples open. Next, separate CPU reference rendering from GPU frame
+assembly and label the memory samples by stage. Ask before more slow
+testing. Keep the app unchanged and preserve both original failure logs.
+
+The [automated checks](../../../codebase/output/grain-native-readback/checks/)
+passed 1,955 editor, 73 desktop and 5,626 Python cases with one editor
+skip, 113 Python skips and the existing Starlette warning. The test
+inventory, driver registration and catalogue checks passed. The two-minute
+Mac estimate describes a complete attempt including a failed reserve check.
+The app and export policy are unchanged.
+
 ## December 14 · V1-081 integration
 
 Steve approved both calculations and 10–15 minutes of additional locked
@@ -65,7 +96,7 @@ on other inputs separately. Even the streamed JPEG default has an
 first loads a native source and draws a full-size creative texture.
 Streaming its final rows alone cannot establish safe 50 MP operation.
 
-**Next decision.** V1-081 is still active. In this recipe Clean Grain
+**December 14 assessment.** V1-081 remained active. In this recipe Clean Grain
 takes 40.53 of 87.84 s through the worker, and about 58 of 113–115 s
 in the app. Test the cost of reading back native GPU sections before
 considering any renderer change. Count setup, transfers and checks.

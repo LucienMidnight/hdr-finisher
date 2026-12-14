@@ -251,7 +251,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 14 | 0.2526 | 0.1883 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0248 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1745 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 36 | 8.5325 | 23.0497 | needs_native_helper; Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift'); Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Rebuild optional native filters for Clean Grain delivery."); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 37 | 8.5325 | 21.6069 | needs_native_helper; Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift'); Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Rebuild optional native filters for Clean Grain delivery."); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
@@ -957,6 +957,15 @@ Real-app batch export of the Santorini export-speed recipe on the Sony RAW with 
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): _DSC7970.ARW; tests/fixtures/export-speed. Reuses output/test-photos/export-speed-app/_DSC7970.ARW. Run under gpu-run-lock.py.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/grain-native-readback.js`
+
+V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Check every finished pixel against CPU delivery under the strict 1000-nit limit. This does not time JPEG XL encoding or qualify GPU export.
+
+- Expected minutes: Windows unknown; Mac 2.000.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU and explicit CPU reference captures, with both routes checked. Curated DSC00636.ARW through the shared disposable test-photo cache. Quiet unlocked desktop, process memory census, disposable Chromium storage and space for temporary native frames.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/hdr-ceiling-cost.py`
 
@@ -3419,6 +3428,15 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
 - Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
+#### `tests/performance/grain-native-readback.js`
+
+V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Check every finished pixel against CPU delivery under the strict 1000-nit limit. This does not time JPEG XL encoding or qualify GPU export.
+
+- Expected minutes: Windows unknown; Mac 2.000.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU and explicit CPU reference captures, with both routes checked. Curated DSC00636.ARW through the shared disposable test-photo cache. Quiet unlocked desktop, process memory census, disposable Chromium storage and space for temporary native frames.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tools/denoise_eval/candidates/hot_pixel_gpu.cjs`
 

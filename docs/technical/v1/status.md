@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 20 · P2 5 · P3 0. 27 blocked across all phases.
 
-**Next · V1-081** — Check whether native GPU Clean Grain sections can be read back fast enough within existing limits before considering a delivery change. Ask Steve before more slow tests.
+**Next · V1-081** — Separate CPU reference rendering from GPU frame assembly and log pressure by stage. Ask Steve before another locked run. Keep GPU delivery disabled.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator. Integrated at a097074d. [Both returns and independent Proof](../performance-table.md#december-14-2026--integrated-sony-delivery-on-macbook-neo) passed with the stronger Library check at 6fbc23f3. The batch file matched original bytes in 87.84 s. In-app requests took 113–115 s. Full-frame GPU delivery would exceed 4 GB. Default grades and the full queue remain unmeasured.
+Neo coordinator. [Both native GPU checks](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo) took about 10 s for Clean Grain with full pixel coverage, matching colour within tolerance and a strict 1000-nit peak. Both failed the separate reference memory check. The shipped CPU policy still applies. Integrated batch 87.84 s, in-app 113–115 s. No measured GPU export or 20-photo queue.
 
 ## Current work
 

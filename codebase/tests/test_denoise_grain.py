@@ -10,6 +10,29 @@ from hdr_finisher.models import DenoiseDocumentSettings
 from tools.perf_prototypes import clean_grain_multiscale as prototype
 
 
+def test_native_grain_readback_bands_match_whole_image_colour_and_highlights(tmp_path):
+    from helpers.grain_native_readback import compare_bands
+    from hdr_finisher.delivery_colour import compare_finished_pixels
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from hdr_finisher.hdr_ceiling import channel_nits
+
+    rng = np.random.default_rng(81)
+    reference = rng.normal(.18, .1, (101, 553, 3)).astype(np.float32)
+    candidate = reference.copy()
+    # Include differences and peaks in both the first and final partial bands.
+    candidate[0, :40] += .02
+    candidate[-1, -45:] += .03
+    candidate[-1, -1] = 1
+    frames = [DeliveryFrame.spill(tmp_path / name, image)
+              for name, image in (("first", reference), ("second", candidate))]
+    peaks, actual = compare_bands(*frames)
+    expected = compare_finished_pixels(reference, candidate, "hdr")
+    assert peaks == [float(channel_nits(image).max()) for image in (reference, candidate)]
+    assert actual.p999 == expected.p999 and actual.p999 > 0
+    assert abs(actual.mean - expected.mean) < 1e-12
+    assert actual.passed == expected.passed
+
+
 def test_clean_grain_delivery_gives_a_waiting_thumbnail_the_next_worker(monkeypatch):
     from hdr_finisher import cpu_budget
 

@@ -1,3 +1,14 @@
+## December 15 — Native Clean Grain readback experiment
+
+Steve approved a test-only check on the 50 MP Sony. The existing GPU
+renderer can reconstruct small sections and return every native pixel.
+After the same CPU HDR finish, both runs met the colour and peak limits.
+[Measurements and failures](../../technical/performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
+show about 10 s for combined preparation, reconstruction and readback
+including assembly. The offline comparison breached the system reserve.
+No shipping route changed. Full-size delivery, Proof, concurrent memory
+and actual batch pace remain unverified for this method.
+
 ## December 14 — Ordered Clean Grain delivery calculations
 
 Steve approved the two V1-081 optimisations. The prepared CPU tile uses

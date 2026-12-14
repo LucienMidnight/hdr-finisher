@@ -75,6 +75,11 @@ without starting Electron. `tools/setup.sh` / `setup.ps1` call
 `tools/sample-process-memory.py` supplies POSIX diagnostics in the established
 sampler schema; the Windows PowerShell sampler remains unchanged. See [development](development.md) for setup and use.
 
+`codebase/tests/performance/grain-native-readback.js` measures native Clean
+Grain strips and readback in a disposable Grade session. After shutdown
+`codebase/tests/helpers/grain_native_readback.py` compares the full HDR
+result with the CPU reference before encoding.
+
 `codebase/tests/high-iso-fringe-review.js` captures the Clean Grain Grade
 trial and measures refresh frames. The trial parity helpers
 `prototypes/clean-grain-upgrade/phase2-parity.cjs` and `phase2_parity.py`
