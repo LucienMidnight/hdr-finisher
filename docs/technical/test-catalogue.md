@@ -392,7 +392,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 72 | 23.3658 | 6.089 | needs_native_helper; needs_test_photos |
 | tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | 0.0216 |  |
-| tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 1.624 | 0.1031 |  |
+| tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 10 | 1.624 | 0.1574 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |
 | tests/test_library_source_baseline.py | Exercise the measurement driver against real stored scenes in a disposable profile. | 3 | 11.4443 | 1.5913 | needs_native_helper; pytest.mark.skipif(sys.platform == "darwin" and bool(os.environ.get("CI")), reason="Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).") |

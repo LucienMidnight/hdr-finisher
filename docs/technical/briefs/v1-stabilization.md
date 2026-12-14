@@ -28,6 +28,22 @@ up to the encoder fell from 368 to 40 MB HDR and 276 to 23 MB SDR against
 the original input and encoder. The 2 GB system reserve still applies
 throughout both exports and returns, including the earlier thumbnail overlap.
 
+At `a4475aea`, [both Sony edits](../performance-table.md#december-14-2026--saved-preview-rows-on-macbook-neo)
+validated and both returns held the reserve. The second export failed
+with four low readings at macOS warning level, minimum 1.626 GB. The
+last thumbnail had finished almost five seconds earlier. That rules out
+a running thumbnail as a necessary cause. The backend grew by about
+847 MB during CPU denoise. Six native tiles can run together there.
+Test whether reducing concurrency for large deliveries on 8 GB unified
+memory can keep the reserve without changing a single tile. Keep V1-023,
+V1-078 and V1-079 open. Retain the independent Ultra HDR size refusal.
+
+[Grouped verification](../../../codebase/output/v1-079-rows/final/) passed
+5,620 Python, 1,955 editor and 73 desktop checks. 113 Python and one
+editor case skipped. Existing Starlette warning. Refreshed inventory and
+catalogue. Steve approved trying three tiles for large Clean Grain exports
+on 8 GB Macs and one more locked two-edit check, allowing 10–13 minutes.
+
 ## December 14 · V1-080 Sony 110% capture
 
 The [large-photo check](../performance-table.md#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo)

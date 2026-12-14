@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 28 blocked across all phases.
 
-**Next · V1-079** — Separate the early export overlap from HDR screen preview encoding. Record the memory source and macOS pressure in the unchanged Sony return test.
+**Next · V1-079** — Reduce peak CPU Clean Grain memory during large delivery on the 8 GB Neo. Keep the same tiles, saved previews, exact pixels and 2 GB reserve.
 
 **Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
 
-Neo coordinator on 8e563811. Steve approved batches of rows and one more locked two-edit run. Preview samples and encoder options match. Keep the previous 21 low readings and check both periods again with macOS pressure logging.
+Neo coordinator on a4475aea. Both returns held the reserve. Four low samples at macOS warning level reached 1.626 GB during the second export after thumbnail completion. Steve approved three concurrent large delivery tiles and another locked two-edit run.
 
 ## Current work
 

@@ -5634,12 +5634,14 @@
       "suite": "python",
       "area": "library",
       "purpose": "Persistent finished pictures: identity, independent eviction and HDR ceiling.",
-      "test_count": 6,
+      "test_count": 10,
       "seconds": {
         "windows": 1.624,
-        "mac": 0.1031
+        "mac": 0.1574
       },
-      "markers": [],
+      "markers": [
+        "parametrize"
+      ],
       "requirements": [],
       "platform_notes": []
     },

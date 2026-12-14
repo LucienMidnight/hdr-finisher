@@ -1,3 +1,32 @@
+## December 14, 2026 — Saved preview rows on MacBook Neo
+
+V1-079 at `a4475aea`, 8 GB, AC, unlocked 1408 × 794 under the shared
+lock. Quiet start, no concurrent suite or build. BiomeAgent active at
+exit, so use timing observations for diagnosis only. [Same two edits](../../codebase/output/library-grade-delivery-jxl/rows.log)
+of DSC00636.ARW, +0.25 and +0.50 EV, default Clean Grain, 8660 × 5784
+JPEG XL HDR, 16-bit PQ, Q100 with the 1000-nit guarantee. Exact Fit took
+7.46 s from the first grid and 38 ms from the second. Each CPU delivery
+retried once for the ceiling and validated. Publication took 234.42 and
+242.08 s. Current pictures appeared 525 and 510 ms later. The second
+SDR and HDR thumbnail draws took 0.99 and 4.08 s within 15 s. Both
+idle and grade checks passed. [Backend](../../codebase/output/library-grade-delivery-jxl/rows-backend.log)
+shows the normal CPU delivery policy, the two existing RAW and export/Proof
+measurement labels “CPU fallback”, GPU Fit and no rejected GPU picture.
+
+**Failed system reserve during the second export.** Of [2,335 samples](../../codebase/output/library-grade-delivery-jxl/rows-memory.jsonl),
+2,330 used the normal percentage. All five Mach readings coincided with
+macOS pressure level 2. Four were below 2 GB at +9.84 to +10.59 s,
+minimum 1,625,915,392 bytes. Neither missing data nor a pressure override.
+The last thumbnail ended at +4.97 s. The backend charge rose from 435 MB
+at +8.54 s to 1,282 MB at +10.34 s during CPU denoise. Background upkeep
+was withheld. [Peak app charge](../../codebase/output/library-grade-delivery-jxl/rows-memory.json)
+was 2.631 GB. Final charge 1.841 GB. The first edit held at least 3.865 GB
+available. Neither return breached the reserve. HDR writes took 598–612 ms,
+SDR 235–240 ms. The [isolated conversion](../../codebase/output/v1-079-rows/encoder-input.log)
+used 40 MB peak traced allocations for HDR versus 368 MB previously,
+with identical encoder input. This cannot establish whole-app savings.
+Keep the [earlier failures](#december-14-2026--smaller-clean-grain-tiles-on-macbook-neo).
+
 ## December 14, 2026 — Submitted Sony frames on MacBook Neo
 
 V1-080 at `c37776c2`. [Locked run](../../codebase/output/v1-080/parity.log)
