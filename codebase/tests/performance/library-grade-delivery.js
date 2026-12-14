@@ -1,0 +1,197 @@
+// V1-023. Two ordinary edit/save/export returns with one disposable 50 MP RAW.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { spawn, execFileSync } = require("node:child_process");
+const { createInterface } = require("node:readline");
+const { chromium } = require("playwright");
+const { MemoryMonitor } = require("../../tools/library-memory-monitor.cjs");
+const { pythonExecutable } = require("../../tools/lib/platform.cjs");
+const { defaultAppMemoryBytes } = require("../../desktop/lib/application-preferences");
+const reusePhoto = require("../helpers/reuse-test-photo.cjs");
+const harness = global.HDRFinisherElectronTestHarness;
+const out = path.resolve("output/library-grade-delivery");
+const name = "DSC00636.ARW";
+
+function observe() {
+  const memory = new MemoryMonitor(defaultAppMemoryBytes());
+  const errors = [];
+  const pid = process.env.HDR_FINISHER_ELECTRON_MAIN_PID;
+  assert.ok(Number(pid) > 0);
+  const child = spawn(pythonExecutable(), ["tools/measure-library-processes.py", pid, ".25"]);
+  let count = 0, stopping = false;
+  const report = path.join(out, "memory.jsonl");
+  fs.writeFileSync(report, "");
+  const ended = new Promise(resolve => child.once("close", () => {
+    if (!stopping) errors.push("Observer stopped early");
+    resolve();
+  }));
+  child.on("error", error => errors.push(error.message));
+  child.stderr.on("data", data => errors.push(String(data)));
+  createInterface({ input: child.stdout }).on("line", line => {
+    try {
+      const sample = JSON.parse(line);
+      memory.sample(sample);
+      fs.appendFileSync(report, line + "\n");
+      count++;
+    } catch (error) { errors.push(error.message); }
+  });
+  return {
+    check() {
+      assert.deepEqual(errors, []);
+      assert.ok(count > 0 && Date.now() - memory.last.at < 2000, "Missing live memory samples");
+      assert.deepEqual(memory.failures(), []);
+      return { count, settled: memory.last.totalBytes, peak: memory.peakBytes };
+    },
+    async close() {
+      stopping = true;
+      child.kill();
+      await ended;
+      const report = memory.report();
+      fs.writeFileSync(path.join(out, "memory.json"), JSON.stringify({ errors, count, ...report }, null, 2));
+      if (report.memoryViolation) {
+        const {reason, sample} = report.memoryViolation;
+        console.error("Memory check failed", {reason, at:sample.at, availableBytes:sample.availableBytes,
+          totalBytes:sample.totalBytes, systemReserveBytes:sample.systemReserveBytes});
+        process.exitCode = 1;
+      }
+    }
+  };
+}
+
+async function cycle(page, file, exposure, monitor) {
+  const started = Date.now();
+  const mark = stage => console.log(JSON.stringify({ at: Date.now(), stage, exposure, elapsed: Date.now() - started }));
+  const ready = () => page.waitForFunction(filename => state.activeWorkflow === "grade"
+    && !state.importInProgress && !state.gradeOpen && state.session?.source.filename === filename
+    && HDRGradeSaving.ready() && state.acceptedPresentation?.exact && viewerState().status === "ready"
+    && state.acceptedPresentation.generation === state.previewGeneration[state.currentView]
+    && state.gpuPreview?.lastPresentedFrame?.applicationGeneration === state.acceptedPresentation.generation
+    && !state.gpuDraftInFlight && !state.denoiseInputQueue?.running, name);
+  const pictured = previous => page.waitForFunction(({filename, previous}) => {
+    const lib = document.querySelector("#library-frame").contentWindow;
+    if (state.activeWorkflow !== "import") return false;
+    const cell = [...lib.document.querySelectorAll("#grid-space .library-cell")]
+      .find(item => item.dataset.path.replaceAll("\\", "/").endsWith("/" + filename));
+    const key = cell?.querySelector("canvas[data-picture-key]:not([hidden])")?.dataset.pictureKey;
+    return key && key !== previous && key;
+  }, {filename:name, previous});
+  const before = await (await pictured()).jsonValue();
+  mark("grid");
+  await page.evaluate(async raw => openDesktopSelection({kind:"source", ...await desktop.grantSourcePath(raw), fromLibrary:true}), file);
+  await ready();
+  mark("fit");
+  const { width, height } = await page.evaluate(() => state.session.source);
+  assert.equal(Math.round(width * height / 1e6), 50);
+  await page.evaluate(() => { if (!state.denoise.enabled) return setDenoiseEnabled(true); });
+  await ready();
+  await page.evaluate(async value => {
+    const adjustments = structuredClone(state.adjustments);
+    adjustments.hdr.exposure = value;
+    adjustments.hdr.highlight_section_enabled = true;
+    adjustments.hdr.highlight_compression_target_nits = 1000;
+    await queueEditCommand("set_global_adjustments", { adjustments });
+  }, exposure);
+  await ready();
+  await page.waitForFunction(() => state.acceptedPresentation?.grainRoute?.route === "gpu"
+    && state.denoiseRuntime[state.currentView]?.status === "ready" && state.acceptedPresentation.exact);
+  mark("edited");
+  const id = await page.evaluate(async () => {
+    if (!await HDRGradeSaving.save({waitForDisk:true})) throw Error("Save failed");
+    return state.session.session_id;
+  });
+  const bytes = fs.readFileSync(file + ".hdrf");
+  const { grade } = JSON.parse(bytes);
+  assert.equal(grade.global_adjustments.hdr.exposure, exposure);
+  assert.ok(grade.denoise.enabled && grade.denoise.controls.method === "clean_grain");
+  mark("saved");
+  const output = path.join(harness.userDataDirectory, "original-" + exposure + ".jpg");
+  try {
+    await harness.selectExportPath(output);
+    const grant = await page.evaluate(() => desktop.chooseExportPath({extension:"jpg",suggestedName:"original.jpg"}));
+    mark("export");
+    const response = await page.request.post(new URL("/api/session/" + id + "/export", process.env.HDR_FINISHER_URL).href, {
+      timeout: 480000, data: {
+        format:"jpeg_ultrahdr", metadata_policy:"none", quality:100, jpeg_chroma_subsampling:"444",
+        jpeg_gain_map_quality:100, jpeg_gain_map_scale:"full", dithering:"off", guarantee_hdr_peak:true,
+        output_finishing:{resize_mode:"original", sharpening:"off"}, output_path:output, path_grant:grant.grant
+      }
+    });
+    assert.ok(response.ok(), await response.text());
+    const result = await response.json();
+    mark("published");
+    console.log(JSON.stringify(result));
+    assert.ok(result.accepted && fs.statSync(output).size > 0);
+    assert.equal(result.renderer, "cpu");
+    assert.ok([
+      "GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.",
+      "Exported on the CPU. Graphics-card export for Clean Grain is still being tested.",
+    ].includes(result.fallback_reason), result.fallback_reason);
+    const size = execFileSync(pythonExecutable(), ["-c", "from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)", output]);
+    assert.equal(String(size).trim(), width + " " + height);
+  } finally {
+    fs.rmSync(output, { force:true });
+  }
+  await page.evaluate(() => activateWorkflowTab("import"));
+  await pictured(before);
+  mark("returned");
+  const idle = () => {
+    const lib = document.querySelector("#library-frame").contentWindow;
+    return !lib.HDRLibraryGrants.snapshot().jobs.length &&
+      Object.values(lib.HDRLibraryScenes.snapshot()).every(queue => !queue.jobs.length && !queue.failures.length);
+  };
+  await page.waitForFunction(idle);
+  await page.waitForTimeout(5000);
+  assert.ok(await page.evaluate(idle), "Work restarted after returning to Library");
+  assert.ok(fs.readFileSync(file + ".hdrf").equals(bytes));
+  const events = await page.evaluate(() => document.querySelector("#library-frame").contentWindow.journeyErrors);
+  assert.deepEqual(events, []);
+  console.log(JSON.stringify(monitor.check()));
+  mark("settled");
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive:true });
+  const browser = await chromium.launch();
+  let monitor;
+  try {
+    // Share the existing single-photo test cache. Never aim Save at a personal original.
+    const file = reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
+    assert.ok(file.startsWith(fs.realpathSync("output/test-photos") + path.sep));
+    const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
+    assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
+    const page = await browser.newPage(), errors = [];
+    page.setDefaultTimeout(90000);
+    page.on("pageerror", error => errors.push(error.message));
+    monitor = observe();
+    await page.goto(process.env.HDR_FINISHER_URL, {waitUntil:"networkidle"});
+    await page.waitForFunction(() => document.querySelector("#library-frame")?.contentWindow?.HDRLibrary);
+    await page.locator(".top-actions #grade-autosave[aria-pressed=true]").click();
+    await page.evaluate(folder => {
+      activateWorkflowTab("import");
+      const lib = document.querySelector("#library-frame").contentWindow;
+      lib.journeyErrors = [];
+      const record = lib.HDRLibraryStopwatch;
+      lib.HDRLibraryStopwatch = (stage, fields) => {
+        if (["picture_source_gpu_fallback", "picture_work_failed"].includes(stage))
+          lib.journeyErrors.push({stage, fields});
+        record(stage, fields);
+      };
+      void lib.HDRLibrary.browse(folder);
+    }, path.dirname(file).replaceAll("\\", "/"));
+    for (const exposure of [.25, .5]) {
+      await cycle(page, file, exposure, monitor);
+      assert.deepEqual(errors, []);
+    }
+  } finally {
+    try {
+      if (monitor) await monitor.close();
+      const backend = path.join(harness.userDataDirectory, "logs/backend.log");
+      if (fs.existsSync(backend)) fs.copyFileSync(backend, path.join(out, "backend.log"));
+    } finally {
+      try { await browser.close(); } finally { reusePhoto.cleanup(); }
+    }
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
+

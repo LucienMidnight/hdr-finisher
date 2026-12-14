@@ -1,3 +1,31 @@
+## December 14, 2026 — 50 MP Library return on the MacBook Neo
+
+V1-023, `e450d245` plus local Compare, DNG and diagnostic changes.
+8 GB Neo, 1408 × 794, default app budget, shared lock, no concurrent
+builds or tests. [Before](../../codebase/output/library-grade-delivery/first.before)
+and [after](../../codebase/output/library-grade-delivery/first.after)
+host snapshots show some macOS services active at exit. One failed
+observation, no performance comparison. DSC00636.ARW, 8660 × 5784.
+The [first cycle](../../codebase/output/library-grade-delivery/first.log)
+opened from the disposable Library copy to exact Fit in 8.103 s.
+Clean Grain and +0.25 EV reached exact GPU Fit after another 8.789 s.
+Save to verified sidecar took 3.115 s. Original-size Q100 Ultra HDR
+with full Q100 gain map, 4:4:4, no sharpening and peak guarantee failed
+after 130.084 s. The GPU working set was refused before submission.
+Bounded CPU strips completed rendering. The native helper rejected the
+8660 px width against its 8192 px cap. No delivery, return or second cycle.
+
+[590 independent samples](../../codebase/output/library-grade-delivery/first-memory.jsonl)
+show a 2.983 GB app peak. Host available memory reached **1.138 GB**
+and then 1.844 GB during preparation, below the 2 GB reserve twice.
+The [backend trace](../../codebase/output/library-grade-delivery/first-backend.log)
+shows an 898,385,200-byte GPU resize reservation at 12.060 s relative
+to 1797242500, cancellation at 12.698 s and the same size requested
+again at 12.706 s. The GPU helper dropped from 2.056 to 1.172 GB
+between peaks. That does not prove both reservations were live at once.
+The first breach came 0.47 s after the restart. Render settings and limits
+are unchanged.
+
 ## December 14, 2026 — Library Single and scrolling on the MacBook Neo
 
 V1-023 and V1-069, 8 GB Neo, AC power, 1408 × 794, 4 GB default,

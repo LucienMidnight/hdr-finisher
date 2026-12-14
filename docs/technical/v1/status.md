@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 3 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 27 blocked across all phases.
 
-**Next · V1-023** — Separate viewport from whole-folder and Single checks. Repeat Library to heavy Grade to 50 MP export and back. Inspect the reserve and settled footprint.
+**Next · V1-064** — Run view-tools-interaction.js. Always mode works on the strip, then remains parked on import for the same session after importInProgress clears. Wake the pending request from the owning import completion and test supersession.
 
-**Finish when** — Supported images display, old work releases, memory guards hold and no unexpected CPU fallback occurs. Seek separate permission for endurance.
+**Finish when** — No stale or lost thumbnail across imports. Complete the unchanged viewer checks, including Auto below 100%, pan, placement and visibility.
 
-Neo coordinator on c82ccc23 plus staged DNG admission. [Two foreground surveys](../briefs/v1-stabilization.md#december-14--foreground-library) reached 50/50. Keep V1-074 Single separate. The 50 MP journey remains open.
+Neo coordinator on cd22f675. Steve approved waking Navigate only after the current import finishes. Check supersession and the unchanged viewer driver.
 
 ## Current work
 

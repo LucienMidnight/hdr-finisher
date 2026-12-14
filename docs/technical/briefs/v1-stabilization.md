@@ -13,6 +13,24 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-023 heavy editing
+
+The separate [50 MP diagnostic](../performance-table.md#december-14-2026--50-mp-library-return-on-the-macbook-neo)
+failed on its first cycle. Use the disposable DSC00636 copy with the
+unchanged approved Clean Grain defaults. The independent process observer
+recorded two reserve breaches near a cancelled and restarted Fit reduction
+(V1-076). Check resource retirement and the cost of staging optional zoom
+levels before changing scheduling. No change to appearance, memory limits
+or export settings. Keep this separate from the successful folder surveys.
+
+The diagnostic chose Ultra HDR for full-size delivery. This exposed the
+[documented upstream cap](../../product/modules/export-and-proof.md)
+after 130 s of preparation. V1-075 needs a decision on earlier refusal
+and a separately approved supported full-size format for the 50 MP journey.
+Keep the failed original-size case. No automatic resize, format switch,
+encoder change or endurance run. Test RAW hash verified, disposable sidecar
+cleaned, no personal files changed.
+
 ## December 14 · V1-063 Compare
 
 Steve approved retaining each original’s own settings. Bitmap Fit has
@@ -335,8 +353,6 @@ Mac interrupted scan. No full release or package run.
 **Later review, one item at a time.** These are pending, with no change
 to the affected behaviour overnight.
 
-- V1-064. Navigate in Always mode can disappear on the next import.
-  Restore it only when the current import completes.
 - V1-031 and 033. Judge the initial Amount response at
   100% (748 ms before the detail correction) and the Sony export wait. Retouch, Film
   Grain, Bloom and the remaining visual reviews are still open.
@@ -999,7 +1015,7 @@ distinguish three problems.
   was absent. See the [subsequent Mac fix](#v1-072--jpeg-xl-source-colour-on-the-neo).
 
 The repeat Library → heavy Grade → save → 50 MP export → Library workflow
-still needs a separate quiet test. No endurance run.
+failed its first [separate check](#december-14--v1-023-heavy-editing). No endurance run.
 
 ### V1-074 · Cancelled DNG preparation
 

@@ -35,7 +35,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/audit-f1-editor-open.test.js | Finder reopens Grade from detached Library and waits for its ready handshake | 4 | unknown | 0.0199 |  |
 | tests/audit-f1-export-dialog.test.js | a file arriving after the Save dialog gets no overwrite approval | 2 | unknown | 0.0558 |  |
 | tests/audit-f1-preferences.test.js | a blocked settings write preserves the saved appearance and native preferences | 5 | unknown | 0.0165 |  |
-| tests/audit-f2-compare.test.js | cancelled Compare draws cannot erase newer panes or disable wheel zoom | 4 | unknown | 0.02 |  |
+| tests/audit-f2-compare.test.js | cancelled Compare draws cannot erase newer panes or disable wheel zoom | 5 | unknown | 0.0107 |  |
 | tests/audit-f2-folder-stream.test.js | a deleted original and its virtual copy stay out of a live folder after the next check | 3 | unknown | 0.1491 |  |
 | tests/audit-f2-smart-scope.test.js | a Smart Album counts, shows and copies only photos belonging to the selected canonical pin | 2 | unknown | 0.0151 |  |
 | tests/audit-f3-batch-admission.test.js | Quick export cannot replace the paused batch or its Resume controls | 3 | unknown | 0.0128 |  |
@@ -144,7 +144,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-navigation.test.js | pin drag previews before/after insertion, persists that order and ignores photo drops | 1 | 0.0028 | 0.003 |  |
 | tests/library-overlays.test.js | temporary map pixels release the bitmap and canvas after readback or a draw failure | 28 | 0.1647 | 0.0802 |  |
 | tests/library-picture-errors.test.js | interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes | 7 | 0.0241 | 0.0086 |  |
-| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 3 | 0.0165 | 0.0077 |  |
+| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 4 | 0.0165 | 0.0121 |  |
 | tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 9 | 0.0273 | 0.0226 |  |
 | tests/library-query.test.js | Capture dates sort with unknown dates last in both directions | 8 | 0.008 | 0.0058 |  |
 | tests/library-quick-draw.test.js | quick work runs independently and selected sharp follows only the in-flight neighbour | 2 | 0.0301 | 0.0134 |  |
@@ -352,7 +352,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2205 | 0.0677 |  |
 | tests/test_library_edge_fallback.py | Scoped reconstruction timing, cancellation and isolation after GPU rejection. | 10 | 0.5823 | 0.0056 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit recovery") |
 | tests/test_library_embedded_jpeg.py | Checks library embedded jpeg behavior and regression contracts. | 11 | 0.0402 | 0.0925 | needs_test_photos; Conditional skip: not path.exists(); pytest.skip('Mixed v1 fixture required: ' + name) |
-| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 74 | 0.8527 | 0.4467 |  |
+| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 75 | 0.8527 | 0.5004 |  |
 | tests/test_library_file_cache_index.py | Checks library file cache index behavior and regression contracts. | 16 | 1.1291 | 0.2812 |  |
 | tests/test_library_file_commands.py | Checks library file commands behavior and regression contracts. | 43 | 7.5071 | 1.1217 | windows_only; Conditional skip: os.name != 'nt'; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.skip('Windows named streams') |
 | tests/test_library_file_delete.py | Checks library file delete behavior and regression contracts. | 52 | 18.7519 | 1.4498 | mac_only; windows_only; Conditional skip: kind == 'link'; Conditional skip: not library_recycle.available(photo); Conditional skip: os.name != 'nt'; Conditional skip: os.name == 'nt' and getattr(e, 'winerror', None) == 1314; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.mark.skipif(os.name != 'nt', reason='Only Windows offers explicit permanent deletion.'); pytest.mark.skipif(sys.platform!='darwin',reason='macOS Trash registers in-app Undo.'); pytest.skip('This disposable drive has no Bin'); pytest.skip('Windows did not grant symlink creation'); pytest.skip('Windows explicit RecycleItem') |
@@ -966,6 +966,15 @@ Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Pr
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): photo-{index}.exr. Pass existing source photo paths; --gpu measures Electron request timing. Run under gpu-run-lock.py for isolated timings.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
+
+#### `tests/performance/library-grade-delivery.js`
+
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, native Ultra HDR encoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/open-export-baseline-campaign.cjs`
 
@@ -2255,6 +2264,15 @@ M7/M8 disposable instrument. No production patches survive this process. Runs on
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Source inputs/fixtures referenced by driver (originals read-only): DSC01287.exr. Parent driver(s): tests/performance/library-fullscreen-speed-trial.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/library-grade-delivery.js`
+
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, native Ultra HDR encoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/library-grade-return.js`
 
@@ -4709,6 +4727,15 @@ HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): output/test-photos/DSC00264.ARW. --input RAW path; --stacked accepts a read-only .hdrf copy. --check-only keeps all functional checks without collecting picker timings. One reusable working RAW under output/test-photos. Close the plain grade before loading a working sidecar and restore any previous sidecar on exit. --observe re-registers the picker from --picker-ref (default HEAD) and disables viewport cropping; it does not roll back backend code.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/library-grade-delivery.js`
+
+Open DSC00636.ARW from Library, check exact GPU Clean Grain Fit, save two different exposures and deliver each full-size Ultra HDR JPEG. Check the regular CPU policy, saved settings, returned picture, idle work and independent process-tree memory. Diagnostic only. Requires a quiet, unlocked machine. Known blocker V1-075. The current Ultra HDR helper refuses this 8660 px original. Keep the memory evidence on failure.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated DSC00636.ARW, shared disposable grain-large-photo-parity copy, WebGPU, native Ultra HDR encoder, supported process census and a quiet unlocked desktop.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/live-monitor.js`
 
