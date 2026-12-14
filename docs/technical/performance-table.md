@@ -1,3 +1,100 @@
+## December 14, 2026 — Sony batch worker comparison on MacBook Neo
+
+V1-081, `e6182c0c`, A18 Pro 8 GB on AC, shared lock, one photo per
+queue, one output, no concurrent tests. Steve approved one full-size
+comparison without changing the app. The [current worker](../../codebase/output/v1-081/stock-run.json)
+took **231.74 s** and the [experiment](../../codebase/output/v1-081/trial-run.json)
+**98.77 s**, 57% less wall time. Each ran once, current first. Full
+queue submission through publication including opening the RAW. Headless
+worker timings exclude Electron and the Library return. The [earlier
+in-app wait](#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo)
+is a separate workload. Allow for warm filesystem caches and normal
+run variation. At these rates 20 similar outputs would take about 77 and
+33 minutes respectively. Neither is a measured stack or a one-minute pass.
+
+**Workload.** Separate disposable profiles, worker priority and stage
+tracing identical. DSC00636.ARW, default Clean Grain at +0.25 EV, native
+8660 × 5784 PQ HDR JPEG XL Q100 uint16, 1000-nit guarantee, no metadata,
+dithering or sharpening. The [log](../../codebase/output/v1-081/compare.log)
+shows direct CPU policy, three concurrent tiles and one correction each.
+The setup RAW measurement logs “CPU fallback” before Lensfun TCA. No
+delivery GPU rejection. The [current](../../codebase/output/v1-081/stock.stages)
+and [trial](../../codebase/output/v1-081/trial.stages) digests match for
+both encodes, both decoded brightness planes and the final file. Both
+first peaks were 1000.00134 nits and both corrected peaks 999.58142 nits.
+
+Clean Grain fell from 114.06 to 48.59 s. Grouping 196,656 spans per
+decode reduced the two exact HDR checks together from 86.74 to 18.54 s.
+Actual encoding took about 14 s for both passes combined on each arm.
+RAW opening took about 5.4 s each. The checks still inspect every pixel.
+[905 current samples](../../codebase/output/v1-081/stock-pressure.json)
+and [385 trial samples](../../codebase/output/v1-081/trial-pressure.json)
+all showed normal pressure, at least 5.15 GB available, and driver plus
+worker peaks of 2.136 and 2.146 GB respectively. No whole-app memory
+qualification. No competing heavy job visible in the process snapshots
+[current start](../../codebase/output/v1-081/stock.before),
+[current end](../../codebase/output/v1-081/stock.after),
+[trial start](../../codebase/output/v1-081/trial.before) and
+[trial end](../../codebase/output/v1-081/trial.after).
+
+**Progress gap, V1-082.** The queue fraction held at 38.79% for 84.66 s
+during current denoising. The trial gap was 16.84 s. The 0.15 s/MP model
+expects 7.51 s and credits over 99.99% of this stage at 33 s. The greater
+of elapsed credit and tile progress then changes too little to show up
+after rounding. Neither fraction went backwards. No UI timing claim.
+
+**Local reproduction.** The ignored [launcher](../../codebase/output/v1-081/batch.sh)
+uses [source setup](../../codebase/output/v1-081/prepare.py), the existing
+batch [profiler](../../codebase/tools/export_speed_profile.py) with
+[memory readings](../../codebase/output/v1-081/run.py), and a
+[worker wrapper](../../codebase/output/v1-081/worker.py) that times and
+hashes both paths. Only the trial substitutes the two calculations below.
+Use a fresh output directory with the same scripts and compile tiles.c
+to tiles.dylib with clang -O3 -ffp-contract=off -dynamiclib. Both arms
+run from codebase under one shared lock. No saved profile, binary, full
+render or exported file retained. Source hash rechecked.
+
+## December 14, 2026 — Normal RAW export investigation on MacBook Neo
+
+V1-081. Re-read the [two full-size Sony exports](#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo)
+at `b20e83b0`. The photo was already open. Of the 285.08 and 287.70 s
+from request to publication, Clean Grain took 147.48 and 146.68 s. The
+JPEG XL stage took 122.55 and 125.40 s including decode, correction and
+a second encode and check. Both first decodes reached 1000.00134 nits.
+The explicit guarantee requires ≤1000, including encoder rounding. The
+separate file validation took 3.96 and 4.08 s. Denoise and the combined
+encoding stage account for about 95% of the wait. Either stage alone
+exceeds one minute. More photos in memory would put the reserve at risk.
+
+The default Neo batch scheduler admits one photo at a time. It starts a
+worker per photo, can reuse a matching open source and otherwise develops
+the RAW. Versions share the opened source and run in sequence. At the
+observed single-file pace, 20 × the mean is 95 min 28 s before separate
+opening and queue overhead. This extrapolation is specific to full-size
+Clean Grain, Q100 16-bit PQ JPEG XL and the strict peak guarantee. No
+20-file batch was timed. The October GPU batch used a different workload.
+
+**Isolated CPU experiments** at `e6182c0c`, 8 GB Neo on AC, shared lock,
+no other suite. Test code under ignored output only. [JPEG XL probe](../../codebase/output/v1-081/probe.log)
+([source](../../codebase/output/v1-081/probe.py)) used a seeded 8660 × 193
+float32 image with a 1000-nit patch. One decode returned 6,562 short
+spans. Grouping up to 65,536 pixels per colour conversion took 0.24 s per
+check versus 1.11–1.16 s. The complete encode, check and correction took
+0.88 s versus 2.73 s. Both brightness planes and final file hashes matched.
+T3 and WindowServer activity at [start](../../codebase/output/v1-081/before.txt)
+fell by [exit](../../codebase/output/v1-081/after.txt). Use for diagnosis only.
+
+A profile of two synthetic interior Clean Grain tiles traced 1.12 of
+2.66 s to edge-aware reconstruction and 0.45 s to interpolation. In
+a separate [alternating test](../../codebase/output/v1-081/tiles.log),
+combining the same ordered float32 operations in compiled loops took
+0.63–0.65 s per interior tile versus 1.26–1.31 s. All 48 helper cases
+and five finished tile pairs matched byte for byte. [Harness](../../codebase/output/v1-081/tiles.py)
+and [trial loops](../../codebase/output/v1-081/tiles.c) used clang -O3
+with floating point contraction off. [Start](../../codebase/output/v1-081/tiles.before)
+and [end](../../codebase/output/v1-081/tiles.after). Single-worker samples
+exclude global fitting. Neither isolated experiment measures a whole RAW.
+
 ## December 14, 2026 — Three Clean Grain delivery tiles on MacBook Neo
 
 V1-023, V1-078 and V1-079 at `b20e83b0`. [Two edits passed](../../codebase/output/library-grade-delivery-jxl/three.log)

@@ -1,3 +1,14 @@
+## December 14 — Normal RAW export investigation
+
+V1-081. The approved hybrid took about 147 s of each 50 MP Sony export
+under the three-tile memory policy. A [local experiment](../../technical/performance-table.md#december-14-2026--normal-raw-export-investigation-on-macbook-neo)
+combined interpolation and edge-aware colour reconstruction into ordered
+float32 loops. Interior tiles took about half the time with the same bytes.
+In the [headless batch comparison](../../technical/performance-table.md#december-14-2026--sony-batch-worker-comparison-on-macbook-neo)
+the denoising stage took 49 s instead of 114 s. The final files matched.
+No production renderer change. Keep the approved appearance and memory
+policy. Check whole-app results and Proof agreement before adoption.
+
 ## December 14 — Large Clean Grain CPU deliveries on the Neo
 
 V1-079. The backend still grew during denoising after both saved thumbnails

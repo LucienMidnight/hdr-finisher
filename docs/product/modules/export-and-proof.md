@@ -1,3 +1,19 @@
+## December 14 — Normal RAW export and batch pace
+
+Steve’s v1 stabilisation target is about one minute per normal RAW,
+including 50 MP at original size on the 8 GB MacBook Neo. For one output
+per input, use about 20 minutes for 20 photos as the planning equivalent.
+Time the actual queue from submission through the last validated file.
+Include RAW development, edits, encoding, retries, validation and publication.
+Report the first file, per-photo pace and whole batch. Verify all 20
+outputs and account for failures and skipped photos separately.
+
+Keep the existing original-size 50 MP Clean Grain and 16-bit JPEG XL HDR
+case. Separate a normal default grade from this recipe and report each
+format and number of output versions. Preserve all colour, pixel, peak,
+Proof, fallback and memory checks. A smaller output, different codec or
+less noise removal cannot qualify the same case. Track [V1-081](../../technical/briefs/v1-stabilization.md#december-14--v1-081-normal-raw-export-time).
+
 ## December 14 — Build Proof during highlight measurement
 
 Steve approved keeping one click queued while the current highlight
@@ -1691,6 +1707,10 @@ The highlight ceiling, framed map rule and delivery budgets are unchanged.
 - Proof covers the three HDR formats only.
 
 ## 6. Open work, in order
+
+**December 14 update.** V1-081 reopens export speed for normal RAWs on
+minimum hardware. The October batch result below applies only to its
+original machine and recipe. Retain the separate faster long-term targets.
 
 **V1 scope (Steve, October 26, 2026):** batch-export metadata (item 3) is v1.
 The rest of item 0 (full-size single export under 15 s, RAW development on

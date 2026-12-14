@@ -271,6 +271,12 @@ What remains: Retouch, the Match fault, the Library loose ends above and
 Steve's by-eye reviews; then the release-check repair, polish pass,
 installer and bug hunt.
 
+**December 14, 2026 · Normal RAW export speed.** Steve counts 50 MP as
+normal. Aim for about a minute from Export to a usable file on the Neo.
+Check a 20-photo stack end to end as well. See the [single and batch
+requirements](modules/export-and-proof.md#december-14--normal-raw-export-and-batch-pace).
+Keep the faster long-term goals below.
+
 **After v1 (Steve, October 26, 2026).** Not v1 launch requirements; kept in
 each module's open work:
 

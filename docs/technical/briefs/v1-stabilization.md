@@ -13,6 +13,41 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-081 normal RAW export time
+
+Steve counts 50 MP as normal and wants about a minute per photo. Track
+[one export and the full queue](../../product/modules/export-and-proof.md#december-14--normal-raw-export-and-batch-pace)
+separately. Use 60 s and 20 minutes for planning with one output per RAW.
+Preserve any stricter gates. For short isolated diagnostics, disregard
+differences within 5% to avoid chasing scheduling noise. Require identical
+results for a regrouped calculation. No proxy or estimate qualifies a batch.
+
+[Diagnosis and experiments](../performance-table.md#december-14-2026--normal-raw-export-investigation-on-macbook-neo)
+identify two independent costs. Clean Grain and JPEG XL processing each
+exceed the whole target. Keep three concurrent reconstruction tiles and
+one batch worker on the Neo. Two isolated trials preserved exact bytes
+while combining repeated calculations. Leave the experimental GPU
+delivery route excluded. Keep the earlier Ultra HDR refusal, all peak
+checks and the approved Clean Grain look.
+
+Steve authorised a [full-size comparison](../performance-table.md#december-14-2026--sony-batch-worker-comparison-on-macbook-neo)
+through the actual batch worker. One photo per queue. Both 50 MP
+Sony files matched byte for byte after the same correction. Worker time
+fell from 231.74 to 98.77 s. The experiment is local to the diagnostic.
+It still exceeds the target by 39 s. Current Clean Grain and HDR checks
+accounted for most of the wait. Neither adding simultaneous photos nor
+changing the peak guarantee is proposed.
+
+V1-081 remains open. Next decision for Steve is whether to integrate
+the two calculations behind exact checks. Require full-size Export and
+Proof agreement, ordinary app memory and fallback verification, default
+grades and the 20-photo batch before claiming completion. Reassess the
+remaining time after integration. Keep the V1-082 progress gap separate.
+The [standard checks](../../../codebase/output/v1-081/checks/) passed
+1,955 editor, 73 desktop and 5,621 Python cases with one editor skip,
+113 Python skips and the existing Starlette warning. Production code and
+test drivers unchanged. No push or hosted run.
+
 ## December 14 · V1-079 CPU delivery concurrency
 
 The [pre-change test](../../../codebase/output/v1-079-three/before.log)
