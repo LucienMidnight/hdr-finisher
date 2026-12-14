@@ -35,8 +35,17 @@ worker count and repeating both edits. The [single-worker test](../../../codebas
 first reproduced an export tile overtaking a waiting thumbnail. With
 the queue refilled on completion, the thumbnail ran next and the entire
 image matched. All [84 focused checks](../../../codebase/output/v1-078/focused.log)
-passed, including export parity. The two full-size returns still need
-verification on the unlocked Neo.
+passed, including export parity.
+
+At `91f218f8`, an [eight-tile comparison](../../../codebase/output/v1-078/pixels.log)
+on six workers produced identical float32 bytes to `10045ed0`, including
+alpha and the partial edge tiles. The [grouped suites](../../../codebase/output/v1-078/final/)
+passed 5,616 Python, 1,955 editor and 73 desktop checks. 113 Python and
+one editor case skipped. The test client deprecation warning remains.
+The Neo was locked at preflight. Run the already approved two-edit
+`tests/performance/library-grade-delivery-jxl.js` diagnostic under the
+shared GPU lock once the desktop is unlocked and idle. Keep V1-023 and
+V1-078 open until both returns and the independent memory checks pass.
 
 ## December 14 · V1-076 duplicate display reports
 

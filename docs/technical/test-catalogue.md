@@ -251,7 +251,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 14 | 0.2526 | 0.1883 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0248 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1745 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 33 | 8.5325 | 26.9065 | needs_native_helper; Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 34 | 8.5325 | 22.6205 | needs_native_helper; Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |

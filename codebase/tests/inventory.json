@@ -3252,10 +3252,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 33,
+      "test_count": 34,
       "seconds": {
         "windows": 8.5325,
-        "mac": 26.9065
+        "mac": 22.6205
       },
       "markers": [
         "needs_native_helper",
