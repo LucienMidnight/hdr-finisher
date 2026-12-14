@@ -1,6 +1,7 @@
 ## December 14, 2026 — Hybrid Clean Grain on the MacBook Neo
 
-V1-008 working tree on `a54b97ae`, 8 GB Neo. Same heavy DSC05622
+V1-008 on the 8 GB Neo, measured on `a54b97ae` with changes committed
+as `2d56994d`. Same heavy DSC05622
 grade, 1408 × 794 at 2×, seed 5678, scopes collapsed. With corrected
 detail, [quiet Fit replay](../../codebase/output/v1-008/quiet/matrix.json)
 took 6.96 s from first enable to exact idle. Amount and Color Splotches

@@ -15,6 +15,13 @@ a scope change. Preserve the existing quality, memory and timing limits.
 
 ## December 14 · V1-008 hybrid trial
 
+**Handoff.** The Neo has the corrected hybrid at `2d56994d` and the
+separate V1-041 test change at `efe5bbf6`. GitHub was last updated
+to `d874c91b`. Ask before pushing further work. First review the
+camera body at 100% in Saved edit, then switch to Color Splotches
+on the camera and the eye. Keep the earlier references pending Steve’s
+decision. The outstanding native Amount delay belongs to V1-031.
+
 Steve approved testing the earlier shadow repair in the faster renderer.
 Test 0%, 50% and 100% separately for Amount, Luminance, Color Noise and
 Color Splotches. Keep the control if full strength damages a subject.
@@ -22,9 +29,7 @@ Use the existing brightness, finished colour, edge, delivery and memory
 limits. Aim for the same 20–30 fps at Fit, with no change on release.
 Assess visual differences against the approved Stronger crops, including
 fine speckle, larger patches, fabric warmth, skin and coloured edges.
-Record first preparation separately from warm controls. First review
-decision for Steve is whether the hybrid cleans the camera sufficiently
-for v1. Leave the references unchanged pending owner review.
+Record first preparation separately from warm controls.
 
 [Review on the Neo](../../../codebase/output/v1-008/index.html) ·
 [Crop measurements](../../../codebase/output/v1-008/crop-measures.json) ·
