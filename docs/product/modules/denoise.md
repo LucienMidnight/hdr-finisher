@@ -1,3 +1,13 @@
+## December 14 — Large Clean Grain CPU deliveries on the Neo
+
+V1-079. The backend still grew during denoising after both saved thumbnails
+finished. Steve approved limiting the full-frame writer to three outstanding
+reconstruction tiles when the input meets the existing large Grade condition
+on 8 GB unified memory. Keep one queued tile per available worker up to
+that cap. Preserve the tile boundaries, full precision, alpha and progress.
+The ordinary preview, streaming guide, larger hosts and smaller pictures
+keep their current scheduling. Large deliveries may take longer.
+
 ## December 14 — Clean Grain Fit on the Neo
 
 V1-079. A 50 MP photo could exhaust the host reserve with a single Fit

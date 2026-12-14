@@ -994,6 +994,13 @@ def resolve_grain(source, model, controls, *, allocate_output=None):
     # Share the FIFO with saved Library thumbnails. Keep the workers busy
     # without putting the entire export ahead of the next picture request.
     workers = logical_cpus()
+    if allocate_output is not None and controls.method == "clean_grain":
+        from . import app_memory
+        # Six simultaneous colour workspaces can exhaust the host reserve
+        # even after the thumbnail finishes. Keep each native tile intact.
+        if app_memory.grade_cache_trim_active(source.nbytes):
+            workers = min(workers, 3)
+        log("denoise_grain_delivery", worker_limit=workers, width=width, height=height)
     with CpuExecutor() as pool:
         pending = set()
         for origin in origins:

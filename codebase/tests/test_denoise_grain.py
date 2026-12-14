@@ -43,6 +43,46 @@ def test_clean_grain_delivery_gives_a_waiting_thumbnail_the_next_worker(monkeypa
     assert order[:2] == [0, "thumbnail"]
 
 
+def test_large_clean_grain_delivery_limits_outstanding_tiles_without_changing_pixels(tmp_path, monkeypatch):
+    from hdr_finisher import app_memory, exporters
+
+    # Seven real cores, including a partial edge. Move the large-photo boundary
+    # to the fixture so this exercises both memory policies on every machine.
+    shape = (97, 6 * adaptive.TILE_SIZE + 13, 4)
+    source = np.random.default_rng(79).normal(.08, .035, shape).astype(np.float32)
+    model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
+    controls = adaptive.AdaptiveControls(method="clean_grain")
+    monkeypatch.setattr(grain, "logical_cpus", lambda: 6)
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+    pending = []
+    wait = grain.wait
+
+    def observe(futures, **kwargs):
+        pending.append(len(futures))
+        return wait(futures, **kwargs)
+
+    monkeypatch.setattr(grain, "wait", observe)
+
+    def deliver(name, ram, threshold, expected):
+        monkeypatch.setattr(app_memory, "machine_memory", lambda: ram)
+        monkeypatch.setattr(app_memory, "LARGE_GRADE_BYTES", threshold)
+        pending.clear()
+        frame = exporters._resolve_export_denoise(
+            source, model, controls, lambda render: exporters._render_mapped(tmp_path / name, render))
+        assert max(pending) == expected
+        with frame.map("r") as pixels:
+            np.testing.assert_array_equal(pixels[..., 3], source[..., 3])
+            return pixels.tobytes()
+
+    neo = app_memory.NEO_RAM
+    reference = deliver("small.rgb", neo, source.nbytes + 1, 6)
+    assert deliver("larger-mac.rgb", neo * 2, source.nbytes, 6) == reference
+    assert deliver("neo.rgb", neo, source.nbytes, 3) == reference
+    pending.clear()
+    assert adaptive.resolve_adaptive(source, model, controls).tobytes() == reference
+    assert max(pending) == 6
+
+
 @pytest.fixture
 def split_reference(monkeypatch):
     """Keep the V1-002 subtractive reference measurable for the shadow review."""

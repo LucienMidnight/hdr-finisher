@@ -13,6 +13,17 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-079 CPU delivery concurrency
+
+The [pre-change test](../../../codebase/output/v1-079-three/before.log)
+observed six outstanding tiles. The [101 focused checks](../../../codebase/output/v1-079-three/focused.log)
+passed with the approved cap of three. The same seven-tile RGBA picture
+including a partial edge matched byte for byte through the mapped delivery
+path with both settings. Smaller input, a larger host and ordinary in-memory
+processing kept six. Use the unchanged 8 GB unified memory condition and
+384 MB Grade threshold against the input byte count. The backend records
+the selected limit for each mapped Clean Grain reconstruction.
+
 ## December 14 · V1-079 stored preview rows
 
 Steve approved converting stored Library previews in batches of rows and

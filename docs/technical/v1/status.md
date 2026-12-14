@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Both full-size deliveries and current saved pictures pass. No reserve breach, unintended GPU fallback, picture error, missed deadline or loss of quality. Preserve zoom and Fit performance checks.
 
-Neo coordinator on a4475aea. Both returns held the reserve. Four low samples at macOS warning level reached 1.626 GB during the second export after thumbnail completion. Steve approved three concurrent large delivery tiles and another locked two-edit run.
+Neo coordinator on 2152ec6f. Steve approved a maximum of three concurrent tiles for large Clean Grain deliveries on 8 GB unified memory. Byte equality and focused checks passed. Repeat the two Sony edits under the existing memory guard.
 
 ## Current work
 
