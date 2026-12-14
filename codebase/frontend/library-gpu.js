@@ -585,7 +585,10 @@ const HDRLibraryPictureFactory = (quick = false) => {
     };
     const priority = typeof meta.draw_priority === "function" ? meta.draw_priority() : meta.draw_priority ?? 10;
     const logLabels = {edge:meta.edge,log_view:meta.trace?.view || meta.log_view,log_step:meta.log_step};
-    const pending = (quick ? HDRLibraryScenes.quickDraw(render,signal,priority,meta.path,logLabels) : meta.route === "library-live" ? HDRLibraryScenes.draw(render,signal,priority,meta.path,logLabels)
+    // Native crops and saved screen previews share a renderer. Starting a
+    // live draw while a crop fetches pixels resets that crop's GPU session.
+    const sceneDraw = meta.route === "library-live" || meta.route?.startsWith("native-");
+    const pending = (quick ? HDRLibraryScenes.quickDraw(render,signal,priority,meta.path,logLabels) : sceneDraw ? HDRLibraryScenes.draw(render,signal,priority,meta.path,logLabels)
       : queue.catch(()=>{}).then(()=>window.HDRLibraryForeground?.retry(()=>render(),signal) ?? render())).finally(() => { foreground--; });
     queue = pending;
     return pending.then(value => {

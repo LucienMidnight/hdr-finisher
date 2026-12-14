@@ -102,10 +102,10 @@
       "suite": "node",
       "area": "audit",
       "purpose": "cancelled Compare draws cannot erase newer panes or disable wheel zoom",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": null,
-        "mac": 0.02
+        "mac": 0.0107
       },
       "markers": [],
       "requirements": [],
@@ -1628,10 +1628,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library camera-raw-gpu keeps old shape during loading",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.0165,
-        "mac": 0.0077
+        "mac": 0.0121
       },
       "markers": [],
       "requirements": [],

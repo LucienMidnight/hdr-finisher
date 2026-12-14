@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 23 · P2 3 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 3 · P3 0. 26 blocked across all phases.
 
-**Next · V1-062** — Queue one early Build Proof click through the current highlight reading and display refresh. Stop on actual edits, changed delivery settings, session changes or cancellation.
+**Next · V1-063** — Run library-compare.js with Show all files. At 100% both PNGs fail reading sdr because library-compare.js overwrites native adjustments with missing Fit adjustments. Preserve the native look for an original-file preview and verify colour against the source.
 
-**Finish when** — One request reaches the correct current file or gives a clear reason. No stale picture or duplicate encode. Keep the settled AVIF and JPEG comparison.
+**Finish when** — Both sides show correct native detail. Finish pan, marks, virtual copies and saved edit beside original. Replace the obsolete kept-canvas and caption checks with evidence of the actual saved screen preview, never just a visible canvas.
 
-Neo coordinator at 06a5e457 plus local changes. Steve approved keeping the click. [Early and settled Proof](../briefs/v1-stabilization.md#december-14--v1-062-early-proof) and grouped suites passed. Record the local revision.
+Neo coordinator on e450d245 plus changes. [Compare](../briefs/v1-stabilization.md#december-14--v1-063-compare) passed both native source comparisons and the saved-edit pair. Record local revision.
 
 ## Current work
 

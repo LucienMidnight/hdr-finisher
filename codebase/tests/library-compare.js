@@ -8,6 +8,60 @@ execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',"from
  await page.addInitScript(()=>localStorage.setItem('hdr-finisher:library-show-all-files','true'));
  await page.goto(process.env.HDR_FINISHER_URL,{waitUntil:'networkidle'});await page.evaluate(()=>activateWorkflowTab('import'));
  const host=page.locator('#library-frame'),frame=page.frameLocator('#library-frame');await host.evaluate((e,p)=>e.contentWindow.HDRLibrary.browse(p),folder);await frame.locator('.library-cell canvas[data-picture-key]').first().waitFor();
+ // Compare each draw with the recipe returned for that exact source crop.
+ const sources=new Map();
+ page.on('response',response=>{
+  if(new URL(response.url()).pathname!=='/api/library/native'||!response.ok())return;
+  const path=response.request().postDataJSON().path;
+  sources.set(path,response.json().catch(()=>null));
+ });
+ await host.evaluate(e=>{
+  const w=e.contentWindow,pictures=w.HDRLibraryPictures;
+  w.HDRLibraryPictures={...pictures,async show(meta,canvas,signal,current,...rest){
+   const result=await pictures.show(meta,canvas,signal,current,...rest);
+   if(current()&&!signal.aborted&&canvas.closest('.compare-side')){
+    canvas.compareDraw={path:meta.path,key:meta.key,route:meta.route,grade:meta.grade_identity,
+      edge:meta.edge,adjustments:structuredClone(meta.adjustments)};
+   }
+   return result;
+  }};
+ });
+ const checkOriginals=async (names,checkPixels=false)=>{
+  const panes=await frame.locator('.compare-native').evaluateAll(nodes=>nodes.map(c=>({
+    draw:c.compareDraw,path:c.dataset.picturePath,visible:c.checkVisibility(),width:c.width,height:c.height
+  })));
+  for(const [i,name] of names.entries()){
+   if(!name)continue;
+   const pane=panes[i],original=path.join(folder,name),source=await sources.get(original);
+   assert.ok(source?.adjustments?.sdr&&source.adjustments.hdr,'Missing native source settings for '+name);
+   assert.equal(pane.path,original);
+   assert.equal(pane.draw.path,original);
+   assert.ok(pane.visible&&pane.width>0&&pane.height>0);
+   assert.equal(pane.draw.key,source.key);
+   assert.deepEqual(pane.draw.adjustments,source.adjustments);
+   if(checkPixels){
+    // Draw the untouched native response independently at the same position.
+    // Compare colour on the compositor, including the canvas presentation.
+    const stage=frame.locator('.compare-stage').nth(i),box=await stage.boundingBox();
+    const capture=()=>page.screenshot({clip:{x:Math.floor(box.x+box.width/2)-100,
+      y:Math.floor(box.y+box.height/2)-80,width:200,height:160}});
+    const actual=await capture();
+    try{
+     await stage.evaluate(async(stage,meta)=>{
+      const w=stage.ownerDocument.defaultView,reference=stage.querySelector('.compare-native').cloneNode(false);
+      reference.classList.add('test-reference');
+      stage.append(reference);
+      await w.HDRLibraryPictures.show(meta,reference,new AbortController().signal,()=>true,w.HDRLibrary.getSnapshot().hdr);
+      await new Promise(resolve=>w.requestAnimationFrame(()=>w.requestAnimationFrame(resolve)));
+     },source);
+     const expected=await capture();
+     assert.ok(actual.equals(expected),name+' differs from its original native rendering');
+     execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',
+       'from PIL import Image; import sys,io; im=Image.open(io.BytesIO(sys.stdin.buffer.read())).convert("RGB"); assert any(lo<hi for lo,hi in im.getextrema())'],{input:actual});
+    }finally{await stage.locator('.test-reference').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));}
+   }
+  }
+ };
  const snapshot=()=>host.evaluate(e=>e.contentWindow.HDRLibrary.getSnapshot());
  const nativePair=async()=>{try{
   await page.waitForFunction(()=>document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().compare.sides.every(s=>s.native),null,{timeout:60000});
@@ -37,9 +91,11 @@ execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',"from
  await frame.locator('#zoom-button').click();await nativePair();
  assert.ok(await frame.locator('.compare-fit').nth(1).evaluate((e,w)=>e.getBoundingClientRect().width>w,fitWidth),'Compare 100% must enlarge the actual picture');
  await frame.locator('.compare-native').nth(1).waitFor({state:'visible'});
+ await checkOriginals(['a.png','b.png'],true);
  await frame.locator('#zoom-button').click();assert.equal((await snapshot()).zoom,false);
  await frame.locator('#filmstrip').focus();await page.keyboard.press('z');await nativePair();
  const area=await frame.locator('.compare-stage').nth(1).boundingBox();await page.mouse.move(area.x+area.width/2,area.y+area.height/2);await page.mouse.down();await page.mouse.move(area.x+area.width/2-100,area.y+area.height/2-50,{steps:6});await page.mouse.up();
+ await nativePair();await checkOriginals(['a.png','b.png']);
  s=await snapshot();assert.ok(s.zoomCenter[0]>.5);const center=s.zoomCenter;
  await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().selected.endsWith('c.png'));s=await snapshot();assert.equal(path.basename(s.compare.left),'a.png');assert.deepEqual(s.zoomCenter,center);
  await page.keyboard.press('4');await page.waitForFunction(()=>document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().marks?.rating===4);await page.keyboard.press('Control+z');await page.waitForFunction(()=>document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().marks?.rating===0);
@@ -53,15 +109,34 @@ execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',"from
  await host.evaluate(async(e,{folder,photo})=>{const w=e.contentWindow;for(let i=0;i<2;i++){const r=await w.fetch('/api/library/virtual-copies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',paths:[photo],start:'clean'})});if(!r.ok)throw new Error(await r.text());}await w.HDRLibrary.browse(folder);},{folder,photo:path.join(folder,'b.png')});
  await frame.locator('.library-cell[data-path*="|copy|"]').first().waitFor();await frame.locator('.library-cell[data-path*="|copy|"]').first().click();await page.keyboard.press('[');
  await page.waitForFunction(()=>{const c=document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().compare;return c.left?.includes('|copy|')&&c.right?.includes('|copy|')&&c.left!==c.right;});
- // Save a real edit, then compare its kept picture with a native unedited side.
+ // Confirm the saved exposure on the actual screen preview beside native detail.
  const editedPath=path.join(folder,'a.png');await page.evaluate(async photo=>openDesktopSelection({kind:'source',...await desktop.grantSourcePath(photo)}),editedPath);
- await page.waitForFunction(()=>HDRGradeSaving.active());await page.locator('.top-actions #grade-autosave').click();
- await page.evaluate(async()=>{const a=structuredClone(state.adjustments);a.hdr.exposure=1;await queueEditCommand('set_global_adjustments',{adjustments:a});});await page.waitForFunction(()=>state.documentDirty);await page.waitForTimeout(1300);await page.evaluate(()=>HDRGradeSaving.save());
+ await page.waitForFunction(()=>!state.importInProgress&&!state.gradeOpen&&HDRGradeSaving.ready());await page.locator('.top-actions #grade-autosave').click();
+ await page.evaluate(async()=>{const a=structuredClone(state.adjustments);a.hdr.exposure=1;await queueEditCommand('set_global_adjustments',{adjustments:a});});await page.waitForFunction(()=>state.documentDirty);assert.equal(await page.evaluate(()=>HDRGradeSaving.save({waitForDisk:true})),true);
  await page.evaluate(()=>activateWorkflowTab('import'));await host.evaluate((e,p)=>e.contentWindow.HDRLibrary.browse(p),folder);
- await frame.locator('.library-cell canvas[data-kept="true"]').first().waitFor({timeout:60000});await frame.locator('.library-cell').filter({has:frame.locator('canvas[data-kept="true"]')}).first().click();await page.keyboard.press('[');
+ const grade=JSON.parse(fs.readFileSync(editedPath+'.hdrf','utf8')).grade;
+ assert.equal(grade.global_adjustments.hdr.exposure,1);
+ await frame.locator('#grid-view').click();
+ const cell=frame.locator('#grid-space .library-cell[data-path$="a.png"]');
+ await cell.locator('canvas[data-picture-key]').first().waitFor({state:'attached',timeout:60000});
+ await cell.click({timeout:60000});await page.keyboard.press('[');
  await page.waitForFunction(p=>document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().compare.left===p,editedPath);
  if((await snapshot()).zoom)await page.keyboard.press('z');await page.keyboard.press('z');
- try { await page.waitForFunction(()=>{const c=document.querySelector('#library-frame').contentWindow.HDRLibrary.getSnapshot().compare;return c.sides[0].kept&&c.sides[1].native;},null,{timeout:60000});} catch(error) {console.error('Compare zoom snapshot:',JSON.stringify(await snapshot()));console.error(await frame.locator('.compare-side').evaluateAll(sides=>sides.map(s=>({note:s.querySelector('.compare-note').textContent,fit:s.querySelector('.compare-fit').getAttribute('style'),native:s.querySelector('.compare-native').getAttribute('style')}))));throw error;}
- assert.equal((await snapshot()).compare.sides[0].native,false);assert.match(await frame.locator('.compare-note').first().textContent(),/Saved Library picture enlarged/);
+ try{await page.waitForFunction(p=>{
+   const d=document.querySelector('#library-frame').contentDocument;
+   const left=d.querySelector('[data-side="left"] .compare-fit'),draw=left?.compareDraw;
+   return left?.dataset.picturePath===p&&left.checkVisibility()&&draw?.path===p&&draw.grade
+     &&draw.key===left.dataset.pictureKey&&draw.edge===2560&&draw.adjustments?.hdr?.exposure===1
+     &&d.querySelector('[data-side="right"] .compare-native')?.checkVisibility();
+ },editedPath,{timeout:60000});}catch(error){
+   console.error('Saved comparison',JSON.stringify((await snapshot()).compare),
+    await frame.locator('.compare-note').allTextContents(),await frame.locator('.compare-fit').evaluateAll(nodes=>nodes.map(c=>({
+      path:c.dataset.picturePath,key:c.dataset.pictureKey,route:c.compareDraw?.route,grade:c.compareDraw?.grade,
+      exposure:c.compareDraw?.adjustments?.hdr?.exposure,edge:c.compareDraw?.edge}))));
+   throw error;
+ }
+ assert.equal((await snapshot()).compare.sides[0].native,false);
+ assert.match(await frame.locator('.compare-note').first().textContent(),/Screen preview enlarged.*Check detail in Grade/);
+ await checkOriginals([null,'b.png']);
  assert.deepEqual(errors,[]);console.log('PASS: compare pins, Single and Compare wheel zoom, right-only marks/Undo, locked native pan, layouts, captions, HDR, independent virtual copies and mixed edited/native zoom.');
 }finally{await browser.close();fs.rmSync(folder,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

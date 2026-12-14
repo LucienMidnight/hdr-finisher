@@ -64,6 +64,8 @@ Choose **HDR** (H) to see the Library pictures in HDR on an HDR display. Choose 
 
 Choose **Compare** (C) in Single view, or press C, to put two photos next to each other. Zoom and position are linked, so both show the same area.
 
+At 100%, each unedited original uses its own colour settings. For an edited photo, Compare enlarges the saved screen preview. Open the edited photo in Grade to check fine detail.
+
 - Press **[** to make the selected photo the one on the left.
 - Use the arrow keys to move through the photos on the right.
 - Press C again to leave Compare.

@@ -1,3 +1,12 @@
+### December 14, 2026 — Compare at 100%
+
+Steve approved retaining each unedited original’s native colour settings
+when its Fit bitmap has none. A developed Fit still supplies its own look.
+Queue native crops with saved previews on their shared renderer so a new
+session cannot replace the original while its pixels are loading. Edited
+photos continue to enlarge the saved screen preview with a note to use
+Grade for detail. [Neo verification](../../technical/briefs/v1-stabilization.md#december-14--v1-063-compare).
+
 ### December 14, 2026 — Cancel abandoned DNG reads in Library
 
 When the window releases its grant, the DNG reader now stops at the next

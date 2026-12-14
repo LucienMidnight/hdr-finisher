@@ -47,3 +47,37 @@ test('Library sends the saved HDR target through its GPU graph', async()=>{
  assert.equal(presentedTarget,400);
  assert.equal(canvas.dataset.peakNits,'400');
 });
+
+test('a saved Fit cannot reset the renderer during native Compare detail',async()=>{
+ const started=gate(),release=gate(),events=[];
+ class Base {
+  constructor(){this.surfaceKeys=new Map();this.proxies=new Map();this.prepareLibraryDraw=async()=>{};}
+  setDetectedVideoMemory(){}
+  async initialize(){return true;}
+  async renderTo(canvas,key){
+   events.push('start '+key);
+   if(key==='crop'){started.resolve();await release.promise;}
+   events.push('finish '+key);
+   return {rendered:true};
+  }
+  async waitForSubmittedWork(){}
+ }
+ const scheduler=require('../frontend/library-scene-scheduler'),draws=scheduler.create(1);
+ const scenes={draw:(render,signal,priority,path)=>draws.submit(path,render,signal,priority),
+  lease:async()=>({check(){},release(){}}),save(){}};
+ const context=vm.createContext({window:{},document:{createElement:()=>({})},navigator:{gpu:{}},HDRWebGPUPreview:Base,
+  AbortSignal,performance,structuredClone,clearInterval(){},sampleCurvePoints(){},HDRLibraryStopwatch(){},
+  HDRLibraryScenes:scenes,HDRLibrarySceneScheduler:scheduler});
+ vm.runInContext(fs.readFileSync(require.resolve('../frontend/library-gpu.js'),'utf8'),context);
+ const pictures=context.window.HDRLibraryPictures,gpu=await pictures.initialize();
+ gpu.resetSession=key=>{gpu.sessionId=key;};
+ const show=(key,route)=>pictures.show({key,path:key,width:640,height:320,edge:640,route,adjustments:{hdr:{},sdr:{}}},
+  {dataset:{}},new AbortController().signal,()=>true);
+ const crop=show('crop','native-png');
+ await started.promise;
+ const fit=show('edit','library-live');
+ await new Promise(setImmediate);
+ release.resolve();
+ await Promise.all([crop,fit]);
+ assert.deepEqual(events,['start crop','finish crop','start edit','finish edit']);
+});

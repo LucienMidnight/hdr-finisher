@@ -13,6 +13,28 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-063 Compare
+
+Steve approved retaining each original’s own settings. Bitmap Fit has
+no grade to copy. The first repaired run passed both native colour checks
+and then exposed an old test that read the sidecar before the save reached
+disk. Wait for confirmed publication and select the edited file in Grid.
+With the saved picture displayed, [the original lost its GPU session](../../../codebase/output/v1-063/grid.log)
+when a second draw started. Native crops now share the existing single
+draw queue with saved previews.
+
+On the Neo at `e450d245` plus the Compare changes, [25 focused checks](../../../codebase/output/v1-063/target.log)
+and [the complete driver](../../../codebase/output/v1-063/queue.log) passed.
+Each 100% PNG used the source crop’s exact settings and a nonblank 200 × 160
+screen sample matched a separate render of the untouched response byte for
+byte. The test covers linked pan, wheel, pins, marks and undo, filmstrip,
+layouts, captions, HDR and two virtual copies. The old kept-canvas test and
+caption now check the actual 2560 preview key, grade identity, saved +1 EV
+and current enlargement notice beside the original at native resolution.
+[Grouped checks](../../../codebase/output/v1-063/final/) for Compare,
+DNG admission and the new diagnostic passed 5,604 Python, 1,952 editor
+and 73 desktop tests. 113 Python checks and one editor check skipped.
+
 ## December 14 · V1-062 early Proof
 
 Steve approved waiting for the current highlight measurement. The first
@@ -21,7 +43,7 @@ Both redraws now preserve the queued click while the photo, edit and
 settings remain current. A blocked reading gives a reason and permits
 retry. No change to encoding, simulation or export.
 
-On the Neo at `06a5e457` plus these changes the [early test](../../../codebase/output/v1-062/early-verified.log)
+On the Neo at `e450d245` the [early test](../../../codebase/output/v1-062/early-verified.log)
 held a real DSC00950 measurement, clicked once, forced a display redraw
 and released the reading. One AVIF request included the final highlight
 value and edit revision. The [settled test](../../../codebase/output/v1-062/settled-verified.log)
@@ -68,8 +90,7 @@ for failed trials and the remaining long AVIF wait.
 The [repeat at 06a5e457](../../../codebase/output/quick-library-check/v1-023-06a5e457/report.json)
 drew 49/50. The repaired Sony drew first this time. The EXR received its
 grant with only 2.5 s left and was cancelled on scroll. Reserve and drawing
-limits held. V1-023 remains open. V1-063 also has approval to preserve each
-original’s own native settings where Fit supplied none.
+limits held. V1-023 remains open.
 
 ## December 14 · Whole-folder checkpoint
 

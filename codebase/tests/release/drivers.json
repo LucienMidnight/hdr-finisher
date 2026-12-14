@@ -5856,7 +5856,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100%, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a saved edit beside an unedited picture. Report both detail statuses on a stall.",
+      "brief": "Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100% against untouched source crop renders, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a verified saved exposure beside an unedited picture. Report both detail statuses on a stall.",
       "expectedMinutes": {
         "win": null,
         "mac": null

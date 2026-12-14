@@ -1878,7 +1878,7 @@ Build on disposable PNG photos, cancel after one photo, check published counts a
 
 #### `tests/library-compare.js`
 
-Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100%, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a saved edit beside an unedited picture. Report both detail statuses on a stall.
+Compare pins, separate virtual copies, paired native detail and saved edits. Use three disposable PNGs with Show all files enabled. Check both native surfaces at 100% against untouched source crop renders, pan, wheel zoom, marks, captions, layouts, filmstrip geometry and a verified saved exposure beside an unedited picture. Report both detail statuses on a stall.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

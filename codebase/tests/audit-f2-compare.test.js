@@ -11,7 +11,7 @@ const hold = () => {
   return {promise, resolve};
 };
 
-function harness(api, load) {
+function harness(api, load, draw) {
   class Element {
     listeners = new Map();
     nodes = new Map();
@@ -43,7 +43,8 @@ function harness(api, load) {
   const zoom = {enabled: false, x: .5, y: .5, scale: 1};
   const context = vm.createContext({
     document, window: {}, AbortController, devicePixelRatio: 1, setTimeout: () => 1, clearTimeout() {},
-    HDRLibraryZoom: {fitScale: () => .25, wheel: () => .5, anchor: () => ({x: .5, y: .5}), center: (x,y) => ({x,y})},
+    HDRLibraryQuery: {rawTypes: new Set()},
+    HDRLibraryZoom: {fitCovers: () => false, fitScale: () => .25, wheel: () => .5, anchor: () => ({x: .5, y: .5}), center: (x,y) => ({x,y})},
     state, selected, $: byId, grid: byId("library-grid"), HDRLibraryScenes: {},
     clearPrefetch() {}, clearCells() {}, paintGrid() {}, select: index => { state.index = index; },
   });
@@ -51,7 +52,7 @@ function harness(api, load) {
   const end = librarySource.indexOf("  function setReview(", start);
   vm.runInContext(compareSource + librarySource.slice(start, end), context);
   const compare = context.window.HDRLibraryCompare.create({
-    api, load, selected, active: () => state.active, photos: () => state.photos, allPhotos: () => state.photos,
+    api, load, draw, selected, active: () => state.active, photos: () => state.photos, allPhotos: () => state.photos,
     choose: path => { state.index = Math.max(0, state.photos.findIndex(p => p.path === path)); },
     setView: () => context.setView("single", false, true), status: message => assert.fail(message), strip: () => null,
     zoom: () => zoom, setZoom: (enabled,x,y,scale) => Object.assign(zoom,{enabled,x,y,scale}),
@@ -187,4 +188,25 @@ test("a delayed Compare reply and a queued key cannot select photos in a new fol
   assert.equal(state.view, "grid");
   assert.equal(compare.enabled(), false);
   assert.equal(selected().path, "new/b");
+});
+
+test("each original retains its own native colour settings when a bitmap Fit has none", async () => {
+  const native = {"old/a": {sdr: {exposure: 0.25}}, "old/b": {sdr: {exposure: -0.75}}};
+  const draws = new Map();
+  let recipe;
+  const {compare, zoom} = harness(async (url, body) => url.endsWith("/native")
+    ? {path: body.path, adjustments: native[body.path], width: 800, height: 600, crop_x: 0, crop_y: 0}
+    : {enabled: true, left: "old/a", right: "old/b"},
+  async (photo, _edge, canvas) => {
+    canvas.dataset.picturePath = photo.path;
+    return {width: 1600, height: 1200, adjustments: photo.path === "old/a" ? recipe : undefined};
+  }, async meta => draws.set(meta.path, meta.adjustments));
+  await compare.command("on");
+  zoom.enabled = true;
+  await compare.show();
+  assert.deepEqual(Object.fromEntries(draws), native);
+  recipe = {sdr: {exposure: 0.5}};
+  draws.clear();
+  await compare.show();
+  assert.deepEqual(Object.fromEntries(draws), {...native, "old/a": recipe});
 });
