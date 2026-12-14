@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — All five appear before the first scroll in the unchanged survey. Preserve visible-photo priority, current saved grades, timings, memory allowances and cancellation offscreen.
 
-Neo coordinator on 08f9ece7. The [locked-screen survey](../briefs/v1-stabilization.md#v1-070-and-v1-071-follow-up) missed DSC01226 and DSC01287. Verify bounded profile rows and DNG tiles in the original foreground survey.
+Neo coordinator on fbe8eda4. [49/50](../briefs/v1-stabilization.md#v1-070-and-v1-071-follow-up) recovered all five by 27.50 s under background priority. Confirm in foreground with V1-071. Single cancellation remains separate.
 
 ## Current work
 

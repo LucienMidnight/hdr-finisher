@@ -320,3 +320,20 @@ def test_large_original_profile_preserves_all_rows(monkeypatch):
     assert result.tobytes() == expected.tobytes()
     assert ImageCms.getProfileName(ImageCms.ImageCmsProfile(BytesIO(result.info["icc_profile"]))) == ImageCms.getProfileName(
         ImageCms.ImageCmsProfile(BytesIO(expected.info["icc_profile"])))
+
+
+def test_original_jxl_rows_match_one_colour_transform(tmp_path, monkeypatch):
+    from base64 import b64decode
+    from io import BytesIO
+    from hdr_finisher import jpegxl, cpu_budget
+    from hdr_finisher.color import acescg_to_linear_srgb, normalize_to_acescg
+    from hdr_finisher.library_pictures import original_preview
+    pixels = np.random.default_rng(72).random((263, 317, 3), dtype=np.float32)
+    monkeypatch.setattr(cpu_budget, "native_threads", lambda: 3)
+    monkeypatch.setattr(jpegxl, "decode_jpegxl", lambda *a, **kw:
+                        (pixels, dict(sample_color_space="sRGB", sample_transfer_function="sRGB")))
+    preview = original_preview(tmp_path / "rows.jxl", 640)
+    actual = np.asarray(Image.open(BytesIO(b64decode(preview["url"].split(",", 1)[1]))))
+    scene = normalize_to_acescg(pixels, "sRGB", "sRGB")
+    signal = jpegxl._srgb_oetf(np.maximum(acescg_to_linear_srgb(scene), 0))
+    np.testing.assert_array_equal(actual, np.clip(signal * 255, 0, 255).astype(np.uint8))

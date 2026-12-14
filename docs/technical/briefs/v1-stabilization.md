@@ -85,6 +85,18 @@ All [59 geometry cases](../../../codebase/output/v1-070/geometry.log) passed,
 including cancellation and allocation failure. Staged reservations refuse
 concurrent decode, reopening after GPU use and native-size requests.
 
+The [fbe8eda4 survey](../../../codebase/output/quick-library-check/v1-070-fbe8eda4/report.json)
+covered 49/50. All five V1-070 photos were on screen by 27.50 s. The EXR
+was admitted, GPU development finished and scrolling cancelled the work
+during saving. No fallback, reserve breach or drawing stall. The screen
+remained locked, so this is a background diagnostic. Local suites passed
+5,590 Python with 113 skipped, 1,937 editor with one skip and all 73
+desktop checks. Refresh the inventory after the final row checks.
+
+Next trial splits JPEG XL conversion within the same 128-row scratch and
+avoids rewriting finite RGB bands. The non-finite path keeps the same
+replacement values. Parallel EXR readers did not improve the wait.
+
 ## December 14 · V1-008 hybrid trial
 
 **Decision and handoff.** Steve approved the hybrid at `2d56994d` on

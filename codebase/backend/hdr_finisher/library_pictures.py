@@ -632,13 +632,22 @@ def original_preview(path, edge):
         from .color import acescg_to_linear_srgb
         pixels, metadata = decode_jpegxl(path, encoded_samples=True)
         if metadata.get("jpegxl_direct_hdr") or metadata.get("needs_color_override"): return None
-        # Keep full-precision conversion scratch bounded on a quick grant.
+        # Split the same 128-row scratch allowance among the shared
+        # workers. Each one writes only its own rows of the preview.
+        from .cpu_budget import CpuExecutor, CpuWorkLimit, native_threads
+        workers = min(native_threads(), 128)
+        rows = 128 // workers
         rgb = np.empty(pixels.shape, dtype=np.uint8)
-        for top in range(0, len(pixels), 128):
-            band = slice(top, top + 128)
+
+        def convert(top):
+            band = slice(top, top + rows)
             normalized = normalize_to_acescg(pixels[band], metadata["sample_color_space"], metadata["sample_transfer_function"])
             signal = _srgb_oetf(np.maximum(acescg_to_linear_srgb(normalized), 0))
             rgb[band] = np.clip(signal * 255, 0, 255).astype(np.uint8)
+
+        with CpuExecutor(work_limit=CpuWorkLimit(workers)) as pool:
+            for _ in pool.map(convert, range(0, len(pixels), rows)):
+                pass
         image = Image.fromarray(rgb)
     else:
         with Image.open(path) as source:

@@ -792,3 +792,19 @@ def test_gain_map_transport_is_bit_exact_or_keeps_float32():
     hdr[1] = np.nextafter(hdr[1], np.float32(0))
     header, parts = pack(hdr, sdr)
     assert "wire_bytes" not in header and parts[0].tobytes() == hdr.tobytes()
+
+
+def test_float_transfer_preserves_finite_samples_and_sanitizes_across_bands(tmp_path):
+    import OpenEXR
+    path = tmp_path / "bands.exr"
+    values = np.linspace(-3, 25, 3 * 261, dtype=np.float32)
+    values[3*127:3*128] = [np.inf, np.nan, -np.inf]
+    values[3*128] = np.nan
+    header = OpenEXR.Header(3, 261)
+    out = OpenEXR.OutputFile(str(path), header)
+    out.writePixels({c: values.tobytes() for c in "RGB"})
+    out.close()
+    _, parts = library_rgb.decoded(path, recipe(None))
+    expected = np.nan_to_num(values, nan=0, posinf=65504, neginf=0)
+    np.testing.assert_array_equal(np.frombuffer(parts[0], "<f4").reshape(-1, 3),
+                                  np.repeat(expected[:, None], 3, axis=1))

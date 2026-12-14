@@ -268,7 +268,9 @@ def decoded_precision(path, inputs, edge=2560, cancelled=None):
     # Same finite boundary as normalize_to_acescg; band temporaries stay bounded.
     from .color import sanitize_finite_array
     for row in range(0, pixels.shape[0], 128):
-        pixels[row:row+128] = sanitize_finite_array(pixels[row:row+128])
+        band = pixels[row:row+128]
+        if not np.isfinite(band).all():
+            band[:] = sanitize_finite_array(band)
     h, w = pixels.shape[:2]
     authored = not decoder_normalized and (color.display_referred_sdr(metadata["color_space"], metadata["transfer_function"], suffix)
         or (metadata.get("icc_converted_to_linear_srgb") and not override))

@@ -1446,10 +1446,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 32,
+      "test_count": 33,
       "seconds": {
         "windows": 0.323,
-        "mac": 0.1072
+        "mac": 0.4653
       },
       "markers": [],
       "requirements": [],
@@ -1880,10 +1880,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "streamed detail bands transfer once, upload bounded pieces and release ownership",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.1051,
-        "mac": 0.0369
+        "mac": 0.0555
       },
       "markers": [],
       "requirements": [],
@@ -3920,7 +3920,7 @@
       "test_count": 98,
       "seconds": {
         "windows": 11.2908,
-        "mac": 3.615
+        "mac": 5.9516
       },
       "markers": [
         "needs_native_helper",
@@ -3933,7 +3933,7 @@
         "windows_only"
       ],
       "platform_notes": [
-        "pytest.mark.skipif(__import__(\"hdr_finisher.binaries\", fromlist=[\"resolve_binary\"]).resolve_binary(\"hdrf-jxl-info\") is None,                     reason=\"Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only).\")",
+        "pytest.mark.skipif(__import__(\"sys\").platform != \"darwin\" and                     __import__(\"hdr_finisher.binaries\", fromlist=[\"resolve_binary\"]).resolve_binary(\"hdrf-jxl-info\") is None,                     reason=\"No structured JPEG XL colour reader on this platform.\")",
         "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows drive-letter behavior\")"
       ]
     },
@@ -4704,16 +4704,19 @@
       "suite": "python",
       "area": "jpegxl",
       "purpose": "Checks jpegxl helper fallback behavior and regression contracts.",
-      "test_count": 13,
+      "test_count": 14,
       "seconds": {
         "windows": 1.7039,
-        "mac": 0.6407
+        "mac": 0.4654
       },
       "markers": [
-        "parametrize"
+        "parametrize",
+        "skipif"
       ],
       "requirements": [],
-      "platform_notes": []
+      "platform_notes": [
+        "pytest.mark.skipif(sys.platform != 'darwin', reason='Bundled Mac LittleCMS float interface')"
+      ]
     },
     {
       "file": "tests/test_jpegxl_marker_validation.py",
@@ -4942,7 +4945,7 @@
       "test_count": 74,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.1795
+        "mac": 0.4711
       },
       "markers": [
         "parametrize"
@@ -5234,10 +5237,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 7,
+      "test_count": 9,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.045
+        "mac": 0.0393
       },
       "markers": [],
       "requirements": [],
@@ -5299,7 +5302,7 @@
       "test_count": 44,
       "seconds": {
         "windows": 21.2979,
-        "mac": 6.7388
+        "mac": 6.3149
       },
       "markers": [
         "parametrize",
@@ -5488,10 +5491,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library pictures behavior and regression contracts.",
-      "test_count": 24,
+      "test_count": 25,
       "seconds": {
         "windows": 3.1299,
-        "mac": 0.9055
+        "mac": 1.1976
       },
       "markers": [
         "parametrize",
@@ -5595,10 +5598,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library rgb behavior and regression contracts.",
-      "test_count": 70,
+      "test_count": 71,
       "seconds": {
         "windows": 23.3658,
-        "mac": 5.7256
+        "mac": 5.7899
       },
       "markers": [
         "needs_native_helper",
@@ -5620,7 +5623,7 @@
       "test_count": 59,
       "seconds": {
         "windows": 0.1277,
-        "mac": 0.0224
+        "mac": 0.0219
       },
       "markers": [],
       "requirements": [],
@@ -5907,7 +5910,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.2479,
-        "mac": 0.0369
+        "mac": 0.1227
       },
       "markers": [
         "needs_native_helper",
@@ -5918,7 +5921,7 @@
         "needs_native_helper"
       ],
       "platform_notes": [
-        "pytest.mark.skipif(__import__(\"hdr_finisher.binaries\", fromlist=[\"resolve_binary\"]).resolve_binary(\"hdrf-jxl-info\") is None,                     reason=\"Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only).\")"
+        "pytest.mark.skipif(__import__(\"sys\").platform != \"darwin\" and                     __import__(\"hdr_finisher.binaries\", fromlist=[\"resolve_binary\"]).resolve_binary(\"hdrf-jxl-info\") is None,                     reason=\"No structured JPEG XL colour reader on this platform.\")"
       ]
     },
     {

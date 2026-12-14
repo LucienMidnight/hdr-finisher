@@ -37,6 +37,15 @@ controlled before/after speed comparison.
   The large PNG took 7.13 s on that first screen. One isolated, locked
   640 px PNG preparation on the same base took 2.12 s, 1.44 s with row
   transforms. Matching decoded pixels and embedded sRGB. Diagnostic only.
+- [V1-070, fbe8eda4](../../codebase/output/quick-library-check/v1-070-fbe8eda4/report.json)
+  49/50, all five original misses by 27.50 s. EXR admitted after a 25.52 s
+  wait, then cancelled during saving at scroll. No GPU fallback. First/ten/
+  forty at 0.5/0.9/37.1 s, 5,391 frames. Independent peak 2.87 GB, minimum
+  available 3.87 GB, last two seconds below 1.02 GB. Screen locked with
+  background grants. Diagnostic only. Temporary three-reader EXR experiment
+  within 5% noise, discarded. One isolated comparison reduced JPEG XL row
+  conversion from 0.72 to 0.40 s and finite EXR checking from 0.13 to
+  0.01 s with matching sample hashes. Verify the whole wait separately.
 - [Original Single run](../../codebase/output/quick-library-check/v1-023-single-897cf644/report.json)
   on `897cf644`. The opening and ten steps matched the first eleven paths.
   Median sharp draw 1,068.5 ms, calculated from the ten records. The old
