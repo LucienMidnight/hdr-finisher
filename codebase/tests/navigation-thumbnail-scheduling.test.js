@@ -221,3 +221,54 @@ test("an in-flight thumbnail resumes after zoom settles without a new picture", 
   assert.equal(fetches.length, 1);
   assert.equal(image.src, "blob:thumbnail");
 });
+
+for (const superseded of [false, true]) {
+  test(`finishing a ${superseded ? "superseded" : "current"} upload only releases its own Navigate request`, async () => {
+    const { c, state, tick, timers, image, fetches } = fixture();
+    const parked = Promise.withResolvers(), scopes = Promise.withResolvers();
+    const draws = [];
+    const session = { session_id: "next", source: state.session.source };
+    Object.assign(state, { importGeneration: 1, byteUploadQueue: Promise.resolve() });
+    Object.assign(state.gpuPreview, {
+      resetSession() {},
+      async renderNavigationProxy(id) { draws.push(id); return {}; },
+    });
+    Object.assign(c, {
+      documentTransitionToken: () => "document", FormData: class { append() {} },
+      beginPhotoOpenStatus: () => ({ phase() {}, drawing() {}, clear() {} }),
+      projectIo: { uploadSource: async () => ({ response: { ok: true }, payload: { session } }) },
+      renderExperimentalDngNote() {}, updateExportAvailability() {}, retireActiveSession() {},
+      collapseGradeModules() {}, loadDenoiseDocument() {}, recordAcknowledgedLocals() {},
+      applyNewSessionPreferences() {}, activateWorkflowTab() {}, invalidatePreview() {},
+      renderSession() {}, renderLocalAdjustments() {}, seedExportFieldsFromSession() {},
+      settledProxyLongEdge() {}, renderGpuDraft: async () => true, refreshOverlay() {},
+      scopeLongEdge() {}, hidePreviewMessage() {}, prepareInactivePreview() {}, previewNeedsRefinement() {},
+      scopePresentationIdentity: () => ({ sessionId: state.session.session_id, lane: state.currentView }),
+      refreshScopes() {
+        state.acceptedPresentation = { ...c.scopePresentationIdentity(), processedLongEdge: 1600 };
+        c.scheduleNavigationThumbnail();
+        parked.resolve();
+        return scopes.promise;
+      },
+    });
+    vm.runInContext(declarations("uploadFile"), c);
+    const upload = c.uploadFile({ name: "next.tiff" }, { ownershipGeneration: 1 });
+    await parked.promise;
+    await tick(100);
+    assert.equal(timers.size, 0);
+    assert.deepEqual(draws, []);
+    if (superseded) {
+      state.importGeneration++;
+      state.session = { ...session, session_id: "newer" };
+      state.acceptedPresentation = { ...c.scopePresentationIdentity(), processedLongEdge: 1600 };
+      c.scheduleNavigationThumbnail();
+    }
+    scopes.resolve();
+    assert.equal(await upload, !superseded);
+    await tick();
+    assert.equal(state.importInProgress, superseded);
+    assert.deepEqual(draws, superseded ? [] : ["next"]);
+    assert.equal(image.src, superseded ? undefined : "blob:thumbnail");
+    assert.equal(fetches.length, 0);
+  });
+}

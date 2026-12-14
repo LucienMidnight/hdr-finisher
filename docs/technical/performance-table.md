@@ -210,6 +210,16 @@ caught system maintenance at launch and Spotlight throughout the closing
 sample. Exclude the [run](../../codebase/output/quick-library-check/v1-023-grid/report.json)
 from speed and memory comparisons. Output stayed at 33.8 GB.
 
+## December 14, 2026 — RAW delivery after Library changes
+
+V1-023, Neo 8 GB, 1408 × 794, shared lock, app at `9a14767a` plus
+Navigate. One [Pixel Cleanup run](../../codebase/output/v1-023-fg/delivery.log)
+with no simultaneous test or build. First frame CPU/GPU on Sony DSC00264
+18.25/12.55 s and Canon IMG_3129 7.67/4.89 s. Library took 8.51 and
+2.85 s respectively. Single correctness run, no speed claim. All
+[whole and bright-region checks](../../codebase/output/edge-colour-raw/1797243783082/comparison.json),
+GPU Proof/export identity and combined Canon Apply passed.
+
 ## December 14, 2026 — RAW checks on the MacBook Neo
 
 V1-012, `4c3e5759` plus test fixes, 8 GB, 1408 × 794, shared lock, no

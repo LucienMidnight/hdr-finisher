@@ -15,6 +15,17 @@ const { encodeTiff } = require("./large-noisy-tiff.js");
 const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8000";
 
 const temporarySources = new Set();
+const tagged = process.argv.includes("--tagged-vignette");
+
+function taggedGrey() {
+  const target = path.join(os.tmpdir(), "hdr-finisher-grey-" + require("node:crypto").randomUUID() + ".png");
+  temporarySources.add(target);
+  require("node:child_process").execFileSync(require("../tools/lib/platform.cjs").pythonExecutable(), ["-c",
+    "from PIL import Image, ImageCms; import sys; " +
+    "Image.new('RGB', (2400, 1600), (128, 128, 128)).save(sys.argv[1], " +
+    "icc_profile=ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())", target]);
+  return target;
+}
 
 function flatSource(width, height) {
   const target = path.join(os.tmpdir(), `hdr-finisher-flat-${width}x${height}.tiff`);
@@ -120,7 +131,9 @@ async function setSlider(page, dataPath, value) {
     assert(strip.imageHeight >= 27 && strip.imageWidth <= strip.viewWidth * 0.6 + 1, "A wide strip did not get a usable, bounded overview.");
 
     // --- Navigate window on an ordinary picture ---------------------------
-    await load(page, flatSource(2400, 1600));
+    await load(page, tagged ? taggedGrey() : flatSource(2400, 1600));
+    if (tagged) assert(await page.evaluate(() => !state.session.analysis.needs_color_override
+      && /srgb/i.test(state.session.source.transfer_function)), "Tagged grey did not open as sRGB.");
     await waitForNavigator(page, true);
     await command(page, "navigation-window", { mode: "auto" });
     await waitForNavigator(page, false);
@@ -210,14 +223,21 @@ async function setSlider(page, dataPath, value) {
     await setSlider(page, "current.vignette.midpoint", 0);
     await setSlider(page, "current.vignette.feather", 100);
     await setSlider(page, "current.vignette.amount", -100);
+    // In the independent grey check, close the panel while measuring to
+    // sample the photo underneath the on-screen centre control.
+    const toggleVignette = () => page.locator(".vignette-group .group-toggle").click();
+    if (tagged) {
+      await toggleVignette();
+      await page.locator("#vignette-center-handle").waitFor({ state: "hidden" });
+    }
     // The frame is 2400 x 1600, so 0.65 and 0.80 across are 0.45 and 0.90
-    // vignette radii from the center; 0.14 down is 0.90 radii above it.
+    // vignette radii from the center. 0.05 down is 0.90 radii above it.
     const plain = { center: await levelAt(page, 0.5, 0.5), near: await levelAt(page, 0.65, 0.5),
       far: await levelAt(page, 0.8, 0.5), up: await levelAt(page, 0.5, 0.05) };
+    if (tagged) await toggleVignette();
     await setSlider(page, "current.vignette.scale_x", 200);
     const wide = { far: await levelAt(page, 0.8, 0.5), up: await levelAt(page, 0.5, 0.05) };
-    report.vignette = { ungraded, plain, wide };
-    assert(plain.near < plain.center - 5 && plain.far < plain.near - 8, "The test vignette has no visible falloff to measure.");
+    report.vignette = { tagged, ungraded, plain, wide };
     assert(Math.abs(wide.far - plain.near) <= 3, "Horizontal Scale 200% did not move the falloff to twice the distance.");
     assert(Math.abs(wide.up - plain.up) <= 2, "Horizontal Scale changed the vertical falloff.");
     await page.locator("#vignette-show-overlay").click();
@@ -262,13 +282,18 @@ async function setSlider(page, dataPath, value) {
     assert(await page.evaluate(() => els.comparisonLabelHdr.textContent) === "HDR", "HDR / SDR labels did not return.");
 
     // --- Local Adjustments eye ----------------------------------------------
+    await page.locator("#grade-mode-local").click();
     const eye = page.locator("#local-adjustments-bypass");
     assert(await page.locator("#local-adjustment-count").count() === 0, "The Local Adjustments count is still shown.");
+    const eyeMatches = enabled => eye.evaluate((button, on) => localsBypassed() === !on
+      && button.getAttribute("aria-pressed") === String(on) && button.classList.contains("bypassed") === !on, enabled);
     await eye.click();
-    assert(await page.evaluate(() => localsBypassed() && els.localAdjustmentGroup.classList.contains("bypassed")), "The eye did not switch Local Adjustments off.");
+    assert(await eyeMatches(false), "The eye did not switch Local Adjustments off.");
     await eye.click();
-    assert(await page.evaluate(() => !localsBypassed()), "The eye did not switch Local Adjustments back on.");
+    assert(await eyeMatches(true), "The eye did not switch Local Adjustments back on.");
     await ready(page);
+
+    await page.locator("#grade-mode-global").click();
 
     // --- Typed values ---------------------------------------------------------
     const typeInto = (selector, text) => page.evaluate(([target, value]) => {
@@ -310,6 +335,11 @@ async function setSlider(page, dataPath, value) {
 
     // --- A crowded status bar ------------------------------------------------
     const crowded = await page.evaluate(() => {
+      // Source warnings and background jobs may already occupy the dock.
+      const entries = () => [...document.querySelectorAll("#application-status-entries > .status-entry")]
+        .map(entry => entry.dataset.statusId).filter(id => id !== "application").sort();
+      const overflow = () => document.querySelector('#application-status-entries [data-status-id="overflow"]')?.textContent || "";
+      const previous = entries(), previousOverflow = overflow();
       for (let index = 0; index < 14; index += 1) {
         HDRStatus.post({ id: `crowd-${index}`, severity: index === 13 ? "error" : "progress", message: `Background task number ${index} is running`, progress: "indeterminate" });
       }
@@ -318,15 +348,15 @@ async function setSlider(page, dataPath, value) {
         .filter((entry) => getComputedStyle(entry).display !== "none");
       const result = {
         inside: shown.every((entry) => entry.getBoundingClientRect().right <= dock.right + 1 && entry.getBoundingClientRect().width >= 60),
-        more: document.querySelector('[data-status-id="overflow"]')?.textContent || "",
+        more: overflow(), expectedMore: "+" + (previous.length + 13),
         errorShown: shown.length === 1 && shown[0].dataset.statusId === "crowd-13",
       };
       for (let index = 0; index < 14; index += 1) HDRStatus.clear(`crowd-${index}`);
-      result.cleared = !document.querySelector('[data-status-id="overflow"]');
+      result.cleared = overflow() === previousOverflow && JSON.stringify(entries()) === JSON.stringify(previous);
       return result;
     });
     report.crowded = crowded;
-    assert(crowded.inside && /^\+\d+$/.test(crowded.more) && crowded.errorShown && crowded.cleared, "A crowded status bar did not fold gracefully.");
+    assert(crowded.inside && crowded.more === crowded.expectedMore && crowded.errorShown && crowded.cleared, "A crowded status bar did not fold gracefully.");
 
     // --- The View menu itself (Windows and Linux draw it in the page) -------
     if (await page.locator(".window-menu-bar").isVisible()) {
@@ -346,7 +376,8 @@ async function setSlider(page, dataPath, value) {
 
     console.log(JSON.stringify(report, null, 2));
     if (pageErrors.length) throw new Error(`Page errors: ${pageErrors.join("; ")}`);
-    console.log("View tools interaction test passed.");
+    assert(plain.near < plain.center - 5 && plain.far < plain.near - 8, "The test vignette has no visible falloff to measure.");
+    console.log(tagged ? "Tagged grey viewer check passed." : "View tools interaction test passed.");
   } catch (error) {
     console.log(JSON.stringify(report, null, 2));
     if (warnings.length) console.error(`Console: ${warnings.slice(-8).join(" | ")}`);

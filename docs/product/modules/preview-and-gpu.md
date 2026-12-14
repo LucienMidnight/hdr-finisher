@@ -729,6 +729,14 @@ model. Successful export/Proof rendering and files are unchanged. Regression
 checks compare recovered preview pixels/scopes and cached noise models with
 fresh results.
 
+## December 14 · Navigate after import
+
+Steve approved resuming a waiting Navigate thumbnail when its own upload
+finishes. The final preview and scopes can both settle before the upload
+flag clears. Recheck the existing request against the current photo,
+rendition, visibility and accepted picture. A superseded upload cannot
+clear the next upload's flag or release its request.
+
 ## November 8: movable Navigate window
 
 The Navigate window can be moved by dragging the solid top strip, marked

@@ -49,6 +49,9 @@ After opening, the Grade status bar says **Loading fit resolution...** at Fit an
 
 Proxy resampling preserves float values and uses a high-quality filter, but downsampling can still hide single-pixel clipping or artifacts.
 
+With **Navigate** set to **Always**, the thumbnail can appear just after
+the new photo finishes importing. You do not need to zoom to bring it back.
+
 Drag the **Navigate** window by the solid strip with two grip lines above its preview to
 move it out of your way. Drag inside its thumbnail to pan the photo. Its
 position stays while the app is open and resets on the next launch.

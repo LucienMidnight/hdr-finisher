@@ -13,6 +13,30 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 14 · V1-064 Navigate after import
+
+Steve approved resuming the waiting thumbnail after the owning upload.
+Both the final drawing and scope notifications could arrive too early.
+The [focused test](../../../codebase/output/v1-064/red.log) reproduced
+the lost request. All 97 scheduling and recovery checks then passed,
+including no wake or flag change from an obsolete upload. The
+[original driver](../../../codebase/output/v1-064/view.log) passed both
+photos, Always, Auto at 78.975%, Off, 300%, pan, title movement, visibility,
+bounds and perspective. It then failed the Vignette falloff comparison.
+
+The [untagged replay](../../../codebase/output/v1-064/dock.log) keeps that
+failure. Its centre hit the handle, the ungraded and near samples both
+read 255, and the source reported ambiguous colour. The driver now visits
+the Local tab, checks the actual eye and its accessibility state, counts
+all folded activities and verifies restoration of the original dock. These
+and the remaining checks ran before reporting the failed falloff. The
+native Mac menu is outside this driver. Steve approved an independent
+[tagged grey diagnostic](../../../codebase/output/v1-064/tagged.log).
+With the handle closed, 128, 112 and 73 measured the gradient. Doubling
+horizontal scale gave 111 at the far sample, with vertical 73 unchanged.
+This pass does not replace the full-tier result. No grade or source
+interpretation changed. V1-077 keeps the original discrepancy visible.
+
 ## December 14 · V1-023 heavy editing
 
 The separate [50 MP diagnostic](../performance-table.md#december-14-2026--50-mp-library-return-on-the-macbook-neo)

@@ -119,6 +119,8 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
     if (generation === state.importGeneration) {
       state.importInProgress = false;
       updateExportAvailability();
+      // The last preview and scope notifications can both arrive during upload.
+      if (attached) globalThis.wakeNavigationThumbnail?.();
     }
   }
 }
