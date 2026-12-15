@@ -4,6 +4,9 @@ The [Neo batch diagnostic](../../technical/performance-table.md#december-15-2026
 records both host estimates and readable outside footprints alongside the
 app tree. The pressure-dependent reserve remains authoritative. Partial
 outside readings cannot establish a cause. Retain the earlier failures.
+The [six Clean Grain workers](../../technical/performance-table.md#december-15-2026--six-clean-grain-exports-on-macbook-neo)
+passed all 902 readings. The larger second Sony peak occurred during
+RAW development. The separate default Sony warning remains open.
 
 ## December 15 — Sustained RAW delivery on the Neo
 

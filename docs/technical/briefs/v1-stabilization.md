@@ -13,6 +13,65 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 sustained Clean Grain check
+
+[Committed Sony and Canon results](../performance-table.md#december-15-2026--committed-highlight-sampling-on-macbook-neo)
+passed at `a50d1b24`. Steve approved one 6–9 minute check, two passes
+through DSC00636.ARW, IMG_7723.CR3 and P1010004.ORF. Keep the approved
+default 20-photo queue separate. Run `--batch=six` on the Neo in the
+same locked disposable setup. Use one queue, six fresh workers and
+unique sequence names. Time submission to each publication and final
+completion. Require exact control files, frames and maps, one GPU
+attempt per photo, unchanged validation and ceilings, all six worker
+footprints, settled memory and the original host reserve. At the third
+publication require the remaining estimate within the same 25% because
+the second half repeats the first. Never reach 100% early. Keep load and
+screen-lock evidence. No renderer or output approval.
+
+[Result](../performance-table.md#december-15-2026--six-clean-grain-exports-on-macbook-neo)
+on `a50d1b24` plus the six-photo helper. All six validated files,
+frames and maps matched their references. No GPU fallback. The half
+estimate, publication order and memory limits passed. This used two
+passes of three photos. It does not qualify the shipping route, a
+quiet comparison or a longer run. Keep both experiments isolated.
+The [observer replay](../../../codebase/output/v1-081/sample/six-replay.log)
+also rejected early completion, the wrong map and misordered outputs.
+
+[First grouped checks](../../../codebase/output/v1-081/sample/checks/) on
+`a50d1b24` and [final checks](../../../codebase/output/v1-081/sample/six-checks/)
+including the new driver each passed 1,955 editor, 73 desktop and
+5,660 Python checks. One editor and 113 Python skips. The existing
+Starlette deprecation warning remains. Inventory counts matched all
+466 files. The focused catalogue and runner selection passed 39 with
+one skip, already covered by the editor suite. No hosted run or PC
+qualification for these local changes.
+
+### What would still have to change
+
+Keep the experiment out of v1 delivery for now. The [delivery broker](../../../codebase/backend/hdr_finisher/gpu_delivery.py)
+does not stream Clean Grain JPEG XL. Its existing full-frame trial
+would budget 4,709,860,608 bytes for the original Sony before the
+desktop or other inputs. That is 50,089,440 pixels at 12 bytes for
+the source and 76 for the working estimate, plus 288 MiB. It already
+exceeds the 4 GB ceiling. Do not enable it or lower the estimate.
+
+The successful diagnostic instead used an idle Grade renderer, bounded
+GPU sections and a disposable file handoff. Before considering production,
+exercise that bounded work under normal delivery priority, cancellation
+and live shared reservation checks, including the CPU transfer. Test
+competition from Grade, a refusal before work starts and a rejected
+return after one attempt. Preserve manual CPU, all cache boundaries and
+the original default-grade policy. Seek Steve's approval before any
+shipping or appearance change.
+
+The [export and Proof responses](../../../codebase/backend/hdr_finisher/models.py)
+have one renderer field. The [batch result](../../../codebase/frontend/batch-export.js)
+also shows its fallback reason. Preserve separate evidence for Grain,
+finishing and encoding so a successful mixed route is distinguishable
+from a rejected GPU result that completed on CPU. Verify the actual
+app report and matching Proof as well as the diagnostic. No change
+to these contracts was made.
+
 ## December 15 · V1-081 bright-pixel check
 
 [Sampling trial](../performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo)
@@ -29,7 +88,7 @@ A deliberate miss with `--batch=gpu-miss` passed both ordinary decodes.
 Cancellation during prediction with `--batch=cancel-predict` stopped
 without publication. A fresh full-size Proof and one-attempt CPU
 recovery passed. Preserve the first Canon transfer and Olympus estimate
-failures. Real app route reporting and sustained checks remain open.
+failures. The six-photo result above covers a short sustained run. App route reporting remains open.
 
 For the additional cameras, use `--batch=survey` and a single
 `--photo=IMG_7723.CR3` or `--photo=P1010004.ORF`. Each runs CPU, ordinary

@@ -136,7 +136,7 @@ def predict_first_peak(frame, white, ceiling, cancelled, after_band=None):
     return hc._DecodedCeiling((height, width), peak, grid), digest.hexdigest()
 
 
-def instrument(folder, mode, cancelled, shape=SHAPE):
+def instrument(folder, mode, cancelled, shape=SHAPE, *, output=None):
     from hdr_finisher import exporters, export_progress, export_timing
     from grain_native_readback import assemble
     import numpy as np
@@ -233,7 +233,7 @@ def instrument(folder, mode, cancelled, shape=SHAPE):
 
     def published(staged, destination):
         result = publish(staged, destination)
-        if Path(destination).parent.samefile(folder):
+        if Path(destination).parent.samefile(output or folder):
             save(folder / "published.json", time())
         return result
 
@@ -447,7 +447,8 @@ def observe_workers(folder, mode):
             env["PYTHONPATH"] = str(Path(__file__).parent) + os.pathsep + env["PYTHONPATH"]
             env["HDR_FINISHER_TEST_GRAIN_WORKER"] = mode
             child = original.Popen(command, **options)
-            save(folder / "pid.json", child.pid)
+            target = folder / str(load(Path(command[-2]))["sequence"]) if mode == "six" else folder
+            save(target / "pid.json", child.pid)
             return child
 
     batch_export.subprocess = TrialWorker()
@@ -580,8 +581,13 @@ def coordinate(root):
     try:
         command = wait(root / "start.json", 90)
         source = Path(command["source"])
-        grade = None if command["modes"][0] in QUEUES else load(root / "grade.json")
         preset = ExportPreset(name="Sony", versions=[dict(name="HDR", settings=delivery_settings())])
+        if command.get("six"):
+            from grain_sustained import run
+            run(root, preset)
+            save(root / "complete.json", True)
+            return
+        grade = None if command["modes"][0] in QUEUES else load(root / "grade.json")
         for mode in command["modes"]:
             folder = root / mode
             folder.mkdir()
@@ -632,6 +638,9 @@ def install(directory):
         if mode in QUEUES:
             import raw_queue
             raw_queue.instrument(root / mode, task)
+        elif mode == "six":
+            instrument(root / str(task["sequence"]), "gpu-sample", lambda: Path(task["cancel"]).exists(),
+                       SHAPES[Path(task["photo"]["source_path"]).name], output=root)
         else:
             instrument(root / mode, mode, lambda: Path(task["cancel"]).exists(),
                        SHAPES[Path(task["photo"]["path"]).name])
@@ -657,6 +666,11 @@ if __name__ == "__main__":
             grade["global_adjustments"]["hdr"].update(exposure=.25, highlight_section_enabled=True,
                 highlight_compression_target_nits=1000)
         validate_saved_document(grade)
-        save(Path(destination) / "grade.json", grade)
+        if mode == "six":
+            folder = Path(destination) / Path(raw).name
+            folder.mkdir()
+            save(folder / "photo.json", dict(grade=grade, source_path=raw))
+        else:
+            save(Path(destination) / "grade.json", grade)
     finally:
         store.clear()

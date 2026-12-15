@@ -15,6 +15,18 @@ const extra = process.argv.find(arg=>arg.startsWith("--photo="))?.slice(8);
 const name = extra || "DSC00636.ARW";
 const out = path.resolve("output/grain-native-readback");
 
+function checkedSource(name) {
+  const cache = path.resolve("output/test-photos");
+  const file = name !== "DSC00636.ARW" ? [cache, ...fs.readdirSync(cache,{withFileTypes:true})
+    .filter(e=>e.isDirectory()).map(e=>path.join(cache,e.name))]
+    .map(dir=>path.join(dir,name)).find(f=>fs.existsSync(f) && !fs.existsSync(f+".hdrf"))
+    : reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
+  const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
+  assert.equal(require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
+  assert.ok(fs.realpathSync(file).startsWith(fs.realpathSync("output/test-photos") + path.sep));
+  return file;
+}
+
 async function run() {
   assert.ok(harness, "Use tests/run-in-electron.js");
   fs.mkdirSync(out, {recursive:true});
@@ -25,17 +37,11 @@ async function run() {
     if (extra) {
       assert.ok(["IMG_7723.CR3","P1010004.ORF","DSC00512.ARW"].includes(extra));
     }
-    const cache = path.resolve("output/test-photos");
-    const file = extra ? [cache, ...fs.readdirSync(cache,{withFileTypes:true})
-      .filter(e=>e.isDirectory()).map(e=>path.join(cache,e.name))]
-      .map(dir=>path.join(dir,name)).find(f=>fs.existsSync(f) && !fs.existsSync(f+".hdrf"))
-      : reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
-    const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
-    assert.equal(require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
-    assert.ok(fs.realpathSync(file).startsWith(fs.realpathSync("output/test-photos") + path.sep));
+    const file = checkedSource(name);
     const mode = process.argv.find(arg => arg.startsWith("--batch="))?.slice(8);
     if (mode) {
-      await require("../helpers/grain-batch.cjs")(mode, file, harness, readback);
+      const others = mode === "six" ? ["IMG_7723.CR3", "P1010004.ORF"].map(checkedSource) : [];
+      await require("../helpers/grain-batch.cjs")(mode, file, harness, readback, others);
       closing = true;
       await harness.close({afterShutdown:verifyQuit});
       return;

@@ -9,6 +9,13 @@ encode, decode and correction loop. Always decode the actual final
 file and validate it again before publication. No new renderer policy,
 codec behaviour or release approval.
 
+[Two passes through Sony, Canon and Olympus](../../technical/performance-table.md#december-15-2026--six-clean-grain-exports-on-macbook-neo)
+delivered six exact files in one queue. All matched their ordinary GPU
+controls. The Sony matched a new independent full-size Proof. The
+diagnostic reports GPU reconstruction and CPU finishing separately.
+The app itself still reports CPU. Require proper scheduling, admission,
+stage reporting and quiet timing before considering production.
+
 ## December 15 — Late uploads after batch cancellation
 
 V1-084. Treat a shared pixel upload as expired when its owner retires

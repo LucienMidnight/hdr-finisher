@@ -1,3 +1,74 @@
+## December 15, 2026 — Six Clean Grain exports on MacBook Neo
+
+V1-081, `a50d1b24` plus the six-photo test, A18 Pro 8 GB on AC.
+[One shared lock](../../codebase/output/v1-081/sample/six.log), disposable
+1408 × 794 Electron. Two passes through the same three full-size RAWs in
+one batch. Six fresh workers, one output each. Clean Grain at the
+approved defaults including 100% Color Splotches, +0.25 EV, 203-nit
+white, 1000-nit target, guaranteed 16-bit Q100 PQ HDR JPEG XL.
+[Load samples](../../codebase/output/v1-081/sample/six.load) include
+Spotlight, backup and media analysis. No observed lock. Exclude from
+formal timing qualification. No Windows result.
+
+**6/6 delivered.** [Queue](../../codebase/output/grain-native-readback/batch-six-Nwzm8s/queue.json)
+to first publication 61.14 s, third at 107.39 s, sixth at 218.95 s,
+complete at 219.03 s. [Intervals and digests](../../codebase/output/grain-native-readback/batch-six-Nwzm8s/results.json)
+for the 50 MP Sony 61.14 and 64.19 s, 24 MP Canon 25.12 and 26.08 s,
+16 MP Olympus 21.12 and 21.29 s. Intervals include cold RAW,
+reconstruction, finishing, any correction, final decoding, validation
+and publication. The second round includes handoff from the preceding
+worker. No preparation of test grades or post-run comparison in the wait.
+
+All six finished frames, files and complete brightness maps matched
+the independent GPU controls. Both Sony results also matched full-size
+Proof. One GPU attempt per file with CPU finishing. No rejection.
+[Bright samples](../../codebase/output/v1-081/sample/six-summary.log)
+cost 0.11–0.22 s. Both Sonys and both Olympus files needed correction.
+Neither Canon did. The unmodified app label still says CPU.
+573 progress readings, no regression or early 100%. Longest gap
+during sections 0.663 s or less. At halfway the estimate was 107 s
+with 111.49 s left to last publication.
+
+[902 memory readings](../../codebase/output/grain-native-readback/batch-six-Nwzm8s/memory.json)
+at most 348 ms apart. Pressure normal throughout. Minimum available
+4.037 GB under the existing rule. The secondary Mach estimate reached
+1.952 GB. [Both Sony peaks](../../codebase/output/v1-081/sample/pass-memory.log)
+occurred in RAW development, 1.888 and 2.239 GB. Of the 351 MB change,
+206 MB was in the renderer process and 97 MB in the active worker.
+No sampled workers overlapped. Excluding the active worker at its last
+sample, desktop usage was 903 MB after the first trio and 916 MB
+after the second. Settled at 919 MB. Two passes cannot establish
+long-session behaviour or clear the default-grade V1-083 failure.
+
+Keep sampling and GPU delivery experimental. The checks show that a
+hit can avoid an encode on these subjects, while the Canon adds a
+small sampling cost. A miss is safe but may still cost a second encode.
+Require matched quiet measurements, accurate app route reporting and
+admission under normal delivery scheduling before proposing a switch.
+
+## December 15, 2026 — Committed highlight sampling on MacBook Neo
+
+V1-081, 8 GB Neo at `a50d1b24`, AC, disposable 1408 × 794 Electron.
+Same [full-size comparison](#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo)
+and shared lock. [Sony](../../codebase/output/grain-native-readback/batch-gpu-sample-uQzyU7/gpu-sample/queue.json)
+published in 60.90 s, queue complete in 60.98 s. Sample 0.204 s,
+prediction 5.65 s. Both maps, finished frame and file matched the
+[full-size Proof](../../codebase/output/grain-native-readback/batch-proof-v1ThM4/proof/delivery.json).
+All 36 sections reported, maximum gap 0.53 s or less. Final section
+estimate 45 s with 44.24 s left. 260 normal memory readings with
+1.974 GB app peak, 4.209 GB minimum available.
+
+[Canon](../../codebase/output/grain-native-readback/batch-survey-4rzcEk/)
+with the updated estimate passed all three workers. CPU 38.47 s,
+ordinary GPU 24.28 s, sampled GPU 24.37 s. Sample 0.160 s, no
+prediction. Exact GPU frame, file and map agreement. CPU versus GPU
+colour reproduced the first comparison. All estimates within 25%.
+399 normal readings with 1.568 GB app peak and 4.639 GB minimum
+available. The optional EXIF reader did not recognise the CR3 container.
+RAW development and all delivered files matched the earlier controls.
+[Load records](../../codebase/output/v1-081/sample/) include media
+analysis, Safari and Finder. No observed screen lock or quiet qualification.
+
 ## December 15, 2026 — Sampling Clean Grain highlights on MacBook Neo
 
 V1-081 and V1-083, `61b8b2db` plus instrumentation, 8 GB Neo on AC.

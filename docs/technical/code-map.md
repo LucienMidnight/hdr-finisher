@@ -84,7 +84,9 @@ for the desktop process census, section progress and stage reporting.
 The Sony `--batch=gpu-predict` control predicts the first JPEG XL map.
 The `gpu-sample` and `default-sample` tests require a rounded overshoot
 before prediction. The additional `survey` mode compares CPU and two GPU
-workers. `tools/mac_host_trace.py` adds both host estimates and partial
+workers. `tests/helpers/delivery_capture/grain_sustained.py` runs the
+`--batch=six` queue and compares both passes with independent controls.
+`tools/mac_host_trace.py` adds both host estimates and partial
 outside footprints to the independent observer in these tests. The default-grade
 queue in `tests/helpers/delivery_capture/raw_queue.py` uses the live
 desktop queue and observes validation and publication in each worker.
