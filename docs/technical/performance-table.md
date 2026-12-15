@@ -1,3 +1,51 @@
+## December 15, 2026 — Mixed Grade memory on MacBook Neo
+
+V1-089, A18 Pro 8 GB, `feabf804` plus local test instrumentation,
+disposable 1408 × 794 Electron under the shared lock. Normal T3 and
+macOS activity. Same full-size Q100 16-bit PQ JPEG XL with the
+1000-nit guarantee. [First attempt](../../codebase/output/neo-prepc/mixed.log)
+delivered the exact Sony in 54.56 s. The temporary path alias split the
+folder from its saved thumbnail (409) and the preview check timed out.
+Use the canonical folder name for all operations.
+
+[Canonical session](../../codebase/output/neo-prepc/mixed2.log), also
+including local Library scheduling changes. +0.25 EV Sony 54.88 s
+and Canon 21.74 s, both byte-exact and both preview pairs saved.
+**Failed reserve.** [17 of 712 samples](../../codebase/output/library-grade-mixed-vTys99/memory.jsonl)
+below 2 GB. After the Sony settled at 1.764 GB, enabling Clean Grain
+at Fit on the Canon requested 942 MB for reduction against 146 MB on
+the Sony. GPU process charge rose from 978 MB to 2.686 GB. At the
+first warning, 3.496 GB app, 0.929 GB available and 1.89 GB by
+percentage. The warning began before export. No six-edit pass.
+
+## December 15, 2026 — Cold Library checks on MacBook Neo
+
+V1-086–088, `feabf804`, A18 Pro 8 GB, disposable 1408 × 794 plain
+Electron, shared lock, normal macOS and T3 activity, no observed lock.
+Unchanged mixed v1 folder, 90 seconds. Separate fresh profiles.
+
+- [Filtered survey](../../codebase/output/quick-library-check/prepc-feabf804/report.json)
+  showed all 33 eligible pictures. Four of 369 samples failed reserve,
+  minimum 1.354 GB. Peak app 3.235 GB. This is a subset.
+- [All files](../../codebase/output/quick-library-check/prepc-all-feabf804/report.json)
+  showed 49/50. The gain-map AVIF waited 35 s for admission and started
+  preparation 71.42 s after sampling began. Its earlier complete
+  preparation took 25.14 s. No fallback. Longest main-thread block 73 ms.
+  [Paired census](../../codebase/output/quick-library-check/prepc-all-feabf804/memory.jsonl)
+  failed reserve twice in 369 readings. At 13.50 s warning pressure
+  selected 1.412 GB available while the percentage estimate was 2.92 GB.
+  Whole app 3.368 GB, including renderer 1.371 GB, helper 1.129 GB
+  and GPU process 0.525 GB. Both surveys started CPU DSC04375.ARW
+  while the first corrected DJI DNG was still on the GPU. These are
+  Library failures. They cannot explain the earlier V1-083 export.
+- [Ten Single steps](../../codebase/output/quick-library-check/prepc-single-feabf804/report.json)
+  reached the requested pictures in 26.84 s overall. The TIFF thumbnail
+  released GPU work before the new screen-size request. That submission
+  failed and switched to CPU. DJI_0071 and DJI_0072 opened in 6.18
+  and 6.33 s. Read and transfer took 4.02 and 3.97 s, GPU work 1.73
+  and 1.87 s. Minimum available 3.006 GB, peak 2.795 GB.
+  The fallback fails the run even though every picture appeared.
+
 ## December 15, 2026 — Verified Grade returns on MacBook Neo
 
 V1-085, `dc91c42a`, 8 GB A18 Pro on AC, disposable 1408 × 794

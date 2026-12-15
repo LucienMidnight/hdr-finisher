@@ -172,7 +172,8 @@ function analyse(text, openedAt, events, openedPageAt, visibleFiles) {
     const stdout=fs.createWriteStream(path.join(out,'electron.log'));app.stdout.pipe(stdout);app.stderr.pipe(stdout);
     const memory=new MemoryMonitor(defaultAppMemoryBytes()),memoryPath=path.join(out,'memory.jsonl');fs.writeFileSync(memoryPath,'');
     let pending='',observerError=null,sampleCount=0,lastSampleAt;const sampleIntervals=[];
-    observer=spawn(require('./lib/platform.cjs').pythonExecutable(),[path.join(__dirname,'measure-library-processes.py'),String(app.pid),'.25'],{windowsHide:true});
+    observer=spawn(require('./lib/platform.cjs').pythonExecutable(),[path.join(__dirname,'measure-library-processes.py'),String(app.pid),'.25',
+      ...(process.platform==='darwin' && process.argv.includes('--mac-host-trace') ? ['--mac-host-trace'] : [])],{windowsHide:true});
     observer.on('exit',(code,signal)=>{if(!done)observerError='Memory observer exited before scenario completion: '+(signal||code);});
     observer.on('error',e=>{observerError=String(e);});observer.stderr.on('data',chunk=>{observerError=String(chunk);});
     observer.stdout.on('data',chunk=>{

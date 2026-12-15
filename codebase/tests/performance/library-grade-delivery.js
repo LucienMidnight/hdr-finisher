@@ -15,8 +15,34 @@ const jxl = process.argv.includes("--full-size-jxl");
 const single = process.argv.includes("--single");
 const neo = jxl && process.platform === "darwin" && require("node:os").totalmem() === 8 * 1024 ** 3
   && execFileSync("/usr/sbin/sysctl", ["-n", "hw.model"], {encoding:"utf8"}).trim() === "Mac17,5";
-const out = single ? fs.mkdtempSync(path.resolve("output/library-grade-single-")) : path.resolve(jxl ? "output/library-grade-delivery-jxl" : "output/library-grade-delivery");
+const mixed = process.argv.includes("--mixed");
+if (mixed) assert.ok(neo && !single, "Use --mixed with --full-size-jxl on the 8 GB Neo");
+const out = mixed ? fs.mkdtempSync(path.resolve("output/library-grade-mixed-")) : single ? fs.mkdtempSync(path.resolve("output/library-grade-single-")) : path.resolve(jxl ? "output/library-grade-delivery-jxl" : "output/library-grade-delivery");
 const name = "DSC00636.ARW";
+
+// Approved cold-batch file references, including both corrected and uncorrected JPEG XL.
+const references = {
+  [name]: [50, "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd"],
+  "IMG_7723.CR3": [24, "d4a77549a729af6e3fff9eb76cc122e994049ff588d4f07891a5b0165a0695b8"],
+  "P1010004.ORF": [16, "0e6c61dddc5d17d6dfb6086e98c060f115c7bb1f25727402dea0deb9ed308c76"],
+};
+
+function inputs() {
+  const folder = mixed && fs.realpathSync(fs.mkdtempSync(path.join(harness.userDataDirectory, "mixed-")));
+  return (mixed ? Object.keys(references) : [name]).map(filename => {
+    const file = mixed ? path.resolve("output/test-photos",
+      filename === name ? "grain-large-photo-parity" : "library-mixed-v1-run", filename)
+      : reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
+    assert.ok(fs.realpathSync(file).startsWith(fs.realpathSync("output/test-photos") + path.sep));
+    const expected = require("../test-photos.manifest.json").files.find(f => f.name === filename);
+    assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
+    if (!mixed) return file;
+    // Only this disposable profile ever receives edits. Share the existing RAW bytes.
+    const link = path.join(folder, filename);
+    fs.linkSync(file, link);
+    return link;
+  });
+}
 
 function observe() {
   const memory = new MemoryMonitor(defaultAppMemoryBytes());
@@ -65,8 +91,9 @@ function observe() {
 }
 
 async function cycle(page, file, exposure, monitor) {
+  const name = path.basename(file);
   const started = Date.now();
-  const mark = stage => console.log(JSON.stringify({ at: Date.now(), stage, exposure, elapsed: Date.now() - started }));
+  const mark = stage => console.log(JSON.stringify({ at: Date.now(), stage, name, exposure, elapsed: Date.now() - started }));
   const ready = () => page.waitForFunction(filename => state.activeWorkflow === "grade"
     && !state.importInProgress && !state.gradeOpen && state.session?.source.filename === filename
     && HDRGradeSaving.ready() && state.acceptedPresentation?.exact && viewerState().status === "ready"
@@ -102,7 +129,7 @@ async function cycle(page, file, exposure, monitor) {
     assert.deepEqual(reopened, {exposure:.25, route:"gpu"});
   }
   const { width, height } = await page.evaluate(() => state.session.source);
-  assert.equal(Math.round(width * height / 1e6), 50);
+  assert.equal(Math.round(width * height / 1e6), references[name][0]);
   await page.evaluate(() => { if (!state.denoise.enabled) return setDenoiseEnabled(true); });
   await ready();
   await page.evaluate(async value => {
@@ -149,7 +176,7 @@ async function cycle(page, file, exposure, monitor) {
       assert.equal(result.renderer, "gpu+cpu", JSON.stringify(result));
       assert.equal(result.fallback_reason, null);
       if (exposure === .25) assert.equal(createHash("sha256").update(fs.readFileSync(output)).digest("hex"),
-        "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd");
+        references[name][1]);
     } else {
       assert.equal(result.renderer, "cpu");
       assert.ok([
@@ -168,24 +195,25 @@ async function cycle(page, file, exposure, monitor) {
   }
   // Each edit schedules SDR and HDR after the new thumbnail is visible.
   // The queues can still be empty in that first frame. Count only captures
-  // from this return in the single-photo fixture.
+  // for the photo returning from Grade, even in a multi-photo folder.
   const previousCaptures = await page.evaluate(() =>
-    document.querySelector("#library-frame").contentWindow.HDRLibraryScreenPreviews.snapshot().captures.length);
+    document.querySelector("#library-frame").contentWindow.journeyCaptures.length);
   await page.evaluate(() => activateWorkflowTab("import"));
   await pictured(before);
   mark("returned");
-  const idle = previous => {
+  const idle = ({previous, file}) => {
     const lib = document.querySelector("#library-frame").contentWindow;
-    const {pending, captures} = lib.HDRLibraryScreenPreviews.snapshot();
-    const current = captures.slice(previous);
+    const {pending} = lib.HDRLibraryScreenPreviews.snapshot();
+    const current = lib.journeyCaptures.slice(previous).filter(item => item.path === file).map(item => item.capture);
     return !pending && ["sdr", "hdr"].every(lane =>
       current.some(capture => capture.lane === lane && capture.stage === "accepted")) &&
       !lib.HDRLibraryGrants.snapshot().jobs.length &&
       Object.values(lib.HDRLibraryScenes.snapshot()).every(queue => !queue.jobs.length && !queue.failures.length);
   };
-  await page.waitForFunction(idle, previousCaptures);
+  const check = {previous:previousCaptures, file:file.replaceAll("\\", "/")};
+  await page.waitForFunction(idle, check);
   await page.waitForTimeout(5000);
-  assert.ok(await page.evaluate(idle, previousCaptures), "Work restarted after returning to Library");
+  assert.ok(await page.evaluate(idle, check), "Work restarted after returning to Library");
   assert.ok(fs.readFileSync(file + ".hdrf").equals(bytes));
   const events = await page.evaluate(() => document.querySelector("#library-frame").contentWindow.journeyErrors);
   assert.deepEqual(events, []);
@@ -199,11 +227,7 @@ async function cycle(page, file, exposure, monitor) {
   const browser = await chromium.launch();
   let monitor;
   try {
-    // Share the existing single-photo test cache. Never aim Save at a personal original.
-    const file = reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
-    assert.ok(file.startsWith(fs.realpathSync("output/test-photos") + path.sep));
-    const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
-    assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
+    const files = inputs();
     const page = await browser.newPage(), errors = [];
     page.setDefaultTimeout(90000);
     page.on("pageerror", error => errors.push(error.message));
@@ -215,17 +239,25 @@ async function cycle(page, file, exposure, monitor) {
       activateWorkflowTab("import");
       const lib = document.querySelector("#library-frame").contentWindow;
       lib.journeyErrors = [];
+      lib.journeyCaptures = [];
       const record = lib.HDRLibraryStopwatch;
       lib.HDRLibraryStopwatch = (stage, fields) => {
         if (["picture_source_gpu_fallback", "picture_work_failed"].includes(stage))
           lib.journeyErrors.push({stage, fields});
+        if (stage === "picture_stored_screen_preview_capture")
+          lib.journeyCaptures.push({path:fields.path, capture:lib.HDRLibraryScreenPreviews.snapshot().captures.at(-1)});
         record(stage, fields);
       };
       void lib.HDRLibrary.browse(folder);
-    }, path.dirname(file).replaceAll("\\", "/"));
+    }, path.dirname(files[0]).replaceAll("\\", "/"));
+    const saved = new Map();
     for (const exposure of single ? [.25] : [.25, .5]) {
-      await cycle(page, file, exposure, monitor);
-      assert.deepEqual(errors, []);
+      for (const file of files) {
+        await cycle(page, file, exposure, monitor);
+        saved.set(file, fs.readFileSync(file + ".hdrf"));
+        for (const [source, bytes] of saved) assert.ok(fs.readFileSync(source + ".hdrf").equals(bytes), source);
+        assert.deepEqual(errors, []);
+      }
     }
   } finally {
     try {

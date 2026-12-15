@@ -4,6 +4,13 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 15 · Neo follow-up.** [Cold Library failures](../performance-table.md#december-15-2026--cold-library-checks-on-macbook-neo)
+reopen coverage under normal desktop activity. V1-086 tracks overlapping
+DNG and CPU memory, V1-087 the late TIFF preview, V1-088 the original
+50-photo survey. Keep V1-083 independent. The default Sony warning,
+earlier failures and all limits stand. Steve authorised testing through
+this thread. Keep changes local and Windows qualification separate.
+
 **Aim.** A photographer can edit, save, reopen, inspect and deliver the intended
 picture on supported hardware without losing work. Protect that workflow with
 repeatable checks so later features can be evaluated against v1.
