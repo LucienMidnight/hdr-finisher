@@ -144,7 +144,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-navigation.test.js | pin drag previews before/after insertion, persists that order and ignores photo drops | 1 | 0.0028 | 0.003 |  |
 | tests/library-overlays.test.js | temporary map pixels release the bitmap and canvas after readback or a draw failure | 28 | 0.1647 | 0.0802 |  |
 | tests/library-picture-errors.test.js | interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes | 7 | 0.0241 | 0.0086 |  |
-| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 4 | 0.0165 | 0.0121 |  |
+| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 5 | 0.0165 | 0.0121 |  |
 | tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 9 | 0.0273 | 0.0226 |  |
 | tests/library-query.test.js | Capture dates sort with unknown dates last in both directions | 8 | 0.008 | 0.0058 |  |
 | tests/library-quick-draw.test.js | quick work runs independently and selected sharp follows only the in-flight neighbour | 2 | 0.0301 | 0.0134 |  |

@@ -66,6 +66,28 @@ fn main(@builtin(global_invocation_id) g:vec3<u32>){
   }}
   textureStore(packedOutput,vec2<i32>(g.xy),vec4<f32>(sum/max(total,1e-20),1));
 }`;
+// Fill one interleaved row in float32. The typed-array copy converts
+// it to half in bulk, keeping the same clamp, pixel order and opacity.
+function libraryDirectPixels([red, green, blue], {rawWidth:rw, rawHeight:rh, flip}, {left, top, width, height}) {
+  const rgba = new Float16Array(width * height * 4);
+  const row = new Float32Array(width * 4);
+  for (let oy = 0; oy < height; oy++) {
+    const y = oy + top;
+    for (let ox = 0; ox < width; ox++) {
+      const x = ox + left, j = ox * 4;
+      const sx = flip === 6 ? y : flip === 5 ? rw - 1 - y : flip === 3 ? rw - 1 - x : x;
+      const sy = flip === 6 ? rh - 1 - x : flip === 5 ? x : flip === 3 ? rh - 1 - y : y;
+      const i = sy * rw + sx;
+      row[j] = Math.min(65504, Math.max(0, red[i]));
+      row[j + 1] = Math.min(65504, Math.max(0, green[i]));
+      row[j + 2] = Math.min(65504, Math.max(0, blue[i]));
+      row[j + 3] = 1;
+    }
+    rgba.set(row, oy * row.length);
+  }
+  return rgba;
+}
+
 class HDRLibraryGPU extends HDRWebGPUPreview {
   reuseDenoiseSetup = true;
   beforeLibrarySubmit(stage="live-picture") {
@@ -339,18 +361,10 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     }
     const planes=cropped && direct.planes?.();
     if(planes?.length && typeof Float16Array !== 'undefined'){
-      const started=performance.now(),{left,top,width,height}=cropped;
+      const started=performance.now(),{width,height}=cropped;
       const authored=lane==="sdr" && this.libraryMeta.adjustments.sdr.use_authored_base && this.libraryMeta.has_reference;
       const source=planes.slice(authored?3:0,authored?6:3).map(p=>direct.sampleBytes===2 ? new Float16Array(p) : new Float32Array(p));
-      const rgba=new Float16Array(width*height*4),rw=direct.rawWidth,rh=direct.rawHeight;
-      for(let oy=0;oy<height;oy++)for(let ox=0;ox<width;ox++){
-        const x=ox+left,y=oy+top,j=(oy*width+ox)*4;
-        const sx=direct.flip===6 ? y : direct.flip===5 ? rw-1-y : direct.flip===3 ? rw-1-x : x;
-        const sy=direct.flip===6 ? rh-1-x : direct.flip===5 ? x : direct.flip===3 ? rh-1-y : y;
-        const i=sy*rw+sx;
-        for(let c=0;c<3;c++)rgba[j+c]=Math.min(65504,Math.max(0,source[c][i]));
-        rgba[j+3]=1;
-      }
+      const rgba=libraryDirectPixels(source, direct, cropped);
       this.beforeLibrarySubmit('retained-scene-upload');
       const texture=this.device.createTexture({size:[width,height],format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
       this.device.queue.writeTexture({texture},rgba,{bytesPerRow:width*8},[width,height]);

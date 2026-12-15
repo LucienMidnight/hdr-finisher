@@ -1,3 +1,11 @@
+### December 16, 2026 — Sharp Single display on the Neo
+
+V1-090. Direct pictures interleave one row at a time and convert each
+row to half precision in bulk. The deferred handoff still rejects
+nonfinite or out-of-range pixels before conversion. Keep the same
+clamp, crop, rotation, colour and opacity. [Forward and return checks](../../technical/performance-table.md#december-16-2026--single-display-rows-on-macbook-neo)
+passed. Cold DJI reads still take several seconds.
+
 ### December 15, 2026 — Cold Library memory and Single
 
 On the 8 GB Neo, avoid running a CPU decode over the existing 1 GB

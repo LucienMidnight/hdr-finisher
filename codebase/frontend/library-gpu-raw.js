@@ -1575,13 +1575,12 @@
       // values; out-of-range and non-finite samples are refused, never clipped.
       const half=!parts && !describeOnly && (header.sample_bytes || 4)===4 && typeof Float16Array!=="undefined";
       const toHalf=plane=>{
-        const source=new Float32Array(plane),out=new Float16Array(source.length);
+        const source=new Float32Array(plane);
         for(let i=0;i<source.length;i++){
           const value=source[i];
           if(!Number.isFinite(value)||Math.abs(value)>65504)throw Error("GPU RAW source exceeds finite half-float transport.");
-          out[i]=value;
         }
-        return out.buffer;
+        return new Float16Array(source).buffer;
       };
       const planes=describeOnly ? [] : half ? picture.planes.map(toHalf) : picture.planes;
       const framed=parts ? null : handoffBody(describeOnly ? {...header,describe_only:true} : half ? {...header,sample_bytes:2} : header,planes);

@@ -1628,7 +1628,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library camera-raw-gpu keeps old shape during loading",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0165,
         "mac": 0.0121

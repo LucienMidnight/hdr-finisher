@@ -1,3 +1,64 @@
+## December 16, 2026 — Single display rows on MacBook Neo
+
+V1-090, `a3b1aa47` plus interleaved row conversion. 8 GB A18 Pro,
+disposable plain Electron at 1408 × 794, shared lock. Normal desktop
+and T3 activity, no observed screen lock. Original cadence. No AVIF
+trial binary in these runs.
+
+- [Ten forward steps](../../codebase/output/quick-library-check/prepc-rowfit/report.json)
+  passed. Maximum frame gap 150 ms, main-thread block 179 ms,
+  2.797 GB app peak and 2.835 GB minimum available.
+- [Ten forward and ten back](../../codebase/output/quick-library-check/prepc-rowback/report.json)
+  passed. Maximum frame gap 151 ms and main-thread block 181 ms.
+  2.862 GB app peak and 3.092 GB minimum available.
+- No wrong photo or unexpected fallback. First sharp DJI upload
+  68–76 ms after the [240 ms observation](#december-15-2026--single-navigation-on-macbook-neo).
+  The two DJI DNGs still took 5.90–6.43 s cold and 92–109 ms on return.
+  The first read and RAW development remain the largest wait.
+  Checked crop, all four orientations, RGB order, alpha and clamps.
+  The focused 40 checks also ran with native half floats enabled.
+
+## December 16, 2026 — Library and recovery on MacBook Neo
+
+V1-086–088, `a3b1aa47`, A18 Pro 8 GB, 1408 × 794, shared lock,
+fresh profiles, normal T3 and macOS activity. No quick-preview
+server errors in either survey or the two Single runs.
+
+- [Filtered](../../codebase/output/quick-library-check/prepc-subsetfix/report.json)
+  33/33. Minimum available 3.608 GB, peak 2.700 GB, 363 samples.
+  [All files](../../codebase/output/quick-library-check/prepc-allfinal/report.json)
+  49/50. Minimum available 3.436 GB, peak 2.797 GB, 364 samples,
+  longest main-thread block 59 ms. Gain-map AVIF started at 71.18 s
+  and missed the deadline. Keep the original 90 seconds.
+- [Saving](../../codebase/output/neo-prepc/save.log) and
+  [Quit](../../codebase/output/neo-prepc/savemine.log) passed both
+  conflict choices, Cancel, recovery and exact previous-grade checks.
+  [Round trip](../../codebase/output/neo-prepc/roundtrip.log) passed
+  two cancelled RAW opens, Clean Grain, crop, perspective, GPU Inpaint,
+  rejected save and retry, navigation during zoom, reopening all settings,
+  Proof and export bytes, then a separate photo.
+- [Production cancellation](../../codebase/output/neo-prepc/cancel.log)
+  completed in 11.27 s with no publication. App peak 1.962 GB and
+  minimum available 4.209 GB. [Three loaded startup cycles](../../codebase/output/neo-prepc/startup/report.json)
+  took 2.95–3.17 s each through health, quit and cleanup. Missing
+  backend exited in 0.52 s. No survivors. These are lifecycle timings.
+
+## December 15, 2026 — Single navigation on MacBook Neo
+
+V1-087 and V1-090, `a3b1aa47`, A18 Pro 8 GB, plain 1408 × 794
+Electron, shared lock. Normal macOS and T3 activity. Each started
+with a fresh disposable profile and the original navigation pace.
+
+- [Forward](../../codebase/output/quick-library-check/prepc-singlefix/report.json)
+  reached all ten requested photos with no fallback but failed a 255 ms
+  main-thread block against 250 ms. The first DJI sharp direct upload
+  occupied 240 ms. Minimum available 3.522 GB and peak 2.869 GB.
+- [Forward and back](../../codebase/output/quick-library-check/prepc-back/report.json)
+  passed all twenty steps with no fallback, maximum block 240 ms,
+  minimum available 3.608 GB and peak 2.755 GB. Across these two runs,
+  the DJI DNGs took 5.50–6.48 s cold. Backtracking in the same session
+  took 100 and 116 ms. No 90-second survey coverage credit.
+
 ## December 15, 2026 — Compact Clean Grain Fit on MacBook Neo
 
 V1-089, `0ebfab4f` plus the compact Grade workspace, 8 GB A18 Pro,

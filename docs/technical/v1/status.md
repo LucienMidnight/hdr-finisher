@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 24 · P2 4 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-086** — Separate large CPU decodes from corrected DNG handoff on the 8 GB Neo. Track both host readings and the whole app.
+**Next · V1-088** — Check the gain-map AVIF wait, full source preparation and any first-screen misses with normal desktop activity.
 
-**Finish when** — Retain the 2 GB reserve and app limits during the original all-files and filtered surveys. Keep all failures and track coverage independently.
+**Finish when** — All 50 real photos pictured in the original 90 seconds with unchanged scroll, memory, frame and fallback checks. Preserve earlier results.
 
-Coordinator on feabf804. [Original evidence](../performance-table.md#december-15-2026--cold-library-checks-on-macbook-neo). [First overlapping-work trials](../performance-table.md#december-15-2026--library-overlap-trials-on-macbook-neo) restored the reserve once. Repeat the original workloads. EXR missed the scroll.
+Coordinator on a3b1aa47. [All files](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. Keep earlier misses and test the existing native helper separately.
 
 ## Current work
 
@@ -30,8 +30,8 @@ Coordinator on feabf804. [Original evidence](../performance-table.md#december-15
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-079 · b20e83b0 · Neo. [Three concurrent delivery tiles](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency), 64-row stored preview conversion and smaller GPU Fit retained at least 3.69 GB available across 2,718 readings with normal pressure. App peak 2.551 GB. Large CPU exports took about 4 min 45 s to 4 min 48 s each.
-- V1-081 · bd684d5c · Neo. [Six production deliveries](../performance-table.md#december-15-2026--six-production-clean-grain-exports-on-macbook-neo) in 209.77 s. Both full-size Sony files took about a minute. Exact frame, maps, file and independent Proof. No fallback or reserve breach. [Default 20 on cb866ea7](../performance-table.md#december-15-2026--automatic-20-raw-queue-on-macbook-neo) previously matched 20/20 in 434.33 s. [Default pair](../performance-table.md#december-15-2026--default-pair-after-clean-grain-integration-on-macbook-neo) on the integrated build passed both Proofs. Keep V1-083 open. No general hardware or release qualification.
-- V1-082 · 6a429f09 · Neo. [Batch progress](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) longest gap 1.04 s on 204 CPU tiles. Estimate 86 s with 82.43 s left. File exact. Cancellation stopped below 100% with no publication. Multi-photo and partial results covered.
 - V1-084 · 29b219cc · Neo. [Late GPU uploads](../performance-table.md#december-15-2026--late-batch-upload-on-macbook-neo) rejected before and after attachment. Active errors preserved. 96 focused checks passed, two Windows skips. Independent V1-083 reserve failure remains open.
 - V1-085 · dc91c42a · Neo. [Both edits](../performance-table.md#december-15-2026--verified-grade-returns-on-macbook-neo) passed through the standard launcher with duplicate inspector storage limited. 55.20 and 54.27 s. Saved settings, reopening, fresh HDR and SDR captures and idle passed. Peak 2.121 GB, minimum available 3.865 GB in 821 normal readings. No app changes.
+- V1-086 · a3b1aa47 · Neo. [Both surveys](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) met both memory limits. Keep the separate V1-088 coverage failure.
+- V1-087 · a3b1aa47 · Neo. [Forward and return](../performance-table.md#december-15-2026--single-navigation-on-macbook-neo) used the GPU without fallback. V1-090 tracks the independent 255 ms pause.
+- V1-089 · a3b1aa47 · Neo. [Six edits and Canon parity](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo) passed on the local code committed here. Minimum available 2.835 GB. Earlier reserve failure retained.

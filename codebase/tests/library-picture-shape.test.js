@@ -81,3 +81,17 @@ test('a saved Fit cannot reset the renderer during native Compare detail',async(
  await Promise.all([crop,fit]);
  assert.deepEqual(events,['start crop','finish crop','start edit','finish edit']);
 });
+
+test('direct preview rows preserve crop, orientation, channel clamps and opaque alpha', () => {
+  const context = vm.createContext({window:{}, document:{createElement:()=>({})}, HDRWebGPUPreview:class {}, HDRLibrarySceneScheduler:require('../frontend/library-scene-scheduler'),
+    Float16Array:globalThis.Float16Array || Float32Array});
+  vm.runInContext(fs.readFileSync(require.resolve('../frontend/library-gpu.js'), 'utf8'), context);
+  const planes = [[0,1,2,3,4,5], [-1,2,3,4,5,6], [66000,7,8,9,10,11]].map(p => Float32Array.from(p));
+  for (const [flip, order] of [[0,[0,1,2,3,4,5]], [3,[5,4,3,2,1,0]], [5,[2,5,1,4,0,3]], [6,[3,0,4,1,5,2]]]) {
+    const width = flip >= 5 ? 2 : 3, height = 6 / width;
+    const direct = {rawWidth:3, rawHeight:2, flip};
+    const expected = order.map(i => [i, i === 0 ? 0 : i+1, i === 0 ? 65504 : i+6, 1]);
+    assert.deepEqual([...context.libraryDirectPixels(planes,direct,{left:0,top:0,width,height})],expected.flat());
+    assert.deepEqual([...context.libraryDirectPixels(planes,direct,{left:1,top:1,width:1,height:1})],expected[width+1]);
+  }
+});

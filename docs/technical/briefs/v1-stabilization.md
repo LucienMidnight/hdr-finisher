@@ -4,6 +4,14 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · Neo verification.** [Six mixed edits](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo)
+passed after a smaller Fit workspace on the Canon. [Saving, recovery,
+launch and cancellation](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo)
+passed. V1-086 and V1-087 passed reserve and GPU checks.
+[Single](../performance-table.md#december-16-2026--single-display-rows-on-macbook-neo)
+now passes the drawing limits. Keep V1-088 cold folder coverage and
+V1-083 default Sony delivery open. No Windows or candidate credit.
+
 **December 15 · Neo follow-up.** [Cold Library failures](../performance-table.md#december-15-2026--cold-library-checks-on-macbook-neo)
 reopen coverage under normal desktop activity. V1-086 tracks overlapping
 DNG and CPU memory, V1-087 the late TIFF preview, V1-088 the original
