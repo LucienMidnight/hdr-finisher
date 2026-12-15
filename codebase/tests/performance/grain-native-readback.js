@@ -11,7 +11,8 @@ const { MemoryMonitor } = require("../../tools/library-memory-monitor.cjs");
 const { defaultAppMemoryBytes } = require("../../desktop/lib/application-preferences");
 const reusePhoto = require("../helpers/reuse-test-photo.cjs");
 const harness = global.HDRFinisherElectronTestHarness;
-const name = "DSC00636.ARW";
+const extra = process.argv.find(arg=>arg.startsWith("--photo="))?.slice(8);
+const name = extra || "DSC00636.ARW";
 const out = path.resolve("output/grain-native-readback");
 
 async function run() {
@@ -20,10 +21,18 @@ async function run() {
   const scratch = fs.mkdtempSync(path.join(out, "test-"));
   let closing = false;
   try {
-    const file = reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
+    assert.equal(Boolean(extra), process.argv.includes("--batch=survey"));
+    if (extra) {
+      assert.ok(["IMG_7723.CR3","P1010004.ORF","DSC00512.ARW"].includes(extra));
+    }
+    const cache = path.resolve("output/test-photos");
+    const file = extra ? [cache, ...fs.readdirSync(cache,{withFileTypes:true})
+      .filter(e=>e.isDirectory()).map(e=>path.join(cache,e.name))]
+      .map(dir=>path.join(dir,name)).find(f=>fs.existsSync(f) && !fs.existsSync(f+".hdrf"))
+      : reusePhoto(name, path.resolve("output/grain-large-photo-parity", name));
     const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
     assert.equal(require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
-    assert.ok(file.startsWith(fs.realpathSync("output/test-photos") + path.sep));
+    assert.ok(fs.realpathSync(file).startsWith(fs.realpathSync("output/test-photos") + path.sep));
     const mode = process.argv.find(arg => arg.startsWith("--batch="))?.slice(8);
     if (mode) {
       await require("../helpers/grain-batch.cjs")(mode, file, harness, readback);
@@ -57,15 +66,15 @@ async function readback(batch) {
   const now = () => performance.now();
   const gpu = state.gpuPreview, device = gpu.device;
   if (batch) {
-    const start = now();
+    const start = now(), edge = Math.max(batch.width, batch.height);
     if (state.session || !gpu.available || gpu.adapterInfo?.fallback) throw Error("Need idle hardware GPU");
     gpu.resetSession(batch.id);
     const measure = gpu.fetchDenoiseModel;
     // Reuse the worker’s own freshly measured Clean Grain noise model.
     gpu.fetchDenoiseModel = async () => batch.model;
     try {
-      if (!await gpu.analyzeDenoiseProxy(batch.id, "hdr", batch.adjustments, 8660, 0, batch.id,
-        batch.controls, 0, 8660, {gradeGpuGrain:true})) throw Error("GPU preparation refused");
+      if (!await gpu.analyzeDenoiseProxy(batch.id, "hdr", batch.adjustments, edge, 0, batch.id,
+        batch.controls, 0, edge, {gradeGpuGrain:true})) throw Error("GPU preparation refused");
     } finally {
       gpu.fetchDenoiseModel = measure;
     }
@@ -83,7 +92,7 @@ async function readback(batch) {
     state.session.session_id === proxy.sessionId && state.acceptedPresentation?.grainRoute?.route === "gpu");
   if (!current() || !grain.gpu || grain.token || !grain.split || !HDRDenoiseQuality.preparedGrain ||
       controls.method !== "clean_grain" || controls.colorSplotches !== 1 || proxy.lane !== "hdr" ||
-      width !== 8660 || height !== 5784 || nativeEdge !== width) throw Error("Wrong GPU recipe or photo");
+      width !== (batch?.width ?? 8660) || height !== (batch?.height ?? 5784) || nativeEdge !== Math.max(width,height)) throw Error("Wrong GPU recipe or photo");
   const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
   const sizes = adaptiveResolveOptions(controls);
   // Use whole native tiles with the live reconstruction halo. Only outer image

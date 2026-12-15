@@ -13,6 +13,32 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 bright-pixel check
+
+[Sampling trial](../performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo)
+on the 8 GB Neo. Preserve the original 50 MP Sony at full size.
+Run `tests/performance/grain-native-readback.js` through the shared
+lock and Electron launcher. Use `--batch=gpu-sample` or
+`--batch=default-sample`. The first evenly spaced trial missed and
+failed the time estimate. The normal route still corrected the file.
+The new sample checked fewer pixels and found a real overshoot. Require
+the predicted plane and all real decodes to match the control maps.
+Use the ordinary correction loop with its exact retry order and private
+scratch. Check the validated digest against the delivered file.
+A deliberate miss with `--batch=gpu-miss` passed both ordinary decodes.
+Cancellation during prediction with `--batch=cancel-predict` stopped
+without publication. A fresh full-size Proof and one-attempt CPU
+recovery passed. Preserve the first Canon transfer and Olympus estimate
+failures. Real app route reporting and sustained checks remain open.
+
+For the additional cameras, use `--batch=survey` and a single
+`--photo=IMG_7723.CR3` or `--photo=P1010004.ORF`. Each runs CPU, ordinary
+GPU and sampled GPU workers in order. Compare every finished pixel to CPU,
+then require the GPU files, frames and all peak maps to agree exactly.
+These runs share a desktop and do not establish sustained or quiet speed.
+Keep the survey's test estimates separate from approved V1-082 and
+the original 50 MP CPU progress check. No shipping change.
+
 ## December 15 · V1-083 desktop observation and V1-081 sample
 
 [Default delivery](../performance-table.md#december-15-2026--sony-desktop-memory-on-macbook-neo)

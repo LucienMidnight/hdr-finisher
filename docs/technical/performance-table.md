@@ -1,3 +1,114 @@
+## December 15, 2026 — Sampling Clean Grain highlights on MacBook Neo
+
+V1-081 and V1-083, `61b8b2db` plus instrumentation, 8 GB Neo on AC.
+[Locked launches and background samples](../../codebase/output/v1-081/sample/),
+1408 × 794 disposable Electron. Keep the [same original Sony and
+recipe](#december-15-2026--combined-clean-grain-trial-on-macbook-neo).
+Times run from queue submission to exclusive publication including RAW
+development, corrections, final decoding and validation. Background
+media analysis and other activity exclude quiet timing comparisons.
+
+**A uniform sample missed the highlight.** [369,536 pixels](../../codebase/output/grain-native-readback/batch-gpu-sample-AySj0U/gpu-sample/sample.json)
+from 128 rows took 0.109 s and found only 811.14 nits. The normal route
+caught 1000.00134 nits, corrected the file and matched both original
+maps and the [validated file](../../codebase/output/grain-native-readback/batch-gpu-sample-AySj0U/gpu-sample/validated.json).
+[Publication](../../codebase/output/grain-native-readback/batch-gpu-sample-AySj0U/gpu-sample/queue.json)
+72.62 s. Failed the test estimate, 38 s with 56.52 s left. Keep the
+failure. The diagnostic initially assumed a correction would be predicted.
+At the final GPU section that is unknown. Use a test weight between the
+observed 26 and 40 s encoding costs and retain the 25% guard.
+
+**Bright sample.** Read the finished floats in bounded groups, taking the
+pixel with the strongest channel per 256 consecutive pixels. Only those
+pixels go through the 16-bit PQ round trip. [147,456 candidates](../../codebase/output/grain-native-readback/batch-gpu-sample-D09l2L/gpu-sample/sample.json)
+found 1000.00134 nits in 0.207 s. Full prediction took 5.65 s.
+[Published in 59.74 s](../../codebase/output/grain-native-readback/batch-gpu-sample-D09l2L/gpu-sample/queue.json),
+queue complete at 59.84 s. Both maps matched the ordinary GPU control,
+including the actual final decode at 999.58142 nits. [Finished frame
+and file](../../codebase/output/grain-native-readback/batch-gpu-sample-D09l2L/gpu-sample/delivery.json)
+matched the earlier full-size Proof exactly. All 36 sections reported,
+maximum gap 0.53 s, 43 s estimated with 43.57 s left. App label CPU,
+diagnostic GPU Grain then CPU finishing. [256 readings](../../codebase/output/grain-native-readback/batch-gpu-sample-D09l2L/memory.json)
+showed normal pressure, app peak 1.843 GB and 4.123 GB minimum available.
+The secondary Mach estimate reached 1.950 GB even under normal pressure.
+
+**No correction.** [Default grade Sony](../../codebase/output/grain-native-readback/batch-default-sample-amLKs6/default-sample/queue.json)
+on automatic CPU strips published in 32.50 s, queue complete at 32.59 s.
+[195,662 candidates](../../codebase/output/grain-native-readback/batch-default-sample-amLKs6/default-sample/sample.json)
+cost 0.267 s against the 0.5 s budget. No full prediction. Actual
+1884.36-nit map and file identical to the [ordinary control](#december-15-2026--sony-desktop-memory-on-macbook-neo).
+[149 readings](../../codebase/output/grain-native-readback/batch-default-sample-amLKs6/memory.json)
+normal, 1.939 GB app peak, 5.154 GB minimum available. The 5.22 s
+prediction cost was avoided. Whole waits were not matched quiet runs.
+
+**24 MP Canon IMG_7723.CR3.** [First survey](../../codebase/output/grain-native-readback/batch-survey-ANiFUB/)
+failed. Two equal-size GPU returns were visible in the disposable profile.
+One rejected transfer recovered the exact CPU file without retry.
+The CPU estimate was 30 s with 23.81 s left. Limit file discovery to
+Chromium storage and use a test-only small-photo estimate between one
+and two encodes. Keep the 25% limit and original stock Sony test.
+
+[Repeat](../../codebase/output/grain-native-readback/batch-survey-kEBVIk/)
+published in 37.61 s CPU, 23.66 s GPU and 24.16 s sampled GPU.
+[Sample](../../codebase/output/grain-native-readback/batch-survey-kEBVIk/gpu-sample/sample.json)
+0.120 s, no correction. GPU file, finished frame and entire decoded
+map identical across both workers. [CPU versus GPU](../../codebase/output/grain-native-readback/batch-survey-kEBVIk/comparison.json)
+mean ΔE ITP 0.03746 and p99.9 0.07976. Peak 521.86 nits or less
+before encoding. Progress and estimates passed. 392 readings at
+normal pressure, app peak 1.616 GB, minimum available 4.639 GB.
+Background media analysis and duetexpertd. No quiet comparison.
+
+**16 MP Olympus P1010004.ORF.** [First survey](../../codebase/output/grain-native-readback/batch-survey-9XTaxe/)
+published GPU files in 25.25 and 20.32 s. Files and maps matched, but
+both estimated 10 s with 18.89 and 14.24 s remaining. Small-photo
+estimates now use the existing source peak and exposure to budget for
+possible extra encoding. This never decides correction. The Canon result
+above predates this change.
+
+[Repeat](../../codebase/output/grain-native-readback/batch-survey-kaCqLv/)
+35.16 s CPU, 24.41 s GPU, 19.96 s sampled GPU. Sample 0.118 s.
+The prediction matched the actual 1000.00128-nit map. Both finished
+GPU frames, files and final maps at 996.92657 nits matched. All 16,110,080
+pixels met the [colour limits](../../codebase/output/grain-native-readback/batch-survey-kaCqLv/comparison.json)
+at mean ΔE ITP 0.03056 and p99.9 0.06718. All progress checks passed.
+19 and 15 s estimated with 18.33 and 13.88 s left. 355 normal readings,
+app peak 1.735 GB, minimum available 4.810 GB. Spotlight and media
+analysis preclude quiet timing. The small-image transfer includes a
+temporary source mapping because these pixels normally stay in RAM.
+
+**Forced short sample and cancellation.** [One group](../../codebase/output/grain-native-readback/batch-gpu-miss-3oswas/gpu-miss/sample.json)
+of 4096 candidates missed the Sony's highlight. No full prediction.
+The [ordinary path](../../codebase/output/grain-native-readback/batch-gpu-miss-3oswas/gpu-miss/delivery.json)
+decoded, corrected, decoded again and validated the exact file. Both maps
+matched. Published at 76.62 s, 46 s estimated with 59.50 s left, 0.54 s
+maximum gap or less, minimum available 4.123 GB. Background Spotlight,
+media analysis and other activity. [Cancellation](../../codebase/output/grain-native-readback/batch-cancel-predict-6N8iFm/cancel-predict/queue.json)
+after the first prediction band stopped at 45.58% in 30.39 s. No
+completed prediction, decode, staged file, publication or early 100%.
+Minimum available 4.209 GB.
+
+**V1-083.** In the 2.5 s before Finishing on the two default Sony
+[desktop traces](../../codebase/output/v1-081/sample/late.log), ten samples
+each, app peaks 1.102 and 1.100 GB and workers 473 MB each, close to
+the failed 1.108 GB app and 473 MB worker. Simultaneous percentage
+estimates stayed at or above 5.240 GB and Mach estimates at or above
+2.509 GB. Outside footprints were partial, with 220–221 unreadable
+processes. Neither run repeated the original pressure transition.
+Keep the independent failure open. Never substitute one reading for
+the other or dismiss a warning on the basis of the app charge.
+
+**Fresh Sony controls.** [Full-size Proof](../../codebase/output/grain-native-readback/batch-proof-v1ThM4/proof/proof.json)
+took 79.57 s from the prepared session through artifact creation, using
+ordinary correction. Both maps, finished frame and file matched the
+sampled delivery in the [cross-check](../../codebase/output/v1-081/sample/audit.log).
+App peak 1.793 GB, minimum available 3.951 GB. The separate Mach estimate
+fell to 1.857 GB under normal pressure. [Deliberately invalid alpha](../../codebase/output/grain-native-readback/batch-reject-wtB995/reject/delivery.json)
+triggered one GPU attempt then original CPU bytes at 134.49 s. All 204
+CPU tiles, maximum gap 1.03 s or less. Minimum available 4.553 GB.
+Media analysis was active. No observed lock or quiet comparison.
+The app still reports CPU. Require honest reporting of mixed work
+before shipping.
+
 ## December 15, 2026 — Sony desktop memory on MacBook Neo
 
 V1-083, `acfc156c` plus observer, 8 GB Neo on AC. [Default Sony](../../codebase/output/grain-native-readback/batch-default-TdSSy8/default/queue.json)

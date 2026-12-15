@@ -1,3 +1,14 @@
+## December 15 — Sampling before JPEG XL correction
+
+V1-081, [Neo diagnostic only](../../technical/performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo).
+Evenly spaced rows missed the Sony overshoot. The brightest channel
+in each span of 256 finished pixels provides a cheap candidate for
+the actual Q100 16-bit PQ round trip. A hit justifies computing the
+whole map. A miss cannot exclude an overshoot, so keep the ordinary
+encode, decode and correction loop. Always decode the actual final
+file and validate it again before publication. No new renderer policy,
+codec behaviour or release approval.
+
 ## December 15 — Late uploads after batch cancellation
 
 V1-084. Treat a shared pixel upload as expired when its owner retires

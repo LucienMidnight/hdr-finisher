@@ -18,8 +18,8 @@ module.exports = async function trial(mode, source, harness, readback) {
   assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
   const smoke = /^queue(?:-rows|-cpu|-socket)?-smoke$/.test(mode);
   const queueCount = smoke ? 2 : /^queue(?:-rows|-cpu)?$/.test(mode) ? 20 : 0;
-  assert.ok(queueCount || ["pair","gpu","gpu-predict","cpu","proof","reject","cancel","default"].includes(mode));
-  const modes = mode === "pair" ? ["cpu","gpu"] : [mode];
+  assert.ok(queueCount || ["survey","pair","gpu","gpu-predict","gpu-sample","gpu-miss","default-sample","cpu","proof","reject","cancel","cancel-predict","default"].includes(mode));
+  const modes = mode === "survey" ? ["cpu","gpu","gpu-sample"] : mode === "pair" ? ["cpu","gpu"] : [mode];
   const profile = harness.userDataDirectory, root = path.join(profile,"test-grain-batch");
   const evidence = fs.mkdtempSync(path.resolve("output/grain-native-readback/batch-"+mode+"-"));
   console.log("Evidence",evidence);
@@ -96,7 +96,9 @@ module.exports = async function trial(mode, source, harness, readback) {
           console.log(part,"starting cold GPU preparation");
           try {
             const result = await page.evaluate(readback, request);
-            const files = fs.readdirSync(profile,{recursive:true,withFileTypes:true})
+            // Prior workers keep their own copy until comparison. Only
+            // Chromium's origin-private storage owns this new return.
+            const files = fs.readdirSync(path.join(profile,"File System"),{recursive:true,withFileTypes:true})
               .filter(e=>e.isFile()).map(e=>path.join(e.parentPath,e.name))
               .filter(p=>fs.statSync(p,{throwIfNoEntry:false})?.size===result.size);
             assert.equal(files.length,1);
@@ -131,7 +133,7 @@ module.exports = async function trial(mode, source, harness, readback) {
         const queue = read(path.join(folder,"queue.json"));
         console.log(part,"publication",queue.publication_s,"queue",queue.elapsed);
       }
-      if (part !== "cancel") console.log(read(path.join(folder,"delivery.json")));
+      if (part !== "cancel" && part !== "cancel-predict") console.log(read(path.join(folder,"delivery.json")));
     }
     while (!fs.existsSync(path.join(root,"complete.json"))) { check(); await pause(100); }
     await pause(1500);
@@ -155,6 +157,15 @@ module.exports = async function trial(mode, source, harness, readback) {
     }
     fs.copyFileSync(path.join(profile,"logs/backend.log"),path.join(evidence,"backend.log"));
     // Keep failed receipts and logs, discard only our test outputs and input links.
+    if (!queueCount) {
+      for (const part of modes) {
+        const owned = path.join(root, part);
+        if (!fs.existsSync(path.join(owned, "queue.json")) && !fs.existsSync(path.join(owned, "done.json"))) continue;
+        for (const file of fs.readdirSync(owned)) {
+          if (/\.(rgb|rgba|jxl)$/.test(file)) fs.unlinkSync(path.join(owned,file));
+        }
+      }
+    }
     if (queueCount && folder && fs.existsSync(path.join(folder, "queue.json"))) {
       for (const name of fs.readdirSync(folder)) {
         if (name.endsWith(".jxl")) fs.unlinkSync(path.join(folder, name));

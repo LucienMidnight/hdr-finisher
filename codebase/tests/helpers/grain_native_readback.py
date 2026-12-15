@@ -58,9 +58,9 @@ def observe(root):
     assert all(0 < s[1] <= app_memory.CEILING and s[2] >= 2_000_000_000 for s in samples)
 
 
-def assemble(scratch, report):
+def assemble(scratch, report, expected=(5784, 8660)):
     height, width = report["height"], report["width"]
-    assert (height, width) == (5784, 8660)
+    assert (height, width) == expected
     frame = DeliveryFrame(scratch / "gpu.rgb", (height, width, 3))
     x = y = 0
     with (scratch / "native.rgba").open("rb") as stream, frame.map("w+") as dst:

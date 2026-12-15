@@ -81,8 +81,11 @@ Grain strips and readback in a disposable Grade session. After shutdown
 result with the CPU reference before encoding. The optional batch modes
 use `tests/helpers/grain-batch.cjs` and `tests/helpers/delivery_capture/grain_batch.py`
 for the desktop process census, section progress and stage reporting.
-Only the Sony `--batch=gpu-predict` test anticipates the first JPEG XL
-correction and checks both maps against `--batch=gpu`. The default-grade
+The Sony `--batch=gpu-predict` control predicts the first JPEG XL map.
+The `gpu-sample` and `default-sample` tests require a rounded overshoot
+before prediction. The additional `survey` mode compares CPU and two GPU
+workers. `tools/mac_host_trace.py` adds both host estimates and partial
+outside footprints to the independent observer in these tests. The default-grade
 queue in `tests/helpers/delivery_capture/raw_queue.py` uses the live
 desktop queue and observes validation and publication in each worker.
 Its automatic smoke check also builds independent Sony and Canon Proofs.

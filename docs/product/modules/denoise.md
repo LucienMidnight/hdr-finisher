@@ -1,3 +1,12 @@
+## December 15 — Clean Grain delivery sampling
+
+[Neo checks](../../technical/performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo)
+found the Sony's required correction in 0.21 s after GPU Clean Grain
+and CPU finishing. A uniformly spaced sample missed it. This affects
+only test delivery after the grade. Keep the approved hybrid appearance
+and controls unchanged. Production scheduling, renderer reporting and
+sustained delivery remain open.
+
 ## December 15 — Worker Clean Grain experiment
 
 The [cold worker trial](../../technical/performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)
