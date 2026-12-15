@@ -1,3 +1,40 @@
+## December 15, 2026 — Automatic 20-RAW queue on MacBook Neo
+
+V1-081 and V1-083 at `cb866ea7`, policy `31c316ae`. Steve approved one
+`--batch=queue` repeat. A18 Pro 8 GB, AC, 1408 × 794 disposable Electron,
+[shared lock and clean shutdown](../../codebase/output/v1-083/neo/automatic20.log).
+Same [20 original RAWs](../../codebase/output/grain-native-readback/batch-queue-oDGkMF/queue/inputs.json)
+in [CPU control order](#december-15-2026--twenty-default-raws-on-macbook-neo).
+One original-size guaranteed Q100 16-bit integer Rec.2020 PQ HDR JPEG XL
+per default grade. No Clean Grain or Highlight Compression. The codec
+ceiling is 10,000 nits. CPU forcing off. [All 20 workers](../../codebase/output/grain-native-readback/batch-queue-oDGkMF/backend.log)
+developed cold and selected CPU strips before GPU submission. No fallback.
+
+**20/20 delivered.** [Per-file waits](../../codebase/output/grain-native-readback/batch-queue-oDGkMF/queue/delivery.json)
+include development through validation and publication, plus 15.33 s
+of additional pre-encode audits in total. First file DSC00636.ARW at
+31.38 s, next 19 averaged 21.21 s. Last publication at 434.33 s and
+[queue finished](../../codebase/output/grain-native-readback/batch-queue-oDGkMF/queue/queue.json)
+at 434.40 s. Overall mean 21.72 s, range 7.68–31.38 s. The last four
+consecutive 42 MP inputs averaged 28.84 s. All 764 observed progress
+changes were monotonic and 100% followed the last publication.
+
+All source fingerprints, dimensions, published SHA-256 hashes and HDR
+peaks matched the [original CPU results](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/queue-cpu/delivery.json).
+Each published file matched the payload validated by full decoding.
+Highest pre-encode peak 4,094.92 nits, decoded 4,095.14 nits. No
+corrections. Separate [Sony and Canon Proof checks](#december-15-2026--automatic-raw-strips-on-macbook-neo)
+remain the full-size Proof evidence.
+
+[Electron and workers](../../codebase/output/grain-native-readback/batch-queue-oDGkMF/memory.json)
+peaked at 1.930 GB and settled at 0.669 GB. Minimum system memory
+available 4.381 GB, above the 2 GB reserve. Normal pressure throughout
+1,739 readings with at most 315 ms between samples. No screen lock in
+146 [system samples](../../codebase/output/v1-083/neo/automatic20.load).
+Media analysis, Contacts and indexing overlapped the run. These are
+observed waits, excluded from quiet timing comparisons. The previous
+1.089 GB CPU Sony warning remains unexplained. No Windows result.
+
 ## December 15, 2026 — Automatic RAW strips on MacBook Neo
 
 V1-081 and V1-083 on `0209dd2b` plus the approved policy. A18 Pro 8 GB on

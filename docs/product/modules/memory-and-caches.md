@@ -8,7 +8,9 @@ transfers did not reliably prevent pressure. Steve approved selecting CPU
 strips before GPU submission for the [specific default RAW batch and
 Proof recipe](export-and-proof.md#december-15--default-raw-batch-on-the-8-gb-neo).
 Keep the app ceiling and 2 GB system reserve unchanged. A separate CPU
-Sony encoding warning remains open despite the successful CPU control.
+Sony encoding warning remains open. The [automatic 20-photo run](../../technical/performance-table.md#december-15-2026--automatic-20-raw-queue-on-macbook-neo)
+kept at least 4.381 GB available, with 1.930 GB peak app usage. All 1,739
+readings showed normal pressure.
 
 ## December 15 — Mac batch profiling
 

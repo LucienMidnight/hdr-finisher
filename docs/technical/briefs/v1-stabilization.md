@@ -33,8 +33,14 @@ passed 177 with three skips. These include 24 new cases for hardware,
 recipe boundaries, explicit CPU selection and switching between CPU
 strips and a GPU pair. Platform simulations do not qualify Windows.
 [Locked repeat on 31c316ae](../../../codebase/output/v1-083/neo/committed.log)
-passed both automatic deliveries and fresh Proofs. Await approval before
-a second sustained 20-photo run. Keep the previous CPU control separate.
+passed both automatic deliveries and fresh Proofs.
+
+Steve approved one [automatic 20-photo repeat](../performance-table.md#december-15-2026--automatic-20-raw-queue-on-macbook-neo).
+On `cb866ea7`, 20/20 delivered and matched the original CPU files exactly.
+No forced CPU selection, fallback, early 100% or reserve breach. Last file
+at 434.33 s. Minimum available 4.381 GB. Background work prevents quiet
+timing acceptance. Retain the earlier CPU warning and separate Clean
+Grain workload. No renderer change from this check.
 
 ## December 15 · V1-084 late batch upload
 
@@ -117,13 +123,13 @@ Use `--batch=queue-smoke` on the first two files before `--batch=queue`.
 Keep the 5% timing rule and all memory gates. Steve asked to continue
 through the screensaver. Record lock state and background load and keep
 affected times separate from quiet speed acceptance. No settings changes.
-Two reserve failures on the second photo block the stock queue. Use the
+Two reserve failures on the second photo blocked the original queue. Use the
 same inputs with `--batch=queue-rows-smoke` to isolate the existing
 file-backed GPU transfer after normal preflight. The corresponding
 20-input diagnostic is `--batch=queue-rows`. Neither changes production.
 The row trial passed once then breached reserve on photo two. Use
 `HDR_FINISHER_FORCE_CPU_DELIVERY=1` with `--batch=queue-cpu-smoke` then
-`--batch=queue-cpu` as a separate CPU control. No automatic-route pass.
+`--batch=queue-cpu` as a separate CPU control. That control alone did not qualify automatic delivery.
 For `--batch=queue-socket-smoke` require the existing acknowledged
 32-row transfer to match the first Canon GPU file byte for byte. Keep
 the original preflight and host reserve.
@@ -194,7 +200,7 @@ passed both map checks, file identity, validation and memory in 81.55 s
 for one worker output. Avoid enabling prediction generally. It costs
 4.55 s on this photo and a file without overshoot needs only one encode
 already. Measure the cold GPU transfer, full-size Proof and simultaneous
-memory before any delivery change. Keep the actual 20-photo run pending.
+memory before any delivery change. See the subsequent automatic 20-photo result above.
 
 [Grouped checks](../../../codebase/output/grain-native-readback/reference-first-checks/)
 passed 1,955 editor, 73 desktop and 5,626 Python cases. One editor and
