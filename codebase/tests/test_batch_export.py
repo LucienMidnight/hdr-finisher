@@ -542,6 +542,7 @@ def test_cancel_pause_records_and_virtual_copy_states(tmp_path):
     assert queue.status(job["id"])["state"]=="paused"
     queue.control(job["id"],"cancel");final=wait_job(queue,job["id"])
     assert final["state"]=="cancelled" and final["completed"]==2
+    assert final["progress"] == .3333 and final["estimated_seconds"] is None
     records=json.loads(record_path.read_text())
     assert export_state("0",photos["0"]["grade"],records)["exported"]
     assert not export_state("0",photos["0"]["grade"],records)["edited_since_export"]
@@ -575,7 +576,73 @@ def test_real_workers_overlap_two_photos_and_keep_result_order(tmp_path, monkeyp
     release.set()
     final = wait_job(queue, job["id"])
     assert [row["photo"] for row in final["results"]] == ["0", "0", "1", "1", "2", "2"]
-    assert final["completed"] == 6
+    assert final["completed"] == 6 and final["progress"] == 1
+
+
+@pytest.mark.parametrize("outcome", ["renamed", "cancelled", "failed", "skipped"])
+def test_batch_progress_waits_for_publication_and_uses_whole_queue_time(tmp_path, monkeypatch, outcome):
+    now = [0.0]
+    monkeypatch.setattr("hdr_finisher.batch_export.monotonic", lambda: now[0])
+    monkeypatch.setenv("HDR_FINISHER_BATCH_PARALLEL", "1")
+    ready, release = Event(), Event()
+
+    class Queue(BatchExports):
+        def _subprocess(self, photo, preset, directory, sequence, progress, cancelled):
+            row = dict(photo=photo["path"], version=preset.versions[0].name, outcome="exported")
+            if sequence == 20:
+                now[0] = 1999
+                progress([], {"fraction": .99, "label": "Finishing", "eta_s": 77})
+                ready.set()
+                assert release.wait(5)
+                return [] if cancelled() else [dict(row, outcome=outcome)]
+            return [row]
+
+    queue = Queue(lambda path: {"path": path}, tmp_path / "records.json")
+    try:
+        job = queue.start([str(i) for i in range(20)], preset(("sdr_png",)), tmp_path)
+        assert ready.wait(5)
+        active = queue.status(job["id"])
+        assert active["completed"] == 19 and active["photo_progress"] == .99
+        assert active["progress"] == .9995 and active["estimated_seconds"] == 1
+        if outcome == "cancelled":
+            queue.control(job["id"], "cancel")
+        release.set()
+        final = wait_job(queue, job["id"])
+        if outcome == "renamed":
+            assert final["progress"] == 1 and final["estimated_seconds"] == 0
+        else:
+            assert final["progress"] == active["progress"] and final["estimated_seconds"] is None
+    finally:
+        release.set()
+        queue.close()
+
+
+def test_batch_credits_each_published_version_once_even_with_a_stale_worker_report(tmp_path, monkeypatch):
+    monkeypatch.setenv("HDR_FINISHER_BATCH_PARALLEL", "1")
+    ready, release = Event(), Event()
+
+    class Queue(BatchExports):
+        def _subprocess(self, photo, preset, directory, sequence, progress, cancelled):
+            rows = [dict(photo=photo["path"], version=preset.versions[0].name, outcome="exported")]
+            progress(rows, {"fraction": .47, "label": "Finishing", "eta_s": 10})
+            ready.set()
+            assert release.wait(5)
+            return rows
+
+    queue = Queue(lambda path: {"path": path}, tmp_path / "records.json")
+    try:
+        job = queue.start(["photo"], preset(), tmp_path)
+        assert ready.wait(5)
+        active = queue.status(job["id"])
+        assert active["progress"] == active["photo_progress"] == .5
+        queue.control(job["id"], "cancel")
+        release.set()
+        final = wait_job(queue, job["id"])
+        assert final["completed"] == 1 and final["progress"] == .5
+        assert final["estimated_seconds"] is None
+    finally:
+        release.set()
+        queue.close()
 
 
 def test_three_workers_with_16_gb_one_below_and_the_setting_wins(monkeypatch):

@@ -5,6 +5,10 @@ uses the worker's noise model with the approved GPU calibration and
 native reconstruction. The full Sony colour result reproduced the
 earlier readback, including the strict peak. Keep the CPU delivery policy
 and existing preview. No new defaults or approval for GPU delivery.
+Steve approved [batch progress](../../technical/performance-table.md#december-15-2026--batch-progress-on-macbook-neo)
+based on completed Clean Grain work. The existing CPU tile and row
+notifications drive the batch meter without altering reconstruction.
+The experimental GPU route still needs section reports before integration.
 
 ## December 15 — Native Clean Grain readback experiment
 

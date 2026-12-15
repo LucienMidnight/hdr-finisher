@@ -275,6 +275,12 @@ The report compares hashes, MIME type, caching headers, format signatures, gain-
 Progress appears in the status bar. Open **Advanced settings** at the bottom
 of Export Settings to inspect the export log.
 
+In a batch, the bar advances as Clean Grain finishes sections of each photo.
+The time left is an estimate. It can change if a photo needs another pass
+to keep its highlights within the limit. The batch reaches 100% only when
+every requested file has been saved. If you cancel or a file is skipped or
+fails, check the results to see which files were saved.
+
 ## Text watermark and gain-map test
 
 Export Settings includes Text watermark. Choose Text in both renditions, enter

@@ -23,7 +23,8 @@ _clock: ContextVar["ExportClock | None"] = ContextVar("export_clock", default=No
 
 
 class ExportClock:
-    def __init__(self) -> None:
+    def __init__(self, *, batch: bool = False) -> None:
+        self.batch = batch
         self.thread = threading.get_ident()
         self.started = perf_counter()
         self._started_epoch = time.time()
@@ -114,13 +115,13 @@ class ExportClock:
 
 
 @contextmanager
-def export_clock():
+def export_clock(*, batch: bool = False):
     """Open a clock for this export unless an outer export already owns one."""
     active = _clock.get()
     if active is not None:
         yield active
         return
-    clock = ExportClock()
+    clock = ExportClock(batch=batch)
     token = _clock.set(clock)
     try:
         yield clock

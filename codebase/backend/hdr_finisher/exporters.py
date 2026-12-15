@@ -1149,7 +1149,7 @@ def _start_progress(session, settings) -> None:
         return
     from .export_progress import ExportPlan, ExportProgress, default_render_label, plan_export
     try:
-        plan = plan_export(session, settings, _finishing_adjustments_for_export(session))
+        plan = plan_export(session, settings, _finishing_adjustments_for_export(session), batch=clock.batch)
     except Exception as error:  # noqa: BLE001 - progress is advisory
         from .diagnostics import log
         log("export", "progress_plan_failed", level="warn", reason="progress_plan_failed", error=type(error).__name__)

@@ -28,18 +28,36 @@ On a quiet unlocked Neo, use the shared lock and
 `node tests/run-in-electron.js tests/performance/grain-native-readback.js`
 with one of `--batch=reject`, `--batch=default`, `--batch=cpu`,
 `--batch=gpu`, `--batch=pair`, `--batch=proof` or `--batch=cancel`.
-Keep the 5% timing rule. Confirm the load log independently. Repeat the
-failed rejection check first. Keep the separate prediction experiment
-off. The isolated malformed-section replay matched the original CPU
-frame and file. It cannot replace a successful live recovery. The
-[local suites](../../../codebase/output/v1-081/live/checks/) passed
-1,955 editor, 73 desktop and 5,626 Python checks. One editor skip,
-113 Python skips, existing Starlette warning. All 466 inventory file
-counts matched. No hosted run.
+Keep the 5% timing rule. Confirm the load log independently.
+Keep the separate prediction experiment off. [Unlocked recovery](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo)
+matched the original CPU file with one rejection and 3.865 GB minimum
+available. The new matched pair passed file, colour, peak and memory
+checks. System activity still prevents speed acceptance. The diagnostic
+needs section progress and its own stage costs before integration.
+The [grouped checks](../../../codebase/output/v1-082/checks/) passed
+1,955 editor, 73 desktop and 5,633 Python checks. One editor skip,
+113 Python skips and the existing Starlette warning. All 466 test file
+counts matched after the seven new cases. Catalogue, runner and Library
+Activity checks passed after regeneration. No hosted run.
 
 Get agreement for the long queue before running it, with one
 validated original-size delivery per distinct RAW. Keep the original
-Sony as a separate control. Hold visible progress pending approval.
+Sony as a separate control. Steve approved V1-082 on December 15.
+Count completed Clean Grain tiles in batch. Require monotonic progress
+and no 100% until all requested files are published. Check the estimate,
+multiple photos, cancellation and partial results. On the full Sony,
+allow at most 2 seconds between changes while CPU tiles are completing.
+That covers four half-second worker reports and uneven tile completion.
+For the stock CPU Sony check the remaining time halfway through the
+tiles against actual time to publication. Allow 25% for the initial
+estimate since a single highlight correction costs another encode.
+Keep speed, memory and file validation independent.
+
+The full-size CPU queue had a longest gap of 1.03 s across 204 tiles.
+The halfway estimate was 85 s with 83.31 s left. Cancellation after
+one experimental GPU section left no file and stopped at 13.41%.
+The 20-photo progress check simulates worker results. It supplies no
+evidence of sustained speed or memory.
 
 ## December 15 · V1-083 Mac memory control
 
@@ -47,8 +65,9 @@ The [standalone replay](../performance-table.md#december-15-2026--default-sony-a
 identified a missing desktop allocator setting in the test environment.
 The corrected worker and the original in-memory Proof control matched
 the default file and passed reserve. The profiler now mirrors the Mac
-worker setting. Keep the original failures, default-grade desktop and
-sustained checks open. Profile tests cover environment restoration after
+worker setting. The default-grade desktop run matched the original
+file with 3.780 GB minimum available. Retain the original failures
+and keep sustained reserve open. Profile tests cover environment restoration after
 success and failure. No shipping change.
 
 ## December 15 · Short checks and V1-081 follow-up

@@ -131,8 +131,12 @@ test("Activity shows export ETA in seconds below a minute and rounded minutes ab
       path.endsWith("health") ? rest() : { jobs: [version] } });
     await activity.refresh();
     assert.match(text(panel), /about 10s left/);
-    version.estimated_seconds = 75;
+    Object.assign(version, { estimated_seconds: 75, stage: "Finishing", progress: .9995 });
     await activity.refresh();
+    assert.match(text(panel), /Finishing 99%/);
+    version.progress = 1;
+    await activity.refresh();
+    assert.match(text(panel), /Finishing 100%/);
     assert.match(text(panel), /about 1 min left/);
   } finally {
     global.window = oldWindow;

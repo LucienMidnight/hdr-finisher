@@ -103,19 +103,32 @@ class BatchExports:
                 job["active_photo"] = job["photos"][active[0] - 1]["path"] if active else None
                 job["photo_completed"] = len(per_photo.get(active[0], [])) if active else 0
                 photos = len(job["photos"])
-                # Finished photos count whole; running ones by their live share.
-                finished = sum(1 for key in per_photo if key not in running)
-                fraction = (finished + sum(live.get(key, {}).get("fraction", 0.0) for key in running)) / max(1, photos)
-                job["progress"] = round(max(job.get("progress") or 0.0, min(1.0, fraction)), 4)
+                # Result rows include skips and failures. Only published files
+                # earn full credit, even when a worker exits during cancellation.
+                delivered = 0
+                shares = {}
+                for key, rows in per_photo.items():
+                    count = sum(row["outcome"] in {"exported", "renamed"} for row in rows)
+                    delivered += count
+                    shares[key] = count / job["photo_total"]
+                for key in running:
+                    shares[key] = max(shares.get(key, 0.0), live.get(key, {}).get("fraction", 0.0))
+                fraction = sum(shares.values()) / photos
+                if delivered == job["total"]:
+                    job["progress"] = 1.0
+                else:
+                    # A large queue can round up even with the last file still staged.
+                    job["progress"] = max(job["progress"], min(.9999, round(fraction, 4)))
                 current = live.get(active[0], {}) if active else {}
                 job["stage"] = current.get("label")
-                job["photo_progress"] = current.get("fraction", 0.0) if active else None
+                job["photo_progress"] = shares[active[0]] if active else None
                 from .export_progress import estimate_remaining
-                elapsed = monotonic() - job["started"]
-                if photos == 1 and current.get("eta_s") is not None:
-                    job["estimated_seconds"] = current["eta_s"]
-                elif (estimate := estimate_remaining(job["progress"], elapsed)) is not None:
-                    job["estimated_seconds"] = estimate
+                if delivered == job["total"]:
+                    job["estimated_seconds"] = 0
+                elif photos == 1:
+                    job["estimated_seconds"] = current.get("eta_s")
+                else:
+                    job["estimated_seconds"] = estimate_remaining(job["progress"], monotonic() - job["started"])
             def one(sequence, photo):
                 def progress(results, state=None):
                     with self.condition:
@@ -160,9 +173,8 @@ class BatchExports:
                 thread.join()
             with self.condition:
                 job["state"] = "cancelled" if job["state"] == "cancelling" else "finished"
-                job["estimated_seconds"] = 0
+                job["estimated_seconds"] = 0 if job["progress"] == 1.0 else None
                 job["stage"] = None
-                if job["state"] == "finished": job["progress"] = 1.0
                 log("export", "action_finished", action=job["diagnostic_action"], operation="batch_export",
                     outcome=job["state"], duration_ms=round((monotonic() - job["started"]) * 1000),
                     failed_count=sum(row["outcome"] == "failed" for row in job["results"]))
@@ -560,7 +572,7 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
                     staged = Path(staging) / f"image{target.suffix}"
                     settings = version.settings.model_copy(update={"output_path":str(staged),"overwrite":False,"path_grant":None,"edit_revision":None,"metadata_sequence":sequence})
                     from .delivery import delivery_diagnostics
-                    with delivery_diagnostics("export", session.source_path), export_clock() as clock:
+                    with delivery_diagnostics("export", session.source_path), export_clock(batch=True) as clock:
                         if live is not None: live.begin(index, clock)
                         response = backends[settings.format].export(session, settings)
                     # RAW development is shared by the versions; the first one carries it.

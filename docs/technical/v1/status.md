@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 27 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 26 blocked across all phases.
 
-**Next · V1-081** — Recheck the intentional bad GPU return on the quiet, unlocked Neo, then default Sony reserve and matched timing. Keep the renderer experimental. Get agreement before a long queue.
+**Next · V1-081** — Get a quiet matched CPU and assisted run. Check the cost of encoding and correction. Keep the GPU route experimental. Get agreement before a long queue.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on 1bdbb76f plus test instrumentation. [Cold batch and full-size Proof](../performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo) matched. All pixels, HDR peaks and simultaneous memory passed in the pair. Observed 73–76 s assisted. Background activity excludes speed acceptance. The damaged-return check hit 1.274 GB available after one GPU rejection and CPU fallback. No file published. Isolated malformed-section replay matched the CPU frame and file. 7,654 local checks passed, 114 skipped. V1-082 tracks the progress stall and cancellation showing 100%. No shipping or prediction change, no 20-photo result.
+Neo coordinator on 5a8cc061 with the progress patch. [Worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) passed both original digests, colour, peak and concurrent memory. CPU 119.02 s, assisted 80.85 s with interference. Earlier full-size Proof exact. One deliberate rejection recovered on CPU with 3.865 GB available. Preserve the earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change. No 20-photo result.
 
 ## Current work
 

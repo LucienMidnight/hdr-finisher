@@ -1,3 +1,60 @@
+## December 15, 2026 — Batch progress on MacBook Neo
+
+V1-082 on `5a8cc061` with the batch progress patch. A18 Pro 8 GB on AC,
+1408 × 794, disposable Electron profiles under the shared lock. Same
+[cold Sony recipe](#december-15-2026--live-sony-batch-trial-on-macbook-neo)
+and all 50,089,440 pixels. Each run started on a quiet desktop. Background
+work returned during the jobs. Exclude these waits from speed acceptance.
+
+**Progress.** The [stock CPU queue](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/queue.json)
+recorded [204 actual tile completions](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/ticks.json).
+[98 progress changes](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/progress.json)
+between the first and last tile, longest gap 1.03 s against a 2 s limit.
+Previously 27.49 s. At the first report after tile 102 the estimate was
+85 s with 83.31 s left to publication, within 25%. The initial tile-only
+[recovery run](../../codebase/output/grain-native-readback/batch-reject-Nqblr1/reject/queue.json)
+had shown 358 s with about 101 s left. The old weights understated
+reconstruction and encoding. For guaranteed Q100 16-bit HDR JPEG XL with
+Clean Grain, use the December 15 CPU stage mix including one correction.
+An image needing no correction can finish sooner. Single export unchanged.
+
+[Cancellation](../../codebase/output/grain-native-readback/batch-cancel-0v3NIX/cancel/queue.json)
+after one GPU section stopped at 13.41%, no remaining estimate or file.
+[Peak 1.998 GB, minimum available 3.522 GB](../../codebase/output/grain-native-readback/batch-cancel-0v3NIX/memory.json).
+Queue tests exercise two versions, concurrent photos, a simulated
+20-photo finish, rename, skip, failure and cancellation. The test-only
+GPU path has no per-section progress yet and inherits CPU time weights.
+Its estimate is unsuitable for release.
+
+**V1-081.** [Matched pair](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/backend.log)
+119.02 s CPU and [80.85 s assisted](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/gpu/queue.json)
+to publication, 119.11 and 81.00 s to completion. Assisted denoise
+10.82 s, encoding 46.11 s. [Background load](../../codebase/output/v1-082/pair.load)
+included system services during CPU work and Settings and Spotlight
+during assisted encoding. [Finished frame comparison](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/comparison.json)
+mean ΔE ITP 0.03449, p99.9 0.07757. Each file matched its own reference,
+1000 nits before encoding and 999.58142 after one correction.
+[892 readings](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/memory.json)
+including Electron and both workers in turn, peak 1.896 GB and minimum
+available 3.350 GB. Production still reports CPU. The assisted route is
+recorded separately in the diagnostic.
+
+[Deliberate bad alpha](../../codebase/output/grain-native-readback/batch-reject-Nqblr1/reject/delivery.json)
+on the unlocked desktop went straight to CPU after one attempt. Original
+CPU digest and peak checks passed, publication at 128.59 s with
+[background activity](../../codebase/output/v1-082/reject.load).
+[528 readings](../../codebase/output/grain-native-readback/batch-reject-Nqblr1/memory.json),
+peak 1.942 GB, minimum available 3.865 GB. Retain the earlier failure.
+
+**V1-083.** [Default grade](../../codebase/output/grain-native-readback/batch-default-KtBuYl/default/queue.json)
+33.01 s to publication and 33.07 s to queue completion, with
+[media analysis](../../codebase/output/v1-082/default.load).
+[Original file digest](../../codebase/output/grain-native-readback/batch-default-KtBuYl/default/delivery.json)
+and codec peak passed, CPU strips by preflight. Highlights disabled.
+[153 readings](../../codebase/output/grain-native-readback/batch-default-KtBuYl/memory.json)
+including Electron and worker, peak 1.898 GB, settled 0.652 GB, minimum
+available 3.780 GB. Sustained reserve still needs a real queue.
+
 ## December 15, 2026 — Live Sony batch trial on MacBook Neo
 
 V1-081/082, `1bdbb76f` plus test instrumentation, 8 GB A18 Pro on AC,

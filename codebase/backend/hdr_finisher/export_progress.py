@@ -7,11 +7,9 @@ that will not run get no weight. While the export runs, a stage's share moves
 with its loop ticks (Grain tiles, strips, Film Grain chunks, local tiles, Y4M
 bands) or, where a stage has no loop, with its own elapsed time against its
 expected cost. A stage that runs past its estimate keeps creeping towards
-done without reaching it, so the bar never stalls; its lane finishing counts
-it whole. The reported fraction never goes backwards.
-
-The costs set only how the bar is divided between stages; a wrong estimate
-moves the bar unevenly but cannot stall it or run it backwards.
+done without reaching it. Batch Clean Grain uses only completed work, since
+a short time estimate can hide minutes of tile updates. A finished lane
+counts whole. The reported fraction never goes backwards.
 """
 from __future__ import annotations
 
@@ -78,6 +76,7 @@ class ExportPlan:
     """Expected seconds for each (lane, stage) that will run."""
     items: dict[tuple[str, str], float] = field(default_factory=dict)
     default_label: str = LABELS["hdr"]
+    count_grain_tiles: bool = False
 
     def add(self, lane: str, stage: str, seconds: float) -> None:
         if seconds > 0.0:
@@ -122,6 +121,8 @@ class ExportProgress:
         else:
             elapsed = self.clock.elapsed(lane, stage)
             ticked = self._ticks.get(key, 0.0)
+        if self.plan.count_grain_tiles and stage == "denoise":
+            return ticked
         return max(ticked, timed_share(elapsed, expected))
 
     def fraction(self) -> float:
@@ -170,7 +171,7 @@ def estimate_remaining(fraction: float, elapsed: float) -> int | None:
     return max(1, round(elapsed / fraction * (1.0 - fraction)))
 
 
-def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0.0) -> ExportPlan:
+def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0.0, batch: bool = False) -> ExportPlan:
     """The stages this export will run, with their expected seconds."""
     from .exporters import (_bounded_export_eligible, _delivery_finishing_plan, _delivery_grain_shared,
                             _staged_export_needed, denoise_delivery_key, denoise_settings_for_export)
@@ -199,15 +200,23 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
     same_source = denoise_hdr == denoise_sdr and not (
         getattr(session, "sdr_reference_image", None) is not None and adjustments.sdr.use_authored_base
         and not adjustments.sdr.linked_to_hdr)
+    # The Neo's December 15 cold batch trace includes a second encode for
+    # highlight correction. Use that measured mix only for this delivery.
+    grain = denoise_settings_for_export(session, lanes[0])
+    plan.count_grain_tiles = batch and grain is not None and grain.controls.method == "clean_grain"
+    strict_jxl = (plan.count_grain_tiles and settings.format == "jpegxl_hdr" and len(lanes) == 1
+                  and settings.guarantee_hdr_peak and settings.jpegxl_precision == "uint16" and settings.quality == 100)
+    grain_cost = 1.13 if strict_jxl else STAGE_COST["denoise"]
+    strip_cost = .205 if strict_jxl else STAGE_COST["strip_render"]
     for position, kind in enumerate(lanes):
         lane = kind.value
         staged = kind in staged_lanes
         linked_tail = linked_shared and kind == PreviewKind.SDR
         if not linked_tail and denoise_settings_for_export(session, kind) is not None:
             plan.add("*" if shared_grain else lane, "denoise",
-                     STAGE_COST["denoise"] * megapixels / (2 if shared_grain and len(lanes) > 1 and not linked_shared else 1))
+                     grain_cost * megapixels / (2 if shared_grain and len(lanes) > 1 and not linked_shared else 1))
         if not staged and _bounded_export_eligible(session, settings, kind, adjustments, prepared_denoise=True):
-            plan.add(lane, "strip_render", STAGE_COST["strip_render"] * megapixels)
+            plan.add(lane, "strip_render", strip_cost * megapixels)
             if not defer_output:
                 continue
         if staged or defer_output:
@@ -264,6 +273,10 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
         plan.add(lane, "output_finishing", STAGE_COST["output_finishing"] * megapixels)
     output = resolve_output_dimensions(*geometry_output_dimensions(width, height, geometry), settings.output_finishing)
     output_megapixels = output[0] * output[1] / 1e6
+    if strict_jxl:
+        plan.add("encode", "encode", .80 * output_megapixels + ENCODE_FIXED_S)
+        plan.add("encode", "validate", .08 * output_megapixels)
+        return plan
     for stage, cost in ENCODE_COST.items():
         plan.add("encode", stage, cost * output_megapixels * (len(lanes) / 2 if stage != "encode" else 1))
     plan.add("encode", "encode", ENCODE_FIXED_S)

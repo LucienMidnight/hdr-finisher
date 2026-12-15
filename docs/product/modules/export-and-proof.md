@@ -4,13 +4,23 @@ The [Neo diagnostic](../../technical/performance-table.md#december-15-2026--live
 now carries the actual worker's file-backed source and noise measurement
 through GPU reconstruction to ordinary CPU finishing. Full-size Proof
 matched both the finished HDR frame and the file. Cancellation prevented
-publication. The deliberate rejection run breached the host reserve, and
-background work affected timing. Keep this outside production. Require a
-quiet comparison, successful fallback, truthful stage reporting, further
-source coverage and sustained reserve before considering integration.
-V1-082 found that time credit can hide completed tiles and cancellation
-can credit an unpublished file. Seek Steve's approval before changing
-visible progress.
+publication. The first deliberate rejection breached the host reserve.
+The unlocked repeat delivered the CPU reference after one rejected return.
+Keep this outside production. Require quiet timing, truthful stage and
+renderer reporting, further sources and sustained reserve before integration.
+
+## December 15 — Batch progress
+
+Steve approved V1-082. The [full-size check](../../technical/performance-table.md#december-15-2026--batch-progress-on-macbook-neo)
+counts completed Clean Grain tiles or rows in batch, including Grain shared
+by HDR and SDR. Keep time estimates for stages without counters. Use
+measured stage weights for guaranteed Q100 16-bit HDR JPEG XL with Clean
+Grain. Treat the estimate as approximate, especially if the encoder needs
+a different number of corrections. Count each published version once.
+Only all requested files delivered can earn 100%, including in Library
+Activity. Skip, failure and cancellation retain their own results and
+clear the remaining estimate when the queue stops. No change to single
+export, rendering, validation or publication.
 
 ## December 15 — Sony delivery diagnostics
 

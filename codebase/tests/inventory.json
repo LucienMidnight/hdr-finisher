@@ -1281,7 +1281,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 0.022,
-        "mac": 0.0235
+        "mac": 0.0219
       },
       "markers": [],
       "requirements": [],
@@ -2816,10 +2816,10 @@
       "suite": "python",
       "area": "batch",
       "purpose": "Result-based batch orchestration checks; tiny disposable sources only.",
-      "test_count": 34,
+      "test_count": 39,
       "seconds": {
         "windows": 77.6426,
-        "mac": 15.3993
+        "mac": 13.9616
       },
       "markers": [
         "needs_native_helper",
@@ -3816,10 +3816,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export progress behavior and regression contracts.",
-      "test_count": 14,
+      "test_count": 16,
       "seconds": {
         "windows": 5.0894,
-        "mac": 2.8319
+        "mac": 3.1441
       },
       "markers": [
         "needs_native_helper",

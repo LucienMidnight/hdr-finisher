@@ -90,6 +90,8 @@ def test_linked_sdr_plan_uses_hdr_grade_and_full_single_lane_denoise_weight(tmp_
         session.denoise.enabled = True
         session.denoise.controls.method = "clean_grain"
         plan = plan_export(session, settings, adjustments)
+        assert plan_export(session, settings, adjustments, batch=True).count_grain_tiles
+        assert not plan.count_grain_tiles
         assert ("sdr", "film_grain") in plan.items
         denoise_weight = sum(weight for (_, stage), weight in plan.items.items() if stage == "denoise")
         assert denoise_weight == pytest.approx(STAGE_COST["denoise"] * 48 * 72 / 1e6)
@@ -236,6 +238,47 @@ def test_photo_progress_moves_during_development_and_continues_from_it(monkeypat
             pass
         halfway = photo.fraction()
         assert halfway == pytest.approx(photo.base + (1 - photo.base) / 2, abs=.01)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_batch_clean_grain_credits_tiles_even_when_the_clock_runs_ahead(monkeypatch, shared):
+    now = [100.0]
+    monkeypatch.setattr("hdr_finisher.batch_export.monotonic", lambda: now[0])
+    monkeypatch.setattr("hdr_finisher.export_timing.perf_counter", lambda: now[0])
+    photo = PhotoProgress(versions=2)
+    photo.developed()
+    plan = ExportPlan(count_grain_tiles=True)
+    plan.add("*" if shared else "hdr", "denoise", 7.5)
+    plan.add("encode", "encode", 7.5)
+    with export_clock() as clock:
+        photo.begin(0, clock)
+        ExportProgress(clock, plan)
+        with lane("hdr"), stage("denoise"):
+            now[0] += 20
+            assert photo.snapshot()["fraction"] == 0
+            assert photo.snapshot()["eta_s"] is None
+            tick(102, 204)
+            assert photo.snapshot() == {"label": "Denoising", "fraction": .125, "eta_s": 140}
+            tick(99, 204)  # Late notification from another tile thread.
+            assert photo.fraction() == .125
+            tick(153, 204)
+            assert photo.fraction() == .1875
+            tick(204, 204)
+            assert photo.fraction() == .25
+        clock.progress.done = True
+        assert photo.fraction() == .5
+    with export_clock() as clock:
+        photo.begin(1, clock)
+        ExportProgress(clock, plan)
+        assert photo.fraction() == .5
+        clock.progress.done = True
+        assert photo.fraction() == .99 and photo.snapshot()["eta_s"] > 0
+    # Stages without counted tiles still have their own timed estimate.
+    plan.count_grain_tiles = False
+    with export_clock() as clock, lane("hdr"), stage("denoise"):
+        progress = ExportProgress(clock, plan)
+        now[0] += 4
+        assert progress.fraction() == pytest.approx(4 / 15)
 
 
 def test_a_stage_past_its_estimate_keeps_moving_without_reaching_done():

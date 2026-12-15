@@ -105,7 +105,7 @@ def instrument(folder, mode, cancelled):
             raise
         except (ValueError, AssertionError, TimeoutError, OSError) as error:
             save(folder / "route.json", dict(grain="cpu", attempts=1, reason=repr(error)))
-            return resolve(image, model, controls, render_grain)
+            return cpu(image, model, controls, render_grain)
 
     original_tick = export_timing.tick
 
@@ -122,8 +122,9 @@ def instrument(folder, mode, cancelled):
     exporters._decoded_jpegxl_channel_nits = record_peak
     exporters._render_delivery_files = capture
     exporters.publish_export_exclusive = published
-    if mode == "cpu":
+    if mode in {"cpu", "reject"}:
         export_timing.tick = tick
+    if mode == "cpu":
         exporters._resolve_export_denoise = cpu
     elif mode != "default":
         exporters._resolve_export_denoise = gpu
@@ -206,7 +207,7 @@ def batch(folder, mode, source, grade, preset):
         grade=grade), record_path=folder / "records.json")
     batch_export.subprocess = TrialWorker()
     try:
-        progress = []
+        progress, estimates = [], []
         start = time()
         job = queue.start([str(source)], preset, str(folder))
         with ExitStack() as stack:
@@ -216,6 +217,7 @@ def batch(folder, mode, source, grade, preset):
                 values = [job["stage"], job["progress"], job["completed"]]
                 if not progress or values != progress[-1][1:]:
                     progress.append([time()-start, *values])
+                    estimates.append([job["photo_progress"], job["estimated_seconds"]])
                 if job["state"] in {"finished", "cancelled", "failed"}:
                     break
                 if not serving and (folder / "request.json").exists():
@@ -230,14 +232,36 @@ def batch(folder, mode, source, grade, preset):
                     raise TimeoutError("Batch")
                 sleep(.025)
         published = folder / "published.json"
-        save(folder / "queue.json", dict(start=start, elapsed=time()-start, job=job, progress=progress,
+        save(folder / "queue.json", dict(start=start, elapsed=time()-start, job=job, progress=progress, estimates=estimates,
              publication_s=load(published)-start if published.exists() else None))
+        assert all(a[2] <= b[2] for a, b in zip(progress, progress[1:]))
+        assert all(fraction < 1 or (completed and stamp >= load(published)-start)
+                   for stamp, _, fraction, completed in progress)
+        assert all((photo is None or photo == fraction) and eta != 0
+                   for (_, _, fraction, completed), (photo, eta) in zip(progress, estimates) if not completed)
         if mode == "cancel":
+            assert job["progress"] < 1 and job["estimated_seconds"] is None
             assert job["state"] == "cancelled" and not job["results"] and not list(folder.glob("*.jxl"))
             assert not published.exists() and load(folder / "route.json")["grain"] == "cancelled"
             assert not list(folder.glob(".hdr-export-*"))
             return
         assert job["state"] == "finished" and job["completed"] == 1, job
+        assert job["progress"] == 1 and job["estimated_seconds"] == 0
+        if mode in {"cpu", "reject"}:
+            ticks = load(folder / "ticks.json")
+            assert sorted(n for _, n, _ in ticks) == list(range(1, 205)) and all(t[2] for t in ticks)
+            first, last = ticks[0][0]-start, ticks[-1][0]-start
+            changes = [b[0] for a, b in zip(progress, progress[1:]) if first < b[0] < last and b[2] > a[2]]
+            gap = max(b-a for a, b in zip([first, *changes], [*changes, last]))
+            save(folder / "progress.json", dict(changes=len(changes), max_gap_s=gap, first_s=first, last_s=last))
+            assert changes and gap <= 2, gap
+            assert any(eta and eta > 0 for _, eta in estimates)
+            if mode == "cpu":
+                halfway = ticks[len(ticks)//2 - 1][0]-start
+                index = next(i for i, row in enumerate(progress) if row[0] >= halfway)
+                remaining = load(published)-start-progress[index][0]
+                eta = estimates[index][1]
+                assert eta and abs(eta-remaining) <= remaining * .25, (eta, remaining)
         row, = job["results"]
         assert row["outcome"] == "exported" and published.exists(), row
         inspect(folder, mode, Path(row["output_path"]), row["renderer"], row.get("fallback_reason"))

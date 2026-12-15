@@ -147,7 +147,8 @@
         const seconds = job.estimated_seconds;
         const remaining = seconds < 60 ? `${Math.round(seconds)}s` : `${Math.round(seconds / 60)} min`;
         const time = seconds ? ` · about ${remaining} left` : "";
-        const stage = job.state === "running" && job.stage ? ` · ${job.stage} ${Math.round(100 * (job.progress || 0))}%` : "";
+        const percent = job.progress === 1 ? 100 : Math.min(99, Math.round(100 * (job.progress || 0)));
+        const stage = job.state === "running" && job.stage ? ` · ${job.stage} ${percent}%` : "";
         section.append(node("p", `Export: ${count(job.completed)} of ${count(job.total)} · ${job.state}${stage}${time}`));
         if (["running", "queued", "paused"].includes(job.state)) section.append(
           action(job.state === "paused" ? "Resume export" : "Pause export", `export-pause:${job.id}`, `/api/batch-export/${job.id}`, {action:job.state === "paused" ? "resume" : "pause"}),
