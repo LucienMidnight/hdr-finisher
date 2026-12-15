@@ -1,3 +1,12 @@
+## December 16 — Mac AVIF trial
+
+The [Neo experiment](../../technical/performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo)
+compared both entire HDR and SDR arrays on four gain-map AVIFs.
+All matched using the existing helper compiled for Apple Silicon.
+The helper remains outside the Mac bundle. Keep existing Grade, delivery,
+missing-tool and unsupported-format handling. The separate EXR scroll
+miss gives no evidence about its source colour.
+
 ### December 14, 2026 — Bounded RAW preparation on the Neo
 
 Parallel signed AHD can process 256-pixel squares when all workers,

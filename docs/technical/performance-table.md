@@ -1,3 +1,50 @@
+## December 16, 2026 — Local suites on MacBook Neo
+
+8 GB A18 Pro, `9fc19b45`, ordinary Mac decoder, no concurrent GPU run.
+[Node](../../codebase/output/neo-prepc/checks/node.log) 1,959 passed,
+one skipped in 45.83 s. [Desktop](../../codebase/output/neo-prepc/checks/desktop.log)
+73 passed in 3.51 s. [Python](../../codebase/output/neo-prepc/checks/python.log)
+5,619 parallel and 53 serial passed, 113 skipped in 523.18 s overall.
+Both Python phases reported the same Starlette test client deprecation.
+Total 7,704 passed, 114 skipped, no failures. The refreshed inventory
+matched the tracked counts for all 466 files. The isolated decoder and
+real-app checks are separate.
+
+## December 16, 2026 — Isolated AVIF decoder on MacBook Neo
+
+V1-088. 8 GB A18 Pro, local code committed as `9fc19b45`, AC,
+normal macOS and T3 activity. The [existing helper](../../codebase/tools/avif-rendition-decode/README.md)
+was compiled for an isolated test. No install or change to normal
+binary resolution. Every test ran under the shared lock. Native
+AOM tile workers, **serial** gain-map rows. The existing diagnostic
+label `native-parallel-rows` does not establish OpenMP on this build.
+
+- [Single-worker stage probe](../../codebase/output/neo-prepc/serialavif.log)
+  2.80 s AV1 decode and 6.40 s reconstruction and raw transport.
+  [Both encoded renditions](../../codebase/output/neo-prepc/avifcheck.log)
+  of the 42 MP AVIF took 20.88 s with the stock Mac utility and 9.89 s
+  with the isolated build, including SDR. Complete HDR and SDR array
+  hashes matched. Small reference 0.18 and 0.11 s. [Additional samples](../../codebase/output/neo-prepc/avifmore.log)
+  matched both hashes on urban scene (1.25 and 0.61 s) and reversed
+  HDR base (0.95 and 0.91 s). [Serial/worker and fallback tests](../../codebase/output/neo-prepc/aviftests.log)
+  passed. Do not count the optional helper in the ordinary Mac suites.
+- Original 90-second mixed v1, fresh plain 1408 × 794 Electron profiles,
+  no observed screen lock. [First survey](../../codebase/output/quick-library-check/prepc-avifa/report.json)
+  showed 50/50 by 78.54 s. EXR 29.95 s and gain-map AVIF 70.79 s.
+  Peak app 3.111 GB and minimum available 3.350 GB. [Repeat](../../codebase/output/quick-library-check/prepc-avifb/report.json)
+  showed 49/50. AVIF 78.68 s, EXR cancelled on scroll after 1.46 s
+  of a 2.43 s development in the passing run. Peak app 3.091 GB,
+  minimum available 3.006 GB. Both had 364 live readings plus a
+  shutdown reading. Last two seconds stayed under 1 GB. Both passed
+  drawing and fallback checks. Source colour of DSC01287.exr remains
+  unverified. Faster AVIF alone does not qualify coverage.
+- In the [first log](../../codebase/output/quick-library-check/prepc-avifa/backend.log)
+  and [repeat](../../codebase/output/quick-library-check/prepc-avifb/backend.log)
+  the second DJI DNG appeared at 24.65 and 25.54 s. Two Sony RAWs
+  followed before EXR development started. The repeat had already lost
+  almost a second before either Sony. Look for savings earlier in the
+  first screen while keeping the DNG memory guard, order and scroll.
+
 ## December 16, 2026 — Single display rows on MacBook Neo
 
 V1-090, `a3b1aa47` plus interleaved row conversion. 8 GB A18 Pro,

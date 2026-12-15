@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 22 · P2 4 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
 
 **Next · V1-088** — Check the gain-map AVIF wait, full source preparation and any first-screen misses with normal desktop activity.
 
 **Finish when** — All 50 real photos pictured in the original 90 seconds with unchanged scroll, memory, frame and fallback checks. Preserve earlier results.
 
-Coordinator on a3b1aa47. [All files](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. Keep earlier misses and test the existing native helper separately.
+Coordinator on 9fc19b45. [Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Library-only integration needs Steve’s approval. Keep V1-083 open independently.
 
 ## Current work
 
@@ -30,8 +30,8 @@ Coordinator on a3b1aa47. [All files](../performance-table.md#december-16-2026--l
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-084 · 29b219cc · Neo. [Late GPU uploads](../performance-table.md#december-15-2026--late-batch-upload-on-macbook-neo) rejected before and after attachment. Active errors preserved. 96 focused checks passed, two Windows skips. Independent V1-083 reserve failure remains open.
 - V1-085 · dc91c42a · Neo. [Both edits](../performance-table.md#december-15-2026--verified-grade-returns-on-macbook-neo) passed through the standard launcher with duplicate inspector storage limited. 55.20 and 54.27 s. Saved settings, reopening, fresh HDR and SDR captures and idle passed. Peak 2.121 GB, minimum available 3.865 GB in 821 normal readings. No app changes.
 - V1-086 · a3b1aa47 · Neo. [Both surveys](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) met both memory limits. Keep the separate V1-088 coverage failure.
 - V1-087 · a3b1aa47 · Neo. [Forward and return](../performance-table.md#december-15-2026--single-navigation-on-macbook-neo) used the GPU without fallback. V1-090 tracks the independent 255 ms pause.
 - V1-089 · a3b1aa47 · Neo. [Six edits and Canon parity](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo) passed on the local code committed here. Minimum available 2.835 GB. Earlier reserve failure retained.
+- V1-090 · 9fc19b45 · Neo. [Forward and return](../performance-table.md#december-16-2026--single-display-rows-on-macbook-neo) passed. Worst main-thread block 181 ms. The earlier 255 ms failure remains recorded.

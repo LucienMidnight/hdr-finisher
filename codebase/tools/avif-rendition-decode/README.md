@@ -81,3 +81,30 @@ CPU colour conversion remains bounded and in place. GPU reconstruction was
 dropped by Steve on November 2: insufficient whole-wait gain and no restored
 concurrency from reconstruction alone. App timings belong in the performance
 table; these offline peaks do not establish a 1 s first-picture claim.
+
+## December 16, 2026 · isolated Apple Silicon check
+
+From `codebase`, use a private temporary directory for libavif v1.4.1
+and its local dependencies. The Neo trial used CMake 4.4.4,
+libavif 6543b22b, libaom ad44980d and libyuv 6067afde. Only the
+bounded AOM patch is needed here. Gain-map reconstruction runs serially.
+Keep the binary out of the application search path except inside individual
+test commands. A global install could also change Grade and delivery.
+
+```sh
+work=$(mktemp -d /tmp/hdrfinisher-avif.XXXXXX)
+git clone --depth 1 --branch v1.4.1 https://github.com/AOMediaCodec/libavif.git "$work/src"
+.venv/bin/python tools/avif-rendition-decode/low_memory_decode.py "$work/src"
+.venv/bin/cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF -DAVIF_CODEC_AOM=LOCAL -DAVIF_CODEC_AOM_ENCODE=OFF \
+  -DAVIF_LIBYUV=LOCAL -DAVIF_BUILD_APPS=OFF -DAVIF_BUILD_TESTS=OFF
+.venv/bin/cmake --build "$work/build" --parallel 4 --target avif
+c++ -std=c++17 -O3 -I"$work/src/include" tools/avif-rendition-decode/decode.cpp \
+  "$work/build/libavif_internal.a" "$work/build/_deps/libaom-build/libaom.a" \
+  "$work/build/_deps/libyuv-build/libyuv.a" -o "$work/hdrf-avif-decode"
+```
+
+Apply `env PATH="$work:$PATH"` only to the child command under the
+shared GPU lock. Check both encoded renditions against the stock Mac
+decoder, including an HDR base, before the original 90-second survey.
+Remove the private build tree afterwards. [Results and limitations](../../../docs/technical/performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo).

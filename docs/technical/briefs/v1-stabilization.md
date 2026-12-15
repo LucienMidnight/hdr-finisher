@@ -4,6 +4,18 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · Local checks.** [Neo suites](../performance-table.md#december-16-2026--local-suites-on-macbook-neo)
+on `9fc19b45` passed 7,704 checks with 114 skipped. The Mac used its
+ordinary decoder. The separate Library surveys still need reliable
+50/50 coverage. Hosted CI, PC checks and release qualification remain
+separate.
+
+**December 16 · V1-088.** [Isolated native AVIF trial](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo)
+matched all four files, both renditions. AVIF appeared in both full
+surveys. First-screen EXR still missed one scroll. A global install
+also affects Grade and delivery decodes. Keep the trial separate pending
+Steve’s decision about Library-only integration. No new colour assumption.
+
 **December 16 · Neo verification.** [Six mixed edits](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo)
 passed after a smaller Fit workspace on the Canon. [Saving, recovery,
 launch and cancellation](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo)
