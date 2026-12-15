@@ -115,6 +115,12 @@ Change tests with intended behaviour. Ask Steve only to accept unrequested outpu
 
 ### Stop and ask
 
+Steve, December 15, 2026. During v1 stabilisation, continue short,
+focused checks such as a two or three minute repeat without asking again,
+even after earlier tests have used the allowance. Keep the shared lock,
+quiet machine, evidence and all existing limits. Ask before longer runs
+over the allowance and before unapproved changes to output or behaviour.
+
 If validating a change is about to take more than roughly 30 minutes of slow
 tests, stop before running it and tell Steve:
 

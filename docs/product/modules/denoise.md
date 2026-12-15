@@ -2,12 +2,16 @@
 
 Steve approved a test-only check on the 50 MP Sony. The existing GPU
 renderer can reconstruct small sections and return every native pixel.
-After the same CPU HDR finish, both runs met the colour and peak limits.
+After the same CPU HDR finish, all runs met the colour and peak limits.
 [Measurements and failures](../../technical/performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
 show about 10 s for combined preparation, reconstruction and readback
-including assembly. The offline comparison breached the system reserve.
-No shipping route changed. Full-size delivery, Proof, concurrent memory
-and actual batch pace remain unverified for this method.
+including assembly. The first two offline comparisons breached the
+system reserve. Finishing the CPU reference before assembling the GPU
+frame passed, including two optional full-size JPEG XL trials. The two
+trial files matched each other. One correction kept both below the
+strict 1000-nit target. The approved appearance and delivery policy
+stay unchanged. Proof agreement, concurrent memory and actual batch
+pace remain unverified for this method.
 
 ## December 14 — Ordered Clean Grain delivery calculations
 

@@ -1,3 +1,15 @@
+## December 15 — Sony delivery diagnostics
+
+V1-081 remains open. The [default Sony](../../technical/performance-table.md#december-15-2026--default-sony-batch-and-proof-on-macbook-neo)
+met the time goal for one file. V1-083 tracks intermittent low system
+reserve during the worker encode and in a separate in-memory Proof control.
+Retain the app’s file-backed Grade source. Two test deliveries from
+[GPU Clean Grain](../../technical/performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
+matched each other after correction. Real batch handoff and Proof parity
+are still open. A separate [lossless rounding experiment](../../technical/performance-table.md#december-15-2026--sony-jpeg-xl-rounding-trial-on-macbook-neo)
+reproduced the CPU file exactly but adds a prediction pass. Keep both
+experiments outside production and retain the actual decoded peak check.
+
 ## December 14 — Grouped JPEG XL ceiling verification
 
 V1-081. Steve approved grouping the short integer JPEG XL decode spans

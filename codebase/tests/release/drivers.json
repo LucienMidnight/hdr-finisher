@@ -3738,7 +3738,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Check every finished pixel against CPU delivery under the strict 1000-nit limit. This does not time JPEG XL encoding or qualify GPU export.",
+      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Neither mode qualifies GPU export or measures a full batch.",
       "expectedMinutes": {
         "win": null,
         "mac": 2

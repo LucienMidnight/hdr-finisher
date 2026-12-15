@@ -1,4 +1,107 @@
+## December 15, 2026 — Sony JPEG XL rounding trial on MacBook Neo
+
+V1-081, `b6acf125`, 8 GB A18 Pro, AC, quiet shared lock. Isolated
+[test worker](../../codebase/output/v1-081/predict/worker.py), same
+50 MP Sony, +0.25 EV, three CPU Clean Grain tiles and guaranteed 1000-nit
+Q100 uint16 PQ JPEG XL. In groups of three seven-row strips, compute
+the exact quantised samples and the full decoded brightness map before
+encoding. Apply the usual local correction on a private copy. The real
+file still passes through full decode, peak verification and validation.
+
+[One worker output](../../codebase/output/v1-081/predict/predict-run.json)
+took **81.55 s** including publication versus the [earlier 87.84 s](#december-14-2026--integrated-sony-delivery-on-macbook-neo).
+Encoding including correction took 22.16 s versus 31.50 s. Prediction
+cost 4.55 s, 5.06 s including correction. The [two complete maps](../../codebase/output/v1-081/predict/predict.stages)
+matched the [original digests](../../codebase/output/v1-081/stock.stages)
+at 1000.00134 and 999.58142 nits. Final file byte-identical by SHA-256.
+[318 samples](../../codebase/output/v1-081/predict/predict-pressure.json),
+peak 2.137 GB, minimum available 3.780 GB. [CPU policy](../../codebase/output/v1-081/predict/compare.log),
+no GPU submission. Keep this experiment separate. It assumes a first
+overshoot for this fixture and could add work to files needing no
+correction. No combined GPU time, default-grade gain or Proof result
+for this method. The one-minute target is still open.
+
+## December 15, 2026 — Default Sony batch and Proof on MacBook Neo
+
+V1-081 / V1-083, `b6acf125`, A18 Pro 8 GB on AC, shared lock, serial
+headless worker and full-size Proof. DSC00636.ARW at its own import
+defaults, 0 EV, no denoise, Highlights off. Same 8660 × 5784 Q100 uint16
+PQ JPEG XL preset with guarantee, no metadata, sharpening or dithering.
+With Highlights off the guarantee enforces the 10,000-nit codec limit.
+Keep the edited 1000-nit Clean Grain case separate. The memory guard
+selected CPU strips before GPU submission (`app_memory_ceiling`). RAW
+noise measurement logged “CPU fallback”. No rejected GPU rendering.
+
+**One default output took 25.06 s** from submission through publication
+on the [first run](../../codebase/output/v1-081/default/default-run.json)
+and [unchanged worker repeat](../../codebase/output/v1-081/default/app-source/default-run.json).
+Repeat included 5.22 s RAW, 14.98 s encoding with peak check and 3.50 s
+validation. No correction. [Independent Proof](../../codebase/output/v1-081/default/app-source/compare.log)
+using the same file-backed source policy as Grade took 26.57 s after
+open. Both exports and all completed Proofs matched SHA-256
+`9d3cf155aefc861bc380043e344a9c17ef36166d0f8189ed60b53ae595ced9f7`.
+Repeat worker and Proof peaks 2.214 and 2.089 GB. Minimum available
+3.951 and 3.436 GB. One input only, no live Electron or queue of 20.
+
+**Reserve failure remains open.** During the [first encode](../../codebase/output/v1-081/default/default-pressure.json)
+two of 98 samples fell below 2 GB at +12.81 and +13.06 s, minimum
+1.622 GB, macOS warning. Process tree peaked at 2.151 GB. Test stopped
+before Proof. The [instrumented worker](../../codebase/output/v1-081/default/trace/trace.log)
+released its original source before encoding. A [memory snapshot](../../codebase/output/v1-081/default/trace/summary.log)
+showed 1.2 GiB of empty large allocations. Exclude that run from timings.
+The separate [in-memory Proof control](../../codebase/output/v1-081/default/trace/proof-pressure.json)
+breached reserve in 10 of 124 samples, minimum 1.426 GB at the end of
+the early pressure episode, before encoding. Test-only macOS allocator
+[relief](../../codebase/output/v1-081/default/relief/relief.log) returned
+zero bytes in both processes despite a passing run.
+
+Using anonymous mappings for large RAW highlight buffers kept the same
+developed float32 hash and reduced the isolated post-open charge from
+[1.476](../../codebase/output/v1-081/default/raw.log) to
+[1.266 GB](../../codebase/output/v1-081/default/rawmaps.log). The
+[worker](../../codebase/output/v1-081/default/mapped/compare.log) stayed
+within 5% and passed. The in-memory Proof still failed one of 125 samples,
+1.611 GB available at +5.5 s. Neither experiment shipped. Preserve these
+[diagnostics and logs](../../codebase/output/v1-081/default/) independently
+of the app-style repeat. All generated photos and scratch profiles removed.
+
 ## December 15, 2026 — Sony native GPU readback on MacBook Neo
+
+**Reference first, `b6acf125` plus test changes.** Same recipe, quiet
+Neo on AC, shared lock at 1408 × 794. The [third attempt](../../codebase/output/grain-native-readback/third/attempt.log)
+passed. Finish the independent CPU reference before assembling the returned
+GPU frame. [Setup and native pass](../../codebase/output/grain-native-readback/third/gpu.json)
+took 1.93 and 7.22 s respectively, [assembly](../../codebase/output/grain-native-readback/third/comparison.json)
+1.05 s, **10.20 s combined**. Every pixel and both peaks matched the
+earlier comparison metrics. Clean exit. [App](../../codebase/output/grain-native-readback/third/memory.json)
+and [separate reference](../../codebase/output/grain-native-readback/third/reference-memory.json)
+peaked at 1.853 and 2.103 GB. Minimum available 3.522 and 3.865 GB.
+Normal pressure throughout 95 and 303 samples. The fifth field of each
+offline sample identifies its stage. No inference about simultaneous use.
+
+**Additional JPEG XL trials.** `HDR_FINISHER_GRAIN_READBACK_JXL=1` feeds
+the captured native grain into actual CPU strip finishing, Q100 uint16
+JPEG XL generation, correction, validation and temporary publication.
+[First](../../codebase/output/grain-native-readback/jxl/candidate-jxl.json)
+and [second file](../../codebase/output/grain-native-readback/jxl-repeat/candidate-jxl.json)
+matched each other, SHA-256 `dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd`.
+The CPU original has a different digest. Both corrected 1000.00134 to
+999.58142 nits in one retry. [Pre-encode comparison](../../codebase/output/grain-native-readback/jxl-repeat/comparison.json)
+was unchanged. The renderer and CPU fallback reason refer to the backend
+finish. GPU Clean Grain was supplied by the test only. No GPU rejection.
+At least 3.779 GB available in Electron and 4.037 GB offline. App peak
+1.913 GB, offline peak 2.064 GB. Both exited cleanly.
+
+Exclude the first timing because media analysis was busy at shutdown.
+The [repeat activity log](../../codebase/output/grain-native-readback/jxl-repeat/load.log)
+shows brief background activity during setup and reference. The
+finish through publication took 44.37 s, with one background sample at
+20.5% of one core. Use this only for planning. Adding the separate clean
+10.20 s stage and earlier worker RAW time of 5.15 s gives about 60 s
+before other costs. A cold worker, live transfer, Proof agreement and
+20-photo pace remain unmeasured. Scratch files removed after inspection.
+
+**Earlier attempts.**
 
 V1-081 diagnostic on `6c869e9e` plus test files, 8 GB A18 Pro on AC.
 Two serial runs on a quiet unlocked Mac at 1408 × 794 under the shared

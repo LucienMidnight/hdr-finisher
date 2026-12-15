@@ -13,6 +13,48 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · Short checks and V1-081 follow-up
+
+Steve approved continuing short, focused tests such as two or three
+minute repeats without further questions, including beyond the cumulative
+slow-test allowance. Keep the other [testing and approval rules](../../../AGENTS.md).
+Long runs such as the 20-photo queue still require agreement.
+
+On `b6acf125` plus diagnostic changes, finishing the reference first and
+tagging memory samples by stage passed the [original Sony check](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo).
+The optional `HDR_FINISHER_GRAIN_READBACK_JXL=1` run hands the returned
+pixels to the existing CPU finish and JPEG XL backend. Both trial files
+passed the exact peak guarantee after one correction and matched each
+other. Retain the CPU renderer label, the two original reserve failures
+and timing exclusions. No GPU delivery enabled. The current worker has
+yet to transport these pixels from a cold start or match full-size Proof.
+
+The [default-grade control](../performance-table.md#december-15-2026--default-sony-batch-and-proof-on-macbook-neo)
+keeps the same source and export preset. Highlights are off at import,
+so the preset guarantee checks the codec limit. Keep the edited 1000-nit
+case separate. V1-083 tracks the intermittent reserve problem despite
+a successful repeat. Memory experiments remain outside the app.
+
+For a separate test of integer JPEG XL rounding, require exact equality
+to the [original worker](../../../codebase/output/v1-081/stock.stages)
+for both complete brightness maps and final file. Time from submission
+through publication. Keep real final decode, validation and every ceiling.
+Use the same 5% timing tolerance and memory rules.
+
+The [isolated trial](../performance-table.md#december-15-2026--sony-jpeg-xl-rounding-trial-on-macbook-neo)
+passed both map checks, file identity, validation and memory in 81.55 s
+for one worker output. Avoid enabling prediction generally. It costs
+4.55 s on this photo and a file without overshoot needs only one encode
+already. Measure the cold GPU transfer, full-size Proof and simultaneous
+memory before any delivery change. Keep the actual 20-photo run pending.
+
+[Grouped checks](../../../codebase/output/grain-native-readback/reference-first-checks/)
+passed 1,955 editor, 73 desktop and 5,626 Python cases. One editor and
+113 Python skips. Existing Starlette warning. All 466 inventory file
+counts matched. Catalogue and generated handoff checks passed.
+The diagnostic changes are local. No production renderer, pixel,
+memory budget or test-photo changes.
+
 ## December 15 · V1-081 GPU readback diagnostic
 
 Steve authorised another 3–5 minutes under the shared lock, test only.
@@ -27,15 +69,14 @@ guard keeps differences below visibility. Preserve the strict 1000-nit
 ceiling, 4 GB app ceiling, GPU reservations, 2 GB reserve and route checks.
 A pass here cannot qualify delivery or prove the total wait.
 
-[Both attempts](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
+[The first two attempts](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo)
 passed full coverage, colour and peak checks in roughly ten seconds of
 combined denoise and transfer stages. Neither qualified the run. The
 separate reference process breached the reserve after Electron closed.
 The repeat fixed the test's unsaved edit at quit. The 32-row comparison
-matched the original whole-image result. Keep the five early low-memory
-samples open. Next, separate CPU reference rendering from GPU frame
-assembly and label the memory samples by stage. Ask before more slow
-testing. Keep the app unchanged and preserve both original failure logs.
+matched the original whole-image result. The five early low-memory
+samples remain in the original evidence. The follow-up above changes
+the order of the offline comparison only.
 
 The [automated checks](../../../codebase/output/grain-native-readback/checks/)
 passed 1,955 editor, 73 desktop and 5,626 Python cases with one editor

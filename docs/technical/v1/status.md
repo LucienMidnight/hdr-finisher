@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 20 · P2 5 · P3 0. 27 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 27 blocked across all phases.
 
-**Next · V1-081** — Separate CPU reference rendering from GPU frame assembly and log pressure by stage. Ask Steve before another locked run. Keep GPU delivery disabled.
+**Next · V1-081** — Measure a cold GPU Clean Grain handoff to the batch worker with full-size Proof and concurrent memory monitoring. Keep GPU delivery experimental. V1-083 tracks default Sony reserve separately.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator. [Both native GPU checks](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo) took about 10 s for Clean Grain with full pixel coverage, matching colour within tolerance and a strict 1000-nit peak. Both failed the separate reference memory check. The shipped CPU policy still applies. Integrated batch 87.84 s, in-app 113–115 s. No measured GPU export or 20-photo queue.
+Neo coordinator on b6acf125 plus test changes. [Reference first](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo) passed every colour, peak and memory check. GPU Clean Grain took 10.20 s. Two experimental files matched each other after one correction. Production Clean Grain still uses CPU, 87.84 s batch and 113–115 s in-app. A [separate rounding trial](../performance-table.md#december-15-2026--sony-jpeg-xl-rounding-trial-on-macbook-neo) matched the CPU file in 81.55 s. Default grade 25.06 s for one batch output. No live GPU batch timing, GPU Proof qualification or 20-photo result.
 
 ## Current work
 
