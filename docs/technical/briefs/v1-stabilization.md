@@ -25,8 +25,12 @@ colour and ceiling limits and simultaneous memory checks. Keep the
 within 25% at the last section, consistent with the existing CPU rule.
 The earlier failed progress run and the CPU reserve warnings stay recorded.
 
-Before considering production, test a source needing no correction,
-measure quiet matched waits and check multiple photos. Keep the app
+The [default Sony control](../performance-table.md#december-15-2026--sony-without-correction-on-macbook-neo)
+found no correction and 5.22 s of extra work. Keep prediction off by
+default. Test whether a small sample can prove that a correction is
+needed before paying for the full map. A miss must retain normal
+encoding, real decoding, correction and validation. Before considering
+production, measure quiet matched waits and check multiple photos. Keep the app
 renderer unchanged pending Steve's approval. No Windows result.
 
 [Local checks](../../../codebase/output/v1-081/combined/checks/) passed

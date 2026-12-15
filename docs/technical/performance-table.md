@@ -1,3 +1,35 @@
+## December 15, 2026 — Sony without correction on MacBook Neo
+
+V1-081 and V1-083 on `9153805f`, 8 GB A18 Pro, AC, shared lock.
+[Standalone worker pair](../../codebase/output/v1-081/no-correction/no-correction-2.log),
+no Electron. Default full-size DSC00636.ARW with no Denoise or Highlights,
+automatic CPU strips, guaranteed 16-bit PQ HDR Q100 JPEG XL. Both fresh
+workers checked the real file against the 10,000-nit codec limit and
+validated it. An [initial test launch](../../codebase/output/v1-081/no-correction/no-correction.log)
+failed before export because the worker resets its Python search path.
+The disposable wrapper now locates the test helper itself.
+
+Submission to queue completion [29.43 s normally](../../codebase/output/v1-081/no-correction/normal-run.json)
+and [36.50 s with prediction](../../codebase/output/v1-081/no-correction/extra-run.json).
+[Other activity](../../codebase/output/v1-081/no-correction/no-correction-2.load)
+included media analysis and a T3 burst. No quiet comparison. The
+[prediction itself](../../codebase/output/v1-081/no-correction/extra.json)
+took 5.22 s and matched the [entire decoded map](../../codebase/output/v1-081/no-correction/normal.json).
+Peak 1884.36 nits, no correction. Both files matched the original CPU
+hash. Do not enable prediction generally. Test a cheap way to establish
+that correction is needed before doing a full prediction.
+
+[Normal](../../codebase/output/v1-081/no-correction/normal-pressure.json)
+and [extra](../../codebase/output/v1-081/no-correction/extra-pressure.json)
+worker trees including the profiler peaked at 1.290 and 1.371 GB.
+All 260 readings showed normal pressure. Minimum available 5.583 and
+5.669 GB by the existing rule. The [additional observer](../../codebase/output/v1-081/no-correction/host.py)
+also sampled the conservative Mach estimate in the same cycles, minimum
+2.690 and 2.720 GB. Other process samples were partial. These two
+measures differ even under normal pressure. No recurrence of the
+[earlier warning](#december-15-2026--sony-reserve-replay-on-macbook-neo)
+or explanation of its trigger. Keep the full desktop check outstanding.
+
 ## December 15, 2026 — Combined Clean Grain trial on MacBook Neo
 
 V1-081, `4d520301` plus test instrumentation, A18 Pro 8 GB on AC.
