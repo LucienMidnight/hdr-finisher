@@ -40,7 +40,11 @@ On `cb866ea7`, 20/20 delivered and matched the original CPU files exactly.
 No forced CPU selection, fallback, early 100% or reserve breach. Last file
 at 434.33 s. Minimum available 4.381 GB. Background work prevents quiet
 timing acceptance. Retain the earlier CPU warning and separate Clean
-Grain workload. No renderer change from this check.
+Grain workload. Steve confirmed this choice for v1 after the full queue.
+[Replaying the earlier Sony warning](../performance-table.md#december-15-2026--sony-reserve-replay-on-macbook-neo)
+found similar app charges at the end of encoding in all four trials.
+Capture simultaneous system readings and other process memory if it
+recurs. Keep the earlier reserve failure and the 2 GB requirement.
 
 ## December 15 · V1-084 late batch upload
 

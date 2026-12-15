@@ -28,7 +28,9 @@ any GPU attempt. Keep the choice separate in the shared delivery cache.
 [Independent Neo checks](../../technical/performance-table.md#december-15-2026--automatic-raw-strips-on-macbook-neo)
 cover the Sony and Canon. The [automatic queue](../../technical/performance-table.md#december-15-2026--automatic-20-raw-queue-on-macbook-neo)
 delivered all 20 files with identical bytes to the original CPU control.
-The earlier CPU memory warning remains open.
+Steve confirmed this narrow choice for v1 after the 20-photo check.
+Keep broader hardware and recipe selection for after v1. The earlier CPU
+memory warning remains open.
 
 ## December 15 — Cold Clean Grain batch experiment
 

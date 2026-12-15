@@ -1,3 +1,24 @@
+## December 15, 2026 — Sony reserve replay on MacBook Neo
+
+V1-083 at `4d520301`. Replayed the [original records](#december-15-2026--twenty-default-raws-on-macbook-neo)
+and the [automatic queue](#december-15-2026--automatic-20-raw-queue-on-macbook-neo).
+Same first 50 MP Sony at default grade. In the 2.5 s before the first
+Finishing report, the [process totals](../../codebase/output/v1-083/pressure/compare.log)
+peaked at 1.108 GB on failure and 1.097–1.111 GB in three passing
+controls. Worker peaks 473 MB and 469–471 MB respectively. One census
+retry in the automatic run returned the same 11 processes as both
+adjacent samples. No retry during the failure.
+
+At 26.44–26.70 s the failed app grew by 9 MB while reported available
+memory fell from 2.663 to 1.174 GB. macOS changed from normal to warning
+and [the observer](../../codebase/backend/hdr_finisher/resource_preflight.py)
+switched from the OS percentage to the conservative Mach page count.
+These readings cannot establish a 1.49 GB allocation. Eight samples
+failed reserve, minimum 1.089 GB. Recovery to normal pressure coincided
+with a switch back. Original logs lack simultaneous readings and
+other-process footprint data. Keep the failure open and record those
+alongside the existing check next time. No new machine run or limit change.
+
 ## December 15, 2026 — Automatic 20-RAW queue on MacBook Neo
 
 V1-081 and V1-083 at `cb866ea7`, policy `31c316ae`. Steve approved one

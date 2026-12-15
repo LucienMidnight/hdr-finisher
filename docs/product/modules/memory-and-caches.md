@@ -10,7 +10,10 @@ Proof recipe](export-and-proof.md#december-15--default-raw-batch-on-the-8-gb-neo
 Keep the app ceiling and 2 GB system reserve unchanged. A separate CPU
 Sony encoding warning remains open. The [automatic 20-photo run](../../technical/performance-table.md#december-15-2026--automatic-20-raw-queue-on-macbook-neo)
 kept at least 4.381 GB available, with 1.930 GB peak app usage. All 1,739
-readings showed normal pressure.
+readings showed normal pressure. [Late Sony encoding](../../technical/performance-table.md#december-15-2026--sony-reserve-replay-on-macbook-neo)
+used about 1.1 GB across the failed CPU process tree and three passing
+controls. Capture both host readings together during the next focused
+check. Keep the pressure-dependent reserve test authoritative.
 
 ## December 15 — Mac batch profiling
 
