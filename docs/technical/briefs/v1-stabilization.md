@@ -32,6 +32,9 @@ Catalogue and runner passed with one skip. [Focused tests](../../../codebase/out
 passed 177 with three skips. These include 24 new cases for hardware,
 recipe boundaries, explicit CPU selection and switching between CPU
 strips and a GPU pair. Platform simulations do not qualify Windows.
+[Locked repeat on 31c316ae](../../../codebase/output/v1-083/neo/committed.log)
+passed both automatic deliveries and fresh Proofs. Await approval before
+a second sustained 20-photo run. Keep the previous CPU control separate.
 
 ## December 15 · V1-084 late batch upload
 

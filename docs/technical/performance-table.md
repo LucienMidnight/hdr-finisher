@@ -22,6 +22,18 @@ peaked at 1.923 GB, settled at 0.630 GB and kept 3.951 GB available.
 media analysis and indexing. Exclude from quiet-speed comparisons.
 Keep the earlier CPU reserve failure and separate Clean Grain workload.
 
+**Committed repeat at `31c316ae`.** Same Neo, power, lock, window and
+recipe, with the [screen locked throughout](../../codebase/output/v1-083/neo/committed.load).
+[Automatic publication](../../codebase/output/grain-native-readback/batch-queue-smoke-sO50kL/queue-smoke/delivery.json)
+at 32.14 s for the Sony and 47.92 s for both. Fresh [Sony](../../codebase/output/grain-native-readback/batch-queue-smoke-sO50kL/queue-smoke/proof-1.json)
+and [Canon](../../codebase/output/grain-native-readback/batch-queue-smoke-sO50kL/queue-smoke/proof-2.json)
+Proofs took 34.35 and 15.45 s after open. All four files matched their CPU
+references. [Policy selection](../../codebase/output/grain-native-readback/batch-queue-smoke-sO50kL/backend.log)
+for all four operations, no fallback. [437 readings](../../codebase/output/grain-native-readback/batch-queue-smoke-sO50kL/memory.json)
+with normal pressure, peak 1.889 GB, settled 0.624 GB, 4.295 GB minimum
+available. Correctness and memory evidence only. The earlier 20-photo
+control selected CPU explicitly and cannot establish automatic queue safety.
+
 ## December 15, 2026 — Default Canon colour on MacBook Neo
 
 V1-081 and V1-083 at `29b219cc`, A18 Pro 8 GB on AC. Same shared lock,
