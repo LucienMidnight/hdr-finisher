@@ -3738,7 +3738,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Neither mode qualifies GPU export or measures a full batch.",
+      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Separate Neo-only unpackaged --batch=pair measures two independent one-photo queues (CPU then GPU-assisted), including cold RAW and publication, comparing all finished pixels and sampling Electron and its worker together. Allow about four minutes. --batch=gpu, cpu, proof, default, cancel or reject isolate a single check. Rejection deliberately corrupts a returned alpha sample and requires one attempt then exact CPU delivery. Keep all of these separate from qualification and sustained queue speed.",
       "expectedMinutes": {
         "win": null,
         "mac": 2
@@ -3765,6 +3765,32 @@
           "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
         ]
       }
+    },
+    {
+      "path": "tests/helpers/delivery_capture/grain_batch.py",
+      "areas": ["export-proof"],
+      "tier": "diagnostic",
+      "protects": "V1-081 cold Clean Grain handoff and delivery on the Neo.",
+      "launch": {"method": "helper", "via": ["tests/performance/grain-native-readback.js"]},
+      "brief": "Instruments the test sidecar and isolated batch worker. Checks finished pixels, decoded peaks, publication, Proof, cancellation and deliberate GPU rejection.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Parent --batch mode with original DSC00636.ARW, JPEG XL support, shared GPU lock and disposable scratch."],
+      "platforms": {"os": ["mac"], "notes": ["Checks the existing Neo CPU and GPU reference digests."]}
+    },
+    {
+      "path": "tests/helpers/grain-batch.cjs",
+      "areas": ["export-proof"],
+      "tier": "diagnostic",
+      "protects": "V1-081 cold Clean Grain handoff and delivery on the Neo.",
+      "launch": {"method": "helper", "via": ["tests/performance/grain-native-readback.js"]},
+      "brief": "Coordinates the Electron readback and process census for the one-photo Sony trial. Requires an unlocked idle Mac, real GPU and disposable launcher profile.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Parent --batch mode with original DSC00636.ARW, JPEG XL support, shared GPU lock and disposable scratch."],
+      "platforms": {"os": ["mac"], "notes": ["Checks the existing Neo CPU and GPU reference digests."]}
     },
     {
       "path": "tests/grain-large-photo-parity.js",

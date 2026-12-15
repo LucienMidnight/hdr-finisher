@@ -138,7 +138,14 @@ let startupTimer;
     launchEnvironment.HDR_FINISHER_TEST_SPLIT_REFERENCE = "1";
     console.log("[runner] Historical split Clean Grain reference, outside v1 qualification");
   }
-  if (!packaged && (captureFinished || captureBoundaries || splitReference)) {
+  const grainBatch = path.basename(testPath) === "grain-native-readback.js"
+    && testArguments.some(arg => arg.startsWith("--batch="));
+  delete launchEnvironment.HDR_FINISHER_TEST_GRAIN_BATCH;
+  if (grainBatch) {
+    if (packaged) throw Error("Grain batch trial requires the unpackaged test backend");
+    launchEnvironment.HDR_FINISHER_TEST_GRAIN_BATCH = path.join(userDataDirectory, "test-grain-batch");
+  }
+  if (!packaged && (captureFinished || captureBoundaries || splitReference || grainBatch)) {
     if (captureFinished) {
       process.env.HDR_FINISHER_TEST_CAPTURE_DIR = path.join(userDataDirectory, "finished-delivery");
       launchEnvironment.HDR_FINISHER_TEST_CAPTURE_DIR = process.env.HDR_FINISHER_TEST_CAPTURE_DIR;

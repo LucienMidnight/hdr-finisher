@@ -1,5 +1,6 @@
 // V1-081 diagnostic. Run with the shared lock around node tests/run-in-electron.js <this file>.
-// Close Electron before the independent CPU reference so their peaks never overlap.
+// Default diagnostic closes Electron before its offline reference. --batch modes
+// keep it open and count the worker and desktop in the same memory census.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -23,11 +24,17 @@ async function run() {
     const expected = require("../test-photos.manifest.json").files.find(f => f.name === name);
     assert.equal(require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex"), expected.sha256);
     assert.ok(file.startsWith(fs.realpathSync("output/test-photos") + path.sep));
+    const mode = process.argv.find(arg => arg.startsWith("--batch="))?.slice(8);
+    if (mode) {
+      await require("../helpers/grain-batch.cjs")(mode, file, harness, readback);
+      closing = true;
+      await harness.close({afterShutdown:verifyQuit});
+      return;
+    }
     await capture(scratch, file);
     closing = true;
     await harness.close({afterShutdown() {
-      const events = fs.readFileSync(path.join(harness.userDataDirectory, "logs/runner-main-events.log"), "utf8");
-      assert.ok(events.trim().split("\n").some(line=>JSON.parse(line).event === "quit"), "Graceful quit required");
+      verifyQuit();
       execFileSync(pythonExecutable(), ["-u", "tests/helpers/grain_native_readback.py", scratch, file], {
         stdio:"inherit", env:{...process.env, HDR_FINISHER_TEST_MODE:"1", HDR_FINISHER_APP_DATA_DIR:path.join(scratch,"profile")},
       });
@@ -41,16 +48,39 @@ async function run() {
   }
 }
 
-async function readback() {
+function verifyQuit() {
+  const events = fs.readFileSync(path.join(harness.userDataDirectory, "logs/runner-main-events.log"), "utf8");
+  assert.ok(events.trim().split("\n").some(line=>JSON.parse(line).event === "quit"), "Graceful quit required");
+}
+
+async function readback(batch) {
   const now = () => performance.now();
-  const gpu = state.gpuPreview, device = gpu.device, selector = gpu.denoiseSourceSelector;
+  const gpu = state.gpuPreview, device = gpu.device;
+  if (batch) {
+    const start = now();
+    if (state.session || !gpu.available || gpu.adapterInfo?.fallback) throw Error("Need idle hardware GPU");
+    gpu.resetSession(batch.id);
+    const measure = gpu.fetchDenoiseModel;
+    // Reuse the worker’s own freshly measured Clean Grain noise model.
+    gpu.fetchDenoiseModel = async () => batch.model;
+    try {
+      if (!await gpu.analyzeDenoiseProxy(batch.id, "hdr", batch.adjustments, 8660, 0, batch.id,
+        batch.controls, 0, 8660, {gradeGpuGrain:true})) throw Error("GPU preparation refused");
+    } finally {
+      gpu.fetchDenoiseModel = measure;
+    }
+    window.nativeGrainProbe = {proxy:{sessionId:batch.id, lane:"hdr", sourceIdentity:batch.id,
+      geometrySignature:JSON.stringify(batch.adjustments.shared.geometry)}, setupMs:now()-start};
+  }
+  const selector = gpu.denoiseSourceSelector;
   const {grain, adaptiveScratch} = selector.cache, controls = selector.controls;
   const {width,height,nativeEdge} = grain;
   const {proxy, setupMs} = window.nativeGrainProbe;
-  const revision = state.editRevision;
+  const revision = batch ? 0 : state.editRevision;
   const current = () => state.gpuPreview === gpu && gpu.device === device &&
-    gpu.denoiseSourceSelector === selector && state.editRevision === revision &&
-    state.session.session_id === proxy.sessionId && state.acceptedPresentation?.grainRoute?.route === "gpu";
+    gpu.denoiseSourceSelector === selector && !gpu.deviceLost &&
+    (batch ? gpu.sessionId === batch.id : state.editRevision === revision &&
+    state.session.session_id === proxy.sessionId && state.acceptedPresentation?.grainRoute?.route === "gpu");
   if (!current() || !grain.gpu || grain.token || !grain.split || !HDRDenoiseQuality.preparedGrain ||
       controls.method !== "clean_grain" || controls.colorSplotches !== 1 || proxy.lane !== "hdr" ||
       width !== 8660 || height !== 5784 || nativeEdge !== width) throw Error("Wrong GPU recipe or photo");
@@ -110,6 +140,10 @@ async function readback() {
           await writer.write(new Uint8Array(buffer.getMappedRange(0,length)));
           writeMs += now() - mapped;
           chunks.push({...tile,stride});
+          if (batch?.cancel && chunks.length === 1) {
+            await window.cancelGrainBatch();
+            throw Error("Cancelled after first GPU section");
+          }
         } finally {
           buffer.unmap();
           params?.paramBuffer.destroy();
@@ -122,7 +156,7 @@ async function readback() {
     writer = null;
     if (!current()) throw Error("Grain changed during readback");
     return {width,height,setupMs,fetchMs,dispatchMs,copyMs,writeMs,nativeMs:now()-started,
-      chunks, allocations, controls:state.denoise.controls, settings:state.adjustments.hdr,
+      chunks, allocations, controls:batch?.controls ?? state.denoise.controls, settings:batch?.adjustments.hdr ?? state.adjustments.hdr,
       size:(await file.getFile()).size};
   } finally {
     await writer?.abort();

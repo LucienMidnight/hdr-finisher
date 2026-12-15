@@ -1,3 +1,90 @@
+## December 15, 2026 — Live Sony batch trial on MacBook Neo
+
+V1-081/082, `1bdbb76f` plus test instrumentation, 8 GB A18 Pro on AC,
+1408 × 794, one shared lock per run. The new [diagnostic](../../codebase/tests/performance/grain-native-readback.js)
+starts BatchExports in the unpackaged Electron sidecar. Each queue gets
+one new worker, no shared Grade source. A saved edit is made separately
+before submission. Time starts before queue submission and ends at the
+exclusive rename after validation. Report queue completion separately.
+The renderer reads bounded tiles from the worker's developed mapping.
+It uses the worker’s native noise model, cold calibration, existing GPU
+reservations, 36 native sections, temporary profile storage and a checked
+float32 assembly. CPU finishing, correction, final decode and validation
+are unchanged. No rounding prediction. The test reports the actual Grain
+route separately. The app still labels the delivery CPU by policy.
+
+**Observed waits, excluded from speed qualification.** Original
+DSC00636.ARW, +0.25 EV, default hybrid at 100% Color Splotches, strict
+1000 nits, Q100 16-bit PQ JPEG XL, 8660 × 5784. No metadata, sharpening,
+resize or dither. [Standalone GPU-assisted queue](../../codebase/output/grain-native-readback/batch-gpu-4cPoKE/gpu/queue.json)
+73.15 s to publication, 73.24 s to completion. [Media analysis](../../codebase/output/v1-081/live/gpu1.load)
+near submission and during the job. [Paired CPU](../../codebase/output/grain-native-readback/batch-pair-sATd86/cpu/queue.json)
+119.72 s and [GPU-assisted](../../codebase/output/grain-native-readback/batch-pair-sATd86/gpu/queue.json)
+76.23 s to publication, 119.82 and 76.33 s to completion. [Other activity](../../codebase/output/v1-081/live/pair2.load)
+included a renderer burst during CPU work and Spotlight during GPU-assisted
+finishing. No quiet comparison or sustained result. Keep the earlier
+87.84 s standalone CPU worker separate. It ran without Electron and
+without the desktop's [Mac allocator policy](#december-15-2026--default-sony-allocator-control-on-macbook-neo).
+
+[Paired stages](../../codebase/output/grain-native-readback/batch-pair-sATd86/backend.log).
+GPU-assisted job included 7.60 s RAW development, 11.05 s denoise,
+11.33 s strip rendering, 40.93 s encoding including correction and
+4.08 s validation. [GPU section details](../../codebase/output/grain-native-readback/batch-pair-sATd86/gpu/reply.json)
+include 1.29 s preparation, 2.23 s source transfer, 4.76 s dispatch
+and wait, 0.05 s readback, 0.65 s writing. Assembly 1.01 s. CPU job
+spent 56.63 s denoising. These are nested in the actual waits.
+
+[All 50,089,440 finished pixels](../../codebase/output/grain-native-readback/batch-pair-sATd86/comparison.json)
+passed at mean ΔE ITP 0.03449, p99.9 0.07757. Both peaked at exactly
+1000 nits. Both corrected 1000.00134 to 999.58142 nits after decoding.
+[CPU](../../codebase/output/grain-native-readback/batch-pair-sATd86/cpu/delivery.json)
+matched the stock digest. [GPU-assisted](../../codebase/output/grain-native-readback/batch-pair-sATd86/gpu/delivery.json)
+matched both previous GPU deliveries. [Independent forced full-size Proof](../../codebase/output/grain-native-readback/batch-proof-J5rX06/proof/delivery.json)
+in another launch matched the GPU-assisted finished HDR frame and file
+byte for byte. 77.87 s after open, [busy background](../../codebase/output/v1-081/live/proof1.load).
+Proof artifact only, no viewer wait. CPU RAW noise measurements logged
+as fallback are distinct from the single successful GPU reconstruction.
+
+[Independent census](../../codebase/output/grain-native-readback/batch-pair-sATd86/memory.json)
+included both isolated worker PIDs and Electron in the same process tree.
+863 samples, peak 1.937 GB, settled 0.927 GB, minimum available 2.852 GB
+including the comparison. macOS warning recorded outside the two timed
+jobs. During the GPU job, peak 1.886 GB and minimum available 3.436 GB.
+[Proof](../../codebase/output/grain-native-readback/batch-proof-J5rX06/memory.json)
+peak 1.775 GB, minimum available 3.350 GB. [First paired run](../../codebase/output/grain-native-readback/batch-pair-NQfiBD/error.json)
+stopped after CPU publication. Different /var and /private/var spellings
+hid the timestamp. The file matched stock. Use filesystem identity now.
+
+**Cancellation and failure.** [Cancellation](../../codebase/output/grain-native-readback/batch-cancel-TZRR5w/cancel/queue.json)
+after one section left zero results and no published file. Peak 1.840 GB,
+minimum available 4.037 GB. [Deliberate invalid alpha](../../codebase/output/grain-native-readback/batch-reject-edBukM/reject/route.json)
+was rejected once and went straight to CPU. The screen locked during
+the run. [Wallpaper activity](../../codebase/output/v1-081/live/reject1.load)
+coincided with a [real reserve failure](../../codebase/output/grain-native-readback/batch-reject-edBukM/memory.json)
+during CPU fallback. 36 low readings over 8.75 s from +41.44 s, minimum
+1.274 GB, process tree peak 1.910 GB. Guard requested cancellation.
+CPU encoding and validation ran to completion, publication was withheld.
+Do not count this as a passed fallback or infer the source of all pressure.
+
+[Isolated rejection control](../../codebase/output/v1-081/live/reject-control.py).
+A synthetic first section with invalid alpha exercised the same rejection
+and CPU branch without Electron. [One attempt](../../codebase/output/v1-081/live/reject-control/delivery.json)
+then the real worker published the original CPU file and matched the
+finished frame after one correction. 442 samples, peak 1.230 GB, minimum
+available 4.810 GB. [112.18 s to publication](../../codebase/output/v1-081/live/reject-control/queue.json)
+on the locked Neo is a correctness control only. Repeat the live check
+when unlocked. A simulated rejection cannot establish simultaneous safety.
+
+**V1-082.** The CPU queue credited the greater of elapsed share and
+tile share against a 7.51 s estimate. All [204 completions](../../codebase/output/grain-native-readback/batch-pair-sATd86/cpu/ticks.json)
+had the live clock. 101 occurred while rounded progress stayed at
+39.53% for 27.49 s. [Offline replay](../../codebase/output/v1-081/live/replay.py)
+of that share from completed tiles at half-second intervals gave
+[100 changes with a 1 s maximum gap](../../codebase/output/v1-081/live/replay.log).
+Also, cancellation reported 100% because the queue credits a worker that
+has stopped irrespective of its result. Neither display nor timing
+weights changed.
+
 ## December 15, 2026 — Default Sony allocator control on MacBook Neo
 
 V1-083, `1bdbb76f`, 8 GB A18 Pro on AC, shared lock. The

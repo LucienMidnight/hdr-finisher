@@ -1,3 +1,11 @@
+## December 15 — Worker Clean Grain experiment
+
+The [cold worker trial](../../technical/performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)
+uses the worker's noise model with the approved GPU calibration and
+native reconstruction. The full Sony colour result reproduced the
+earlier readback, including the strict peak. Keep the CPU delivery policy
+and existing preview. No new defaults or approval for GPU delivery.
+
 ## December 15 — Native Clean Grain readback experiment
 
 Steve approved a test-only check on the 50 MP Sony. The existing GPU

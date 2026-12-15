@@ -13,6 +13,34 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 live worker and V1-082 progress
+
+Steve approved this test-only handoff. [Live results](../performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)
+cover two assisted files, a matched CPU reference, exact full-size
+Proof, simultaneous memory and cancellation. Background tasks exclude
+the waits from comparison. An intentionally damaged return went straight
+to CPU but the reserve failed while the screen locked. Keep the failure.
+The trial uses the idle Grade renderer and disposable file exchange.
+It does not implement normal delivery scheduling, production route
+reporting, multiple photos or a new GPU admission policy.
+
+On a quiet unlocked Neo, use the shared lock and
+`node tests/run-in-electron.js tests/performance/grain-native-readback.js`
+with one of `--batch=reject`, `--batch=default`, `--batch=cpu`,
+`--batch=gpu`, `--batch=pair`, `--batch=proof` or `--batch=cancel`.
+Keep the 5% timing rule. Confirm the load log independently. Repeat the
+failed rejection check first. Keep the separate prediction experiment
+off. The isolated malformed-section replay matched the original CPU
+frame and file. It cannot replace a successful live recovery. The
+[local suites](../../../codebase/output/v1-081/live/checks/) passed
+1,955 editor, 73 desktop and 5,626 Python checks. One editor skip,
+113 Python skips, existing Starlette warning. All 466 inventory file
+counts matched. No hosted run.
+
+Get agreement for the long queue before running it, with one
+validated original-size delivery per distinct RAW. Keep the original
+Sony as a separate control. Hold visible progress pending approval.
+
 ## December 15 · V1-083 Mac memory control
 
 The [standalone replay](../performance-table.md#december-15-2026--default-sony-allocator-control-on-macbook-neo)

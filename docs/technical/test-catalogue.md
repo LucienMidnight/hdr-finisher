@@ -949,6 +949,24 @@ Unexposed X2 research only: no visible action, both layouts, unchanged SDR and e
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): fixtures/hdr_headroom.tiff.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/helpers/delivery_capture/grain_batch.py`
+
+Instruments the test sidecar and isolated batch worker. Checks finished pixels, decoded peaks, publication, Proof, cancellation and deliberate GPU rejection.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Parent --batch mode with original DSC00636.ARW, JPEG XL support, shared GPU lock and disposable scratch.
+- Platforms: mac. Checks the existing Neo CPU and GPU reference digests.
+
+#### `tests/helpers/grain-batch.cjs`
+
+Coordinates the Electron readback and process census for the one-photo Sony trial. Requires an unlocked idle Mac, real GPU and disposable launcher profile.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Parent --batch mode with original DSC00636.ARW, JPEG XL support, shared GPU lock and disposable scratch.
+- Platforms: mac. Checks the existing Neo CPU and GPU reference digests.
+
 #### `tests/performance/export-speed-app.js`
 
 Real-app batch export of the Santorini export-speed recipe on the Sony RAW with Grade open: whole wait, whole-app peak, live progress gaps and the memory-trim rounds logged during the export. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -960,7 +978,7 @@ Real-app batch export of the Santorini export-speed recipe on the Sony RAW with 
 
 #### `tests/performance/grain-native-readback.js`
 
-V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Neither mode qualifies GPU export or measures a full batch.
+V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Separate Neo-only unpackaged --batch=pair measures two independent one-photo queues (CPU then GPU-assisted), including cold RAW and publication, comparing all finished pixels and sampling Electron and its worker together. Allow about four minutes. --batch=gpu, cpu, proof, default, cancel or reject isolate a single check. Rejection deliberately corrupts a returned alpha sample and requires one attempt then exact CPU delivery. Keep all of these separate from qualification and sustained queue speed.
 
 - Expected minutes: Windows unknown; Mac 2.000.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3431,7 +3449,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grain-native-readback.js`
 
-V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Neither mode qualifies GPU export or measures a full batch.
+V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Separate Neo-only unpackaged --batch=pair measures two independent one-photo queues (CPU then GPU-assisted), including cold RAW and publication, comparing all finished pixels and sampling Electron and its worker together. Allow about four minutes. --batch=gpu, cpu, proof, default, cancel or reject isolate a single check. Rejection deliberately corrupts a returned alpha sample and requires one attempt then exact CPU delivery. Keep all of these separate from qualification and sustained queue speed.
 
 - Expected minutes: Windows unknown; Mac 2.000.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

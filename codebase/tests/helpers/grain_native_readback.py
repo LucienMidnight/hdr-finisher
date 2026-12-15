@@ -15,7 +15,6 @@ import numpy as np
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 from hdr_finisher import app_memory, exporters
-import colour
 from hdr_finisher.color import acescg_to_linear_bt2020
 from hdr_finisher.color_context import scene_linear_to_nits
 from hdr_finisher.delivery_colour import DeliveryColourDifference
@@ -71,7 +70,10 @@ def assemble(scratch, report):
             assert (w, h) == (min(width - x, 4096), min(height - y, 512))
             assert stride == (w * 8 + 255) // 256 * 256
             rgba = np.fromfile(stream, "<f2", h * stride // 2).reshape(h, stride // 8, 4)[:, :w]
-            assert np.all(rgba[..., 3] == 1) and np.isfinite(rgba).all()
+            if not np.all(rgba[..., 3] == 1):
+                raise ValueError("Non-opaque GPU grain section")
+            if not np.isfinite(rgba).all():
+                raise ValueError("Non-finite GPU grain section")
             dst[y:y+h, x:x+w] = rgba[..., :3]
             x += w
             if x == width:
@@ -82,6 +84,7 @@ def assemble(scratch, report):
 
 
 def compare_bands(first, second):
+    import colour
     # Same conversion as compare_finished_pixels. Keep the entire upper 0.1%
     # and both interpolation neighbours, without a full-size percentile copy.
     assert first.shape == second.shape and first.shape[-1] == 3

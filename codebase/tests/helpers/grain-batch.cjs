@@ -1,0 +1,119 @@
+// Test-only bridge between a cold batch worker and Electron's bounded GPU readback.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {execFileSync, spawn} = require("node:child_process");
+const {createInterface} = require("node:readline");
+const {setTimeout:pause} = require("node:timers/promises");
+const {pythonExecutable} = require("../../tools/lib/platform.cjs");
+const {MemoryMonitor} = require("../../tools/library-memory-monitor.cjs");
+const {defaultAppMemoryBytes} = require("../../desktop/lib/application-preferences");
+const read = file => JSON.parse(fs.readFileSync(file,"utf8"));
+function write(file, value) {
+  fs.writeFileSync(file+".tmp", JSON.stringify(value));
+  fs.renameSync(file+".tmp",file);
+}
+
+module.exports = async function trial(mode, source, harness, readback) {
+  assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
+  assert.ok(["pair","gpu","cpu","proof","reject","cancel","default"].includes(mode));
+  const modes = mode === "pair" ? ["cpu","gpu"] : [mode];
+  const profile = harness.userDataDirectory, root = path.join(profile,"test-grain-batch");
+  const evidence = fs.mkdtempSync(path.resolve("output/grain-native-readback/batch-"+mode+"-"));
+  console.log("Evidence",evidence);
+  const browser = await require("playwright").chromium.launch();
+  const page = await browser.newPage(), errors = [], samples = [];
+  page.on("pageerror", e=>errors.push(e.message));
+  await page.goto(process.env.HDR_FINISHER_URL,{waitUntil:"networkidle"});
+  await page.waitForFunction(()=>state.gpuPreview?.available);
+  assert.ok(fs.existsSync(root), "Missing test instrumentation");
+  execFileSync(pythonExecutable(), ["tests/helpers/delivery_capture/grain_batch.py", root, source, mode],
+    {stdio:"inherit", env:{...process.env, ...(process.platform==="darwin" ? {MallocSpaceEfficient:"1"} : {}),
+      PYTHONPATH:path.resolve("backend"), HDR_FINISHER_TEST_MODE:"1"}});
+  const memory = new MemoryMonitor(defaultAppMemoryBytes());
+  const observer = spawn(pythonExecutable(), ["tools/measure-library-processes.py",
+    process.env.HDR_FINISHER_ELECTRON_MAIN_PID,".25"]);
+  const stopped = new Promise(resolve=>observer.on("close",resolve));
+  observer.on("error", e=>errors.push(e.message));
+  observer.stderr.on("data", data=>errors.push(String(data)));
+  let folder;
+  createInterface({input:observer.stdout}).on("line", line=>{
+    const sample = JSON.parse(line);
+    memory.sample(sample);
+    samples.push(sample);
+    if (memory.violation && folder && fs.existsSync(folder)) {
+      fs.writeFileSync(path.join(folder,"stop"),memory.violation.reason);
+    }
+  });
+  const end = Date.now()+300000;
+  function check() {
+    if (memory.violation) throw Error("Trial stopped for " + memory.violation.reason);
+    if (fs.existsSync(path.join(root,"error.json"))) throw Error(read(path.join(root,"error.json")));
+    assert.ok(Date.now()<end, "Trial deadline");
+    assert.deepEqual(errors,[]);
+  }
+  try {
+    await pause(2500);
+    assert.ok(samples.length && !memory.violation);
+    await page.exposeFunction("cancelGrainBatch",()=>fs.writeFileSync(path.join(folder,"stop"),""));
+    write(path.join(root,"start.json"),{source,modes});
+    for (const part of modes) {
+      folder = path.join(root,part);
+      const ready = path.join(folder,"ready.json"), reply = path.join(folder,"reply.json");
+      let attempted = false;
+      while (!fs.existsSync(path.join(folder,"done.json"))) {
+        check();
+        if (!attempted && fs.existsSync(ready)) {
+          attempted = true;
+          const request = read(ready);
+          console.log(part,"starting cold GPU preparation");
+          try {
+            const result = await page.evaluate(readback, request);
+            const files = fs.readdirSync(profile,{recursive:true,withFileTypes:true})
+              .filter(e=>e.isFile()).map(e=>path.join(e.parentPath,e.name))
+              .filter(p=>fs.statSync(p,{throwIfNoEntry:false})?.size===result.size);
+            assert.equal(files.length,1);
+            fs.copyFileSync(files[0],path.join(folder,"native.rgba"),fs.constants.COPYFILE_EXCL);
+            write(reply,{...result,id:request.id});
+            console.log(part,result.chunks.length,"sections",result.setupMs,result.nativeMs);
+            await page.evaluate(async()=> (await navigator.storage.getDirectory()).removeEntry("native.rgba"));
+          } catch (error) {
+            if (part !== "cancel" || !error.message.includes("Cancelled after first GPU section")) {
+              console.error(error);
+              if (!fs.existsSync(reply)) write(reply,{error:error.message});
+              else throw error;
+            }
+          } finally {
+            await page.evaluate(()=>state.gpuPreview.resetSession(null));
+          }
+        }
+        await pause(25);
+      }
+      if (part !== "proof") {
+        const pid = read(path.join(folder,"pid.json"));
+        assert.ok(samples.some(s=>s.processes.some(p=>p.pid===pid && p.chargedBytes>0)), "Worker not counted");
+        console.log(part,"queue",read(path.join(folder,"queue.json")).elapsed);
+      }
+      if (part !== "cancel") console.log(read(path.join(folder,"delivery.json")));
+    }
+    while (!fs.existsSync(path.join(root,"complete.json"))) { check(); await pause(100); }
+    await pause(1500);
+    check();
+    assert.ok(samples.length && Date.now()-memory.last.at<2000);
+    assert.ok(samples.every((s,i)=>s.availableBytes>=s.systemReserveBytes && (!i || s.at-samples[i-1].at<2000)));
+    assert.deepEqual(memory.failures(),[]);
+    assert.equal(memory.report().overCeilingBytes,0);
+    console.log("PASS",mode,"peak",memory.peakBytes,"available",Math.min(...samples.map(s=>s.availableBytes)));
+  } finally {
+    observer.kill();
+    await stopped;
+    write(path.join(evidence,"memory.json"),{errors,samples,...memory.report()});
+    for (const filename of fs.readdirSync(root,{recursive:true})) {
+      if (!filename.endsWith(".json")) continue;
+      const target = path.join(evidence,filename);
+      fs.mkdirSync(path.dirname(target),{recursive:true});
+      fs.copyFileSync(path.join(root,filename),target);
+    }
+    fs.copyFileSync(path.join(profile,"logs/backend.log"),path.join(evidence,"backend.log"));
+  }
+};

@@ -1,3 +1,17 @@
+## December 15 — Cold Clean Grain batch experiment
+
+The [Neo diagnostic](../../technical/performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)
+now carries the actual worker's file-backed source and noise measurement
+through GPU reconstruction to ordinary CPU finishing. Full-size Proof
+matched both the finished HDR frame and the file. Cancellation prevented
+publication. The deliberate rejection run breached the host reserve, and
+background work affected timing. Keep this outside production. Require a
+quiet comparison, successful fallback, truthful stage reporting, further
+source coverage and sustained reserve before considering integration.
+V1-082 found that time credit can hide completed tiles and cancellation
+can credit an unpublished file. Seek Steve's approval before changing
+visible progress.
+
 ## December 15 — Sony delivery diagnostics
 
 V1-081 remains open. The [default Sony](../../technical/performance-table.md#december-15-2026--default-sony-batch-and-proof-on-macbook-neo)

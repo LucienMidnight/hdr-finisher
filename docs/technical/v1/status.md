@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 27 blocked across all phases.
 
-**Next · V1-081** — Measure a cold GPU Clean Grain handoff to the batch worker with full-size Proof and concurrent memory monitoring. Keep GPU delivery experimental. V1-083 tracks default Sony reserve separately.
+**Next · V1-081** — Recheck the intentional bad GPU return on the quiet, unlocked Neo, then default Sony reserve and matched timing. Keep the renderer experimental. Get agreement before a long queue.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on b6acf125 plus test changes. [Reference first](../performance-table.md#december-15-2026--sony-native-gpu-readback-on-macbook-neo) passed every colour, peak and memory check. GPU Clean Grain took 10.20 s. Two experimental files matched each other after one correction. Production Clean Grain still uses CPU, 87.84 s batch and 113–115 s in-app. A [separate rounding trial](../performance-table.md#december-15-2026--sony-jpeg-xl-rounding-trial-on-macbook-neo) matched the CPU file in 81.55 s. Default grade 25.06 s for one batch output. No live GPU batch timing, GPU Proof qualification or 20-photo result.
+Neo coordinator on 1bdbb76f plus test instrumentation. [Cold batch and full-size Proof](../performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo) matched. All pixels, HDR peaks and simultaneous memory passed in the pair. Observed 73–76 s assisted. Background activity excludes speed acceptance. The damaged-return check hit 1.274 GB available after one GPU rejection and CPU fallback. No file published. Isolated malformed-section replay matched the CPU frame and file. 7,654 local checks passed, 114 skipped. V1-082 tracks the progress stall and cancellation showing 100%. No shipping or prediction change, no 20-photo result.
 
 ## Current work
 

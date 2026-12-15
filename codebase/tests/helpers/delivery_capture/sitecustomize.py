@@ -6,6 +6,9 @@ import sys
 def install_delivery_instrumentation():
     if os.environ.get("HDR_FINISHER_TEST_MODE") != "1":
         return
+    if root := os.environ.get("HDR_FINISHER_TEST_GRAIN_BATCH"):
+        from grain_batch import install
+        install(root)
     if os.environ.get("HDR_FINISHER_TEST_SPLIT_REFERENCE") == "1":
         from hdr_finisher import denoise_quality
 
