@@ -8,7 +8,11 @@ and existing preview. No new defaults or approval for GPU delivery.
 Steve approved [batch progress](../../technical/performance-table.md#december-15-2026--batch-progress-on-macbook-neo)
 based on completed Clean Grain work. The existing CPU tile and row
 notifications drive the batch meter without altering reconstruction.
-The experimental GPU route still needs section reports before integration.
+The [worker diagnostic](../../technical/performance-table.md#december-15-2026--combined-clean-grain-trial-on-macbook-neo)
+now counts checked sections by pixel area and records the Grain route
+separately. Its Sony export with experimental JPEG XL correction matched
+the earlier GPU Proof and finished frame. The shipping renderer, controls
+and image stay unchanged. Require more sources and sustained checks.
 
 ## December 15 — Native Clean Grain readback experiment
 

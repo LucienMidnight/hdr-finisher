@@ -40,8 +40,13 @@ through GPU reconstruction to ordinary CPU finishing. Full-size Proof
 matched both the finished HDR frame and the file. Cancellation prevented
 publication. The first deliberate rejection breached the host reserve.
 The unlocked repeat delivered the CPU reference after one rejected return.
-Keep this outside production. Require quiet timing, truthful stage and
-renderer reporting, further sources and sustained reserve before integration.
+The [combined experiment](../../technical/performance-table.md#december-15-2026--combined-clean-grain-trial-on-macbook-neo)
+matched both full brightness maps and the GPU Proof file on this Sony.
+The first map is predicted from the exact lossless integer samples.
+The corrected file still undergoes real decoding and validation. This
+extra work could delay a photo needing no correction. Keep both trials
+outside production. Require quiet timing, accurate app route reporting,
+further sources and sustained reserve before considering integration.
 
 ## December 15 — Batch progress
 

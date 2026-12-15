@@ -1,3 +1,65 @@
+## December 15, 2026 — Combined Clean Grain trial on MacBook Neo
+
+V1-081, `4d520301` plus test instrumentation, A18 Pro 8 GB on AC.
+Shared lock, disposable 1408 × 794 Electron, fresh batch worker without
+a shared source. Same [full Sony recipe](#december-15-2026--live-sony-batch-trial-on-macbook-neo)
+including 100% Color Splotches, +0.25 EV, strict 1000 nits and guaranteed
+original-size Q100 16-bit HDR JPEG XL. Each wait includes cold RAW
+development, finishing, correction, actual final decode, validation and
+exclusive publication. Each check uses one photo. No shipping change.
+
+**Observed waits.** [CPU](../../codebase/output/grain-native-readback/batch-cpu-UklMK0/cpu/queue.json)
+119.17 s, [GPU Clean Grain with normal correction](../../codebase/output/grain-native-readback/batch-gpu-RSWkIr/gpu/queue.json)
+73.78 s. With the separate lossless rounding experiment,
+[first pass](../../codebase/output/grain-native-readback/batch-gpu-predict-WlYXfl/gpu-predict/queue.json)
+58.52 s and [repeat](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/gpu-predict/queue.json)
+60.46 s. Queue completion 119.28, 73.90, 58.63 and 60.56 s respectively.
+[Load samples](../../codebase/output/v1-081/combined/) show background
+work including analytics during CPU, Identity Services during GPU and
+media analysis during the combined repeat. Keep the 5% rule. No quiet
+speed comparison, other-photo claim or sustained Clean Grain result.
+
+[Combined repeat stages](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/backend.log)
+included 6.98 s RAW, 11.11 s denoise, 11.02 s CPU strips, 26.44 s
+encoding and correction and 4.03 s validation. Within denoise, the
+[GPU report](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/gpu-predict/reply.json)
+includes 1.22 s preparation, 1.75 s source transfer, 4.57 s dispatch
+and wait, 0.04 s readback, 0.57 s writing. Assembly 1.20 s.
+[Prediction](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/gpu-predict/prediction.json)
+cost 5.76 s inside encoding. It matched the [first real decode](../../codebase/output/grain-native-readback/batch-gpu-RSWkIr/gpu/decode-1.json)
+over all 50,089,440 brightness values at 1000.00134 nits peak. The usual
+first local correction ran on a private frame. The [real final decode](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/gpu-predict/decode-1.json)
+took 11.26 s and matched the [corrected map](../../codebase/output/grain-native-readback/batch-gpu-RSWkIr/gpu/decode-2.json)
+at 999.58142 nits. The staged file was independently decoded for validation.
+
+[Both combined files](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/gpu-predict/delivery.json)
+and their finished frames matched the [independent GPU Proof](../../codebase/output/grain-native-readback/batch-proof-J5rX06/proof/delivery.json)
+by SHA-256. 8660 × 5784 PQ, exactly 1000 nits before encoding. CPU
+and GPU frame hashes match the [prior comparison](../../codebase/output/grain-native-readback/batch-pair-sATd86/comparison.json)
+at mean ΔE ITP 0.03449 and p99.9 0.07757. No new Proof render.
+[First](../../codebase/output/grain-native-readback/batch-gpu-predict-WlYXfl/memory.json)
+and [repeat](../../codebase/output/grain-native-readback/batch-gpu-predict-l5I04u/memory.json)
+counted Electron and worker together, 254 and 259 samples, at most
+315 ms apart. App peak 1.876 GB, minimum available 3.436 GB. Normal
+pressure, one GPU attempt, no fallback. The test receipt separates
+GPU reconstruction and CPU finishing from the app's CPU delivery label.
+
+**Progress and recovery.** The [initial control](../../codebase/output/grain-native-readback/batch-gpu-GvNghQ/gpu/queue.json)
+took 72.30 s with Spotlight active. The CPU estimate said 9 s with
+56 s left. The first prediction [failed progress](../../codebase/output/grain-native-readback/batch-gpu-predict-LG7CMR/gpu-predict/progress.json)
+after publishing in 60.91 s. The test assumed the HDR lane owned
+shared Grain and lost 6.77 s of updates. It now uses the actual plan
+entry and measured stage weights. All 36 sections counted by area,
+with credit for assembly only on checked return. Longest gap during
+sections 0.54 s or less. The combined runs estimated 39 and 41 s
+with 42.40 and 43.29 s left. No 100% before publication.
+[Cancel](../../codebase/output/grain-native-readback/batch-cancel-JWLtMG/cancel/queue.json)
+after one section stopped at 16.56% with no file. [Deliberate rejection](../../codebase/output/grain-native-readback/batch-reject-WNwFn3/reject/delivery.json)
+triggered one attempt then exact CPU delivery at 129.97 s. All 204
+CPU tiles reported, longest gap 1.02 s, minimum available 3.608 GB.
+Preserve the earlier 1.274 GB failure. Keep prediction isolated to
+this test. Its extra pass could slow photos needing no correction.
+
 ## December 15, 2026 — Sony reserve replay on MacBook Neo
 
 V1-083 at `4d520301`. Replayed the [original records](#december-15-2026--twenty-default-raws-on-macbook-neo)

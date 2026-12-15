@@ -18,7 +18,7 @@ module.exports = async function trial(mode, source, harness, readback) {
   assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
   const smoke = /^queue(?:-rows|-cpu|-socket)?-smoke$/.test(mode);
   const queueCount = smoke ? 2 : /^queue(?:-rows|-cpu)?$/.test(mode) ? 20 : 0;
-  assert.ok(queueCount || ["pair","gpu","cpu","proof","reject","cancel","default"].includes(mode));
+  assert.ok(queueCount || ["pair","gpu","gpu-predict","cpu","proof","reject","cancel","default"].includes(mode));
   const modes = mode === "pair" ? ["cpu","gpu"] : [mode];
   const profile = harness.userDataDirectory, root = path.join(profile,"test-grain-batch");
   const evidence = fs.mkdtempSync(path.resolve("output/grain-native-readback/batch-"+mode+"-"));
@@ -69,6 +69,11 @@ module.exports = async function trial(mode, source, harness, readback) {
   try {
     await pause(2500);
     assert.ok(samples.length && !memory.violation);
+    const sections = [];
+    await page.exposeFunction("grainSectionComplete",(id,tile)=>{
+      sections.push(tile);
+      write(path.join(folder,"sections.json"),{id,sections});
+    });
     await page.exposeFunction("cancelGrainBatch",()=>fs.writeFileSync(path.join(folder,"stop"),""));
     write(path.join(root,"start.json"),{source,modes});
     for (const part of modes) {
@@ -86,6 +91,7 @@ module.exports = async function trial(mode, source, harness, readback) {
         }
         if (!attempted && fs.existsSync(ready)) {
           attempted = true;
+          sections.length = 0;
           const request = read(ready);
           console.log(part,"starting cold GPU preparation");
           try {
@@ -122,7 +128,8 @@ module.exports = async function trial(mode, source, harness, readback) {
       if (part !== "proof") {
         const pid = read(path.join(folder,"pid.json"));
         assert.ok(samples.some(s=>s.processes.some(p=>p.pid===pid && p.chargedBytes>0)), "Worker not counted");
-        console.log(part,"queue",read(path.join(folder,"queue.json")).elapsed);
+        const queue = read(path.join(folder,"queue.json"));
+        console.log(part,"publication",queue.publication_s,"queue",queue.elapsed);
       }
       if (part !== "cancel") console.log(read(path.join(folder,"delivery.json")));
     }

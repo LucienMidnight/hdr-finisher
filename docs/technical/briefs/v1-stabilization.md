@@ -13,6 +13,27 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 combined Sony diagnostic
+
+[Worker results](../performance-table.md#december-15-2026--combined-clean-grain-trial-on-macbook-neo). Keep the
+original `--batch=cpu` and `--batch=gpu` controls. Only the separate
+`--batch=gpu-predict` experiment anticipates one correction. Compare
+both full map digests to the real GPU control. Require identical GPU
+Proof and file hashes, real final decode and validation, the same
+colour and ceiling limits and simultaneous memory checks. Keep the
+2 s maximum gap during completed sections and check the remaining time
+within 25% at the last section, consistent with the existing CPU rule.
+The earlier failed progress run and the CPU reserve warnings stay recorded.
+
+Before considering production, test a source needing no correction,
+measure quiet matched waits and check multiple photos. Keep the app
+renderer unchanged pending Steve's approval. No Windows result.
+
+[Local checks](../../../codebase/output/v1-081/combined/checks/) passed
+1,955 editor, 73 desktop and 5,660 Python checks. One editor and 113
+Python skips, existing Starlette warning. Counts matched in all 466
+inventory files. Catalogue and runner passed 39 with one skip.
+
 ## December 15 · V1-081 and V1-083 automatic Neo delivery
 
 Steve approved a narrow CPU selection for the tested default RAW batch
@@ -86,8 +107,7 @@ Keep the 5% timing rule. Confirm the load log independently.
 Keep the separate prediction experiment off. [Unlocked recovery](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo)
 matched the original CPU file with one rejection and 3.865 GB minimum
 available. The new matched pair passed file, colour, peak and memory
-checks. System activity still prevents speed acceptance. The diagnostic
-needs section progress and its own stage costs before integration.
+checks. System activity still prevents speed acceptance. The later combined diagnostic adds section reports and its own stage costs.
 The [grouped checks](../../../codebase/output/v1-082/checks/) passed
 1,955 editor, 73 desktop and 5,633 Python checks. One editor skip,
 113 Python skips and the existing Starlette warning. All 466 test file

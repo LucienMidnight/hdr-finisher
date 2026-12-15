@@ -139,16 +139,17 @@ async function readback(batch) {
           copyMs += mapped - finished;
           await writer.write(new Uint8Array(buffer.getMappedRange(0,length)));
           writeMs += now() - mapped;
-          chunks.push({...tile,stride});
-          if (batch?.cancel && chunks.length === 1) {
-            await window.cancelGrainBatch();
-            throw Error("Cancelled after first GPU section");
-          }
         } finally {
           buffer.unmap();
           params?.paramBuffer.destroy();
           const error = await device.popErrorScope();
           if (error) throw Error(error.message);
+        }
+        chunks.push({...tile,stride});
+        if (batch) await window.grainSectionComplete(batch.id, tile);
+        if (batch?.cancel && chunks.length === 1) {
+          await window.cancelGrainBatch();
+          throw Error("Cancelled after first GPU section");
         }
       }
     }

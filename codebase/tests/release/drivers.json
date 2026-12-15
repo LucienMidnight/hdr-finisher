@@ -3738,7 +3738,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Separate Neo-only unpackaged --batch=pair measures two independent one-photo queues (CPU then GPU-assisted), including cold RAW and publication, comparing all finished pixels and sampling Electron and its worker together. Allow about four minutes. --batch=gpu, cpu, proof, default, cancel or reject isolate a single check. Rejection deliberately corrupts a returned alpha sample and requires one attempt then exact CPU delivery. V1-082 checks batch progress through publication and cancellation, all 204 CPU tile reports, gaps up to two seconds during tile work and the stock CPU halfway estimate within 25% of actual remaining time. Keep the one-photo modes separate from sustained speed. --batch=queue runs 20 distinct default RAWs through the desktop queue on the Neo, with full-size 16-bit HDR JPEG XL, a shared memory census and file checks. Allow 10 to 20 minutes on AC. --batch=queue-smoke checks the first two inputs and then independent full-size Proof for each. Allow about two minutes. Both automatic queue modes require Neo CPU strips and original CPU file hashes.",
+      "brief": "V1-081 experiment only. Open the original Sony with default Clean Grain and +0.25 EV, time full-size GPU sections and readback after Fit, then shut down Electron. Finish the independent CPU reference before assembling GPU pixels. Check every finished pixel under the strict 1000-nit limit and sample memory by stage. Set HDR_FINISHER_GRAIN_READBACK_JXL=1 for an optional 3-minute run including CPU finishing, guaranteed 16-bit Q100 JPEG XL encoding, correction and validation. Separate Neo-only unpackaged --batch=pair measures two independent one-photo queues (CPU then GPU-assisted), including cold RAW and publication, comparing all finished pixels and sampling Electron and its worker together. Allow about four minutes. --batch=gpu, cpu, proof, default, cancel or reject isolate a single check. The GPU modes check 36 completed sections, the final section estimate within 25% and the prior full-size Proof digest. Separate --batch=gpu-predict anticipates the known first lossless JPEG XL correction for this Sony only. Match both complete brightness maps and file bytes against --batch=gpu, retaining final decode and validation. Rejection deliberately corrupts a returned alpha sample and requires one attempt then exact CPU delivery. V1-082 checks batch progress through publication and cancellation, all 204 CPU tile reports, gaps up to two seconds during tile work and the stock CPU halfway estimate within 25% of actual remaining time. Keep the one-photo modes separate from sustained speed. --batch=queue runs 20 distinct default RAWs through the desktop queue on the Neo, with full-size 16-bit HDR JPEG XL, a shared memory census and file checks. Allow 10 to 20 minutes on AC. --batch=queue-smoke checks the first two inputs and then independent full-size Proof for each. Allow about two minutes. Both automatic queue modes require Neo CPU strips and original CPU file hashes.",
       "expectedMinutes": {
         "win": null,
         "mac": 2
@@ -3785,7 +3785,7 @@
       "tier": "diagnostic",
       "protects": "V1-081 cold Clean Grain handoff and delivery on the Neo.",
       "launch": {"method": "helper", "via": ["tests/performance/grain-native-readback.js"]},
-      "brief": "Instruments the test sidecar and isolated batch worker. Checks finished pixels, decoded peaks, publication, Proof, cancellation and deliberate GPU rejection.",
+      "brief": "Instruments the test sidecar and isolated batch worker. Checks route by stage, completed sections, finished pixels, decoded peaks, publication, Proof, cancellation and deliberate GPU rejection. The optional Sony prediction compares both map hashes with real decodes.",
       "expectedMinutes": {"win": null, "mac": null},
       "deadlineMinutes": null,
       "deadlinePolicy": "Parent attempt deadline applies.",
@@ -3798,7 +3798,7 @@
       "tier": "diagnostic",
       "protects": "V1-081 cold Clean Grain handoff and delivery on the Neo.",
       "launch": {"method": "helper", "via": ["tests/performance/grain-native-readback.js"]},
-      "brief": "Coordinates the Electron readback and process census for the one-photo Sony trial. Requires an unlocked idle Mac, real GPU and disposable launcher profile.",
+      "brief": "Coordinates Electron readback, section reports and process census for the one-photo Sony trial. Requires an unlocked idle Mac, real GPU and disposable launcher profile.",
       "expectedMinutes": {"win": null, "mac": null},
       "deadlineMinutes": null,
       "deadlinePolicy": "Parent attempt deadline applies.",

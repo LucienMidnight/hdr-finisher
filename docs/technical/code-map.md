@@ -80,7 +80,9 @@ Grain strips and readback in a disposable Grade session. After shutdown
 `codebase/tests/helpers/grain_native_readback.py` compares the full HDR
 result with the CPU reference before encoding. The optional batch modes
 use `tests/helpers/grain-batch.cjs` and `tests/helpers/delivery_capture/grain_batch.py`
-for the desktop process census and worker observation. The default-grade
+for the desktop process census, section progress and stage reporting.
+Only the Sony `--batch=gpu-predict` test anticipates the first JPEG XL
+correction and checks both maps against `--batch=gpu`. The default-grade
 queue in `tests/helpers/delivery_capture/raw_queue.py` uses the live
 desktop queue and observes validation and publication in each worker.
 Its automatic smoke check also builds independent Sony and Canon Proofs.
