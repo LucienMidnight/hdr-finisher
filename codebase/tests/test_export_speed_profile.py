@@ -181,6 +181,7 @@ def test_run_reuses_source_and_restores_environment(tmp_path, monkeypatch, fails
     original_preset = preset_path.read_bytes()
     trace_env = "HDR_FINISHER_EXPORT_STAGE_TRACE"
     parallel_env = "HDR_FINISHER_BATCH_PARALLEL"
+    monkeypatch.setenv("MallocSpaceEfficient", "0")
     monkeypatch.delenv(trace_env, raising=False)
     monkeypatch.setenv(parallel_env, "3")
     stderr = sys.stderr
@@ -196,6 +197,7 @@ def test_run_reuses_source_and_restores_environment(tmp_path, monkeypatch, fails
             assert {self.snapshot(path)["source_path"] for path in paths} == {str(photo)}
             assert preset.versions[0].settings.format == "sdr_png"
             assert os.environ[trace_env] == "1" and os.environ[parallel_env] == "2"
+            assert os.environ["MallocSpaceEfficient"] == ("1" if sys.platform == "darwin" else "0")
             if fails:
                 raise RuntimeError("batch start failed")
             return {"id": "job"}
@@ -217,5 +219,6 @@ def test_run_reuses_source_and_restores_environment(tmp_path, monkeypatch, fails
         assert result["format"] == "sdr_png" and result["batch_count"] == 2
     assert closed == [True]
     assert trace_env not in os.environ and os.environ[parallel_env] == "3"
+    assert os.environ["MallocSpaceEfficient"] == "0"
     assert sys.stderr is stderr
     assert preset_path.read_bytes() == original_preset

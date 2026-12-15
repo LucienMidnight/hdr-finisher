@@ -265,6 +265,10 @@ def attribute_stage_peaks(samples: list[dict], timing_records: list[dict]) -> li
 @contextmanager
 def _run_environment(parallel: int | None, trace_file: Path | None = None):
     overrides = {"HDR_FINISHER_EXPORT_STAGE_TRACE": "1"}
+    # Mirror the desktop sidecar before the isolated worker starts. Otherwise
+    # macOS can keep released RAW buffers charged throughout JPEG XL encoding.
+    if sys.platform == "darwin":
+        overrides["MallocSpaceEfficient"] = "1"
     if trace_file is not None:
         overrides["HDR_FINISHER_EXPORT_STAGE_TRACE_FILE"] = str(trace_file)
     if parallel is not None:

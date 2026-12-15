@@ -286,7 +286,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_export_preset_writes.py | Independent API preset stores must not share a temporary filename. | 2 | 0.0164 | 0.0021 |  |
 | tests/test_export_progress.py | Checks export progress behavior and regression contracts. | 14 | 5.0894 | 2.8319 | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; Conditional skip: resolve_binary('avifgainmaputil') is None; pytest.skip("JPEG XL encoder is unavailable"); pytest.skip("avifgainmaputil is not installed") |
 | tests/test_export_shared_work.py | Export renditions share work they would otherwise repeat, with the same pixels. | 4 | 0.0428 | 0.0249 |  |
-| tests/test_export_speed_profile.py | Checks export speed profile behavior and regression contracts. | 6 | 8.8068 | 7.7205 |  |
+| tests/test_export_speed_profile.py | Checks export speed profile behavior and regression contracts. | 6 | 8.8068 | 8.5227 |  |
 | tests/test_export_timing.py | Checks export timing behavior and regression contracts. | 7 | 0.0794 | 0.1442 |  |
 | tests/test_export_y4m.py | Checks export y4m behavior and regression contracts. | 28 | 0.6703 | 0.0746 |  |
 | tests/test_exposure_admission.py | Checks exposure admission behavior and regression contracts. | 12 | 0.0862 | 0.0094 |  |

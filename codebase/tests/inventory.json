@@ -3857,7 +3857,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 8.8068,
-        "mac": 7.7205
+        "mac": 8.5227
       },
       "markers": [
         "parametrize",

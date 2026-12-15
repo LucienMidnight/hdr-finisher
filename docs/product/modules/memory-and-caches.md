@@ -1,3 +1,15 @@
+## December 15 — Mac batch profiling
+
+V1-083. Match the desktop’s existing `MallocSpaceEfficient=1` when
+launching isolated macOS workers from the export profiler. Set it before
+the worker starts and restore the caller's environment even on failure.
+Standalone Proof controls need the same policy at interpreter startup.
+On the [50 MP Sony](../../technical/performance-table.md#december-15-2026--default-sony-allocator-control-on-macbook-neo)
+the earlier worker retained 1.2 GiB of empty large allocations. The
+matched trace released them. Keep the original reserve failures and
+require live and sustained evidence. App policy, host reserve, admission
+and CPU concurrency are unchanged.
+
 ## December 14 — Temporary memory for saved Library previews
 
 V1-079. The writer now converts 64 rows at a time. Only the packed RGB

@@ -1,3 +1,36 @@
+## December 15, 2026 — Default Sony allocator control on MacBook Neo
+
+V1-083, `1bdbb76f`, 8 GB A18 Pro on AC, shared lock. The
+[original failures](#december-15-2026--default-sony-batch-and-proof-on-macbook-neo)
+used standalone Python processes without the allocator policy that
+[Electron](../../codebase/desktop/main.js) already passes to its backend
+and children. Repeat the original trace and the in-memory Proof control
+with only `MallocSpaceEfficient=1` added at process start. Same grade
+digest, native 8660 × 5784 DSC00636.ARW, Highlights off, Q100 16-bit
+PQ JPEG XL, codec limit checked, CPU strips by preflight.
+
+After the original source was gone, the [old worker](../../codebase/output/v1-081/default/trace/trace.log)
+still held 1.471 GB at encoder entry. The [matched trace](../../codebase/output/v1-081/default/desktop-policy/trace.log)
+held 0.081 GB. The [1.2 GiB of empty large allocations](../../codebase/output/v1-081/default/trace/summary.log)
+disappeared from the [new memory report](../../codebase/output/v1-081/default/desktop-policy/summary.log).
+This explains the retained charge. The exact trigger of each earlier
+macOS pressure episode cannot be established retrospectively.
+
+[Worker and independent in-memory Proof](../../codebase/output/v1-081/default/desktop-policy/compare.log)
+both matched the original SHA-256 `9d3cf155…595ced9f7`. Worker peak
+1.325 GB, minimum available 4.639 GB in 125 samples. Proof peak 1.223 GB,
+minimum available 3.865 GB in 160 samples. Retain 32.08 s and 34.88 s
+after open respectively as diagnostics only. Worker included a memory
+snapshot and media analysis was active before Proof. Keep the original
+worker, in-memory, mapped and app-style results separate. Recheck the
+live desktop and sustained queue before closing. No memory limit changed.
+
+[Profiler verification](../../codebase/output/v1-081/default/profiler/compare.log)
+on `1bdbb76f` plus the profiling fix, Neo on AC. Started the profiler
+without the allocator flag. The worker delivered the original default file
+in 29.92 s, 1.245 GB peak and 4.982 GB minimum available in 116 samples.
+Screen locked, standalone correctness check only. Exclude from speed comparisons.
+
 ## December 15, 2026 — Sony JPEG XL rounding trial on MacBook Neo
 
 V1-081, `b6acf125`, 8 GB A18 Pro, AC, quiet shared lock. Isolated

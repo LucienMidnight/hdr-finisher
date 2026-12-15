@@ -13,6 +13,16 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-083 Mac memory control
+
+The [standalone replay](../performance-table.md#december-15-2026--default-sony-allocator-control-on-macbook-neo)
+identified a missing desktop allocator setting in the test environment.
+The corrected worker and the original in-memory Proof control matched
+the default file and passed reserve. The profiler now mirrors the Mac
+worker setting. Keep the original failures, default-grade desktop and
+sustained checks open. Profile tests cover environment restoration after
+success and failure. No shipping change.
+
 ## December 15 · Short checks and V1-081 follow-up
 
 Steve approved continuing short, focused tests such as two or three
