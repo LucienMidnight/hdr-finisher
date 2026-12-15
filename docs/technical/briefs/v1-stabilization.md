@@ -13,6 +13,16 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-083 desktop observation and V1-081 sample
+
+[Default delivery](../performance-table.md#december-15-2026--sony-desktop-memory-on-macbook-neo)
+passed under the shared lock. Keep simultaneous observations on the next
+short trials. Group the local suites with the sampling change.
+Budget 0.5 s for the sample, under a tenth of the wasted 5.22 s.
+Keep 5% timing noise and all prior delivery, progress and memory gates.
+Only a rounded value strictly over the limit can trigger full prediction.
+A miss still requires normal correction, real decoding and validation.
+
 ## December 15 · V1-081 combined Sony diagnostic
 
 [Worker results](../performance-table.md#december-15-2026--combined-clean-grain-trial-on-macbook-neo). Keep the

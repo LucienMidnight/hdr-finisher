@@ -46,7 +46,7 @@ module.exports = async function trial(mode, source, harness, readback) {
       PYTHONPATH:path.resolve("backend"), HDR_FINISHER_TEST_MODE:"1"}});
   const memory = new MemoryMonitor(defaultAppMemoryBytes());
   const observer = spawn(pythonExecutable(), ["tools/measure-library-processes.py",
-    process.env.HDR_FINISHER_ELECTRON_MAIN_PID,".25"]);
+    process.env.HDR_FINISHER_ELECTRON_MAIN_PID,".25","--mac-host-trace"]);
   const stopped = new Promise(resolve=>observer.on("close",resolve));
   observer.on("error", e=>errors.push(e.message));
   observer.stderr.on("data", data=>errors.push(String(data)));
@@ -138,6 +138,8 @@ module.exports = async function trial(mode, source, harness, readback) {
     check();
     assert.ok(samples.length && Date.now()-memory.last.at<2000);
     assert.ok(samples.every((s,i)=>s.availableBytes>=s.systemReserveBytes && (!i || s.at-samples[i-1].at<2000)));
+    assert.ok(samples.every(s=>Number.isFinite(s.hostTrace?.machBytes) && Number.isFinite(s.hostTrace.percentBytes)));
+    assert.ok(samples.some(s=>s.hostTrace.otherLargest?.length));
     assert.deepEqual(memory.failures(),[]);
     assert.equal(memory.report().overCeilingBytes,0);
     console.log("PASS",mode,"peak",memory.peakBytes,"available",Math.min(...samples.map(s=>s.availableBytes)));

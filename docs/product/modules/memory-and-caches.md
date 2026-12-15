@@ -1,3 +1,10 @@
+## December 15 — Independent desktop memory observation
+
+The [Neo batch diagnostic](../../technical/performance-table.md#december-15-2026--sony-desktop-memory-on-macbook-neo)
+records both host estimates and readable outside footprints alongside the
+app tree. The pressure-dependent reserve remains authoritative. Partial
+outside readings cannot establish a cause. Retain the earlier failures.
+
 ## December 15 — Sustained RAW delivery on the Neo
 
 [Two automatic runs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)

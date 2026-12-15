@@ -8,6 +8,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
 from hdr_finisher.app_memory import process_tree
 from hdr_finisher.resource_preflight import detect_memory_resources
 root=int(sys.argv[1])
+trace = "--mac-host-trace" in sys.argv[2:]
+if trace:
+    from mac_host_trace import host_trace
+    sequence = 0
 while True:
     try:
         started=time.monotonic()
@@ -21,7 +25,11 @@ while True:
             rows=process_tree(root)
         if not rows:break
         memory=detect_memory_resources()
-        print(json.dumps(dict(
+        extra = {}
+        if trace:
+            extra["hostTrace"] = host_trace(memory, rows, sequence % 4 == 0)
+            sequence += 1
+        print(json.dumps(dict(**extra,
             censusRetries=retries, loadAverage=list(os.getloadavg()) if hasattr(os,"getloadavg") else None,
             availableBytes=memory.available_ram_bytes, totalRamBytes=memory.total_ram_bytes,
             availableSource=memory.source, macPressureLevel=memory.mac_pressure_level,

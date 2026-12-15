@@ -1,3 +1,21 @@
+## December 15, 2026 — Sony desktop memory on MacBook Neo
+
+V1-083, `acfc156c` plus observer, 8 GB Neo on AC. [Default Sony](../../codebase/output/grain-native-readback/batch-default-TdSSy8/default/queue.json)
+published in 30.77 s, queue complete in 30.84 s. Fresh 1408 × 794
+Electron, automatic CPU strips, original 50 MP guaranteed Q100 16-bit
+HDR JPEG XL. File matched the original, decoded peak 1884.36 nits.
+[Background work](../../codebase/output/v1-081/sample/ordinary.load)
+included duetexpertd. No quiet qualification.
+
+[144 simultaneous samples](../../codebase/output/grain-native-readback/batch-default-TdSSy8/memory.json)
+showed normal pressure, 1.956 GB app peak and 5.240 GB minimum available.
+The additional free plus inactive reading excluding speculative pages
+reached 2.483 GB. Record both estimates every quarter second alongside
+the app tree. Capture other readable footprints each second and on any
+warning. Some processes are inaccessible. Never add these to the app
+or replace the existing reserve check. No recurrence or attribution of
+the [earlier failure](#december-15-2026--sony-reserve-replay-on-macbook-neo).
+
 ## December 15, 2026 — Sony without correction on MacBook Neo
 
 V1-081 and V1-083 on `9153805f`, 8 GB A18 Pro, AC, shared lock.
