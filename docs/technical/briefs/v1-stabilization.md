@@ -34,6 +34,30 @@ same queue order and acceptance rules below. Require six distinct broker
 admissions, six worker processes and matching mixed-renderer reports.
 The experimental bridge must stay unused.
 
+[Production result](../performance-table.md#december-15-2026--six-production-clean-grain-exports-on-macbook-neo) on
+`bd684d5c` passed 6/6 in 209.77 s. Sony 60.36 and 60.87 s. Six unique
+GPU admissions, CPU finishing, exact references and truthful progress.
+Normal pressure through 861 samples. Peak 2.246 GB, minimum available
+4.209 GB, secondary minimum 2.087 GB. The six exports cover three
+originals. Keep the 20 distinct default originals on `cb866ea7`
+separate. Neither establishes a Windows result or qualifies a release.
+
+[Grouped local suites](../../../codebase/output/v1-081/integrated/checks/)
+passed 1,955 editor, 73 desktop and 5,670 Python checks. One editor and
+113 Python skips. Existing Starlette deprecation warning. All 466
+inventory counts matched. The catalogue and runner subset passed 39
+with one skip, already included. The complete editor repeat after the
+driver update also passed. No new hosted run. No push.
+
+### V1-083 after integration
+
+[Default Sony and Canon](../performance-table.md#december-15-2026--default-pair-after-clean-grain-integration-on-macbook-neo)
+on `bd684d5c` matched the CPU controls and both new full-size Proofs.
+The paired observer saw normal pressure in 440 samples. The earlier
+1.089 GB failure remains open. The original automatic 20-photo run
+lacks simultaneous host readings. Keep the distinct inputs and order
+if repeating it. Require approval for a new sustained run.
+
 ## December 15 · V1-081 sustained Clean Grain check
 
 [Committed Sony and Canon results](../performance-table.md#december-15-2026--committed-highlight-sampling-on-macbook-neo)

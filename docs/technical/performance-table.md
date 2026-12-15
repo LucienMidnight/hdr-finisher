@@ -1,3 +1,59 @@
+## December 15, 2026 — Default pair after Clean Grain integration on MacBook Neo
+
+V1-083, `bd684d5c`, A18 Pro 8 GB on AC, 1408 × 794, separate locked
+disposable desktop. Normal system activity, no observed screen lock.
+[Automatic delivery](../../codebase/output/grain-native-readback/batch-queue-smoke-XBWasA/queue-smoke/)
+used the approved CPU strips. Full-size default DSC00636.ARW 32.24 s,
+IMG_7723.CR3 another 16.06 s. Queue finished at 48.45 s. Fresh full-size
+Proof artifacts took 34.36 and 15.64 s respectively. Both files and
+Proofs matched the original CPU references exactly, with actual file
+validation. No fallback or early completion.
+
+[440 paired samples](../../codebase/output/grain-native-readback/batch-queue-smoke-XBWasA/memory.json)
+held normal pressure. App peak 1.955 GB, settled 0.628 GB. Minimum available
+4.810 GB and minimum secondary estimate 2.292 GB. No reproduction of
+the [earlier warning](#december-15-2026--sony-reserve-replay-on-macbook-neo).
+[Run and load](../../codebase/output/v1-081/integrated/). Output remained
+34.1 GB. This two-photo control does not cover sustained use.
+
+## December 15, 2026 — Six production Clean Grain exports on MacBook Neo
+
+V1-081 at `bd684d5c`, production code `0bf53b53`, driver `07d37c40`.
+A18 Pro 8 GB on AC. Shared lock, disposable 1408 × 794 Electron, one
+[normal queue](../../codebase/output/grain-native-readback/batch-production-six-Rk0oia/queue.json),
+six distinct workers. [Run and load](../../codebase/output/v1-081/integrated/)
+include T3, WindowServer and duetexpertd. No simultaneous suite or
+observed screen lock. Real-world result under Steve's December 15 rule.
+
+[Six exact deliveries](../../codebase/output/grain-native-readback/batch-production-six-Rk0oia/results.json)
+in 209.77 s from submission to completion. Final publication 209.69 s.
+Between publications including cold RAW development, +0.25 EV, stock
+Clean Grain, original size, guaranteed Q100 16-bit PQ JPEG XL and
+validation, DSC00636.ARW took 60.36 and 60.87 s, IMG_7723.CR3 took
+24.40 and 23.65 s, P1010004.ORF took 20.38 and 20.02 s. First interval
+starts at submission. Each took one GPU turn for reconstruction and
+reported CPU finishing and encoding. No fallback. All frames, files
+and brightness maps matched the independent controls, including the
+[full-size Sony Proof](#december-15-2026--production-clean-grain-controls-on-macbook-neo).
+
+Sampling took 0.054–0.155 s. Sony and Olympus needed correction both
+times. Canon skipped full prediction twice. Every final file was decoded
+and validated. At most 1000 nits before encoding. Decoded peaks by camera
+999.581, 521.662 and 996.927 nits both times. Longest reconstruction
+update gap 0.682 s. Halfway estimate 105 s with 104.45 s to publication.
+First 100% after delivery six. [Receipt replay](../../codebase/output/v1-081/integrated/prod-six-replay.log)
+rejected an extra admission, a wrong map, a wrong renderer and early 100%.
+
+[861 simultaneous readings](../../codebase/output/grain-native-readback/batch-production-six-Rk0oia/memory.json)
+counted all workers. App peaks 1.990 and 2.246 GB during Sony RAW
+development. The second peak included a 325 MB renderer already running.
+The RAW worker itself charged 1.336 then 1.299 GB at those peaks.
+At each Sony publication the preceding app reading was 1.144 and
+1.146 GB. Settled at 0.965 GB. Minimum available 4.209 GB. Minimum
+secondary reading 2.087 GB. Normal pressure throughout. Two passes
+of three photos cannot establish longer-run memory stability or clear
+the separate default-grade warning. Test scratch 34.1 GB before and after.
+
 ## December 15, 2026 — Paired pressure readings on MacBook Neo
 
 V1-083. [Replay of the simultaneous traces](../../codebase/output/v1-083/pressure/integrated.log)

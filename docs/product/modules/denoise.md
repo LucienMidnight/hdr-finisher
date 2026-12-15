@@ -18,8 +18,8 @@ found the Sony's required correction in 0.21 s after GPU Clean Grain
 and CPU finishing. A uniformly spaced sample missed it. This affects
 only test delivery after the grade. Keep the approved hybrid appearance
 and controls unchanged. The [six-photo check](../../technical/performance-table.md#december-15-2026--six-clean-grain-exports-on-macbook-neo)
-repeated all three results exactly. Production scheduling and renderer
-reporting remain open.
+repeated all three results exactly. The subsequent [production check](../../technical/performance-table.md#december-15-2026--six-production-clean-grain-exports-on-macbook-neo)
+verified scheduling and mixed-renderer reporting for both passes.
 
 ## December 15 — Worker Clean Grain experiment
 

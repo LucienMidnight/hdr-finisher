@@ -12,7 +12,10 @@ Send mapped byte views directly, without retaining Blob objects. On
 the two affected desktop drivers, use the existing profiler setting to
 avoid making extra copies in DevTools. App transfer, observer and limits
 are unchanged. Keep [both failed Grade observations](../../technical/performance-table.md#december-15-2026--integrated-clean-grain-on-macbook-neo).
-V1-083 remains independent. Keep the earlier default Sony failures.
+The [production queue](../../technical/performance-table.md#december-15-2026--six-production-clean-grain-exports-on-macbook-neo)
+kept the reserve through two passes of three originals. Both Sony
+peaks came during RAW development. Keep the earlier default Sony
+failures under V1-083 and capture both readings on future runs.
 
 ## December 15 — Independent desktop memory observation
 

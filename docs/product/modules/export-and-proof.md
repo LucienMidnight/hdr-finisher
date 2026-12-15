@@ -37,8 +37,9 @@ codec behaviour or release approval.
 delivered six exact files in one queue. All matched their ordinary GPU
 controls. The Sony matched a new independent full-size Proof. The
 diagnostic reports GPU reconstruction and CPU finishing separately.
-The app itself still reports CPU. Require proper scheduling, admission,
-stage reporting and quiet timing before considering production.
+That diagnostic left the app reporting CPU. The [production repeat](../../technical/performance-table.md#december-15-2026--six-production-clean-grain-exports-on-macbook-neo)
+verified the actual broker, renderer reports, admission, all six files
+and progress under ordinary macOS and T3 activity.
 
 ## December 15 — Late uploads after batch cancellation
 
