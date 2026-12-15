@@ -1245,9 +1245,30 @@ def create_gpu_delivery_router():
     @router.post("/{identity}/pixels/{lane}")
     async def pixels(identity: str, lane: str, request: Request, row: int | None = None,
                      rows: int | None = None, plane: int | None = None):
-        if identity not in active or lane not in {"hdr", "sdr", "edge", "dng", "retouch"}:
+        item = active.get(identity)
+        if item is None or lane not in {"hdr", "sdr", "edge", "dng", "retouch"}:
             raise HTTPException(404, "GPU delivery job expired.")
-        _, value = active[identity]
+        directory, value = item
+
+        def require_owner():
+            # The worker can retire its spool and unlink its mappings before
+            # the next accounting pass removes this job from the broker.
+            if (active.get(identity) is not item or not directory.exists()
+                    or (directory / "cancelled").exists()):
+                raise HTTPException(404, "GPU delivery job expired.")
+
+        async def copy_shared(start=0, stop=None):
+            with DeliveryMemory() as memory:
+                try:
+                    target = memory.attach(value["memory"][lane])
+                except FileNotFoundError:
+                    require_owner()
+                    raise
+                if plane is not None:
+                    target = target[plane]
+                await copy_pixel_body(request, target.view(np.uint8).reshape(-1)[start:stop])
+            require_owner()
+
         if lane == "edge":
             if (value.get("operation") != "edge_colour" or plane is None or not 0 <= plane < 3
                     or plane != value.get("next_edge_plane", 0) or value.get("uploading")
@@ -1255,11 +1276,7 @@ def create_gpu_delivery_router():
                 raise HTTPException(400, "Incorrect edge-colour result plane.")
             value["uploading"] = "edge"
             try:
-                with DeliveryMemory() as memory:
-                    pixels = memory.attach(value["memory"]["edge"])[plane].view(np.uint8).reshape(-1)
-                    await copy_pixel_body(request, pixels)
-                if identity not in active:
-                    raise HTTPException(404, "GPU delivery job expired.")
+                await copy_shared()
                 value["next_edge_plane"] = plane + 1
                 if plane == 2:
                     value.setdefault("received", []).append("edge")
@@ -1317,9 +1334,7 @@ def create_gpu_delivery_router():
             start, stop = row * width * 16, (row + rows) * width * 16
         else:
             start, stop = 0, None
-        with DeliveryMemory() as memory:
-            pixels = memory.attach(value["memory"][lane]).view(np.uint8).reshape(-1)[start:stop]
-            await copy_pixel_body(request, pixels)
+        await copy_shared(start, stop)
         if row is not None:
             next_rows[lane] = row + rows
         if row is None or next_rows[lane] == height:

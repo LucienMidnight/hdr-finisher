@@ -13,6 +13,25 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-084 late batch upload
+
+[Neo cancellation](../performance-table.md#december-15-2026--late-batch-upload-on-macbook-neo)
+exposed a race between worker cleanup and the GPU's final upload. Reject
+returns after retirement without hiding a live mapping error. [Broker
+and edge checks](../../../codebase/output/v1-084/after.log) passed 96 with
+two Windows skips. [Focused](../../../codebase/output/v1-084/stronger.log)
+and [complete GPU delivery smoke](../../../codebase/output/v1-084/gpu.log)
+passed on the Neo under the shared lock. Renderer agreement, Proof and
+peak gates held. Retain Ultra HDR encoding and decoded-pair diagnostics
+outside their report-only targets. The simulated validation failure
+still used one GPU attempt then CPU. The [locked repeat](../../../codebase/output/v1-084/metadata.log)
+cancelled with the Sony intact and no server traceback. The memory check
+failed independently. Keep that evidence in V1-083.
+[Regression checks](../../../codebase/output/v1-084/checks/) passed 1,955 editor,
+73 desktop and 5,636 Python checks with one editor and 113 Python skips.
+Existing Starlette warning. Inventory counts matched across 466 files,
+including three new upload cases. Catalogue and runner passed with one skip.
+
 ## December 15 · V1-081 live worker and V1-082 progress
 
 Steve approved this test-only handoff. [Live results](../performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)

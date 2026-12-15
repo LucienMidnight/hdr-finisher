@@ -1,3 +1,17 @@
+## December 15, 2026 — Late batch upload on MacBook Neo
+
+V1-084 on `ffd0d301` plus the cancellation guard. Same locked AC
+1408 × 794 two-photo run with reduced DevTools metadata as the
+[original exception](#december-15-2026--twenty-default-raws-on-macbook-neo).
+[Reserve failed again](../../codebase/output/grain-native-readback/batch-queue-smoke-AM0SOJ/memory.json)
+at 38.32 s under screen lock, minimum 1.354 GB and app peak 3.007 GB.
+[One Sony published, Canon cancelled](../../codebase/output/grain-native-readback/batch-queue-smoke-AM0SOJ/backend.log)
+without a server traceback. The live repeat alone cannot prove the same
+race occurred. [Forced orderings](../../codebase/output/v1-084/before.log)
+reproduced the exception and false success before the guard. Both now
+reject the late upload, and a live job's missing memory remains an error.
+Keep V1-083 open. No quiet timing comparison.
+
 ## December 15, 2026 — Twenty default RAWs on MacBook Neo
 
 V1-081 and V1-083. A18 Pro 8 GB on AC at `9d98569c` plus test instrumentation.

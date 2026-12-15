@@ -4310,10 +4310,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 78,
+      "test_count": 81,
       "seconds": {
         "windows": 11.2226,
-        "mac": 5.4128
+        "mac": 5.4855
       },
       "markers": [
         "parametrize",

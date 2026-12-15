@@ -1,8 +1,16 @@
+## December 15 — Late uploads after batch cancellation
+
+V1-084. Treat a shared pixel upload as expired when its owner retires
+before the return is acknowledged. The worker may already have released
+the mapping before the broker notices cancellation. Preserve errors for
+missing memory on a live job. No change to rendered pixels, admission,
+fallback, GPU retries or publication.
+
 ## December 15 — Default RAW batch on the 8 GB Neo
 
 [Twenty distinct default RAWs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
 delivered at original size with CPU selected for the test. The shipping
-automatic route twice hit the system reserve on the second photo. Keep
+automatic route repeatedly hit the system reserve on the second photo. Keep
 the original 50 MP Clean Grain control separate. Require matched Proof,
 colour and memory checks before recommending any renderer change.
 Steve's approval covers the experiment only.

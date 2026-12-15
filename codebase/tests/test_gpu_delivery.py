@@ -963,6 +963,53 @@ def test_a_preempted_job_returns_to_the_queue_instead_of_falling_back(tmp_path, 
         assert frame._delivery_record == {"renderer": "gpu", "fallback_reason": None}
 
 
+@pytest.mark.parametrize("timing", ["before_attach", "after_attach", "live_error"])
+def test_shared_upload_rejects_retired_jobs_only(tmp_path, monkeypatch, timing):
+    from concurrent.futures import CancelledError
+    from threading import Event
+
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    cancel = Event()
+    frame.delivery_cancelled = cancel.is_set
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(), frame.adjustments)
+        try:
+            deadline = time.monotonic() + 5
+            while (job := client.get("/api/delivery/gpu/next").json()) is None:
+                assert time.monotonic() < deadline
+                time.sleep(.01)
+            attach = gpu_delivery.DeliveryMemory.attach
+
+            def racing_attach(memory, description):
+                if timing == "live_error":
+                    raise FileNotFoundError("live mapping lost")
+                if timing == "after_attach":
+                    pixels = attach(memory, description)
+                cancel.set()
+                with pytest.raises(CancelledError):
+                    pending.result(timeout=5)
+                if timing == "after_attach":
+                    return pixels
+                return attach(memory, description)
+
+            monkeypatch.setattr(gpu_delivery.DeliveryMemory, "attach", racing_attach)
+            url = f"/api/delivery/gpu/{job['id']}/pixels/hdr"
+            data = np.full((4, 6, 4), .18, dtype="<f4").tobytes()
+            if timing == "live_error":
+                with pytest.raises(FileNotFoundError, match="live mapping lost"):
+                    client.post(url, content=data)
+                assert not pending.done()
+            else:
+                assert client.post(url, content=data).status_code == 404
+                assert client.get("/api/delivery/gpu/permit", params={"identity": job["id"]}).json()["cancelled"]
+                assert gpu_delivery.session(job["id"]) is None
+                assert client.get("/api/delivery/gpu/next").json() is None
+        finally:
+            cancel.set()
+
+
 def test_memory_job_has_no_pixel_files_and_rejects_incomplete_lanes(tmp_path, monkeypatch):
     import json
     from multiprocessing.shared_memory import SharedMemory
