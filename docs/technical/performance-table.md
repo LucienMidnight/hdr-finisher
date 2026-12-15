@@ -1,3 +1,32 @@
+## December 15, 2026 — Verified Grade returns on MacBook Neo
+
+V1-085, `dc91c42a`, 8 GB A18 Pro on AC, disposable 1408 × 794
+Electron with the standard launcher and shared lock. Ordinary desktop
+and T3 activity, no observed screen lock or concurrent suite.
+[Two edits](../../codebase/output/v1-081/integrated/verified-pair.log)
+of the same 50 MP DSC00636.ARW with stock Clean Grain, 1000-nit
+target and guaranteed original-size Q100 16-bit PQ JPEG XL.
+
++0.25 EV delivered in 55.20 s, current Library picture 0.49 s later.
+The file matched the independent full-size Proof byte for byte.
+Reopened that saved edit and changed to +0.50 EV. Delivered in 54.27 s,
+current picture 0.44 s later. Both reported GPU Clean Grain with CPU
+finishing and encoding. Both files passed the normal delivery checks,
+size and format inspection. Only +0.25 EV has a pinned Proof digest.
+Both fresh HDR and SDR previews, saved documents and five seconds of
+continued idle passed on each return.
+
+[821 observations](../../codebase/output/library-grade-delivery-jxl/verified-pair-memory.jsonl)
+showed normal pressure with no reserve violation. Maximum gap 377 ms
+rounded up. Whole app peak 2.121 GB and settled 1.752 GB. Minimum
+available 3.865 GB. The secondary Mach estimate dipped below 2 GB
+37 times, minimum 1.931 GB. Keep the existing pressure-dependent
+rule. Combined renderer charge near 17 s after first request was
+279 MB against 277 MB in the [debugger control](#december-15-2026--grade-debugger-storage-on-macbook-neo)
+and 788 MB in the failed run. Test output 34.2 GB after shutdown.
+No shipping changes, Windows result or claim that debugger storage
+caused the original V1-083 warning.
+
 ## December 15, 2026 — Grade debugger storage on MacBook Neo
 
 V1-085 at `3adef047`, A18 Pro 8 GB on AC. Separate locked 1408 × 794

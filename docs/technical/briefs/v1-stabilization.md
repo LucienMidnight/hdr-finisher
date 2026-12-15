@@ -70,7 +70,17 @@ open Grade failures. Require the full two-edit control on any fix.
 [Recorder control](../performance-table.md#december-15-2026--grade-debugger-storage-on-macbook-neo)
 passed both edits after three unsuccessful app experiments. Keep
 the fix confined to inspector storage for this macOS JPEG XL driver.
-Repeat through the normal launcher. No app policy or pixel changes.
+[Standard launcher](../performance-table.md#december-15-2026--verified-grade-returns-on-macbook-neo)
+at `dc91c42a` passed both edits and every return check. Peak 2.121 GB,
+minimum available 3.865 GB. Both host readings recorded. No app policy
+or pixel changes. V1-083 remains separate. Keep its original failure
+and capture the next pressure transition during ordinary use.
+
+[Local suites](../../../codebase/output/v1-081/integrated/observer-checks/)
+passed 1,956 editor, 73 desktop and 5,670 Python checks. One editor
+and 113 Python skips. Existing Starlette deprecation warning. Inventory
+matched all 466 files. The catalogue and release-runner subset passed
+39 with one skip, already included. No new hosted run or PC testing.
 
 ## December 15 · V1-081 sustained Clean Grain check
 
