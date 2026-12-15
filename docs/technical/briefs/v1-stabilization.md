@@ -25,6 +25,15 @@ instrumented production checks observe the broker and real file, with
 no idle Grade transfer or substituted renderer. Retain explicit CPU
 and diagnostic controls. Leave hardware-wide policies for after v1.
 
+[Committed production controls](../performance-table.md#december-15-2026--production-clean-grain-controls-on-macbook-neo)
+on `b810dc4e` passed cold delivery, fresh Proof and forced refusal.
+The default Sony repeat held the reserve under normal pressure. Keep
+V1-083 open. Steve approved a separate production six-photo run after
+the local suites. Use `--batch=production-six` with the original controls,
+same queue order and acceptance rules below. Require six distinct broker
+admissions, six worker processes and matching mixed-renderer reports.
+The experimental bridge must stay unused.
+
 ## December 15 · V1-081 sustained Clean Grain check
 
 [Committed Sony and Canon results](../performance-table.md#december-15-2026--committed-highlight-sampling-on-macbook-neo)

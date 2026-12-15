@@ -1,3 +1,41 @@
+## December 15, 2026 — Production Clean Grain controls on MacBook Neo
+
+V1-081 and V1-083, `b810dc4e`, 8 GB A18 Pro. Shared lock, 1408 × 794,
+disposable desktop, regular T3 and macOS activity included. No observed
+screen lock. [Logs and load](../../codebase/output/v1-081/integrated/).
+Keep the unchanged original Sony recipe from the integration below.
+
+[Cold batch](../../codebase/output/grain-native-readback/batch-production-vmgOBK)
+published in 60.50 s and finished in 60.60 s, including development and
+validation. One GPU turn, 36 sections, 15 updates during reconstruction,
+longest gap 0.543 s. Estimate 41 s with 41.79 s left. No early 100%.
+The sample took 0.134 s. The full prediction took 5.620 s and found
+1000.001343 nits after rounding. The actual corrected file decoded at
+999.581 nits, with a strict 1000 before encoding. [Fresh full-size
+Proof](../../codebase/output/grain-native-readback/batch-production-proof-POPuEO)
+took 64.48 s to artifact, excluding viewer draw. Sample 0.141 s.
+Batch and Proof matched the control frame, both full maps and file.
+Both reported GPU Clean Grain with CPU finishing and encoding.
+
+Whole-app peaks 1.956 and 1.840 GB. Minimum available 3.865 and
+4.209 GB over 259 and 304 readings respectively. Normal pressure
+throughout. During batch the secondary Mach estimate fell below
+2 GB six times, minimum 1.889 GB. The established normal-pressure
+reading stayed above reserve. Keep both readings and all earlier
+pressure failures. No change to the rule when pressure rises.
+
+[Forced refusal](../../codebase/output/grain-native-readback/batch-production-refuse-fSzvwX)
+before the first section took 121.11 s to publish the exact CPU control.
+One admission request, two real decodes, no prediction. Peak 1.967 GB,
+minimum available 4.896 GB.
+
+[Default Sony](../../codebase/output/grain-native-readback/batch-default-ergWry)
+on the approved automatic CPU strips took 33.89 s. Exact original file
+and map, no prediction. App peak 1.964 GB, settled 0.628 GB. All 155
+readings showed normal pressure, minimum available 4.810 GB, minimum
+Mach estimate 2.360 GB. The earlier 1.089 GB failure remains open
+under V1-083. This repeat did not reproduce its pressure change.
+
 ## December 15, 2026 — Integrated Clean Grain on MacBook Neo
 
 V1-081, `04d4bd34` plus local integration, A18 Pro 8 GB. Disposable
