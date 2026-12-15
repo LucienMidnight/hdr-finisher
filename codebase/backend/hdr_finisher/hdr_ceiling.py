@@ -225,6 +225,7 @@ def encode_within_ceiling(
     *,
     encoding_allowance: float = 0.0,
     correct_in_place: bool = False,
+    predicted_first: _DecodedCeiling | None = None,
 ) -> T:
     """Encode, check every decoded pixel, and correct only where it overshot.
 
@@ -240,22 +241,26 @@ def encode_within_ceiling(
     """
     with ExitStack() as scratch:
         return _encode_within_ceiling(hdr_image, encode, decode, ceiling_nits, notes,
-                                      encoding_allowance, correct_in_place, scratch)
+                                      encoding_allowance, correct_in_place, scratch, predicted_first)
 
 
 def _encode_within_ceiling(hdr_image, encode, decode, ceiling_nits, notes,
-                           encoding_allowance, correct_in_place, scratch):
+                           encoding_allowance, correct_in_place, scratch, predicted_first):
     from .delivery import log_delivery
 
     current = hdr_image
-    delivery = encode(current)
-    if ceiling_nits is None:
-        return delivery
+    if ceiling_nits is None or ceiling_nits <= 0:
+        return encode(current)
     ceiling = min(float(ceiling_nits), CODEC_LIMIT_NITS)
-    if ceiling <= 0.0:
-        return delivery
     for attempt in range(len(MARGINS) + 1):
-        decoded = decode(delivery)
+        # Only replace a pass we must discard. No predicted result can
+        # reach acceptance, and every real payload goes through decode.
+        if (attempt == 0 and predicted_first is not None and encoding_allowance == 0
+                and np.isfinite(predicted_first.peak) and predicted_first.peak > ceiling):
+            decoded = predicted_first
+        else:
+            delivery = encode(current)
+            decoded = decode(delivery)
         if decoded.shape != current.shape[:2]:
             raise CeilingError("The decoded HDR file does not match the exported size.")
         if isinstance(decoded, _DecodedCeiling):
@@ -288,4 +293,3 @@ def _encode_within_ceiling(hdr_image, encode, decode, ceiling_nits, notes,
             current = current.copy()
         _correct_bands(current, decoded, ceiling, MARGINS[attempt])
         del decoded
-        delivery = encode(current)

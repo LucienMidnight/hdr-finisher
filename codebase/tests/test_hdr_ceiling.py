@@ -535,3 +535,45 @@ def test_ceiling_retry_closes_source_bands_if_private_copy_fails(monkeypatch, tm
     assert closed
     assert not list(tmp_path.glob("ceiling-*"))
     assert source.path.read_bytes() == pixels.tobytes()
+
+
+def test_lossless_prediction_matches_real_correction_and_decodes_final_file(tmp_path):
+    from hdr_finisher.jxl_prediction import correction_witness, predict_correction, _rounded_nits
+
+    pixels = np.full((131, 259, 3), .1, np.float32)
+    pixels[-1, -1] = 1000 * NITS
+    frame = DeliveryFrame.spill(tmp_path / "tail.rgb", pixels)
+    ceiling = 999.9
+    assert correction_witness(pixels, 203, ceiling, lambda: False)
+    prediction = predict_correction(frame, 203, ceiling, lambda: False)
+    assert prediction is not None
+    decoded = []
+
+    def encode(source):
+        with source.map("r") as image:
+            return image.copy()
+
+    def decode(payload):
+        decoded.append(payload)
+        return _rounded_nits(payload, 203)
+
+    normal = hdr_ceiling.encode_within_ceiling(frame, 203, encode, decode, ceiling)
+    assert len(decoded) == 2
+    decoded.clear()
+    fast = hdr_ceiling.encode_within_ceiling(frame, 203, encode, decode, ceiling, predicted_first=prediction)
+    assert len(decoded) == 1 and decoded[0] is fast
+    np.testing.assert_array_equal(fast, normal)
+    np.testing.assert_array_equal(encode(frame), pixels)
+
+
+def test_prediction_miss_never_authorises_an_unchecked_encode(tmp_path):
+    from concurrent.futures import CancelledError
+    from hdr_finisher.jxl_prediction import correction_witness, predict_correction
+    frame = DeliveryFrame.spill(tmp_path / "grey.rgb", scene(100))
+    with pytest.raises(CancelledError):
+        predict_correction(frame, 203, 1000, lambda: True)
+    assert not correction_witness(scene(100), 203, 1000, lambda: False)
+    encode, decode, calls = ringing_codec()
+    delivered = hdr_ceiling.encode_within_ceiling(scene(), 203, encode, decode, 1000,
+        predicted_first=hdr_ceiling._DecodedCeiling((96, 128), 999, np.ones((6, 8), np.float32)))
+    assert len(calls) >= 2 and decode(delivered).max() <= 1000

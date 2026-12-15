@@ -1,3 +1,27 @@
+## December 15 — Approved v1 Clean Grain delivery
+
+Steve approved tiled GPU Clean Grain and conditional highlight
+prediction on the 8 GB Neo. Use the normal delivery queue for original
+size RAW export, batch and matching full-size Proof with stock Clean
+Grain, 203-nit white, guaranteed Q100 16-bit integer HDR JPEG XL,
+through the measured 50,089,440 pixels. Require compatible CPU strips
+on both renditions, identity geometry, no deferred finishing, watermark,
+authored base, local edits or repairs. Manual CPU and the approved
+default-grade RAW strip policy keep their existing routes.
+
+Report GPU Clean Grain and CPU finishing and encoding separately.
+Credit returned sections by area. Keep the CPU tile reports on recovery
+and 100% for publication. One attempt, with one requeue only for existing
+temporary scheduling reasons. Reject missing, invalid or partial returns.
+
+Check bright candidates in the finished HDR mapping before writing
+the SDR Proof endpoint. Only a witnessed overshoot justifies calculating
+the full 16-bit PQ rounding map in bands. Only a confirmed overshoot
+can replace the discarded first pass. A miss uses the standard codec loop.
+Always decode the actual delivery, keep every correction margin and
+validate the written file before publication. The full-frame GPU trial
+remains disabled. [Verification](../../technical/performance-table.md#december-15-2026--integrated-clean-grain-on-macbook-neo).
+
 ## December 15 — Sampling before JPEG XL correction
 
 V1-081, [Neo diagnostic only](../../technical/performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo).

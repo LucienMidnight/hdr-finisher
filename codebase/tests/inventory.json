@@ -4427,7 +4427,7 @@
       "suite": "python",
       "area": "hdr",
       "purpose": "Decoded HDR target enforcement and local correction.",
-      "test_count": 97,
+      "test_count": 99,
       "seconds": {
         "windows": 306.5033,
         "mac": 9.278
