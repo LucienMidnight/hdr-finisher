@@ -103,6 +103,83 @@
       });
     }finally{socket?.close();}
   }
+  // Reconstruct only the native source. The worker grades and encodes
+  // it in CPU strips after every section has been accepted by the broker.
+  async function deliverGrain(job) {
+    const {columns, rows, model} = job.grain_tiles;
+    const {width, height, id, adjustments} = job;
+    const edge = Math.max(width, height), device = gpu.device;
+    const minimum = 256 * 1024 ** 2;
+    if (job.budget < minimum) throw deliveryBudgetError(job, "Insufficient memory for GPU Clean Grain.", minimum);
+    await reserveDeliveryBudget(job, minimum);
+    if (gpu.setMemoryBudget(job.budget / 1024 ** 3) > job.budget)
+      throw Error("GPU Clean Grain cannot fit the granted budget.");
+    await permit(true);
+    const signature = JSON.stringify(adjustments.shared.geometry);
+    const current = () => identity === id && gpu.sessionId === id && gpu.device === device && !gpu.deviceLost;
+    if (!await gpu.analyzeDenoiseProxy(id, "hdr", adjustments, edge, 0, id, job.denoise.controls, 0, edge,
+        {deliveryGrainModel:model, beforeDeliverySubmit:permit, isCurrent:current}))
+      throw Error("GPU Clean Grain preparation refused.");
+    const selector = gpu.denoiseSourceSelector, controls = selector.controls;
+    const {grain, adaptiveScratch} = selector.cache;
+    if (!grain?.gpu || !grain.split || grain.token || grain.width !== width || grain.height !== height ||
+        grain.nativeEdge !== edge || !current()) throw Error("Unexpected GPU Clean Grain source.");
+    const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
+    const sizes = adaptiveResolveOptions(controls);
+    const border = Math.ceil(adaptiveScratch.margin / 16) * 16;
+    const stripUpload = {device, maxWidth:columns + 2 * border, maxRows:rows + 2 * border,
+      slots:2, chunkBytes:Math.min(8 * 1024 ** 2, device.limits.maxBufferSize), ring:[], retired:[]};
+    const bytes = columns * rows * 8;
+    const lease = await gpu.reserveDenoiseGpu("native-grain-delivery", {
+      source:stripUpload.maxWidth * stripUpload.maxRows * 8, staging:4 * stripUpload.chunkBytes,
+      output:bytes, readback:bytes, write:bytes,
+    });
+    let target, buffer;
+    try {
+      target = gpu.createDenoiseTexture(columns, rows, "native-grain-output");
+      buffer = device.createBuffer({size:bytes, usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
+      for (let y = 0; y < height; y += rows) {
+        for (let x = 0; x < width; x += columns) {
+          await permit(true);
+          const tile = {x, y, width:Math.min(columns, width-x), height:Math.min(rows, height-y)};
+          const left = Math.max(0, x-border), top = Math.max(0, y-border);
+          const rect = {x:left, y:top, width:Math.min(width,x+columns+border)-left,
+            height:Math.min(height,y+rows+border)-top};
+          const source = await gpu.loadProxyRegion(id, "hdr", edge, signature, 0, id, null, rect,
+            {stripUpload, transient:true, isCurrent:current, signal:AbortSignal.timeout(15000)});
+          if (!current() || !source || source.width !== width || source.height !== height ||
+              source.sourceEpoch !== grain.sourceEpoch || source.workingSpace !== grain.workingSpace ||
+              Object.keys(rect).some(key => source.region[key] !== rect[key]))
+            throw Error("Stale or missing native Clean Grain pixels.");
+          await permit();
+          const stride = Math.ceil(tile.width * 8 / 256) * 256, length = stride * tile.height;
+          let params;
+          try {
+            const encoder = device.createCommandEncoder();
+            params = gpu.encodeAdaptiveDenoise(encoder, selector, weights, sizes, tile, target, tile, source);
+            encoder.copyTextureToBuffer({texture:target.texture}, {buffer,bytesPerRow:stride}, [tile.width,tile.height]);
+            device.queue.submit([encoder.finish()]);
+            await buffer.mapAsync(GPUMapMode.READ, 0, length);
+            const response = await fetch(`/api/delivery/gpu/${id}/grain?x=${x}&y=${y}`, {
+              // Blob storage survived acknowledgement in the main process
+              // for almost a whole photo. Keep only this mapped section.
+              method:"POST", body:new Uint8Array(buffer.getMappedRange(0, length)),
+            });
+            if (!response.ok || !current()) throw Error("GPU Clean Grain section was refused.");
+          } finally {
+            buffer.unmap();
+            params?.paramBuffer.destroy();
+          }
+        }
+      }
+    } finally {
+      buffer?.destroy();
+      target?.texture.destroy();
+      await gpu.releaseDenoiseGrainStrip(stripUpload);
+      gpu.gpuAllocator.releaseReservation(lease);
+    }
+  }
+
   // Finish this async frame before polling again: a suspended polling frame
   // otherwise keeps the completed photo in its parameters and registers.
   async function runJob(job){
@@ -139,6 +216,20 @@
       await initialize();
       if(gpu.adapterInfo?.fallback)throw Error("No hardware GPU is available.");
       gpu.resetSession(job.id);
+      if (job.grain_tiles) {
+        gpu.device.pushErrorScope("out-of-memory");
+        gpu.device.pushErrorScope("validation");
+        try {
+          await deliverGrain(job);
+        } finally {
+          const validation = await gpu.device.popErrorScope(), oom = await gpu.device.popErrorScope();
+          if (validation || oom) throw Error((validation || oom).message);
+        }
+        stamp("grain_ms");
+        gpu.resetSession(null);
+        await complete({timings_ms:timings, total_ms:performance.now()-started});
+        return;
+      }
       if(job.operation === "retouch") {
         const m=job.retouch;
         const required=(m.input_count+m.scratch_count+2*m.output_count)*4+4*1024*1024;

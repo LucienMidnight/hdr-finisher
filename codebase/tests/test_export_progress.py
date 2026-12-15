@@ -332,3 +332,23 @@ def test_a_real_export_reports_rising_progress_and_stage_timing(tmp_path):
         assert summary["unattributed_percent"] < 50
     finally:
         store.clear()
+
+
+def test_gpu_grain_recovery_credits_only_completed_tiles():
+    plan = ExportPlan(count_grain_tiles=True)
+    plan.add("hdr", "denoise", 56.5)
+    plan.add("encode", "encode", 40)
+    with export_clock(batch=True) as clock, lane("hdr"), stage("denoise"):
+        progress = ExportProgress(clock, plan)
+        assert progress.fraction() == 0
+        progress.grain_pixels(30_000_000, 50_000_000)
+        before = progress.fraction()
+        progress.grain_pixels(1, 50_000_000)  # Requeued after Grade took priority.
+        assert 0 < before == progress.fraction() < 1
+        progress.finish_grain_gpu(False)
+        assert progress.fraction() == pytest.approx(before)
+        for n in range(1, 205):
+            tick(n, 204)
+            assert before < progress.fraction() < 1
+            before = progress.fraction()
+        assert before == pytest.approx(56.5 / 96.5)

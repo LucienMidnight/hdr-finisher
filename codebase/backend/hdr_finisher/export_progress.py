@@ -77,6 +77,7 @@ class ExportPlan:
     items: dict[tuple[str, str], float] = field(default_factory=dict)
     default_label: str = LABELS["hdr"]
     count_grain_tiles: bool = False
+    correction_likely: bool = True
 
     def add(self, lane: str, stage: str, seconds: float) -> None:
         if seconds > 0.0:
@@ -98,14 +99,50 @@ class ExportProgress:
         self._started = monotonic()
         self._label = None
         self.done = False
+        self._cpu_costs = None
+        self._recovery_start = 0.
         clock.progress = self
+
+    def grain_pixels(self, done, total):
+        """Switch estimates only when the broker accepts actual GPU work."""
+        if not self.plan.count_grain_tiles:
+            return
+        key = self.clock.current()
+        with self._lock:
+            if self._cpu_costs is None:
+                # The Neo pays setup even on smaller RAWs. Charge the
+                # measured cold turn and the likely encode, including the
+                # prediction cost only on brighter scenes.
+                self._cpu_costs = self.plan.items.copy()
+                for item in self.plan.items:
+                    if item[1] == "denoise":
+                        self.plan.items[item] = .5 + .24 * total / 1e6
+                    elif item == ("encode", "encode"):
+                        self.plan.items[item] = (.50 if self.plan.correction_likely else .38) * total / 1e6
+            self._ticks[key] = max(self._ticks.get(key, 0.), (2 + 8 * done / total) / 11)
+
+    def finish_grain_gpu(self, success):
+        if not self.plan.count_grain_tiles:
+            return
+        if success:
+            self.tick(1, 1)
+        elif self._cpu_costs:
+            # Preserve completed GPU work while giving the real CPU tiles
+            # the remaining span. Do not freeze the bar during recovery.
+            key = self.clock.current()
+            with self._lock:
+                grain = next(item for item in self.plan.items if item[1] == "denoise")
+                credited = self._ticks.get(key, 0.) * self.plan.items[grain] / self.plan.total
+                self.plan.items = self._cpu_costs
+                self._recovery_start = self._ticks[key] = credited * self.plan.total / self.plan.items[grain]
 
     def tick(self, done: int, total: int) -> None:
         key = self.clock.current()
         if key[1] is None:
             return
         with self._lock:
-            self._ticks[key] = max(self._ticks.get(key, 0.0), min(1.0, done / total))
+            start = self._recovery_start if key[1] == "denoise" else 0.
+            self._ticks[key] = max(self._ticks.get(key, 0.0), min(1.0, start + (1 - start) * done / total))
 
     def _key_fraction(self, key: tuple[str, str], expected: float) -> float:
         lane, stage = key
@@ -274,6 +311,10 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
     output = resolve_output_dimensions(*geometry_output_dimensions(width, height, geometry), settings.output_finishing)
     output_megapixels = output[0] * output[1] / 1e6
     if strict_jxl:
+        # Estimate only. Correction is always decided on finished pixels.
+        hdr = adjustments.hdr
+        plan.correction_likely = (hdr.highlight_section_enabled and
+            hdr.highlight_compression_source_peak_nits * 2**hdr.exposure >= hdr.highlight_compression_target_nits)
         plan.add("encode", "encode", .80 * output_megapixels + ENCODE_FIXED_S)
         plan.add("encode", "validate", .08 * output_megapixels)
         return plan

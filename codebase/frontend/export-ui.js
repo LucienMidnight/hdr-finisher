@@ -291,7 +291,9 @@ async function exportWithDiagnostics(action) {
       message: measurementWarning ? `${completedMessage} See the Export panel for a measurement warning.` : completedMessage,
       dismissible: Boolean(measurementWarning) });
     // Kept so reopening the Export tab still shows it until the next export.
-    state.lastExportMessage = measurementWarning || "The completed export is available below.";
+    state.lastExportMessage = measurementWarning || (payload.renderer === "gpu+cpu"
+      ? "Clean Grain ran on the GPU. Finishing and encoding ran on the CPU."
+      : "The completed export is available below.");
     els.exportStatus.textContent = state.lastExportMessage;
     if (payload.output_path) {
       const parsed = splitOutputPath(payload.output_path);

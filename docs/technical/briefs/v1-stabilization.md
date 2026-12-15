@@ -13,6 +13,18 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 production integration
+
+Steve approved production integration for v1 on the Neo. Use normal
+macOS and T3 activity in real-world qualification. Keep the original
+memory rules, all failure evidence and the default CPU queue distinct.
+[Delivery scope](../../product/modules/export-and-proof.md) and
+[measurements](../performance-table.md#december-15-2026--integrated-clean-grain-on-macbook-neo).
+Exercise the hidden renderer through normal delivery scheduling. The
+instrumented production checks observe the broker and real file, with
+no idle Grade transfer or substituted renderer. Retain explicit CPU
+and diagnostic controls. Leave hardware-wide policies for after v1.
+
 ## December 15 · V1-081 sustained Clean Grain check
 
 [Committed Sony and Canon results](../performance-table.md#december-15-2026--committed-highlight-sampling-on-macbook-neo)
@@ -46,10 +58,10 @@ Starlette deprecation warning remains. Inventory counts matched all
 one skip, already covered by the editor suite. No hosted run or PC
 qualification for these local changes.
 
-### What would still have to change
+### Before production approval
 
-Keep the experiment out of v1 delivery for now. The [delivery broker](../../../codebase/backend/hdr_finisher/gpu_delivery.py)
-does not stream Clean Grain JPEG XL. Its existing full-frame trial
+At the six-photo checkpoint the [delivery broker](../../../codebase/backend/hdr_finisher/gpu_delivery.py)
+did not stream Clean Grain JPEG XL. Its existing full-frame trial
 would budget 4,709,860,608 bytes for the original Sony before the
 desktop or other inputs. That is 50,089,440 pixels at 12 bytes for
 the source and 76 for the working estimate, plus 288 MiB. It already

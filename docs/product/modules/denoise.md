@@ -1,3 +1,16 @@
+## December 15 — Native Clean Grain delivery on the Neo
+
+Steve approved production integration after the six-photo trial.
+For the [qualified recipe](export-and-proof.md), the hidden delivery
+renderer uses the worker’s native noise measurement and existing split
+Clean Grain calibration. It reconstructs the source in 4096 × 512
+sections with the existing overlap, then hands one checked source to
+both CPU renditions. Independent HDR and SDR edits can use the same
+source. Keep the approved hybrid reconstruction and default Color
+Splotches at 100%. Moving the slider still works and uses CPU delivery
+outside the tested controls. No change to Grade or the deferred blue S work.
+[Neo evidence](../../technical/performance-table.md#december-15-2026--integrated-clean-grain-on-macbook-neo).
+
 ## December 15 — Clean Grain delivery sampling
 
 [Neo checks](../../technical/performance-table.md#december-15-2026--sampling-clean-grain-highlights-on-macbook-neo)

@@ -1,3 +1,19 @@
+## December 15 — Tiled GPU Clean Grain for v1
+
+The [Neo delivery path](export-and-proof.md) reserves the GPU working
+set together with the existing 160 MiB host workspace and the entire
+padded half-float RGBA upload in case Electron retains the bodies.
+The Sony host allowance totals 569,042,944 bytes. Recheck the live app
+census at admission, renew while rendering and release on completion or
+cancellation. Only one section is in transit. Store the checked source
+in existing charged full-size scratch. Do not enable the 4,709,860,608-byte
+full-frame plan. All app, GPU, disk and system reserve rules stand.
+Send mapped byte views directly, without retaining Blob objects. On
+the two affected desktop drivers, use the existing profiler setting to
+avoid making extra copies in DevTools. App transfer, observer and limits
+are unchanged. Keep [both failed Grade observations](../../technical/performance-table.md#december-15-2026--integrated-clean-grain-on-macbook-neo).
+V1-083 remains independent. Keep the earlier default Sony failures.
+
 ## December 15 — Independent desktop memory observation
 
 The [Neo batch diagnostic](../../technical/performance-table.md#december-15-2026--sony-desktop-memory-on-macbook-neo)

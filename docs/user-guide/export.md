@@ -289,6 +289,14 @@ processes the picture in strips at full resolution. Matching full-size
 Proof uses the same method. The results explain the CPU choice. You can
 leave your Performance settings unchanged.
 
+With the same file settings and default Clean Grain, the Neo can use the
+GPU to remove noise in small sections. The CPU then finishes and encodes
+the picture. Export, batch results and full-size Proof identify both
+steps. This works with compatible RAW grades up to about 50 MP.
+Changing the Clean Grain controls, cropping, adding local edits or
+choosing CPU delivery can keep the whole job on the CPU. You can still
+adjust Color Splotches. Every delivered file gets the same final checks.
+
 ## Text watermark and gain-map test
 
 Export Settings includes Text watermark. Choose Text in both renditions, enter

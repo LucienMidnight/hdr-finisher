@@ -176,7 +176,9 @@ The [v1 checklist](../technical/briefs/v1-stabilization.md#december-14--v1-check
 connects these requirements to the issue register. On December 14 Steve
 approved the hybrid Clean Grain appearance for v1. Keep Color Splotches
 adjustable at 100% by default. The coloured patches around the camera’s blue S
-are post-v1 work. Keep Deep Clean experimental.
+are post-v1 work. Keep Deep Clean experimental. On December 15 Steve
+approved [tiled Clean Grain delivery and conditional JPEG XL correction](modules/export-and-proof.md)
+for v1 on the 8 GB Neo. Keep the existing memory and delivery guarantees.
 
 **Minimum hardware (Steve, November 13, 2026):** the MacBook Neo (Apple
 A18 Pro, 8 GB unified memory, 6 cores, built-in 2408×1506 Retina screen)

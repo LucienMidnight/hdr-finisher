@@ -1,3 +1,83 @@
+## December 15, 2026 — Integrated Clean Grain on MacBook Neo
+
+V1-081, `04d4bd34` plus local integration, A18 Pro 8 GB. Disposable
+1408 × 794 Electron, shared lock, normal macOS and T3 activity included
+per Steve. [Logs and process samples](../../codebase/output/v1-081/integrated/).
+Original DSC00636.ARW, 8660 × 5784, +0.25 EV, default Clean Grain,
+203-nit white, 1000-nit target, guaranteed Q100 16-bit PQ JPEG XL.
+
+The [first run](../../codebase/output/grain-native-readback/batch-production-mqL8MV)
+incorrectly required linked edits. Cancelled on CPU, nothing published.
+Require the shared denoise source, allowing independent rendition edits.
+[Cold batch](../../codebase/output/grain-native-readback/batch-production-9behpZ)
+published in 61.21 s, including RAW development, GPU reconstruction
+and checked CPU finishing. Peak 1.971 GB, minimum available 3.522 GB.
+36 sections, longest observed progress gap 0.53 s, estimate 52 s with
+42.79 s left. No early 100%. One GPU attempt, no fallback. The finished
+frame, both complete brightness maps and file matched the previous GPU
+controls. The strict peak was 1000 before encoding and 999.581 after.
+
+[First full-size Proof](../../codebase/output/grain-native-readback/batch-production-proof-PLjAxQ)
+matched the file and maps but failed the 0.5 s sampling check at 0.604 s
+after SDR rendering. Sample the completed HDR mapping before SDR.
+[Fresh full-size Proof](../../codebase/output/grain-native-readback/batch-production-proof-ImAtkb)
+then took 62.59 s from request to artifact. Sampling 0.151 s, all
+identities exact, one reconstruction shared by both renditions, peak
+1.835 GB and minimum available 3.694 GB. This measures the artifact,
+excluding the subsequent viewer draw.
+
+[Cancel](../../codebase/output/grain-native-readback/batch-production-cancel-AuNuwI)
+stopped at 13.4% with no file. The broker refused a late section.
+[Grade activity](../../codebase/output/grain-native-readback/batch-production-yield-7w2Pq2)
+injected through the normal activity endpoint after the first section
+made delivery release the GPU. One requeue, exact control published in
+63.78 s, 1.945 GB peak, 3.608 GB minimum available. This checks
+scheduling without measuring the feel of a live editing gesture.
+
+[Damaged third section](../../codebase/output/grain-native-readback/batch-production-reject-ifIiTx)
+was rejected after two checked sections. One GPU attempt, 204 CPU
+tiles, longest update gap 1.03 s. Exact CPU control delivered in
+125.93 s with both real decodes. Peak 1.964 GB, 3.865 GB minimum
+available. No speculative correction on CPU recovery.
+
+**Open Grade memory failures.** [First +0.25 EV edit](../../codebase/output/library-grade-single-qSsJbZ)
+published exact bytes in 56.95 s. Failed 79 reserve samples during
+finishing and the return to Library, first 1.563 GB, minimum 1.496 GB.
+Peak app 2.745 GB. The desktop retained hundreds of MB of Blob uploads.
+[Direct byte transfer](../../codebase/output/library-grade-single-ICMUhK)
+with both host estimates enabled still failed. Exact bytes in 99.20 s,
+261 low samples, minimum 1.142 GB and app peak 3.080 GB. At the minimum
+the percentage estimate was 2.491 GB. The lower pressure reading remains
+binding. The test recorder also held 685 MB outside the app at that
+instant. Preserve both failures independently of V1-083.
+
+The [same transfer without duplicate DevTools request bodies](../../codebase/output/library-grade-single-C7QWSY)
+used the existing network profiler limit on debug metadata only. The
+renderer sends all bytes. Keep both original reserve failures. On the
+[repeat](../../codebase/output/v1-081/integrated/grade3.log) the
+desktop main process peaked at 203 MB through publication. Saved edit,
+58.33 s request to exact publication, current Library picture 0.59 s
+later including inspection, fresh HDR and SDR captures and five seconds
+of idle verified. All 466 readings passed. Whole app peak 2.569 GB,
+settled 2.177 GB, minimum available 3.608 GB. Both estimates recorded.
+One edit only. The prior two-edit workload and the 50/50 checks remain
+separate. No claim that the recorder caused every pressure event.
+
+[Canon](../../codebase/output/grain-native-readback/batch-production-Z9i0AS)
+published in 24.56 s without prediction. [Olympus](../../codebase/output/grain-native-readback/batch-production-9siJ7Y)
+published in 20.46 s with prediction. Files, frames and all brightness
+maps matched the independent controls. Samples 0.092 and 0.057 s.
+Both passed memory and progress gaps. End-of-Grain estimates missed
+25%, 28 s with 15.44 s remaining and 17 s with 13.34 s remaining.
+Account for cold setup and likely correction cost in the estimate only.
+
+[Canon repeat](../../codebase/output/grain-native-readback/batch-production-YOVmBg)
+23.52 s, 17 s estimated with 14.68 s left. [Olympus repeat](../../codebase/output/grain-native-readback/batch-production-kRhbeT)
+20.23 s, 13 s estimated with 13.65 s left. Both passed the 25% check.
+Exact references again, app peaks below 1.68 GB and at least 4.724 GB
+available. The Canon preparation printed the same format probe warning
+as in the earlier survey. Full RAW development and validation succeeded.
+
 ## December 15, 2026 — Six Clean Grain exports on MacBook Neo
 
 V1-081, `a50d1b24` plus the six-photo test, A18 Pro 8 GB on AC.

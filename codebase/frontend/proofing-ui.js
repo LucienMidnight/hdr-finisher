@@ -593,6 +593,7 @@
     const details = [proofSizeLabel(), `${proofFormatLabel()} · ${proofPreviewLabel()}`];
     details.push(...(state.proofArtifact?.measurement_warnings || []));
     details.push(...(state.proofArtifact?.delivery_notes || []));
+    if (state.proofArtifact?.renderer === "gpu+cpu") details.push("GPU Clean Grain · CPU finishing and encoding");
     if (state.proofArtifact?.fallback_reason) details.push(state.proofArtifact.fallback_reason);
     if (result) {
       details.push(`${result.target_label} · ${result.resolved_headroom.toFixed(2)} stops`);

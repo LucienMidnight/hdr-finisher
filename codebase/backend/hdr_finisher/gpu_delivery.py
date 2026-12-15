@@ -8,6 +8,7 @@ from __future__ import annotations
 import atexit
 import asyncio
 from collections import OrderedDict
+from concurrent.futures import CancelledError
 from contextlib import ExitStack
 import hashlib
 import json
@@ -40,6 +41,7 @@ STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 NEO_STRIPS_REASON = "CPU strips selected to limit memory use on this 8 GB MacBook Neo."
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
+GRAIN_COLUMNS, GRAIN_ROWS = 4096, 512
 DEEP_CLEAN_STREAM_ROWS = 64
 ROW_FILE_MAX_BYTES = 16 * 1024**2
 ROW_FILE_MAX_ROWS = 256
@@ -370,10 +372,28 @@ def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, of
         raise OSError("Incomplete GPU encoder input write.")
 
 
+def _write_grain_tile(job, body, x, y, rows, columns, stride):
+    # Native ACEScg may be signed. The half-float transfer must be finite,
+    # opaque and complete before the CPU can use any of this source.
+    rgba = np.frombuffer(body, dtype="<f2").reshape(rows, stride, 4)[:, :columns]
+    if not np.isfinite(rgba).all() or not np.all(rgba[..., 3] == 1):
+        raise InvalidDeliveryPixels("Invalid or non-opaque GPU Clean Grain section.")
+    with open(job["memory"]["grain"]["file"], "r+b") as stream:
+        for offset, row in enumerate(rgba):
+            rgb = np.ascontiguousarray(row[:, :3], dtype="<f4")
+            stream.seek(((y + offset) * job["width"] + x) * 12)
+            if stream.write(memoryview(rgb).cast("B")) != rgb.nbytes:
+                raise OSError("Incomplete Clean Grain source write.")
+
+
 def _streamed_host_bytes(job):
     # Electron can retain the HTTP request-body storage after acknowledging
     # each band. Reserve one job's complete RGBA transfer in addition to the
     # existing strip workspace. Previously retained bytes are in the census.
+    if job.get("grain_tiles"):
+        # Host conversion and source transfer, plus every padded half-float
+        # HTTP body in case Electron retains them until this turn ends.
+        return STREAMED_HOST_BYTES + ((job["width"] + 31) // 32 * 256) * job["height"]
     width, height = job["output"] if job.get("deep_clean") else (job["width"], job["height"])
     return STREAMED_HOST_BYTES + (width * height * 16 * len(job["lanes"])
                                   if job.get("row_file_upload") else 0)
@@ -406,11 +426,12 @@ def _render_pair(frame, owner, settings, adjustments):
         frame.image.shape[1], frame.image.shape[0], adjustments.shared.geometry)
     deep_clean = deep_clean_delivery(frame) is not None
     grain_reconstruction = _uses_grain_reconstruction(frame)
-    streamed = streamed_delivery_enabled(frame, settings, adjustments)
+    tiled = grain_reconstruction and getattr(settings, "_neo_grain_tiles", False)
+    streamed = tiled or streamed_delivery_enabled(frame, settings, adjustments)
     grain_trial = grain_reconstruction and (streamed or grain_delivery_trial())
     sdr_only = settings.format in {"sdr_jpeg", "sdr_png", "sdr_jpegxl"} if deep_clean else (
         streamed and settings.format == "sdr_jpeg")
-    lanes = ("sdr",) if sdr_only else ("hdr", "sdr")
+    lanes = ("grain",) if tiled else (("sdr",) if sdr_only else ("hdr", "sdr"))
     # Full-size Proof states this size and passes only enabled locals; export
     # derives the same size and passes all locals. Key on what is rendered so
     # both share one finished pair and one CPU fallback decision.
@@ -473,7 +494,7 @@ def _render_pair(frame, owner, settings, adjustments):
             # The log keeps the reason code; the export result says it in plain words.
             reason = "cpu_delivery_policy"
             record = {"renderer": "cpu", "fallback_reason":
-                "Exported on the CPU. Graphics-card export for Clean Grain is still being tested."}
+                "This Clean Grain recipe uses CPU delivery."}
             return None
         try: beat_age = time.time() - (root / "heartbeat").stat().st_mtime if root is not None else None
         except FileNotFoundError: beat_age = None
@@ -517,6 +538,9 @@ def _render_pair(frame, owner, settings, adjustments):
         except FileNotFoundError as error: raise SpoolRemovedError(str(error)) from error
         output_releases = {}
         file_sources = None
+        if tiled:
+            from .denoise_measurement import cpu_delivery_model
+            model = cpu_delivery_model(frame).as_dict()
         if deep_clean:
             from copy import deepcopy
             from . import app_memory
@@ -600,6 +624,7 @@ def _render_pair(frame, owner, settings, adjustments):
             "denoise": denoise.model_dump(mode="json"), "denoise_source_identity": source_identity(frame),
             **({"pre_tca_noise_model": floor.as_dict()} if floor is not None else {}),
             "grain_reconstruction": grain_trial,
+            **({"grain_tiles": {"columns": GRAIN_COLUMNS, "rows": GRAIN_ROWS, "model": model}} if tiled else {}),
             "deep_clean": deep_clean,
             "full_finish": full_finish,
             "row_file_upload": streamed and not grain_trial and (not deep_clean or full_finish),
@@ -618,7 +643,7 @@ def _render_pair(frame, owner, settings, adjustments):
             log_delivery("delivery_retry", level="warn", route="gpu", reason="gpu_preempted", retry_count=1)
             # Give the GPU back, then wait for another turn with the same
             # request (and its original queue time).
-            for name in ("result.json", "claimed"):
+            for name in ("result.json", "grain-progress", "claimed"):
                 (directory / name).unlink(missing_ok=True)
             reply = _wait_for_result(directory, root, frame)
         if reply.get("error"):
@@ -644,11 +669,14 @@ def _render_pair(frame, owner, settings, adjustments):
         result = images
         frame._delivery_timings = reply.get("timings_ms", {})
         frame._raw_measurements = reply.get("raw_measurements")
-        record = {"renderer": "gpu", "fallback_reason": None}
+        record = {"renderer": "gpu+cpu" if tiled else "gpu", "fallback_reason": None}
         reason = "gpu_delivery_succeeded"
         from .library_diagnostics import log
         log("gpu_delivery_rendered", width=output[0], height=output[1], priority=getattr(frame, "delivery_priority", 20),
             total_ms=reply.get("total_ms"), **{k: round(v, 1) for k, v in reply.get("timings_ms", {}).items()})
+    except CancelledError:
+        cacheable = False
+        raise
     except (OSError, ValueError, RuntimeError) as error:
         record = {"renderer": "cpu", "fallback_reason": str(error)}
         if isinstance(error, InvalidDeliveryPixels):
@@ -660,6 +688,11 @@ def _render_pair(frame, owner, settings, adjustments):
             # export of this grade should try the GPU again.
             cacheable = False
     finally:
+        if tiled and directory is not None:
+            from .export_timing import active_clock
+            clock = active_clock()
+            if clock and clock.progress:
+                clock.progress.finish_grain_gpu(result is not None)
         if directory is not None:
             with _lock:
                 _sessions.pop(directory.name, None)
@@ -699,9 +732,9 @@ def _wait_for_result(directory, root, frame):
     # claimed job has an inactivity deadline.
     last_activity = time.monotonic()
     activity_stamp = None
+    reported_pixels = 0
     while not (directory / "result.json").exists():
         if getattr(frame, "delivery_cancelled", lambda: False)():
-            from concurrent.futures import CancelledError
             raise CancelledError("Delivery cancelled.")
         if not directory.exists():
             # Spool deleted from outside while waiting. The renderer recreates
@@ -714,6 +747,14 @@ def _wait_for_result(directory, root, frame):
             if stamp != activity_stamp:
                 activity_stamp = stamp
                 last_activity = time.monotonic()
+        if (directory / "grain-progress").exists():
+            from .export_timing import active_clock
+            clock = active_clock()
+            if clock and clock.progress:
+                done = int((directory / "grain-progress").read_text(encoding="utf-8"))
+                if done > reported_pixels:
+                    reported_pixels = done
+                    clock.progress.grain_pixels(done, frame.image.shape[0] * frame.image.shape[1])
         if claimed.exists() and time.monotonic() - last_activity > RENDER_IDLE_SECONDS:
             raise RuntimeError("GPU export stopped after 60 seconds without progress. Retrying on the CPU.")
         if not (root / "heartbeat").exists() or time.time() - (root / "heartbeat").stat().st_mtime > 10:
@@ -1181,6 +1222,53 @@ def create_gpu_delivery_router():
             value["reservation"] = requested
             return {"bytes": requested}
 
+    @router.post("/{identity}/grain")
+    async def grain_pixels(identity: str, request: Request, x: int, y: int):
+        item = active.get(identity)
+        if not item or not item[1].get("grain_tiles") or not item[1].get("reservation"):
+            raise HTTPException(409, "No active Clean Grain reservation.")
+        directory, job = item
+        if job.get("receiving_grain") or job.get("invalid_pixels"):
+            raise HTTPException(409, "Clean Grain delivery is already in progress or refused.")
+        def require_owner():
+            if (active.get(identity) is not item or not directory.exists()
+                    or (directory / "cancelled").exists()):
+                raise HTTPException(409, "Clean Grain job expired.")
+
+        require_owner()
+        job["receiving_grain"] = True
+        try:
+            width, height = job["width"], job["height"]
+            if (x, y) != job.get("next_grain", (0, 0)) or y >= height:
+                raise InvalidDeliveryPixels("Out-of-order Clean Grain section.")
+            columns, rows = min(GRAIN_COLUMNS, width - x), min(GRAIN_ROWS, height - y)
+            stride = (columns + 31) // 32 * 32
+            body = bytearray()
+            async for part in request.stream():
+                if len(body) + len(part) > rows * stride * 8:
+                    raise InvalidDeliveryPixels("Oversized Clean Grain section.")
+                body.extend(part)
+            require_owner()
+            if len(body) != rows * stride * 8:
+                raise InvalidDeliveryPixels("Incomplete Clean Grain section.")
+            await asyncio.to_thread(_write_grain_tile, job, body, x, y, rows, columns, stride)
+            require_owner()
+            job["next_grain"] = (x + columns, y) if x + columns < width else (0, y + rows)
+            job["grain_pixels"] = job.get("grain_pixels", 0) + rows * columns
+            _atomic(directory / "grain-progress", job["grain_pixels"])
+            if job["grain_pixels"] == width * height:
+                job["received"] = ["grain"]
+        except FileNotFoundError:
+            require_owner()
+            raise
+        except InvalidDeliveryPixels as error:
+            job["invalid_pixels"] = str(error)
+            _log_gpu_rejection(job, "grain", first_xy=[x, y], stage="native_grain")
+            raise HTTPException(422, str(error)) from error
+        finally:
+            job.pop("receiving_grain", None)
+        return Response(status_code=204)
+
     @router.websocket("/{identity}/rows/{lane}")
     async def stream_pixels(identity: str, lane: str, socket: WebSocket):
         secret = os.environ.get("HDR_FINISHER_DESKTOP_SECRET")
@@ -1190,7 +1278,7 @@ def create_gpu_delivery_router():
         if ((secret and not secret_matches(socket.headers.get("x-hdr-finisher-token"), secret))
                 or (origin and origin.split("://", 1)[-1] != socket.headers.get("host"))
                 or not item or frame is None or not (item[1].get("streamed") or item[1].get("socket_rows"))
-                or item[1].get("row_file_upload") or lane not in item[1]["lanes"]):
+                or item[1].get("grain_tiles") or item[1].get("row_file_upload") or lane not in item[1]["lanes"]):
             await socket.close(code=1008)
             return
         _, value = item

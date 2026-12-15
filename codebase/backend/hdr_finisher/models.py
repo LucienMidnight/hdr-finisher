@@ -1586,7 +1586,7 @@ class ExportSettings(_EncodingSettings):
 
 
 class ExportResponse(BaseModel):
-    renderer: Literal["cpu", "gpu"] = "cpu"
+    renderer: Literal["cpu", "gpu", "gpu+cpu"] = "cpu"
     fallback_reason: str | None = None
     accepted: bool
     backend: str
@@ -1717,7 +1717,7 @@ class JPEGGainMapProofMetadata(BaseModel):
 class ProofArtifactResponse(BaseModel):
     delivery_notes: list[str] = Field(default_factory=list)
     artifact_id: str
-    renderer: Literal["gpu", "cpu"] = "cpu"
+    renderer: Literal["gpu", "cpu", "gpu+cpu"] = "cpu"
     fallback_reason: str | None = None
     format: str
     media_type: str

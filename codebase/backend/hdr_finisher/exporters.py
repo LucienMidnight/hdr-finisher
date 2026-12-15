@@ -388,6 +388,35 @@ def _neo_jxl_strips(session, settings, adjustments):
             and adjustments == owner.starting_adjustments())
 
 
+def _neo_grain_tiles(session, settings, adjustments):
+    """The native, shared Clean Grain source qualified on the 8 GB Neo."""
+    from . import app_memory
+    from .finishing import geometry_is_identity
+    from .models import DenoiseLiveControls
+
+    owner = getattr(session, "delivery_owner", session)
+    lane = denoise_settings_for_export(session, PreviewKind.HDR)
+    height, width = session.image.shape[:2]
+    return (settings.format == "jpegxl_hdr" and settings.quality == 100
+            and settings.jpegxl_precision == "uint16" and settings.guarantee_hdr_peak
+            and not settings.jpegxl_high_fidelity and settings.watermark.mode == "off"
+            and settings.output_finishing.resize_mode == "original"
+            and getattr(session, "framing_output_limit", None) is None
+            and (owner is session or getattr(settings, "_proof_endpoint_directory", None) is not None)
+            and lane is not None and lane.controls == DenoiseLiveControls()
+            and _delivery_grain_shared(session, adjustments)
+            and _bounded_export_eligible(session, settings, PreviewKind.SDR, adjustments, prepared_denoise=True)
+            and _bounded_export_eligible(session, settings, PreviewKind.HDR, adjustments, prepared_denoise=True)
+            and geometry_is_identity(adjustments.shared.geometry)
+            and max(width, height) <= 16384 and width * height <= 8660 * 5784
+            and getattr(owner, "metadata", {}).get("raw_input") is True
+            and getattr(session, "raw_development", None) is None
+            and getattr(session, "sdr_reference_image", None) is None
+            and getattr(session, "hdr_reference_white_nits", 203) == 203
+            and not getattr(session, "local_adjustments", None) and not getattr(owner, "repairs", None)
+            and not getattr(owner, "grade_notice", None) and app_memory.is_8gb_neo())
+
+
 def _render_branch_pixels(
     session: object, settings: ExportSettings, kind: PreviewKind, adjustments: AdjustmentState,
     *, denoise_source=None, allocate_output=None, watermark=False, delivery_path=None,
@@ -453,7 +482,17 @@ def _render_branch_pixels(
                 gpu_required += (output_pixels if resized else native_pixels) * 2 * 16
         if starting + gpu_required > app_memory.CEILING:
             object.__setattr__(settings, "_bounded_cpu_delivery", True)
-    pair = render_pair(session, settings, adjustments)
+    tiled = (gpu_prepared_denoise and bounded and not defer_output and delivery_path is not None
+             and _neo_grain_tiles(session, settings, adjustments))
+    object.__setattr__(settings, "_neo_grain_tiles", tiled)
+    if tiled:
+        from .export_timing import stage
+        with stage("denoise"):
+            pair = render_pair(session, settings, adjustments)
+        if pair is not None and "grain" in pair:
+            denoise_source = lambda lane: (pair["grain"], None, adjustments)
+    else:
+        pair = render_pair(session, settings, adjustments)
     if pair is not None and kind.value in pair:
         result = pair[kind.value]
         if kind.value in settings.editing_measurements:
@@ -498,6 +537,13 @@ def _render_branch_pixels(
             sdr_reference_image=reference, color_context=color_context,
             allocate_output=allocate_output,
             parallel_sdr_output=True, measure_delivery=measure_delivery, **guides)
+        if tiled and pair is not None and "grain" in pair and kind == PreviewKind.HDR:
+            # Inspect the completed HDR mapping while it is hot. Full Proof
+            # writes the SDR endpoint before opening this file again.
+            from .jxl_prediction import correction_witness
+            found = correction_witness(image, color_context.hdr_reference_white_nits,
+                _peak_ceiling(settings, adjustments), getattr(session, "delivery_cancelled", lambda: False))
+            object.__setattr__(settings, "_predict_jxl_correction", found)
         if kind.value in settings.editing_measurements:
             peak = report.scope_peak_value
             if kind == PreviewKind.HDR:
@@ -1095,6 +1141,7 @@ def _execute_export(
     jxl_lease = None
     object.__setattr__(settings, "_delivery_memory_decision", None)
     object.__setattr__(settings, "_delivery_signature", None)
+    object.__setattr__(settings, "_predict_jxl_correction", False)
     object.__setattr__(settings, "_bounded_cpu_delivery", False)
     try:
         output_path = Path(
@@ -1718,11 +1765,19 @@ class JPEGXLHDRExportBackend(ExportBackend):
                             ceiling_nits=_peak_ceiling(settings, finishing_adjustments),
                             encoding_allowance=_peak_allowance(settings, finishing_adjustments))
                     return payload
+                ceiling = _peak_ceiling(settings, finishing_adjustments)
+                options = {}
+                if (getattr(settings, "_predict_jxl_correction", False) and settings.quality == 100
+                        and settings.jpegxl_precision == "uint16" and settings.guarantee_hdr_peak
+                        and ceiling is not None):
+                    from .jxl_prediction import predict_correction
+                    options["predicted_first"] = predict_correction(
+                        hdr_image, reference_white_nits, ceiling, getattr(session, "delivery_cancelled", lambda: False))
                 return encode_within_ceiling(
                     hdr_image, reference_white_nits,
                     lambda hdr: encode_samples(hdr, int(settings.quality), settings.jpegxl_precision),
-                    _decoded_jpegxl_channel_nits, _peak_ceiling(settings, finishing_adjustments), notes,
-                    encoding_allowance=_peak_allowance(settings, finishing_adjustments))
+                    _decoded_jpegxl_channel_nits, ceiling, notes,
+                    encoding_allowance=_peak_allowance(settings, finishing_adjustments), **options)
 
             directory = proof_directory or Path(scratch.enter_context(TemporaryDirectory(prefix="jxl-delivery-")))
             lanes = (PreviewKind.HDR,) if proof_directory is None else (PreviewKind.HDR, PreviewKind.SDR)

@@ -11006,7 +11006,7 @@
     }
 
     async analyzeAdaptiveDenoise(sessionId, lane, frame, longEdge, editRevision, geometrySignature, generation, controls, refresh, nativeEdge,
-      { signal, isCurrent, onGrain, gradeGpuGrain, repairGeneration, deliveryGrainSource, beforeDeliverySubmit,
+      { signal, isCurrent, onGrain, gradeGpuGrain, repairGeneration, deliveryGrainSource, beforeDeliverySubmit, deliveryGrainModel,
         action, onCpuWork } = {}) {
       const startedAt = performance.now();
       this.denoiseCounters.analysisCalls += 1;
@@ -11015,7 +11015,7 @@
       const query = `long_edge=${apiEdge}&edit_revision=${editRevision}&geometry_signature=${encodeURIComponent(geometrySignature)}`;
       const experimental = controls.method === "clean_grain";
       const sourceKey = this.grainSourceKey(sessionId, geometrySignature, frame.sourceIdentity, repairGeneration, controls.method);
-      const gpuFine = (gradeGpuGrain || deliveryGrainSource)
+      const gpuFine = (gradeGpuGrain || deliveryGrainSource || deliveryGrainModel)
         && experimental
         && controls.amount > 0 && (controls.luminance > 0 || controls.colorNoise > 0);
       // Grade can start analysis before the first render sets maskSourceSize.
@@ -11028,7 +11028,7 @@
       let grain = null;
       let model;
       const headers = initial => globalThis.HDRDiagnostics?.headers(action, initial) ?? initial;
-      model = await this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?${modelQuery}${experimental ? "&clean_grain=true" : ""}`,
+      model = deliveryGrainModel ?? await this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?${modelQuery}${experimental ? "&clean_grain=true" : ""}`,
         { signal, action, allowCpuFallback: !deliveryGrainSource });
       if (!current()) return false;
       if (gpuFine) {
@@ -11039,10 +11039,10 @@
           if (controls.guardedFringes) await this.ensureGuardedFringePipelines();
           const mottle = splitCleanGrainPlan(controls).mottle;
           if (mottle) await this.ensureCleanGrainMottlePipelines(mottle);
-          return deliveryGrainSource ? this.calibrateDenoiseGrain(request, { deliveryGrainSource, beforeDeliverySubmit })
+          return deliveryGrainSource || deliveryGrainModel ? this.calibrateDenoiseGrain(request, { deliveryGrainSource, beforeDeliverySubmit })
             : this.gradeDenoiseGrainFit(request);
         };
-        const calibration = deliveryGrainSource ? await fit()
+        const calibration = deliveryGrainSource || deliveryGrainModel ? await fit()
           : await this.runGrainAttempt(sourceKey, action, current, fit);
         if (!current()) return false;
         if (calibration) {
@@ -11052,7 +11052,7 @@
       }
       let grainFallbackReason = null;
       if (experimental && !grain) {
-        if (deliveryGrainSource) throw new Error("GPU Grain delivery could not prepare this rendition.");
+        if (deliveryGrainSource || deliveryGrainModel) throw new Error("GPU Grain delivery could not prepare this rendition.");
         const url = `/api/session/${sessionId}/denoise-grain/${lane}`;
         grainFallbackReason = this._grainFailures?.get(sourceKey)?.reason || "gpu_grain_not_selected";
         this.grainEvent?.("grain_cpu_prepare_started", "cpu", grainFallbackReason, action, { lane, method: controls.method });

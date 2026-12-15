@@ -3816,7 +3816,7 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export progress behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 5.0894,
         "mac": 3.1441
@@ -4310,7 +4310,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 99,
+      "test_count": 106,
       "seconds": {
         "windows": 11.2226,
         "mac": 5.7959

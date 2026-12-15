@@ -1445,3 +1445,87 @@ def test_deep_clean_delivery_reads_only_matching_grade_terms(tmp_path, monkeypat
         client.post(f"/api/delivery/gpu/{job['id']}/complete",json={"error":"test releases the turn"})
         assert future.result(timeout=5) is None
         assert client.get(endpoint+"/fit-cache",params=dims).status_code == 204
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "alpha", "nan", "short", "order", "refused"])
+def test_native_grain_requires_complete_reserved_tiles(tmp_path, monkeypatch, outcome):
+    from hdr_finisher import config, denoise_measurement, exporters
+
+    app = _broker(tmp_path, monkeypatch)
+    frame, settings = _neo_batch(monkeypatch)
+    frame.denoise.enabled = True
+    assert exporters._neo_grain_tiles(frame, settings, frame.adjustments)
+    object.__setattr__(settings, "_neo_grain_tiles", True)
+    monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path)
+    monkeypatch.setattr(denoise_measurement, "cpu_delivery_model", lambda _: SimpleNamespace(as_dict=lambda: {"test": 1}))
+    monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    leases = []
+    def reserve(key, size, **options):
+        leases.append(size)
+        return {"granted": outcome != "refused", "grantedBytes": size}
+    monkeypatch.setattr(app_memory, "admit", reserve)
+    monkeypatch.setattr(gpu_delivery.DeliveryMemory, "allocate", lambda *_: pytest.fail("Full-size shared memory"))
+    rgba = np.full((4, 32, 4), 1, dtype="<f2")
+    rgba[:, :6, 0] = -.02
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        base = f"/api/delivery/gpu/{job['id']}"
+        assert job["lanes"] == ["grain"] and not {"file_sources", "memory"}.intersection(job)
+        assert client.post(base + "/grain?x=0&y=0", content=rgba.tobytes()).status_code == 409
+        grant = client.post(base + "/reserve", json={"bytes": job["budget"]})
+        assert leases == [job["budget"] + gpu_delivery.STREAMED_HOST_BYTES + 4 * 256]
+        if outcome == "refused":
+            assert grant.status_code == 507
+            reply = {"error": "memory refused"}
+        else:
+            assert grant.status_code == 200
+            if outcome == "alpha":
+                rgba[3, 5, 3] = 0
+            if outcome == "nan":
+                rgba[3, 5, 0] = np.nan
+            body = rgba.tobytes()
+            endpoint = base + ("/grain?x=1&y=0" if outcome == "order" else "/grain?x=0&y=0")
+            result = client.post(endpoint, content=body[:-1] if outcome == "short" else body)
+            assert result.status_code == (204 if outcome == "accepted" else 422)
+            reply = {}
+        assert client.post(base + "/complete", json=reply).status_code == 200
+        pair = pending.result(timeout=5)
+        assert leases[-1] == 0
+        if outcome == "accepted":
+            np.testing.assert_array_equal(pair["grain"], rgba[:, :6, :3])
+            assert frame._delivery_record == {"renderer": "gpu+cpu", "fallback_reason": None}
+        else:
+            assert pair is None and frame._delivery_record["renderer"] == "cpu"
+            assert gpu_delivery.render_pair(frame, settings, frame.adjustments) is None
+        assert client.get("/api/delivery/gpu/next").json() is None
+
+
+def test_neo_native_grain_keeps_manual_cpu_and_other_recipes(monkeypatch, tmp_path):
+    from hdr_finisher import exporters
+
+    frame, settings = _neo_batch(monkeypatch)
+    frame.denoise.enabled = True
+    assert exporters._neo_grain_tiles(frame, settings, frame.adjustments)
+    assert not exporters._neo_jxl_strips(frame, settings, frame.adjustments)
+    frame.denoise.controls.color_splotches = .5
+    assert not exporters._neo_grain_tiles(frame, settings, frame.adjustments)
+    frame.denoise.controls.color_splotches = 1
+    for change in ({"quality": 95}, {"guarantee_hdr_peak": False}, {"format": "sdr_jpegxl"},
+                   {"jpegxl_high_fidelity": True}, {"jpegxl_precision": "uint12"}):
+        assert not exporters._neo_grain_tiles(frame, settings.model_copy(update=change), frame.adjustments)
+    proxy = SimpleNamespace(**vars(frame), delivery_owner=frame, framing_output_limit=512)
+    assert not exporters._neo_grain_tiles(proxy, settings, frame.adjustments)
+    object.__setattr__(settings, "_proof_endpoint_directory", tmp_path)
+    proxy.framing_output_limit = None
+    assert exporters._neo_grain_tiles(proxy, settings, frame.adjustments)
+    object.__setattr__(settings, "_neo_grain_tiles", True)
+    monkeypatch.setenv(delivery.FORCE_CPU_ENV, "1")
+    assert gpu_delivery.render_pair(proxy, settings, frame.adjustments) is None
+    assert proxy._delivery_record == delivery.renderer_record()
+    monkeypatch.setattr(app_memory, "is_8gb_neo", lambda: False)
+    assert not exporters._neo_grain_tiles(frame, settings, frame.adjustments)
