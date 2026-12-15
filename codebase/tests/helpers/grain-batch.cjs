@@ -19,7 +19,7 @@ module.exports = async function trial(mode, source, harness, readback, others) {
   assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
   const smoke = /^queue(?:-rows|-cpu|-socket)?-smoke$/.test(mode);
   const queueCount = smoke ? 2 : /^queue(?:-rows|-cpu)?$/.test(mode) ? 20 : 0;
-  assert.ok(queueCount || six || ["survey","pair","gpu","gpu-predict","gpu-sample","gpu-miss","default-sample","cpu","proof","reject","cancel","cancel-predict","default"].includes(mode));
+  assert.ok(queueCount || six || ["production","production-proof","production-cancel","production-reject","production-refuse","production-yield","survey","pair","gpu","gpu-predict","gpu-sample","gpu-miss","default-sample","cpu","proof","reject","cancel","cancel-predict","default"].includes(mode));
   const modes = six ? ["1","2","3","4","5","6"] : mode === "survey" ? ["cpu","gpu","gpu-sample"] : mode === "pair" ? ["cpu","gpu"] : [mode];
   const profile = harness.userDataDirectory, root = path.join(profile,"test-grain-batch");
   const evidence = fs.mkdtempSync(path.resolve("output/grain-native-readback/batch-"+mode+"-"));
@@ -92,6 +92,12 @@ module.exports = async function trial(mode, source, harness, readback, others) {
             console.log(++completed, "/", queueCount, path.basename(row.source), row.shape, row.peaks, "published");
           }
         }
+        if (mode === "production-yield" && !attempted && fs.existsSync(path.join(folder,"section-ticks.json"))) {
+          attempted = true;
+          const response = await page.request.post(new URL("/api/delivery/gpu/activity", process.env.HDR_FINISHER_URL).href,
+            {data:{id:"grade-interaction",active:true,bytes:0,budget:2*1024**3}});
+          assert.ok(response.ok() && (await response.json()).reserved > 0);
+        }
         if (!attempted && fs.existsSync(ready)) {
           attempted = true;
           sections.length = 0;
@@ -130,7 +136,7 @@ module.exports = async function trial(mode, source, harness, readback, others) {
         }
         continue;
       }
-      if (part !== "proof") {
+      if (!["proof","production-proof"].includes(part)) {
         const pid = read(path.join(folder,"pid.json"));
         assert.ok(samples.some(s=>s.processes.some(p=>p.pid===pid && p.chargedBytes>0)), "Worker not counted");
         if (six) {
@@ -140,7 +146,7 @@ module.exports = async function trial(mode, source, harness, readback, others) {
         const queue = read(path.join(folder,"queue.json"));
         console.log(part,"publication",queue.publication_s,"queue",queue.elapsed);
       }
-      if (part !== "cancel" && part !== "cancel-predict") console.log(read(path.join(folder,"delivery.json")));
+      if (part !== "production-cancel" && part !== "cancel" && part !== "cancel-predict") console.log(read(path.join(folder,"delivery.json")));
     }
     while (!fs.existsSync(path.join(root,"complete.json"))) { check(); await pause(100); }
     if (six) {

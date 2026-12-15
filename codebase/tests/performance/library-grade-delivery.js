@@ -12,7 +12,10 @@ const { defaultAppMemoryBytes } = require("../../desktop/lib/application-prefere
 const reusePhoto = require("../helpers/reuse-test-photo.cjs");
 const harness = global.HDRFinisherElectronTestHarness;
 const jxl = process.argv.includes("--full-size-jxl");
-const out = path.resolve(jxl ? "output/library-grade-delivery-jxl" : "output/library-grade-delivery");
+const single = process.argv.includes("--single");
+const neo = jxl && process.platform === "darwin" && require("node:os").totalmem() === 8 * 1024 ** 3
+  && execFileSync("/usr/sbin/sysctl", ["-n", "hw.model"], {encoding:"utf8"}).trim() === "Mac17,5";
+const out = single ? fs.mkdtempSync(path.resolve("output/library-grade-single-")) : path.resolve(jxl ? "output/library-grade-delivery-jxl" : "output/library-grade-delivery");
 const name = "DSC00636.ARW";
 
 function observe() {
@@ -20,7 +23,7 @@ function observe() {
   const errors = [];
   const pid = process.env.HDR_FINISHER_ELECTRON_MAIN_PID;
   assert.ok(Number(pid) > 0);
-  const child = spawn(pythonExecutable(), ["tools/measure-library-processes.py", pid, ".25"]);
+  const child = spawn(pythonExecutable(), ["tools/measure-library-processes.py", pid, ".25", ...(neo ? ["--mac-host-trace"] : [])]);
   let count = 0, stopping = false;
   const report = path.join(out, "memory.jsonl");
   fs.writeFileSync(report, "");
@@ -142,11 +145,18 @@ async function cycle(page, file, exposure, monitor) {
     mark("published");
     console.log(JSON.stringify(result));
     assert.ok(result.accepted && fs.statSync(output).size > 0);
-    assert.equal(result.renderer, "cpu");
-    assert.ok([
-      "GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.",
-      "Exported on the CPU. Graphics-card export for Clean Grain is still being tested.",
-    ].includes(result.fallback_reason), result.fallback_reason);
+    if (neo) {
+      assert.equal(result.renderer, "gpu+cpu", JSON.stringify(result));
+      assert.equal(result.fallback_reason, null);
+      if (exposure === .25) assert.equal(createHash("sha256").update(fs.readFileSync(output)).digest("hex"),
+        "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd");
+    } else {
+      assert.equal(result.renderer, "cpu");
+      assert.ok([
+        "GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.",
+        "This Clean Grain recipe uses CPU delivery.",
+      ].includes(result.fallback_reason), result.fallback_reason);
+    }
     const inspect = jxl
       ? "import sys; sys.path.insert(0,'backend'); from hdr_finisher.jpegxl import inspect_jpegxl; from pathlib import Path; " +
         "d=inspect_jpegxl(Path(sys.argv[1])); assert d['bits_per_sample']==16 and d['app_metadata']['transfer_function']=='PQ'; print(d['width'],d['height'])"
@@ -185,6 +195,7 @@ async function cycle(page, file, exposure, monitor) {
 
 (async () => {
   fs.mkdirSync(out, { recursive:true });
+  console.log("Evidence", out);
   const browser = await chromium.launch();
   let monitor;
   try {
@@ -212,7 +223,7 @@ async function cycle(page, file, exposure, monitor) {
       };
       void lib.HDRLibrary.browse(folder);
     }, path.dirname(file).replaceAll("\\", "/"));
-    for (const exposure of [.25, .5]) {
+    for (const exposure of single ? [.25] : [.25, .5]) {
       await cycle(page, file, exposure, monitor);
       assert.deepEqual(errors, []);
     }

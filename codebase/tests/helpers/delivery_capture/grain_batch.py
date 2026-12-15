@@ -136,11 +136,86 @@ def predict_first_peak(frame, white, ceiling, cancelled, after_band=None):
     return hc._DecodedCeiling((height, width), peak, grid), digest.hexdigest()
 
 
+PRODUCTION = {"production", "production-proof", "production-yield"}
+RECOVERY = {"production-reject", "production-refuse"}
+
+
+def observe_broker(folder, mode):
+    from hdr_finisher import app_memory, gpu_delivery
+
+    write, admit = gpu_delivery._write_grain_tile, app_memory.admit
+    turns, ticks = [], []
+
+    def reserve(key, *args, **kwargs):
+        if str(key).startswith("delivery-") and kwargs.get("refresh"):
+            turns.append(key)
+            save(folder / "turns.json", turns)
+            if mode == "production-refuse":
+                return {"granted": False}
+        return admit(key, *args, **kwargs)
+
+    def receive(job, body, x, y, rows, columns, stride):
+        if x == y == 0:
+            ticks.clear()
+        if mode == "production-reject" and len(ticks) == 2:
+            body[6:8] = b"\0\0"
+        write(job, body, x, y, rows, columns, stride)
+        ticks.append([time(), job.get("grain_pixels", 0) + rows * columns])
+        save(folder / "section-ticks.json", ticks)
+        if len(ticks) == 1:
+            if mode == "production-cancel":
+                (folder / "stop").touch()
+
+    app_memory.admit = reserve
+    gpu_delivery._write_grain_tile = receive
+
+
+def observe_prediction(folder):
+    from hdr_finisher import jxl_prediction as prediction
+    witness, band, predict = prediction.correction_witness, prediction._record_band, prediction.predict_correction
+    sha = hashlib.sha256()
+
+    def sample(*args):
+        start = monotonic()
+        hit = witness(*args)
+        save(folder / "sample.json", dict(hit=bool(hit), seconds=monotonic()-start))
+        return hit
+
+    def record(grid, top, values, ceiling):
+        sha.update(values)
+        return band(grid, top, values, ceiling)
+
+    def observed(*args):
+        start = monotonic()
+        result = predict(*args)
+        if result is not None:
+            save(folder / "prediction.json", dict(peak=result.peak, sha256=sha.hexdigest(), seconds=monotonic()-start))
+        return result
+
+    prediction.correction_witness, prediction._record_band, prediction.predict_correction = sample, record, observed
+
+
 def instrument(folder, mode, cancelled, shape=SHAPE, *, output=None):
     from hdr_finisher import exporters, export_progress, export_timing
     from grain_native_readback import assemble
     import numpy as np
 
+    if mode.startswith("production"):
+        observe_prediction(folder)
+        from hdr_finisher import gpu_delivery
+        render = gpu_delivery.render_pair
+
+        def recorded(session, settings, adjustments):
+            result = render(session, settings, adjustments)
+            save(folder / "renderer.json", dict(session._delivery_record, tiled=settings._neo_grain_tiles))
+            if mode in PRODUCTION:
+                assert session._delivery_record["renderer"] == "gpu+cpu", session._delivery_record
+            return result
+
+        gpu_delivery.render_pair = recorded
+    elif mode not in DEFAULT_MODES:
+        # Preserve the pre-integration CPU and experimental comparison routes.
+        exporters._neo_grain_tiles = lambda *_: False
     original_plan = export_progress.plan_export
     normal = exporters.encode_within_ceiling
     validate = exporters.validate_jpegxl
@@ -334,6 +409,10 @@ def instrument(folder, mode, cancelled, shape=SHAPE, *, output=None):
     exporters.publish_export_exclusive = published
     if mode not in DEFAULT_MODES:
         export_timing.tick = tick
+    if mode.startswith("production"):
+        if mode in RECOVERY:
+            exporters._resolve_export_denoise = cpu
+        return
     if mode == "cpu":
         exporters._resolve_export_denoise = cpu
     elif mode not in DEFAULT_MODES:
@@ -381,6 +460,20 @@ def inspect(folder, mode, path, renderer, reason, shape=SHAPE):
     peaks = load(folder / "peaks.json")
     sha = digest(path)
     route = load(folder / "route.json") if (folder / "route.json").exists() else {}
+    production = mode in PRODUCTION
+    if production or mode in RECOVERY:
+        turns = load(folder / "turns.json")
+        assert len(turns) == (2 if mode == "production-yield" else 1)
+        route = dict(grain="gpu" if production else "cpu", attempts=len(turns), reason=reason)
+        if production:
+            assert renderer == "gpu+cpu" and not reason
+            sample = load(folder / "sample.json")
+            assert sample["seconds"] <= .5 and sample["hit"] == (folder / "prediction.json").exists()
+            mode = "gpu-sample"
+        elif mode == "production-refuse":
+            assert "memory ceiling" in reason and not (folder / "section-ticks.json").exists()
+        else:
+            assert "non-opaque" in reason and len(load(folder / "section-ticks.json")) == 2
     stages = dict(clean_grain=route.get("grain", "off" if mode in DEFAULT_MODES else "cpu"),
                   finish="cpu", encode="cpu")
     finished = digest(frame.path)
@@ -394,7 +487,8 @@ def inspect(folder, mode, path, renderer, reason, shape=SHAPE):
     if mode in SAMPLE_MODES | {"default-sample"}:
         sample = load(folder / "sample.json")
         assert sample["seconds"] <= .5 and sample["hit"] == prediction.exists(), sample
-    assert renderer == "cpu" and reason, (renderer, reason)
+    if not production:
+        assert renderer == "cpu" and reason, (renderer, reason)
     if shape != SHAPE:
         assert 0 < peak <= 1000 and 0 < peaks[-1] <= 1000
         assert all(value > 1000 for value in peaks[:-1])
@@ -426,7 +520,7 @@ def inspect(folder, mode, path, renderer, reason, shape=SHAPE):
         if mode == "reject":
             assert route["grain"] == "cpu" and route["attempts"] == 1 and "Non-opaque GPU grain section" in route["reason"]
         if mode in GPU_CONTROLS | {"proof"}:
-            assert route["grain"] == "gpu" and route["attempts"] == 1, route
+            assert route["grain"] == "gpu" and (production or route["attempts"] == 1), route
             # Independently captured full-size Proof before JPEG XL correction.
             assert finished == "e8f96c5f6c0525dc9b082e27dc3bcd77bbbe85b3e266cbde5b717a325726af8a"
         assert sha == (GPU if mode in GPU_CONTROLS | {"proof"} else CPU), sha
@@ -499,6 +593,12 @@ def batch(folder, mode, source, grade, preset):
                    for stamp, _, fraction, completed in progress)
         assert all((photo is None or photo == fraction) and eta != 0
                    for (_, _, fraction, completed), (photo, eta) in zip(progress, estimates) if not completed)
+        if mode == "production-cancel":
+            assert stopping and job["state"] == "cancelled" and not job["results"]
+            assert 0 < len(load(folder / "section-ticks.json")) < tile_count(shape, 4096)
+            assert job["progress"] < 1 and not published.exists() and not list(folder.glob("*.jxl"))
+            assert not list(folder.glob(".hdr-export-*"))
+            return
         if mode in {"cancel", "cancel-predict"}:
             if mode == "cancel-predict":
                 assert load(folder / "sample.json")["hit"] and stopping
@@ -515,7 +615,7 @@ def batch(folder, mode, source, grade, preset):
         assert job["state"] == "finished" and job["completed"] == 1, job
         assert job["progress"] == 1 and job["estimated_seconds"] == 0
         if mode not in DEFAULT_MODES:
-            if mode in {"cpu", "reject"}:
+            if mode in {"cpu", "reject"} | RECOVERY:
                 ticks = load(folder / "ticks.json")
                 assert sorted(n for _, n, _ in ticks) == list(range(1, tile_count(shape)+1)) and all(t[2] for t in ticks)
             else:
@@ -527,20 +627,26 @@ def batch(folder, mode, source, grade, preset):
             save(folder / "progress.json", dict(changes=len(changes), max_gap_s=gap, first_s=first, last_s=last))
             assert changes and gap <= 2, gap
             assert any(eta and eta > 0 for _, eta in estimates)
-            if mode != "reject":
+            if mode not in RECOVERY | {"reject", "production-yield"}:
                 checkpoint = ticks[len(ticks)//2 - 1][0]-start if mode == "cpu" else last
                 index = next(i for i, row in enumerate(progress) if row[0] >= checkpoint)
                 remaining = load(published)-start-progress[index][0]
                 eta = estimates[index][1]
                 save(folder / "estimate.json", dict(seconds=eta, actual=remaining))
-                if shape == SHAPE:
+                if shape == SHAPE or mode == "production":
                     assert eta and abs(eta-remaining) <= remaining * .25, (eta, remaining)
         row, = job["results"]
         assert row["outcome"] == "exported" and published.exists(), row
         inspect(folder, mode, Path(row["output_path"]), row["renderer"], row.get("fallback_reason"), shape)
+        if mode == "production" and shape != SHAPE:
+            from grain_sustained import REFERENCES
+            record = load(folder / "delivery.json")
+            maps = [record["prediction"]["sha256"]] if record["prediction"] else []
+            maps += [load(folder / f"decode-{n+1}.json")["sha256"] for n in range(len(record["decoded"]))]
+            assert (record["finished"], record["sha256"], maps) == REFERENCES[source.name]
 
 
-def proof(folder, source, grade, preset):
+def proof(folder, source, grade, preset, mode):
     from hdr_finisher.projects import open_document, validate_saved_document
     from hdr_finisher.sessions import SessionStore
     from hdr_finisher.capabilities import probe_capabilities
@@ -548,7 +654,7 @@ def proof(folder, source, grade, preset):
     from hdr_finisher.proofing import ProofArtifactStore
     from hdr_finisher.models import ProofArtifactRequest
     store, proofs = SessionStore(grade_import_parallel=True, file_back_sources=True), ProofArtifactStore()
-    instrument(folder, "proof", lambda: False)
+    instrument(folder, mode, lambda: False)
     try:
         session = open_document(store, validate_saved_document(grade), source)
         settings = preset.versions[0].settings.model_dump()
@@ -561,13 +667,15 @@ def proof(folder, source, grade, preset):
             with serve(folder, work):
                 wait(folder / "reply.json", 65)
         thread = Thread(target=expose, daemon=True)
-        thread.start()
+        if mode == "proof":
+            thread.start()
         result = proofs.create(session, request, backend)
         save(folder / "proof.json", dict(elapsed=time()-start, sha256=result.sha256))
-        thread.join(2)
+        if mode == "proof":
+            thread.join(2)
         assert not thread.is_alive() and result.full_size and (result.width, result.height) == (8660, 5784)
         path = proofs.artifact(result.artifact_id).path
-        inspect(folder, "proof", path, result.renderer, result.fallback_reason)
+        inspect(folder, mode, path, result.renderer, result.fallback_reason)
         assert result.sha256 == digest(path)
     finally:
         proofs.clear()
@@ -591,11 +699,13 @@ def coordinate(root):
         for mode in command["modes"]:
             folder = root / mode
             folder.mkdir()
+            if mode.startswith("production"):
+                observe_broker(folder, mode)
             if mode in QUEUES:
                 import raw_queue
                 raw_queue.run(folder, source, preset, QUEUES[mode])
-            elif mode == "proof":
-                proof(folder, source, grade, preset)
+            elif mode in {"proof", "production-proof"}:
+                proof(folder, source, grade, preset, mode)
             else:
                 batch(folder, mode, source, grade, preset)
             save(folder / "done.json", True)

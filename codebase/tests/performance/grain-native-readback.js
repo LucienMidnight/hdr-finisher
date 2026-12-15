@@ -33,7 +33,7 @@ async function run() {
   const scratch = fs.mkdtempSync(path.join(out, "test-"));
   let closing = false;
   try {
-    assert.equal(Boolean(extra), process.argv.includes("--batch=survey"));
+    if (!process.argv.includes("--batch=production")) assert.equal(Boolean(extra), process.argv.includes("--batch=survey"));
     if (extra) {
       assert.ok(["IMG_7723.CR3","P1010004.ORF","DSC00512.ARW"].includes(extra));
     }
