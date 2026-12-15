@@ -1,3 +1,25 @@
+## December 15, 2026 — Paired pressure readings on MacBook Neo
+
+V1-083. [Replay of the simultaneous traces](../../codebase/output/v1-083/pressure/integrated.log)
+on `a7b0180f`, no new renders. In the last 2.5 s before Finishing on
+the default 50 MP Sony, `b810dc4e` peaked at 1.099 GB for the app
+and 472 MB for the worker. The secondary estimate stayed above
+2.417 GB. This closely matches the [original failure's process charges](#december-15-2026--sony-reserve-replay-on-macbook-neo).
+The six low secondary readings in the separate Clean Grain batch came
+during denoising, well before the default worker's problem stage.
+
+The [failed open Grade edit](../../codebase/output/library-grade-single-ICMUhK/memory.jsonl)
+has three recorded transitions into warning. At the first one, the
+same Mach count of 1,458,372,608 bytes appeared on both sides, while
+the app increased by 67 MB and the OS percentage estimate decreased by
+86 MB. On the change of pressure, the applicable reading dropped from
+3.178 GB to 1.458 GB. That was a real reserve failure. The apparent
+1.72 GB fall does not measure an allocation. With the [recorder fix](../../codebase/output/library-grade-single-C7QWSY/memory.jsonl)
+143 secondary readings were below 2 GB with pressure normal throughout.
+Keep the existing pressure rule. The traces show how a change of
+reading can occur. They cannot identify what triggered warning in the
+original default queue, which lacks simultaneous readings.
+
 ## December 15, 2026 — Production Clean Grain controls on MacBook Neo
 
 V1-081 and V1-083, `b810dc4e`, 8 GB A18 Pro. Shared lock, 1408 × 794,
