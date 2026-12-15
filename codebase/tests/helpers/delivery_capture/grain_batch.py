@@ -145,11 +145,20 @@ def observe_broker(folder, mode):
 
     write, admit = gpu_delivery._write_grain_tile, app_memory.admit
     turns, ticks = [], []
+    target = folder
 
     def reserve(key, *args, **kwargs):
+        nonlocal target
         if str(key).startswith("delivery-") and kwargs.get("refresh"):
             turns.append(key)
-            save(folder / "turns.json", turns)
+            if mode == "production-six":
+                # One serial worker per output. Record all admissions as well
+                # as the current turn so an unexpected retry fails the run.
+                target = folder / str(len(turns))
+                save(folder / "admissions.json", turns)
+                save(target / "turns.json", [key])
+            else:
+                save(folder / "turns.json", turns)
             if mode == "production-refuse":
                 return {"granted": False}
         return admit(key, *args, **kwargs)
@@ -161,10 +170,10 @@ def observe_broker(folder, mode):
             body[6:8] = b"\0\0"
         write(job, body, x, y, rows, columns, stride)
         ticks.append([time(), job.get("grain_pixels", 0) + rows * columns])
-        save(folder / "section-ticks.json", ticks)
-        if len(ticks) == 1:
-            if mode == "production-cancel":
-                (folder / "stop").touch()
+        assert job["id"] == turns[-1]
+        save(target / "section-ticks.json", ticks)
+        if len(ticks) == 1 and mode == "production-cancel":
+            (folder / "stop").touch()
 
     app_memory.admit = reserve
     gpu_delivery._write_grain_tile = receive
@@ -541,7 +550,7 @@ def observe_workers(folder, mode):
             env["PYTHONPATH"] = str(Path(__file__).parent) + os.pathsep + env["PYTHONPATH"]
             env["HDR_FINISHER_TEST_GRAIN_WORKER"] = mode
             child = original.Popen(command, **options)
-            target = folder / str(load(Path(command[-2]))["sequence"]) if mode == "six" else folder
+            target = folder / str(load(Path(command[-2]))["sequence"]) if mode in {"six", "production-six"} else folder
             save(target / "pid.json", child.pid)
             return child
 
@@ -692,7 +701,10 @@ def coordinate(root):
         preset = ExportPreset(name="Sony", versions=[dict(name="HDR", settings=delivery_settings())])
         if command.get("six"):
             from grain_sustained import run
-            run(root, preset)
+            production = command.get("productionSix", False)
+            if production:
+                observe_broker(root, "production-six")
+            run(root, preset, production=production)
             save(root / "complete.json", True)
             return
         grade = None if command["modes"][0] in QUEUES else load(root / "grade.json")
@@ -748,8 +760,9 @@ def install(directory):
         if mode in QUEUES:
             import raw_queue
             raw_queue.instrument(root / mode, task)
-        elif mode == "six":
-            instrument(root / str(task["sequence"]), "gpu-sample", lambda: Path(task["cancel"]).exists(),
+        elif mode in {"six", "production-six"}:
+            trial = "production" if mode == "production-six" else "gpu-sample"
+            instrument(root / str(task["sequence"]), trial, lambda: Path(task["cancel"]).exists(),
                        SHAPES[Path(task["photo"]["source_path"]).name], output=root)
         else:
             instrument(root / mode, mode, lambda: Path(task["cancel"]).exists(),
@@ -776,7 +789,7 @@ if __name__ == "__main__":
             grade["global_adjustments"]["hdr"].update(exposure=.25, highlight_section_enabled=True,
                 highlight_compression_target_nits=1000)
         validate_saved_document(grade)
-        if mode == "six":
+        if mode in {"six", "production-six"}:
             folder = Path(destination) / Path(raw).name
             folder.mkdir()
             save(folder / "photo.json", dict(grade=grade, source_path=raw))

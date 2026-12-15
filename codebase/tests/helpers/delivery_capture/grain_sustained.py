@@ -22,11 +22,14 @@ REFERENCES = {
 }
 
 
-def verify(root, photos, start, job, progress):
+def verify(root, photos, start, job, progress, *, production=False):
     assert job["state"] == "finished" and job["completed"] == job["total"] == len(ORDER), job
     assert job["progress"] == 1 and job["estimated_seconds"] == 0
     assert len(list(root.glob("*.jxl"))) == 6 and not list(root.glob(".hdr-export-*"))
     assert all(a[1] <= b[1] for a, b in zip(progress, progress[1:]))
+    if production:
+        turns = load(root / "admissions.json")
+        assert len(turns) == len(set(turns)) == len(ORDER)
     previous, results = 0., []
     for i, (name, key, row) in enumerate(zip(ORDER, photos, job["results"], strict=True), 1):
         folder = root / str(i)
@@ -34,7 +37,14 @@ def verify(root, photos, start, job, progress):
         path = Path(row["output_path"])
         assert path.parent.samefile(root) and path.name == f"{i}_{Path(name).stem}.jxl"
         shape = SHAPES[name]
-        inspect(folder, "gpu-sample", path, row["renderer"], row.get("fallback_reason"), shape)
+        if production:
+            assert load(folder / "turns.json") == [turns[i-1]]
+            renderer = load(folder / "renderer.json")
+            assert renderer["tiled"] and renderer["renderer"] == row["renderer"] == "gpu+cpu"
+            assert not renderer.get("fallback_reason")
+            assert not (folder / "request.json").exists()
+        inspect(folder, "production" if production else "gpu-sample", path,
+                row["renderer"], row.get("fallback_reason"), shape)
         record = load(folder / "delivery.json")
         maps = [record["prediction"]["sha256"]] if record["prediction"] else []
         maps += [load(folder / f"decode-{n+1}.json")["sha256"] for n in range(len(record["decoded"]))]
@@ -60,7 +70,7 @@ def verify(root, photos, start, job, progress):
     assert eta and abs(eta - (previous-elapsed)) <= .25 * (previous-elapsed), (eta, previous-elapsed)
 
 
-def run(root, preset):
+def run(root, preset, *, production=False):
     from hdr_finisher import batch_export
     from hdr_finisher.delivery import preferences
     assert batch_export.BatchExports._parallel() == 1 and not preferences()["effective_force_cpu"]
@@ -75,7 +85,7 @@ def run(root, preset):
         photos[key] = dict(photo, path=key, name=name)
     queue = batch_export.BatchExports(photos.__getitem__, record_path=root / "records.json")
     progress = []
-    with observe_workers(root, "six"), ExitStack() as cleanup:
+    with observe_workers(root, "production-six" if production else "six"), ExitStack() as cleanup:
         cleanup.callback(queue.close)
         start = time()
         job = queue.start(list(photos), preset, str(root))
@@ -99,11 +109,11 @@ def run(root, preset):
                 if served and (root / str(served) / "reply.json").exists():
                     lease.close()
                 request = root / str(served+1) / "request.json"
-                if served < len(ORDER) and request.exists():
+                if not production and served < len(ORDER) and request.exists():
                     lease.enter_context(serve(request.parent, load(request), SHAPES[ORDER[served]]))
                     served += 1
                 if (root / "stop").exists() or time()-start > 540:
                     queue.control(job["id"], "cancel")
                 sleep(.025)
         save(root / "queue.json", dict(start=start, elapsed=time()-start, job=job, progress=progress))
-    verify(root, photos, start, job, progress)
+    verify(root, photos, start, job, progress, production=production)

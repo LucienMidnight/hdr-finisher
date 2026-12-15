@@ -40,7 +40,7 @@ async function run() {
     const file = checkedSource(name);
     const mode = process.argv.find(arg => arg.startsWith("--batch="))?.slice(8);
     if (mode) {
-      const others = mode === "six" ? ["IMG_7723.CR3", "P1010004.ORF"].map(checkedSource) : [];
+      const others = ["six", "production-six"].includes(mode) ? ["IMG_7723.CR3", "P1010004.ORF"].map(checkedSource) : [];
       await require("../helpers/grain-batch.cjs")(mode, file, harness, readback, others);
       closing = true;
       await harness.close({afterShutdown:verifyQuit});

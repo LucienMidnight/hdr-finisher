@@ -15,7 +15,7 @@ function write(file, value) {
 }
 
 module.exports = async function trial(mode, source, harness, readback, others) {
-  const six = mode === "six";
+  const six = mode === "six" || mode === "production-six";
   assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
   const smoke = /^queue(?:-rows|-cpu|-socket)?-smoke$/.test(mode);
   const queueCount = smoke ? 2 : /^queue(?:-rows|-cpu)?$/.test(mode) ? 20 : 0;
@@ -78,7 +78,7 @@ module.exports = async function trial(mode, source, harness, readback, others) {
       write(path.join(folder,"sections.json"),{id,sections});
     });
     await page.exposeFunction("cancelGrainBatch",()=>fs.writeFileSync(path.join(folder,"stop"),""));
-    write(path.join(root,"start.json"),{source,modes,six});
+    write(path.join(root,"start.json"),{source,modes,six,productionSix:mode === "production-six"});
     for (const part of modes) {
       folder = path.join(root,part);
       const ready = path.join(folder,"ready.json"), reply = path.join(folder,"reply.json");
