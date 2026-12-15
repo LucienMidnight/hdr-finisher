@@ -355,13 +355,6 @@ def _decode_settings(document):
     return document.source.raw_import_settings, document.interpretation_override, document.hdr_reference_white_nits
 
 
-def _raw_decode_recipe(settings):
-    """Auto Lensfun ignores the profile and database labels it reports back."""
-    if settings.lens.mode != "auto":
-        return settings
-    return settings.model_copy(update={"lens": settings.lens.model_copy(update={"profile_id": None, "database_version": None})})
-
-
 def _metadata_bytes(value):
     if isinstance(value, bytes):
         return {"__hdr_finisher_bytes__": b64encode(value).decode("ascii")}
@@ -377,6 +370,7 @@ def _restore_metadata_bytes(value):
 def share_grade_source(store, photo, directory):
     from .delivery_frames import DeliveryFrame
     from .projects import validate_saved_document
+    from .raw_import import raw_decode_recipe
     from .sessions import source_stat_key
     from .source_luminance import describe_source_luminance
 
@@ -398,10 +392,10 @@ def share_grade_source(store, photo, directory):
             if (not current.source_fingerprint_sha256 or decode.original() is not original
                     or source_stat_key(resolved) != decode.stat_key or current.source_byte_size != decode.stat_key[2]
                     or (document is not None and document.source.fingerprint_sha256 not in (None, current.source_fingerprint_sha256))
-                    or _raw_decode_recipe(raw) != _raw_decode_recipe(current.raw_import_settings) or override != current.interpretation_override
+                    or raw_decode_recipe(raw) != raw_decode_recipe(current.raw_import_settings) or override != current.interpretation_override
                     or white != current.hdr_reference_white_nits
-                    or (_raw_decode_recipe(raw), override, white) != (
-                        _raw_decode_recipe(decode.raw_import_settings), decode.interpretation_override, decode.reference_white_nits)):
+                    or (raw_decode_recipe(raw), override, white) != (
+                        raw_decode_recipe(decode.raw_import_settings), decode.interpretation_override, decode.reference_white_nits)):
                 return None
             highlights = raw.highlight_reconstruction
             if current.metadata.get("dng_opcode_audit") or (current.metadata.get("raw_input")
@@ -542,6 +536,7 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
                 payload = store.create_session(source_path, owns_source_path=False)
                 session = store.get(payload.session_id)
             del shared_session
+        session.batch_delivery = True
         session.delivery_cancelled = cancelled
         _spill_worker_source(session, scratch, maps, skip)
         session._batch_source_maps = maps

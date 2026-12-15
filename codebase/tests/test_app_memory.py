@@ -33,6 +33,28 @@ def test_memory_includes_full_tree_and_reservations(monkeypatch):
     app_memory.admit('b',0,True)
 
 
+@pytest.mark.parametrize("platform,gb,model,eligible", [
+    ("darwin", 8, b"Mac17,5", True),
+    ("darwin", 16, b"Mac17,5", False),
+    ("darwin", 8, b"MacBookAir10,1", False),
+    ("darwin", 8, None, False),
+    ("win32", 8, b"Mac17,5", False),
+    ("linux", 8, b"Mac17,5", False),
+])
+def test_neo_delivery_requires_measured_hardware(monkeypatch, platform, gb, model, eligible):
+    def read_model(name, buffer, *args):
+        if name != b"hw.model" or model is None:
+            return -1
+        buffer.value = model
+        return 0
+
+    monkeypatch.setattr(app_memory, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+    monkeypatch.setattr(app_memory, "machine_memory", lambda: gb * 1024**3)
+    monkeypatch.setattr(app_memory.ctypes, "CDLL", lambda path: SimpleNamespace(sysctlbyname=read_model))
+    assert app_memory.is_8gb_neo() is eligible
+
+
 def test_unified_profile_counts_grade_and_gates_background_fill(monkeypatch):
     from hdr_finisher.grain_work import background_fill_allowed
 

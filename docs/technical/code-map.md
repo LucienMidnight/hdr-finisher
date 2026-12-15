@@ -83,6 +83,11 @@ use `tests/helpers/grain-batch.cjs` and `tests/helpers/delivery_capture/grain_ba
 for the desktop process census and worker observation. The default-grade
 queue in `tests/helpers/delivery_capture/raw_queue.py` uses the live
 desktop queue and observes validation and publication in each worker.
+Its automatic smoke check also builds independent Sony and Canon Proofs.
+For default RAW delivery, `app_memory.py` identifies the 8 GB Neo,
+`raw_import.py` normalises auto lens labels for both batch source reuse
+and route selection, `exporters.py` checks strip eligibility and
+`gpu_delivery.py` separates the selection in the shared delivery cache.
 
 `codebase/tests/high-iso-fringe-review.js` captures the Clean Grain Grade
 trial and measures refresh frames. The trial parity helpers

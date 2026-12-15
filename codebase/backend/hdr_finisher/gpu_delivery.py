@@ -37,6 +37,7 @@ from .delivery_memory import DeliveryMemory
 ROOT_ENV = "HDR_FINISHER_GPU_DELIVERY_SPOOL"
 GRAIN_TRIAL_ENV = "HDR_FINISHER_GPU_GRAIN_DELIVERY"
 STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
+NEO_STRIPS_REASON = "CPU strips selected to limit memory use on this 8 GB MacBook Neo."
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
 DEEP_CLEAN_STREAM_ROWS = 64
@@ -414,7 +415,10 @@ def _render_pair(frame, owner, settings, adjustments):
     # derives the same size and passes all locals. Key on what is rendered so
     # both share one finished pair and one CPU fallback decision.
     from .exporters import denoise_delivery_key
-    inputs = (id(frame.image), id(getattr(frame, "sdr_reference_image", None)),
+    # The same grade can also be requested by a GPU-eligible format or a
+    # standalone export. Do not reuse a paired result across that boundary.
+    neo_strips = getattr(settings, "_neo_jxl_strips", False) and not policy["effective_force_cpu"]
+    inputs = (neo_strips, id(frame.image), id(getattr(frame, "sdr_reference_image", None)),
         getattr(getattr(owner, "render_cache", None), "source_epoch", 0),
         adjustments.model_dump_json(), repr(adjustments.enabled_locals(getattr(frame, "local_adjustments", None))),
         denoise_delivery_key(frame), getattr(frame, "hdr_reference_white_nits", 203),
@@ -454,6 +458,10 @@ def _render_pair(frame, owner, settings, adjustments):
     try:
         if policy["effective_force_cpu"]:
             reason = "cpu_delivery_policy"
+            return None
+        if neo_strips:
+            reason = "cpu_delivery_policy"
+            record = {"renderer": "cpu", "fallback_reason": NEO_STRIPS_REASON}
             return None
         if getattr(settings, "_bounded_cpu_delivery", False):
             reason = "app_memory_ceiling"

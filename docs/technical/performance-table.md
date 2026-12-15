@@ -1,3 +1,27 @@
+## December 15, 2026 — Automatic RAW strips on MacBook Neo
+
+V1-081 and V1-083 on `0209dd2b` plus the approved policy. A18 Pro 8 GB on
+AC, disposable 1408 × 794 Electron under the shared lock. Same [first two
+default RAWs](#december-15-2026--twenty-default-raws-on-macbook-neo),
+one guaranteed original Q100 16-bit HDR JPEG XL each. Automatic policy
+with CPU forcing off. [Both workers](../../codebase/output/grain-native-readback/batch-queue-smoke-zjRnob/backend.log)
+selected CPU strips before GPU submission. No retries. [Submission to
+validated publication](../../codebase/output/grain-native-readback/batch-queue-smoke-zjRnob/queue-smoke/delivery.json)
+took 31.36 s for the 50 MP Sony and 46.90 s for both, including 15.54 s
+for the Canon. Both matched the original forced-CPU files byte for byte.
+83 progress changes and no early 100%. After the queue, independent
+file-backed full-size [Sony Proof](../../codebase/output/grain-native-readback/batch-queue-smoke-zjRnob/queue-smoke/proof-1.json)
+and [Canon Proof](../../codebase/output/grain-native-readback/batch-queue-smoke-zjRnob/queue-smoke/proof-2.json)
+matched the delivered bytes, dimensions and route. Proof creation after
+open took 34.39 s and 15.76 s respectively.
+
+[App and workers](../../codebase/output/grain-native-readback/batch-queue-smoke-zjRnob/memory.json)
+peaked at 1.923 GB, settled at 0.630 GB and kept 3.951 GB available.
+435 readings at normal pressure with at most 335 ms between samples.
+[Background work](../../codebase/output/v1-083/neo/pair1.load) included
+media analysis and indexing. Exclude from quiet-speed comparisons.
+Keep the earlier CPU reserve failure and separate Clean Grain workload.
+
 ## December 15, 2026 — Default Canon colour on MacBook Neo
 
 V1-081 and V1-083 at `29b219cc`, A18 Pro 8 GB on AC. Same shared lock,

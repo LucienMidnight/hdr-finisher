@@ -2707,10 +2707,10 @@
       "suite": "python",
       "area": "app",
       "purpose": "Checks app memory behavior and regression contracts.",
-      "test_count": 36,
+      "test_count": 42,
       "seconds": {
         "windows": 4.3279,
-        "mac": 3.6091
+        "mac": 3.6525
       },
       "markers": [
         "parametrize",
@@ -4310,10 +4310,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 81,
+      "test_count": 99,
       "seconds": {
         "windows": 11.2226,
-        "mac": 5.4855
+        "mac": 5.7959
       },
       "markers": [
         "parametrize",

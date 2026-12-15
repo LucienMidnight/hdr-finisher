@@ -193,6 +193,113 @@ def test_a_submitted_gpu_failure_is_not_retried(tmp_path, monkeypatch):
         assert client.get("/api/delivery/gpu/next").json() is None
 
 
+def _neo_batch(monkeypatch):
+    from hdr_finisher.models import PhotoFraming, RawImportSettings, SourceInterpretationOverride
+
+    monkeypatch.setattr(app_memory, "is_8gb_neo", lambda: True)
+    frame = _frame()
+    frame.batch_delivery = True
+    frame.metadata = {"raw_input": True}
+    frame.hdr_reference_white_nits = 203
+    frame.sdr_reference_image = frame.grade_notice = None
+    frame.framing = PhotoFraming()
+    frame.repairs = []
+    frame.raw_import_settings = RawImportSettings()
+    frame.raw_import_settings.lens.profile_id = "auto-resolved"
+    frame.interpretation_override = SourceInterpretationOverride()
+    frame.starting_adjustments = AdjustmentState
+    settings = ExportSettings(format="jpegxl_hdr", quality=100, jpegxl_precision="uint16",
+                              guarantee_hdr_peak=True, dithering="off")
+    return frame, settings
+
+
+@pytest.mark.parametrize("outside", [
+    "other_machine", "standalone", "reduced_proof", "non_raw", "exposure", "clean_grain", "raw_lens",
+    "repair", "local", "framing", "reference_white", "watermark", "resize", "quality", "precision",
+    "highlight_check_off", "other_format",
+])
+def test_neo_delivery_preserves_other_routes(monkeypatch, tmp_path, outside):
+    from hdr_finisher.exporters import _neo_jxl_strips
+
+    frame, settings = _neo_batch(monkeypatch)
+    assert _neo_jxl_strips(frame, settings, frame.adjustments)
+    if outside == "other_machine":
+        monkeypatch.setattr(app_memory, "is_8gb_neo", lambda: False)
+    elif outside == "standalone":
+        frame.batch_delivery = False
+    elif outside == "reduced_proof":
+        frame = SimpleNamespace(delivery_owner=frame, adjustments=frame.adjustments, framing_output_limit=1200)
+        object.__setattr__(settings, "_proof_endpoint_directory", tmp_path)
+    elif outside == "non_raw":
+        frame.metadata.clear()
+    elif outside == "exposure":
+        frame.adjustments.hdr.exposure = .25
+    elif outside == "clean_grain":
+        frame.denoise.enabled = True
+    elif outside == "raw_lens":
+        frame.raw_import_settings.lens.mode = "off"
+    elif outside == "repair":
+        frame.repairs.append(object())
+    elif outside == "local":
+        frame.local_adjustments.append(object())
+    elif outside == "framing":
+        frame.framing.enabled = True
+    elif outside == "reference_white":
+        frame.hdr_reference_white_nits = 100
+    elif outside == "watermark":
+        settings.watermark.mode = "text"
+    elif outside == "resize":
+        settings.output_finishing = OutputFinishingSettings(resize_mode="long_edge", long_edge=6)
+    elif outside == "quality":
+        settings.quality = 99
+    elif outside == "precision":
+        settings.jpegxl_precision = "uint12"
+    elif outside == "highlight_check_off":
+        settings.guarantee_hdr_peak = False
+    elif outside == "other_format":
+        settings.format = "sdr_jpegxl"
+    assert not _neo_jxl_strips(frame, settings, frame.adjustments)
+
+
+def test_neo_strips_and_gpu_pair_never_reuse_each_others_pixels(tmp_path, monkeypatch):
+    from hdr_finisher.exporters import _render_export_branch
+    from hdr_finisher.models import PreviewKind
+
+    app = _broker(tmp_path, monkeypatch)
+    frame, settings = _neo_batch(monkeypatch)
+
+    def render(recipe):
+        return _render_export_branch(frame, recipe, PreviewKind.HDR, frame.adjustments)
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        with monkeypatch.context() as forced:
+            forced.setenv(delivery.FORCE_CPU_ENV, "1")
+            reference = render(settings)
+            assert frame._delivery_record == delivery.renderer_record()
+
+        def check_automatic_cpu():
+            np.testing.assert_array_equal(render(settings), reference)
+            assert settings._last_cpu_strips
+            assert frame._delivery_record == {"renderer": "cpu", "fallback_reason": gpu_delivery.NEO_STRIPS_REASON}
+            assert client.get("/api/delivery/gpu/next").json() is None
+
+        check_automatic_cpu()
+        pending = worker.submit(render, ExportSettings(format="jpeg_ultrahdr"))
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert not pending.done() and time.monotonic() < deadline
+            time.sleep(.01)
+        url = f"/api/delivery/gpu/{job['id']}"
+        for lane in ("hdr", "sdr"):
+            body = np.full((4, 6, 4), .3, dtype="<f4").tobytes()
+            assert client.post(f"{url}/pixels/{lane}", content=body).status_code == 204
+        assert client.post(f"{url}/complete", json={}).status_code == 200
+        np.testing.assert_allclose(pending.result(timeout=5), .3)
+        assert frame._delivery_record == {"renderer": "gpu", "fallback_reason": None}
+        check_automatic_cpu()
+
+
 def test_full_size_proof_and_export_share_one_delivery_decision(tmp_path, monkeypatch):
     # Proof states the native size and passes only enabled locals; export
     # leaves both to be derived. The same render must be decided once.

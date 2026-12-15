@@ -281,6 +281,14 @@ to keep its highlights within the limit. The batch reaches 100% only when
 every requested file has been saved. If you cancel or a file is skipped or
 fails, check the results to see which files were saved.
 
+On the 8 GB MacBook Neo, a batch of unedited RAW photos can use the CPU
+automatically to keep memory use down. This applies to original-size
+16-bit HDR JPEG XL at quality 100 with the peak guarantee enabled, default
+203-nit reference white and no sharpening, frame or watermark. The CPU
+processes the picture in strips at full resolution. Matching full-size
+Proof uses the same method. The results explain the CPU choice. You can
+leave your Performance settings unchanged.
+
 ## Text watermark and gain-map test
 
 Export Settings includes Text watermark. Choose Text in both renditions, enter

@@ -360,6 +360,34 @@ def _render_unwatermarked_branch(
                                  allocate_output=allocate_output, delivery_path=delivery_path)
 
 
+def _neo_jxl_strips(session, settings, adjustments):
+    """Avoid paired GPU buffers for the qualified default RAW batch and its full Proof."""
+    if (settings.format != "jpegxl_hdr" or settings.quality != 100 or settings.jpegxl_precision != "uint16"
+            or not settings.guarantee_hdr_peak or settings.jpegxl_high_fidelity
+            or settings.output_finishing.resize_mode != "original" or settings.watermark.mode != "off"):
+        return False
+    owner = getattr(session, "delivery_owner", session)
+    if owner is session:
+        if not getattr(session, "batch_delivery", False):
+            return False
+    elif (getattr(settings, "_proof_endpoint_directory", None) is None
+          or getattr(session, "framing_output_limit", None) is not None):
+        return False
+
+    from . import app_memory
+    from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS
+    from .models import RawImportSettings, SourceInterpretationOverride
+    from .raw_import import raw_decode_recipe
+
+    return (getattr(owner, "metadata", {}).get("raw_input") is True and app_memory.is_8gb_neo()
+            and owner.sdr_reference_image is None and owner.hdr_reference_white_nits == DEFAULT_HDR_REFERENCE_WHITE_NITS
+            and not owner.denoise.enabled and not owner.local_adjustments and not owner.repairs
+            and not owner.framing.enabled and not owner.grade_notice
+            and owner.interpretation_override == SourceInterpretationOverride()
+            and raw_decode_recipe(owner.raw_import_settings) == RawImportSettings()
+            and adjustments == owner.starting_adjustments())
+
+
 def _render_branch_pixels(
     session: object, settings: ExportSettings, kind: PreviewKind, adjustments: AdjustmentState,
     *, denoise_source=None, allocate_output=None, watermark=False, delivery_path=None,
@@ -385,6 +413,8 @@ def _render_branch_pixels(
     gpu_prepared_denoise = not avif and denoise_source is not None
     gpu_bounded = bounded and not avif_denoise and not (
         gpu_prepared_denoise and settings.format in {"jpegxl_hdr", "sdr_jpegxl"})
+    object.__setattr__(settings, "_neo_jxl_strips",
+                       bool(gpu_bounded and not defer_output and _neo_jxl_strips(session, settings, adjustments)))
     if gpu_bounded and not streamed_delivery_enabled(session, settings, adjustments) and (not gpu_prepared_denoise or settings.format == "sdr_jpeg" or all(
         _bounded_export_eligible(session, settings, lane, adjustments, prepared_denoise=True)
         for lane in (PreviewKind.HDR, PreviewKind.SDR)

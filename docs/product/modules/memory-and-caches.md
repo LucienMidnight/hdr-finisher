@@ -2,11 +2,13 @@
 
 [Two automatic runs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
 breached the 2 GB host reserve on a 24 MP Canon despite staying under
-the 4 GB app ceiling. The 50 MP Sony uses bounded CPU strips by preflight.
-The Canon qualifies for both full GPU lanes. Smaller transfers did not
-reliably prevent pressure. One CPU-only run also failed on the Sony
-during encoding. Keep both cases open despite a successful 20-photo
-CPU control. Preserve existing limits, admission and failure reporting.
+the 4 GB app ceiling. The original size estimate rejected paired GPU
+work for the 50 MP Sony but admitted it for the smaller Canon. Smaller
+transfers did not reliably prevent pressure. Steve approved selecting CPU
+strips before GPU submission for the [specific default RAW batch and
+Proof recipe](export-and-proof.md#december-15--default-raw-batch-on-the-8-gb-neo).
+Keep the app ceiling and 2 GB system reserve unchanged. A separate CPU
+Sony encoding warning remains open despite the successful CPU control.
 
 ## December 15 — Mac batch profiling
 
@@ -2354,6 +2356,14 @@ original tile route. This does not raise the native Denoise cache allowance,
 HSL cap, GPU budget or 4 GB whole-app ceiling.
 
 ## 8. Open work
+
+- **After v1, adaptive delivery selection.** Steve, December 15, 2026.
+  Investigate the causes of system pressure during paired GPU transfers
+  and CPU encoding, including overlap with other processes. Determine
+  how app usage, available system memory and shared graphics allocations
+  should inform [renderer selection](export-and-proof.md#6-open-work-in-order).
+  Keep the original Neo failures and matched CPU control for comparison.
+  Preserve the v1 reserve checks pending that broader work.
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay
   suppressed after a source proxy becomes evictable without increasing held

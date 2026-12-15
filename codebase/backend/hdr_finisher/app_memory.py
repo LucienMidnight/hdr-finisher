@@ -53,6 +53,20 @@ def unified_memory():
             or (sys.platform == "darwin" and platform.machine() == "arm64"))
 
 
+def is_8gb_neo():
+    """Restrict the qualified delivery policy to the measured MacBook Neo."""
+    if sys.platform != "darwin" or not unified_memory() or machine_memory() != NEO_RAM:
+        return False
+    model = ctypes.create_string_buffer(64)
+    size = ctypes.c_size_t(ctypes.sizeof(model))
+    try:
+        libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        return (libc.sysctlbyname(b"hw.model", model, ctypes.byref(size), None, 0) == 0
+                and model.value == b"Mac17,5")
+    except (OSError, AttributeError):
+        return False
+
+
 def grade_cache_trim_active(grade_bytes):
     return unified_memory() and machine_memory() <= NEO_RAM and grade_bytes >= LARGE_GRADE_BYTES
 

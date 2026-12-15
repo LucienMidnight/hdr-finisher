@@ -13,6 +13,26 @@ and [AGENTS.md](../../../AGENTS.md) for testing, permission and machine rules.
 Keep new feature ideas outside the stabilisation queue unless Steve approves
 a scope change. Preserve the existing quality, memory and timing limits.
 
+## December 15 · V1-081 and V1-083 automatic Neo delivery
+
+Steve approved a narrow CPU selection for the tested default RAW batch
+recipe and matching full-size Proof. [The two-photo check](../performance-table.md#december-15-2026--automatic-raw-strips-on-macbook-neo)
+requires automatic selection, actual strip use, the original CPU digests
+and fresh Proof identity. Keep the first Sony and Canon in order.
+Use the existing shared lock and `--batch=queue-smoke` with CPU forcing
+off. The diagnostic GPU row modes alone bypass this new choice and
+retain the old app ceiling check. Never count experimental runs as
+automatic delivery. The [broader decision](../../product/modules/export-and-proof.md#6-open-work-in-order)
+is after v1. Keep the separate CPU warning in the register.
+
+[Local checks](../../../codebase/output/v1-083/neo/checks/) passed 1,955
+editor, 73 desktop and 5,660 Python checks. One editor and 113 Python
+skips, existing Starlette warning. All 466 inventory counts matched.
+Catalogue and runner passed with one skip. [Focused tests](../../../codebase/output/v1-083/neo/policy.log)
+passed 177 with three skips. These include 24 new cases for hardware,
+recipe boundaries, explicit CPU selection and switching between CPU
+strips and a GPU pair. Platform simulations do not qualify Windows.
+
 ## December 15 · V1-084 late batch upload
 
 [Neo cancellation](../performance-table.md#december-15-2026--late-batch-upload-on-macbook-neo)

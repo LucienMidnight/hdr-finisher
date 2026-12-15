@@ -9,14 +9,24 @@ fallback, GPU retries or publication.
 ## December 15 — Default RAW batch on the 8 GB Neo
 
 [Twenty distinct default RAWs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
-delivered at original size with CPU selected for the test. The shipping
+delivered at original size with CPU selected for the test. The previous
 automatic route repeatedly hit the system reserve on the second photo. Keep
 the original 50 MP Clean Grain control separate. Independent full-size
 Canon CPU Proof matched the delivered file exactly. The [whole-image
 colour comparison](../../technical/performance-table.md#december-15-2026--default-canon-colour-on-macbook-neo)
-passed against the experimental GPU row transfer. A bounded CPU policy
-for this recipe and matching Proof still needs Steve's approval.
-The earlier CPU memory warning remains open.
+passed against the experimental GPU row transfer.
+
+Steve approved bounded CPU strips on December 15 for default camera RAW
+batch exports and matching full-size Proof on the 8 GB MacBook Neo.
+Use the source's starting adjustments, automatic RAW defaults, 203-nit
+reference white, original dimensions, HDR JPEG XL, Q100, integer 16-bit
+and guaranteed peak. Exclude sharpening, watermarking, framing, authored
+SDR, local edits, repairs and Denoise. Leave standalone export, reduced
+Proof, other recipes and other machines on their existing routes. Keep
+manual CPU selection authoritative and report automatic selection before
+any GPU attempt. Keep the choice separate in the shared delivery cache.
+[Independent Neo checks](../../technical/performance-table.md#december-15-2026--automatic-raw-strips-on-macbook-neo)
+cover the Sony and Canon. The earlier CPU memory warning remains open.
 
 ## December 15 — Cold Clean Grain batch experiment
 
@@ -1773,6 +1783,15 @@ The highlight ceiling, framed map rule and delivery budgets are unchanged.
 - Proof covers the three HDR formats only.
 
 ## 6. Open work, in order
+
+**After v1 · Steve, December 15, 2026.** Revisit how Export and Proof choose
+between CPU and GPU across hardware, RAW sizes, grades and output formats.
+Measure total time to validated delivery and simultaneous memory pressure
+for each option. Include the cost of unused HDR or SDR buffers and test
+whether only the requested rendition can be prepared. Require matching
+Proof, colour, peak and cancellation checks, accurate reporting and the
+existing fallback rules before extending the Neo policy. See the
+[memory follow-up](memory-and-caches.md#8-open-work).
 
 **December 14 update.** V1-081 reopens export speed for normal RAWs on
 minimum hardware. The October batch result below applies only to its

@@ -52,6 +52,13 @@ OPPOSED_COLOR_ALGORITHM_VERSION = "hdr-finisher-opposed-color-v1"
 OPPOSED_COLOR_THRESHOLD_SAFETY = 0.987
 
 
+def raw_decode_recipe(settings):
+    """Auto Lensfun ignores the profile and database labels it reports back."""
+    if settings.lens.mode != "auto":
+        return settings
+    return settings.model_copy(update={"lens": settings.lens.model_copy(update={"profile_id": None, "database_version": None})})
+
+
 class RawImportError(RuntimeError):
     """Raised when deterministic RAW development cannot be completed."""
 
