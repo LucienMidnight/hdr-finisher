@@ -1,3 +1,14 @@
+## December 15 — Open Grade memory measurement on the Neo
+
+V1-085. The macOS full-size JPEG XL Grade journey verifies the delivered
+file on disk. Limit duplicate inspector storage for downloaded pixels as
+well as uploads. The desktop still transfers and validates the entire
+photo. Keep the independent app census, both host estimates, existing
+pressure rule, 2 GB reserve and both edits. Preserve the [earlier
+failures and trials](../../technical/performance-table.md#december-15-2026--grade-debugger-storage-on-macbook-neo).
+The separate [20-photo default run](../../technical/performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo)
+passed with both readings above reserve. V1-083 has no established cause.
+
 ## December 15 — Tiled GPU Clean Grain for v1
 
 The [Neo delivery path](export-and-proof.md) reserves the GPU working

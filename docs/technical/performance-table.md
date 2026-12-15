@@ -1,3 +1,38 @@
+## December 15, 2026 — Grade debugger storage on MacBook Neo
+
+V1-085 at `3adef047`, A18 Pro 8 GB on AC. Separate locked 1408 × 794
+disposable runs. [Logs, rejected trial patches and load](../../codebase/output/v1-081/integrated/).
+Ordinary T3 and macOS activity. No observed screen lock. The first
++0.25 EV edit matched the approved full-size Sony file every time.
+Preserve all failures and the original two-edit check.
+
+- [Detach copied responses and collect after calibration and every 64 MiB](../../codebase/output/library-grade-delivery-jxl/trim1-memory.jsonl).
+  Exact file in 54.90 s. Six reserve failures, minimum 1.520 GB.
+- [Skip unused display pipeline setup in the hidden renderer](../../codebase/output/library-grade-delivery-jxl/lean1-memory.jsonl).
+  Exact file in 57.39 s. 70 reserve failures, minimum 1.474 GB.
+- [Stream native responses into the GPU staging ring](../../codebase/output/library-grade-delivery-jxl/stream1-memory.jsonl).
+  Exact file in 57.62 s. 87 reserve failures, minimum 1.481 GB.
+
+All three stopped after the first return. Removed each change before
+the next trial. No shipping code change from this investigation.
+
+[Recorder control](../../codebase/output/v1-081/integrated/recorder1.log)
+kept the production app and every memory check. Only the inspector's
+response storage was limited, alongside the existing upload metadata
+limit. This driver checks the real published file on disk. At 17 s
+after export request the two renderer footprints totalled 277 MB,
+versus 788 MB in the [failed run](#december-15-2026--open-grade-reserve-failure-on-macbook-neo).
+The difference is an observation across runs, not an allocation trace.
+
+Both +0.25 and +0.50 EV delivered with GPU Clean Grain and CPU finishing,
+57.45 and 56.29 s. Current Library pictures 0.62 and 0.47 s later.
+Both saved documents, reopening, SDR and HDR captures and idle passed.
+[841 readings](../../codebase/output/library-grade-delivery-jxl/recorder1-memory.jsonl)
+at normal pressure. Peak 2.131 GB, settled 1.765 GB, minimum available
+3.522 GB. The secondary Mach minimum was 1.596 GB. Retain the
+pressure-dependent reserve rule. No inference about the cause of
+the separate default Sony warning.
+
 ## December 15, 2026 — Open Grade reserve failure on MacBook Neo
 
 V1-085 at `8da7ff9e`. Separate 1408 × 794 disposable desktop on AC with

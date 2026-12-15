@@ -116,3 +116,23 @@ test('over the target with no OS shortage is logged as budget pressure',()=>{
   assert.equal(trimReason({pressure:'none'}),'budget_pressure');
   assert.equal(trimReason({pressure:'moderate'}),'system_memory_pressure');
 });
+
+test('Grade memory profiling bounds inspector copies and leaves actual transfers alone', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  // Isolate the socket hook from the test runner and its own connections.
+  class Socket { send(data) { return data; } }
+  const profiler = {};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../tools/profile_cold_picture_network.cjs'), 'utf8'),
+    {require: () => ({ws: Socket}), exports: profiler});
+  const socket = new Socket();
+  const enable = JSON.stringify({id: 4, method: 'Network.enable', params: {maxTotalBufferSize: 5000}});
+  assert.deepEqual(JSON.parse(socket.send(enable)).params, {maxTotalBufferSize: 5000, maxPostDataSize: 1});
+  profiler.omitResponseCopies();
+  assert.deepEqual(JSON.parse(socket.send(enable)), {id: 4, method: 'Network.enable',
+    params: {maxPostDataSize: 1, maxTotalBufferSize: 1, maxResourceBufferSize: 1}});
+  const unrelated = JSON.stringify({method: 'Runtime.evaluate', params: {expression: 'Network.enable'}});
+  assert.equal(socket.send(unrelated), unrelated);
+  const bytes = Buffer.from([0, 255, 0, 23]);
+  assert.equal(socket.send(bytes), bytes);
+});

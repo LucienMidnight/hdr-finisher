@@ -2,10 +2,21 @@
  * requestWillBeSent messages (TIFF can exceed its 256 MiB socket limit).
  * This changes debug metadata, not the application request or its pixels. */
 const ws=require('../node_modules/playwright-core/lib/utilsBundle').ws;
+// Network.enable controls inspector storage only. Keep response capture
+// available by default for drivers that read bodies through Playwright.
+const limits = {maxPostDataSize: 1};
+exports.omitResponseCopies = () => {
+  limits.maxTotalBufferSize = 1;
+  limits.maxResourceBufferSize = 1;
+};
 const send=ws.prototype.send;
 ws.prototype.send=function(data,...args){
  if(typeof data==='string'&&data.includes('Network.enable')){
-  const message=JSON.parse(data);if(message.method==='Network.enable'){message.params={...message.params,maxPostDataSize:1};data=JSON.stringify(message);}
+  const message = JSON.parse(data);
+  if (message.method === 'Network.enable') {
+    message.params = {...message.params, ...limits};
+    data = JSON.stringify(message);
+  }
  }
  return send.call(this,data,...args);
 };

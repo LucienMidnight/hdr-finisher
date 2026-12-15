@@ -67,6 +67,11 @@ testing in this thread. The shared lock and all limits still apply.
 during the first edit and its return to Library. Preserve all three
 open Grade failures. Require the full two-edit control on any fix.
 
+[Recorder control](../performance-table.md#december-15-2026--grade-debugger-storage-on-macbook-neo)
+passed both edits after three unsuccessful app experiments. Keep
+the fix confined to inspector storage for this macOS JPEG XL driver.
+Repeat through the normal launcher. No app policy or pixel changes.
+
 ## December 15 · V1-081 sustained Clean Grain check
 
 [Committed Sony and Canon results](../performance-table.md#december-15-2026--committed-highlight-sampling-on-macbook-neo)

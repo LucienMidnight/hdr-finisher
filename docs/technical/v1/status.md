@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Both full-size Sony edits deliver and return to current Library pictures. Require the original pixel and validation checks, live app budget, 2 GB reserve, no fallback and clean idle after each.
 
-Coordinator on 8da7ff9e. [First edit](../performance-table.md#december-15-2026--open-grade-reserve-failure-on-macbook-neo) delivered the exact file, then failed the memory check with 70 low readings. Minimum 1.465 GB. Second edit did not start. Preserve V1-083 separately.
+Coordinator on 8da7ff9e. [First edit](../performance-table.md#december-15-2026--open-grade-reserve-failure-on-macbook-neo) delivered the exact file, then failed the memory check with 70 low readings. Minimum 1.465 GB. Second edit did not start. Preserve V1-083 separately. [Recorder control](../performance-table.md#december-15-2026--grade-debugger-storage-on-macbook-neo) on 3adef047 passed both edits with only duplicate debugger response storage limited. All three unsuccessful app trials were removed. Verify using the normal launcher.
 
 ## Current work
 

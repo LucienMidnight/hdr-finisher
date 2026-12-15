@@ -74,8 +74,13 @@ let startupTimer;
   // Native RAW uploads are hundreds of MB. DevTools' default request metadata
   // copies that binary body into JSON and can kill the renderer before Python
   // receives it. This driver checks pixels from disk, not debug request bodies.
-  if (["grain-native-readback.js", "library-grade-delivery.js", "library-gpu-raw-single.js", "library-temporary-recovery.js", "library-precision-source.js", "library-precision-rendition.js", "library-rgb-source.js", "library-codec-source.js", "library-iso-source.js"].some(name=>testPath.replaceAll("\\", "/").endsWith(name)))
-    require("../tools/profile_cold_picture_network.cjs");
+  if (["grain-native-readback.js", "library-grade-delivery.js", "library-gpu-raw-single.js", "library-temporary-recovery.js", "library-precision-source.js", "library-precision-rendition.js", "library-rgb-source.js", "library-codec-source.js", "library-iso-source.js"].some(name=>testPath.replaceAll("\\", "/").endsWith(name))) {
+    const recorder = require("../tools/profile_cold_picture_network.cjs");
+    // The Grade journey reads the published file from disk. Keeping
+    // duplicate source pixels in both DevTools targets distorts its census.
+    if (path.basename(testPath) === "library-grade-delivery.js" && rest.includes("--full-size-jxl")
+        && process.platform === "darwin") recorder.omitResponseCopies();
+  }
   const packaged = rest.includes("--packaged");
   const testArguments = rest.filter((argument) => argument !== "--packaged");
 

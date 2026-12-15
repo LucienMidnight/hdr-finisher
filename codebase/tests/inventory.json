@@ -494,7 +494,7 @@
       "suite": "node",
       "area": "desktop",
       "purpose": "trims once per level rise, never at none",
-      "test_count": 15,
+      "test_count": 16,
       "seconds": {
         "windows": 0.0773,
         "mac": 0.0512
