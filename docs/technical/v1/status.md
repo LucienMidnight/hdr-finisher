@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 26 blocked across all phases.
 
-**Next · V1-081** — Seek a quiet matched CPU and assisted run. Investigate encoding with correction separately. Keep the GPU route experimental. Get agreement for the 20-photo default-grade queue to measure sustained pace and reserve.
+**Next · V1-081** — Isolate the automatic Canon memory failure with V1-083. Check default Canon colour across renderers before proposing any route change. Keep Clean Grain experimental and seek quiet matched timings including correction.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on 6a429f09. [Worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) passed both original digests, colour, peak and concurrent memory. CPU 119.00 s and assisted 76.18 s with interference. Encoding with correction took 41.13 s in the assisted run. 7,661 checks passed locally, 114 skipped. Earlier full-size Proof exact. One deliberate rejection recovered on CPU with 3.865 GB available. Preserve the earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change. No 20-photo result.
+Neo coordinator on 9d98569c plus test instrumentation. [Approved 20-RAW queue](../performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo) passed with CPU delivery selected. First Sony 31.87 s, remaining mean 20.98 s, last 430.46 s. All files validated. Peak 1.929 GB, minimum available 4.467 GB. Background work excludes quiet-speed acceptance. Automatic delivery failed reserve twice on the second file and again under screen lock. Independent Canon CPU Proof matched exactly. Separate [Clean Grain worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) at 6a429f09 took 119.00 s CPU and 76.18 s assisted with interference. Colour, peak and earlier full-size Proof passed. One rejected return recovered with 3.865 GB available after an earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change.
 
 ## Current work
 

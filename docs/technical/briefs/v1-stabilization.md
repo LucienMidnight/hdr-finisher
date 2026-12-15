@@ -40,9 +40,8 @@ The [grouped checks](../../../codebase/output/v1-082/checks/) passed
 counts matched after the seven new cases. Catalogue, runner and Library
 Activity checks passed after regeneration. No hosted run.
 
-Get agreement for the long queue before running it, with one
-validated original-size delivery per distinct RAW. Keep the original
-Sony as a separate control. Steve approved V1-082 on December 15.
+Keep the original Sony as a separate control for the approved queue.
+Steve approved V1-082 on December 15.
 Count completed Clean Grain tiles in batch. Require monotonic progress
 and no 100% until all requested files are published. Check the estimate,
 multiple photos, cancellation and partial results. On the full Sony,
@@ -60,7 +59,9 @@ one experimental GPU section left no file and stopped at 13.41%.
 The 20-photo progress check simulates worker results. It supplies no
 evidence of sustained speed or memory.
 
-For V1-081 and V1-083, propose one real default-grade batch of 20
+## December 15 · V1-081 and V1-083 sustained queue
+
+Steve approved one real default-grade batch of 20
 distinct camera RAWs with one full-size guaranteed Q100 16-bit HDR
 JPEG XL per input, estimated 10–20 minutes on AC. Use the normal
 delivery policy and a disposable queue, leaving saved edits untouched.
@@ -68,7 +69,37 @@ Include the 50 MP Sony and keep its separate Clean Grain control.
 Record submission to first and last publication, every interval, peak
 and settled memory, reserve, renderer decisions, file identity, size,
 precision, decoding and peak checks for every output. Keep failures.
-This would qualify only the measured workload. Wait for approval.
+Use `--batch=queue-smoke` on the first two files before `--batch=queue`.
+Keep the 5% timing rule and all memory gates. Steve asked to continue
+through the screensaver. Record lock state and background load and keep
+affected times separate from quiet speed acceptance. No settings changes.
+Two reserve failures on the second photo block the stock queue. Use the
+same inputs with `--batch=queue-rows-smoke` to isolate the existing
+file-backed GPU transfer after normal preflight. The corresponding
+20-input diagnostic is `--batch=queue-rows`. Neither changes production.
+The row trial passed once then breached reserve on photo two. Use
+`HDR_FINISHER_FORCE_CPU_DELIVERY=1` with `--batch=queue-cpu-smoke` then
+`--batch=queue-cpu` as a separate CPU control. No automatic-route pass.
+For `--batch=queue-socket-smoke` require the existing acknowledged
+32-row transfer to match the first Canon GPU file byte for byte. Keep
+the original preflight and host reserve.
+
+[Observed outcome](../performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo) on `9d98569c` plus the queue observer.
+The CPU control published and validated 20/20 in 430.46 s. The 750
+progress changes never regressed or reached 100% early. No lock was
+observed. Background work rules out quiet timing acceptance. Keep the
+separate CPU Sony warning and both automatic Canon failures open.
+The socket test fell back to CPU after a network error. Its repeat
+hit the system reserve. Keep original traces and the GPU failure.
+Independent Canon CPU Proof matched the delivery byte for byte.
+A locked repeat still breached reserve with reduced DevTools metadata.
+V1-084 tracks a late GPU upload after cancellation. Require Canon
+colour agreement before recommending a renderer change.
+[Local suites](../../../codebase/output/v1-083/checks/) passed 1,955 editor,
+73 desktop and 5,633 Python checks, with 114 skips and the existing
+Starlette warning. All 466 inventory counts matched. Catalogue and
+release runner checks passed with one skip.
+No shipping changes and no Windows coverage from these runs.
 
 ## December 15 · V1-083 Mac memory control
 

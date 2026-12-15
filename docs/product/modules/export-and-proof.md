@@ -1,3 +1,12 @@
+## December 15 — Default RAW batch on the 8 GB Neo
+
+[Twenty distinct default RAWs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
+delivered at original size with CPU selected for the test. The shipping
+automatic route twice hit the system reserve on the second photo. Keep
+the original 50 MP Clean Grain control separate. Require matched Proof,
+colour and memory checks before recommending any renderer change.
+Steve's approval covers the experiment only.
+
 ## December 15 — Cold Clean Grain batch experiment
 
 The [Neo diagnostic](../../technical/performance-table.md#december-15-2026--live-sony-batch-trial-on-macbook-neo)

@@ -1,3 +1,13 @@
+## December 15 — Sustained RAW delivery on the Neo
+
+[Two automatic runs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
+breached the 2 GB host reserve on a 24 MP Canon despite staying under
+the 4 GB app ceiling. The 50 MP Sony uses bounded CPU strips by preflight.
+The Canon qualifies for both full GPU lanes. Smaller transfers did not
+reliably prevent pressure. One CPU-only run also failed on the Sony
+during encoding. Keep both cases open despite a successful 20-photo
+CPU control. Preserve existing limits, admission and failure reporting.
+
 ## December 15 — Mac batch profiling
 
 V1-083. Match the desktop’s existing `MallocSpaceEfficient=1` when

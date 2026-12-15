@@ -1,3 +1,88 @@
+## December 15, 2026 — Twenty default RAWs on MacBook Neo
+
+V1-081 and V1-083. A18 Pro 8 GB on AC at `9d98569c` plus test instrumentation.
+Shared lock, disposable 1408 × 794 Electron, one real desktop batch, one cold
+worker at a time. [20 distinct originals](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/queue-cpu/inputs.json)
+matched the curated manifest. Fresh hard links excluded stored edits.
+10.42–50.09 MP, 11 at least 40 MP, 636,318,656 pixels. One original-size
+Q100 16-bit integer Rec.2020 PQ HDR JPEG XL each, guaranteed peak, no
+sharpening, dither or metadata. Default grade, no Clean Grain or Highlight
+Compression. The 10,000-nit format limit applies. Keep the separate
+[1,000-nit Clean Grain control](#december-15-2026--batch-progress-on-macbook-neo).
+
+**CPU selected in the test environment.** [20 of 20 published](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/queue-cpu/delivery.json)
+on CPU strips with no failed GPU attempts, skips or retries. Submission to
+first file 31.87 s for DSC00636.ARW at 8660 × 5784, identical to the original
+default reference. Next 19 averaged 20.98 s, overall 21.52 s, range
+7.66–31.87 s. Last file at 430.46 s, [queue finished](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/queue-cpu/queue.json)
+at 430.61 s. All 750 observed progress changes were monotonic. 100% only
+after all 20. Waits include [RAW development through validation](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/backend.log),
+exclusive publication and 15.21 s total of additional pre-encode checks.
+Verified source fingerprints, output names and order, all finite finished
+pixels, original dimensions, precision, PQ and published bytes against each
+fully decoded and validated payload. Twenty unique files. Maximum before
+encoding 4,094.92 nits, decoded 4,095.14 nits. No correction needed.
+
+[Electron and all 20 workers](../../codebase/output/grain-native-readback/batch-queue-cpu-UgI4ye/memory.json)
+peaked at 1.929 GB, settled at 0.672 GB, minimum available 4.467 GB.
+Normal pressure in 1,709 samples, longest interval 307 ms. Temporary
+`caffeinate -di` during the run. [Three-second system samples](../../codebase/output/v1-083/twenty-cpu.load)
+showed no session lock. Media analysis, Spotlight and Safari background
+work exceeded the quiet timing allowance. Keep these as observed waits.
+No automatic-policy, quiet-speed, Clean Grain or cross-renderer colour
+qualification follows from this control.
+
+**Automatic delivery blocked on photo two.** The normal full-frame estimate
+including the starting allowance is 6.010 GB on the Sony and 3.733 GB on
+IMG_7723.CR3 at 6024 × 4020. The 4 GB app ceiling sends the Sony straight
+to CPU strips but admits the smaller Canon for paired HDR and SDR GPU work.
+[First run](../../codebase/output/grain-native-readback/batch-queue-smoke-ZpJHdT/memory.json)
+reached 1.360 GB available, first breach at 35.46 s, app peak 3.123 GB.
+Replaced the retained test frame with a 32-row audit before encoding.
+[Repeat](../../codebase/output/grain-native-readback/batch-queue-smoke-AMRUJC/memory.json)
+still breached at 36.71 s, minimum 1.468 GB, peak 2.834 GB. Both times
+an Electron helper reached 1.482 GB just before pressure rose. The
+[safety stop](../../codebase/output/grain-native-readback/batch-queue-smoke-AMRUJC/backend.log)
+left only the Sony published. Staying inside the app ceiling did not
+preserve the separate 2 GB system reserve.
+
+**Test-only GPU transfers after the same preflight.** [File-backed rows](../../codebase/output/grain-native-readback/batch-queue-rows-smoke-QOAkHq/queue-rows-smoke/delivery.json)
+published the CPU Sony then GPU Canon in 49.59 s, peak 2.384 GB and
+3.264 GB available. [20-input attempt](../../codebase/output/grain-native-readback/batch-queue-rows-HIi7U8/memory.json)
+stopped on the Canon at 38.46 s, two low samples, 1.415 GB available
+and 2.390 GB peak. The [32-row socket trial](../../codebase/output/grain-native-readback/batch-queue-socket-smoke-BdCMB0/queue-socket-smoke/queue.json)
+reported a GPU network error. The single CPU fallback matched the CPU
+Canon byte for byte and failed the required GPU check. Peak 2.075 GB,
+3.951 GB available. [Trace](../../codebase/output/v1-083/socket-trace.log)
+on [repeat](../../codebase/output/grain-native-readback/batch-queue-socket-smoke-dXf0hQ/memory.json)
+showed an HDR source response followed by ERR_ABORTED and a reserve
+failure at 1.573 GB. Only the Sony published. The trace does not
+establish which caused the other.
+
+**Separate CPU warning.** [First CPU control](../../codebase/output/grain-native-readback/batch-queue-cpu-smoke-Ib0oWg/memory.json)
+stopped before the Sony published. Eight samples below reserve starting
+at 26.70 s during encoding, minimum 1.089 GB. At the warning the app
+held about 1.1 GB. Pressure rose to level 2 and the existing monitor
+switched from memorystatus to the Mach reading. [Background work](../../codebase/output/v1-083/cpu-smoke.load)
+included media analysis and on-device inference. Causation unproven.
+[Repeat](../../codebase/output/grain-native-readback/batch-queue-cpu-smoke-voeT8n/queue-cpu-smoke/delivery.json)
+published both in 47.11 s, peak 1.851 GB and 4.467 GB available. Both
+hashes matched the later full queue. Keep all failures open.
+
+**Locked follow-up controls.** [Independent CPU Proof](../../codebase/output/v1-083/canon-proof.log)
+used the file-backed 6024 × 4020 Canon with the same recipe. Full-size
+artifact matched the CPU queue file byte for byte. Proof creation took
+13.72 s after open. [Standalone process](../../codebase/output/v1-083/canon-proof-pressure.json)
+peaked at 0.402 GB with 5.412 GB available. No live Electron claim.
+A [third automatic smoke check](../../codebase/output/grain-native-readback/batch-queue-smoke-GEaaMc/memory.json)
+with the existing profiler limit on DevTools request metadata still
+breached reserve on the Canon at 38.30 s, 1.419 GB available and
+3.334 GB peak. A [late GPU upload](../../codebase/output/grain-native-readback/batch-queue-smoke-GEaaMc/backend.log)
+found its mapping gone after cancellation. Track separately as V1-084.
+Only the Sony published. Both [Proof](../../codebase/output/v1-083/canon-proof.load)
+and [queue](../../codebase/output/v1-083/metadata.load) ran with the lock
+screen active. Exclude from speed comparisons.
+
 ## December 15, 2026 — Batch progress on MacBook Neo
 
 V1-082 on `5a8cc061` with the batch progress patch. A18 Pro 8 GB on AC,

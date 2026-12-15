@@ -16,7 +16,9 @@ function write(file, value) {
 
 module.exports = async function trial(mode, source, harness, readback) {
   assert.equal(process.platform,"darwin","The saved trial digests and one-worker recipe are for the Neo");
-  assert.ok(["pair","gpu","cpu","proof","reject","cancel","default"].includes(mode));
+  const smoke = /^queue(?:-rows|-cpu|-socket)?-smoke$/.test(mode);
+  const queueCount = smoke ? 2 : /^queue(?:-rows|-cpu)?$/.test(mode) ? 20 : 0;
+  assert.ok(queueCount || ["pair","gpu","cpu","proof","reject","cancel","default"].includes(mode));
   const modes = mode === "pair" ? ["cpu","gpu"] : [mode];
   const profile = harness.userDataDirectory, root = path.join(profile,"test-grain-batch");
   const evidence = fs.mkdtempSync(path.resolve("output/grain-native-readback/batch-"+mode+"-"));
@@ -24,10 +26,22 @@ module.exports = async function trial(mode, source, harness, readback) {
   const browser = await require("playwright").chromium.launch();
   const page = await browser.newPage(), errors = [], samples = [];
   page.on("pageerror", e=>errors.push(e.message));
+  if (mode === "queue-socket-smoke") {
+    page.context().on("requestfailed", request=>{
+      const route = new URL(request.url()).pathname;
+      if (route.includes("delivery-")) console.log("Transfer failed", route, request.failure()?.errorText);
+    });
+    page.context().on("response", response=>{
+      const route = new URL(response.url()).pathname;
+      if (route.includes("delivery-") && (!response.ok() || route.includes("/proxy"))) {
+        console.log("Transfer", route, response.status());
+      }
+    });
+  }
   await page.goto(process.env.HDR_FINISHER_URL,{waitUntil:"networkidle"});
   await page.waitForFunction(()=>state.gpuPreview?.available);
   assert.ok(fs.existsSync(root), "Missing test instrumentation");
-  execFileSync(pythonExecutable(), ["tests/helpers/delivery_capture/grain_batch.py", root, source, mode],
+  if (!queueCount) execFileSync(pythonExecutable(), ["tests/helpers/delivery_capture/grain_batch.py", root, source, mode],
     {stdio:"inherit", env:{...process.env, ...(process.platform==="darwin" ? {MallocSpaceEfficient:"1"} : {}),
       PYTHONPATH:path.resolve("backend"), HDR_FINISHER_TEST_MODE:"1"}});
   const memory = new MemoryMonitor(defaultAppMemoryBytes());
@@ -45,9 +59,9 @@ module.exports = async function trial(mode, source, harness, readback) {
       fs.writeFileSync(path.join(folder,"stop"),memory.violation.reason);
     }
   });
-  const end = Date.now()+300000;
+  const end = Date.now() + (queueCount === 20 ? 1800000 : 300000);
   function check() {
-    if (memory.violation) throw Error("Trial stopped for " + memory.violation.reason);
+    if (memory.violation && (!queueCount || !folder || !fs.existsSync(folder))) throw Error("Trial stopped for " + memory.violation.reason);
     if (fs.existsSync(path.join(root,"error.json"))) throw Error(read(path.join(root,"error.json")));
     assert.ok(Date.now()<end, "Trial deadline");
     assert.deepEqual(errors,[]);
@@ -60,9 +74,16 @@ module.exports = async function trial(mode, source, harness, readback) {
     for (const part of modes) {
       folder = path.join(root,part);
       const ready = path.join(folder,"ready.json"), reply = path.join(folder,"reply.json");
-      let attempted = false;
+      let attempted = false, completed = 0;
       while (!fs.existsSync(path.join(folder,"done.json"))) {
         check();
+        if (queueCount && completed < queueCount) {
+          const receipt = path.join(folder, (completed + 1) + ".json");
+          if (fs.existsSync(receipt)) {
+            const row = read(receipt);
+            console.log(++completed, "/", queueCount, path.basename(row.source), row.shape, row.peaks, "published");
+          }
+        }
         if (!attempted && fs.existsSync(ready)) {
           attempted = true;
           const request = read(ready);
@@ -87,7 +108,16 @@ module.exports = async function trial(mode, source, harness, readback) {
             await page.evaluate(()=>state.gpuPreview.resetSession(null));
           }
         }
-        await pause(25);
+        await pause(queueCount ? 200 : 25);
+      }
+      if (queueCount) {
+        const rows = read(path.join(folder, "delivery.json"));
+        assert.equal(rows.length, queueCount);
+        for (const row of rows) {
+          assert.ok(samples.some(s=>s.processes.some(p=>p.pid===row.pid && p.chargedBytes>0)), "Worker not counted");
+          console.log(row.name, row.renderer, row.interval_s.toFixed(2), row.publication_s.toFixed(2));
+        }
+        continue;
       }
       if (part !== "proof") {
         const pid = read(path.join(folder,"pid.json"));
@@ -115,5 +145,12 @@ module.exports = async function trial(mode, source, harness, readback) {
       fs.copyFileSync(path.join(root,filename),target);
     }
     fs.copyFileSync(path.join(profile,"logs/backend.log"),path.join(evidence,"backend.log"));
+    // Keep failed receipts and logs, discard only our test outputs and input links.
+    if (queueCount && folder && fs.existsSync(path.join(folder, "queue.json"))) {
+      for (const name of fs.readdirSync(folder)) {
+        if (name.endsWith(".jxl")) fs.unlinkSync(path.join(folder, name));
+      }
+      fs.rmSync(path.join(folder,"inputs"), {recursive:true,force:true});
+    }
   }
 };

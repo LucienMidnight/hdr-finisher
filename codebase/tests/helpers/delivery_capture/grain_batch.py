@@ -10,6 +10,9 @@ import os
 import sys
 import traceback
 
+QUEUES = {name + suffix: count for name in ("queue", "queue-rows", "queue-cpu")
+          for suffix, count in (("", 20), ("-smoke", 2))}
+QUEUES["queue-socket-smoke"] = 2
 SHAPE = (5784, 8660, 3)
 CPU = "d45e6135fd3807ee243e746771350c2e50f8e1aacb1a8611b0a8f999dae7f16f"
 GPU = "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd"
@@ -184,9 +187,9 @@ def inspect(folder, mode, path, renderer, reason):
         assert sha == (GPU if mode in ("gpu", "proof") else CPU), sha
 
 
-def batch(folder, mode, source, grade, preset):
+@contextmanager
+def observe_workers(folder, mode):
     from hdr_finisher import batch_export
-    from contextlib import ExitStack
     original = batch_export.subprocess
 
     class TrialWorker:
@@ -202,11 +205,21 @@ def batch(folder, mode, source, grade, preset):
             save(folder / "pid.json", child.pid)
             return child
 
+    batch_export.subprocess = TrialWorker()
+    try:
+        yield
+    finally:
+        batch_export.subprocess = original
+
+
+def batch(folder, mode, source, grade, preset):
+    from hdr_finisher import batch_export
+    from contextlib import ExitStack
     assert batch_export.BatchExports._parallel() == 1
     queue = batch_export.BatchExports(lambda path: dict(path=path, source_path=path, name=source.name,
         grade=grade), record_path=folder / "records.json")
-    batch_export.subprocess = TrialWorker()
-    try:
+    with observe_workers(folder, mode), ExitStack() as cleanup:
+        cleanup.callback(queue.close)
         progress, estimates = [], []
         start = time()
         job = queue.start([str(source)], preset, str(folder))
@@ -265,9 +278,6 @@ def batch(folder, mode, source, grade, preset):
         row, = job["results"]
         assert row["outcome"] == "exported" and published.exists(), row
         inspect(folder, mode, Path(row["output_path"]), row["renderer"], row.get("fallback_reason"))
-    finally:
-        queue.close()
-        batch_export.subprocess = original
 
 
 def proof(folder, source, grade, preset):
@@ -311,12 +321,15 @@ def coordinate(root):
     try:
         command = wait(root / "start.json", 90)
         source = Path(command["source"])
-        grade = load(root / "grade.json")
+        grade = None if command["modes"][0] in QUEUES else load(root / "grade.json")
         preset = ExportPreset(name="Sony", versions=[dict(name="HDR", settings=delivery_settings())])
         for mode in command["modes"]:
             folder = root / mode
             folder.mkdir()
-            if mode == "proof":
+            if mode in QUEUES:
+                import raw_queue
+                raw_queue.run(folder, source, preset, QUEUES[mode])
+            elif mode == "proof":
                 proof(folder, source, grade, preset)
             else:
                 batch(folder, mode, source, grade, preset)
@@ -336,7 +349,11 @@ def install(directory):
     if mode := os.getenv("HDR_FINISHER_TEST_GRAIN_WORKER"):
         task = load(Path(sys.orig_argv[-2]))
         assert not task.get("shared_source")
-        instrument(root / mode, mode, lambda: Path(task["cancel"]).exists())
+        if mode in QUEUES:
+            import raw_queue
+            raw_queue.instrument(root / mode, task)
+        else:
+            instrument(root / mode, mode, lambda: Path(task["cancel"]).exists())
     else:
         root.mkdir()
         Thread(target=coordinate, args=(root,), daemon=True).start()
