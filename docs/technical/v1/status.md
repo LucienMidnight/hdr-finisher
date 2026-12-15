@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-081** — Get a quiet matched CPU and assisted run. Check the cost of encoding and correction. Keep the GPU route experimental. Get agreement before a long queue.
+**Next · V1-081** — Seek a quiet matched CPU and assisted run. Investigate encoding with correction separately. Keep the GPU route experimental. Get agreement for the 20-photo default-grade queue to measure sustained pace and reserve.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on 5a8cc061 with the progress patch. [Worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) passed both original digests, colour, peak and concurrent memory. CPU 119.02 s, assisted 80.85 s with interference. Earlier full-size Proof exact. One deliberate rejection recovered on CPU with 3.865 GB available. Preserve the earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change. No 20-photo result.
+Neo coordinator on 6a429f09. [Worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) passed both original digests, colour, peak and concurrent memory. CPU 119.00 s and assisted 76.18 s with interference. Encoding with correction took 41.13 s in the assisted run. 7,661 checks passed locally, 114 skipped. Earlier full-size Proof exact. One deliberate rejection recovered on CPU with 3.865 GB available. Preserve the earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change. No 20-photo result.
 
 ## Current work
 
@@ -30,8 +30,8 @@ Neo coordinator on 5a8cc061 with the progress patch. [Worker checks](../performa
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-041 · ede88b03 · [GitHub macOS run](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49212325634/job/151394658370) passed 1,935 editor, 73 desktop and 5,323 portable Python checks. The interrupted Library scan passed in 2.78 s. No release was published.
 - V1-074 · 00e852dd · Neo. [DNG cancellation](../briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation) reproduced, then passed with the fix. Memory held until shutdown, independent errors retained. Ten Single steps and full fast suites passed locally.
 - V1-023 · b20e83b0 · Neo. Both [50/50 foreground surveys](../briefs/v1-stabilization.md#december-14--foreground-library), separate Single coverage and the [two Sony edits](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency) passed on their recorded builds. No endurance or release qualification.
 - V1-078 · b20e83b0 · Neo. [Four thumbnail draws](../performance-table.md#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo) took 1.34–2.43 s within 15 s. Both full-size JPEG XL files, saved pictures, idle and memory checks passed. No rejected GPU picture.
 - V1-079 · b20e83b0 · Neo. [Three concurrent delivery tiles](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency), 64-row stored preview conversion and smaller GPU Fit retained at least 3.69 GB available across 2,718 readings with normal pressure. App peak 2.551 GB. Large CPU exports took about 4 min 45 s to 4 min 48 s each.
+- V1-082 · 6a429f09 · Neo. [Batch progress](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) longest gap 1.04 s on 204 CPU tiles. Estimate 86 s with 82.43 s left. File exact. Cancellation stopped below 100% with no publication. Multi-photo and partial results covered.

@@ -6,6 +6,22 @@ V1-082 on `5a8cc061` with the batch progress patch. A18 Pro 8 GB on AC,
 and all 50,089,440 pixels. Each run started on a quiet desktop. Background
 work returned during the jobs. Exclude these waits from speed acceptance.
 
+**Verification at `6a429f09`.** [CPU batch](../../codebase/output/grain-native-readback/batch-pair-yO440j/cpu/queue.json)
+tracked all 204 tiles with [96 changes and a longest gap of 1.04 s](../../codebase/output/grain-native-readback/batch-pair-yO440j/cpu/progress.json).
+Halfway estimate 86 s, actual 82.43 s. CPU publication 119.00 s,
+completion 119.10 s. [Assisted publication](../../codebase/output/grain-native-readback/batch-pair-yO440j/gpu/queue.json)
+76.18 s, completion 76.28 s. [Stage timing](../../codebase/output/grain-native-readback/batch-pair-yO440j/backend.log)
+7.57 s RAW, 11.14 s denoise, 11.15 s strips, 41.13 s encoding with
+correction and 4.06 s validation. [One GPU attempt](../../codebase/output/grain-native-readback/batch-pair-yO440j/gpu/reply.json)
+included preparation 1.64 s, transfer 2.04 s, dispatch and wait 4.70 s,
+readback 0.04 s, writing 0.64 s and [assembly 1.09 s](../../codebase/output/grain-native-readback/batch-pair-yO440j/gpu/delivery.json).
+[Both frames](../../codebase/output/grain-native-readback/batch-pair-yO440j/comparison.json)
+reproduced the colour and peak results below and both files matched
+their respective references. [859 samples](../../codebase/output/grain-native-readback/batch-pair-yO440j/memory.json),
+peak 1.886 GB, settled 0.919 GB and minimum available 4.037 GB.
+[Spotlight during CPU work and other activity during the assisted job](../../codebase/output/v1-082/committed.load)
+exclude the speed comparison. No production GPU recommendation.
+
 **Progress.** The [stock CPU queue](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/queue.json)
 recorded [204 actual tile completions](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/ticks.json).
 [98 progress changes](../../codebase/output/grain-native-readback/batch-pair-Ei8eU9/cpu/progress.json)

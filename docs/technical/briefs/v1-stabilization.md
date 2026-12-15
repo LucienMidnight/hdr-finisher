@@ -53,11 +53,22 @@ tiles against actual time to publication. Allow 25% for the initial
 estimate since a single highlight correction costs another encode.
 Keep speed, memory and file validation independent.
 
-The full-size CPU queue had a longest gap of 1.03 s across 204 tiles.
-The halfway estimate was 85 s with 83.31 s left. Cancellation after
+V1-082 verified at `6a429f09`. All 55 focused tests passed on the commit.
+The full-size CPU queue had a longest gap of 1.04 s across 204 tiles.
+The halfway estimate was 86 s with 82.43 s left. Cancellation after
 one experimental GPU section left no file and stopped at 13.41%.
 The 20-photo progress check simulates worker results. It supplies no
 evidence of sustained speed or memory.
+
+For V1-081 and V1-083, propose one real default-grade batch of 20
+distinct camera RAWs with one full-size guaranteed Q100 16-bit HDR
+JPEG XL per input, estimated 10–20 minutes on AC. Use the normal
+delivery policy and a disposable queue, leaving saved edits untouched.
+Include the 50 MP Sony and keep its separate Clean Grain control.
+Record submission to first and last publication, every interval, peak
+and settled memory, reserve, renderer decisions, file identity, size,
+precision, decoding and peak checks for every output. Keep failures.
+This would qualify only the measured workload. Wait for approval.
 
 ## December 15 · V1-083 Mac memory control
 
