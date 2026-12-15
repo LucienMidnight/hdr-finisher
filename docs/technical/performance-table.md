@@ -1,3 +1,35 @@
+## December 15, 2026 — Default Canon colour on MacBook Neo
+
+V1-081 and V1-083 at `29b219cc`, A18 Pro 8 GB on AC. Same shared lock,
+disposable 1408 × 794 desktop and [first two queue inputs](#december-15-2026--twenty-default-raws-on-macbook-neo).
+Capture the actual encoder inputs to disk in both workers. The 50 MP Sony
+used CPU strips each time. The second file was the Canon IMG_7723.CR3.
+The test-only GPU route uses file-backed rows after stock admission.
+Both renderers reproduced their own earlier files exactly. No fallback.
+
+[GPU rows](../../codebase/output/grain-native-readback/batch-queue-rows-smoke-8t0PlF/queue-rows-smoke/delivery.json)
+took 19.86 s from the Sony publication to the Canon, 53.47 s from submission
+for both. [Peak 2.399 GB, reserve 3.178 GB](../../codebase/output/grain-native-readback/batch-queue-rows-smoke-8t0PlF/memory.json).
+[CPU strips](../../codebase/output/grain-native-readback/batch-queue-cpu-smoke-e9qxu8/queue-cpu-smoke/delivery.json)
+took 16.14 s for the Canon and 50.33 s for both.
+[Peak 1.915 GB, reserve 4.467 GB](../../codebase/output/grain-native-readback/batch-queue-cpu-smoke-e9qxu8/memory.json).
+The [first GPU](../../codebase/output/v1-083/first-colour-gpu.log) and
+[first CPU](../../codebase/output/v1-083/first-colour-cpu.log) captures
+also passed file checks, but a local script name masked the installed
+colour library. [Import failed](../../codebase/output/v1-083/first-colour.log).
+Renamed the script and captured again. Media analysis overlapped both
+[GPU](../../codebase/output/v1-083/colour-gpu.load) and
+[CPU](../../codebase/output/v1-083/colour-cpu.load) captures. Exclude
+these instrumented waits from speed acceptance.
+
+[All 24,216,480 finished HDR pixels](../../codebase/output/v1-083/colour.log)
+at 203 nits reference white passed ΔE ITP mean 0.0262 and 99.9th percentile
+0.0665 against <1 and ≤3. [Bounded comparison](../../codebase/output/v1-083/canon-colour-memory.json)
+ran after both apps closed. GPU peak 467.45 nits and decoded 467.42,
+CPU 467.31 and decoded 467.29. CPU delivery matched the independent
+full-size CPU Proof. This does not qualify automatic delivery, other
+sources, or the separate Clean Grain route. No shipping policy change.
+
 ## December 15, 2026 — Late batch upload on MacBook Neo
 
 V1-084 on `ffd0d301` plus the cancellation guard. Same locked AC

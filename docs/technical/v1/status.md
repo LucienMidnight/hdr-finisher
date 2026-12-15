@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 5 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-081** — Isolate the automatic Canon memory failure with V1-083. Check default Canon colour across renderers before proposing any route change. Keep Clean Grain experimental and seek quiet matched timings including correction.
+**Next · V1-081** — Seek Steve’s approval for bounded CPU strips on the 8 GB Neo for original-size default-grade Q100 16-bit HDR JPEG XL batch delivery and matching Proof. Verify accurate reporting, renderer agreement and reserve before rollout. Keep the separate Clean Grain GPU route experimental and seek quiet matched timing.
 
 **Finish when** — About a minute per normal RAW including 50 MP. Verify the full 20-photo queue with one output each, all files correct, unchanged quality, peak, memory and route checks. Keep the original full-size Sony workload.
 
-Neo coordinator on 9d98569c plus test instrumentation. [Approved 20-RAW queue](../performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo) passed with CPU delivery selected. First Sony 31.87 s, remaining mean 20.98 s, last 430.46 s. All files validated. Peak 1.929 GB, minimum available 4.467 GB. Background work excludes quiet-speed acceptance. Automatic delivery failed reserve twice on the second file and again under screen lock. Independent Canon CPU Proof matched exactly. Separate [Clean Grain worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) at 6a429f09 took 119.00 s CPU and 76.18 s assisted with interference. Colour, peak and earlier full-size Proof passed. One rejected return recovered with 3.865 GB available after an earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change.
+Neo coordinator on 29b219cc. Queue on 9d98569c plus instrumentation. [Approved 20-RAW queue](../performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo) passed with CPU delivery selected. First Sony 31.87 s, remaining mean 20.98 s, last 430.46 s. All files validated. Peak 1.929 GB, minimum available 4.467 GB. Background work excludes quiet-speed acceptance. Automatic delivery failed reserve twice on the second file and again under screen lock. Independent Canon CPU Proof matched exactly. [Canon CPU and GPU rows](../performance-table.md#december-15-2026--default-canon-colour-on-macbook-neo) passed whole-image colour. 7,664 local checks passed and 114 skipped. Separate [Clean Grain worker checks](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) at 6a429f09 took 119.00 s CPU and 76.18 s assisted with interference. Colour, peak and earlier full-size Proof passed. One rejected return recovered with 3.865 GB available after an earlier 1.274 GB failure. The trial still uses the CPU delivery label and lacks GPU section progress. No shipping renderer or prediction change.
 
 ## Current work
 
@@ -30,8 +30,8 @@ Neo coordinator on 9d98569c plus test instrumentation. [Approved 20-RAW queue](.
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-074 · 00e852dd · Neo. [DNG cancellation](../briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation) reproduced, then passed with the fix. Memory held until shutdown, independent errors retained. Ten Single steps and full fast suites passed locally.
 - V1-023 · b20e83b0 · Neo. Both [50/50 foreground surveys](../briefs/v1-stabilization.md#december-14--foreground-library), separate Single coverage and the [two Sony edits](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency) passed on their recorded builds. No endurance or release qualification.
 - V1-078 · b20e83b0 · Neo. [Four thumbnail draws](../performance-table.md#december-14-2026--three-clean-grain-delivery-tiles-on-macbook-neo) took 1.34–2.43 s within 15 s. Both full-size JPEG XL files, saved pictures, idle and memory checks passed. No rejected GPU picture.
 - V1-079 · b20e83b0 · Neo. [Three concurrent delivery tiles](../briefs/v1-stabilization.md#december-14--v1-079-cpu-delivery-concurrency), 64-row stored preview conversion and smaller GPU Fit retained at least 3.69 GB available across 2,718 readings with normal pressure. App peak 2.551 GB. Large CPU exports took about 4 min 45 s to 4 min 48 s each.
 - V1-082 · 6a429f09 · Neo. [Batch progress](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) longest gap 1.04 s on 204 CPU tiles. Estimate 86 s with 82.43 s left. File exact. Cancellation stopped below 100% with no publication. Multi-photo and partial results covered.
+- V1-084 · 29b219cc · Neo. [Late GPU uploads](../performance-table.md#december-15-2026--late-batch-upload-on-macbook-neo) rejected before and after attachment. Active errors preserved. 96 focused checks passed, two Windows skips. Independent V1-083 reserve failure remains open.

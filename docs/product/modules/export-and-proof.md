@@ -11,9 +11,12 @@ fallback, GPU retries or publication.
 [Twenty distinct default RAWs](../../technical/performance-table.md#december-15-2026--twenty-default-raws-on-macbook-neo)
 delivered at original size with CPU selected for the test. The shipping
 automatic route repeatedly hit the system reserve on the second photo. Keep
-the original 50 MP Clean Grain control separate. Require matched Proof,
-colour and memory checks before recommending any renderer change.
-Steve's approval covers the experiment only.
+the original 50 MP Clean Grain control separate. Independent full-size
+Canon CPU Proof matched the delivered file exactly. The [whole-image
+colour comparison](../../technical/performance-table.md#december-15-2026--default-canon-colour-on-macbook-neo)
+passed against the experimental GPU row transfer. A bounded CPU policy
+for this recipe and matching Proof still needs Steve's approval.
+The earlier CPU memory warning remains open.
 
 ## December 15 — Cold Clean Grain batch experiment
 

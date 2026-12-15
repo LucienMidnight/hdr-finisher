@@ -31,6 +31,8 @@ failed independently. Keep that evidence in V1-083.
 73 desktop and 5,636 Python checks with one editor and 113 Python skips.
 Existing Starlette warning. Inventory counts matched across 466 files,
 including three new upload cases. Catalogue and runner passed with one skip.
+[On 29b219cc](../../../codebase/output/v1-084/committed.log), 96 checks
+passed again with the same two Windows skips.
 
 ## December 15 · V1-081 live worker and V1-082 progress
 
@@ -112,8 +114,13 @@ The socket test fell back to CPU after a network error. Its repeat
 hit the system reserve. Keep original traces and the GPU failure.
 Independent Canon CPU Proof matched the delivery byte for byte.
 A locked repeat still breached reserve with reduced DevTools metadata.
-V1-084 tracks a late GPU upload after cancellation. Require Canon
-colour agreement before recommending a renderer change.
+V1-084 tracks a late GPU upload after cancellation. [Canon HDR colour](../performance-table.md#december-15-2026--default-canon-colour-on-macbook-neo)
+passed over the entire image at `29b219cc` using the existing finished-input
+capture and the two-photo CPU and GPU row modes. Both reproduced their
+respective files. Seek approval before changing the automatic route. Limit
+the proposal to bounded CPU strips on the 8 GB Neo for the tested default
+original-size HDR JPEG XL recipe and matching Proof. Record the selection
+honestly. Keep the earlier CPU warning and all reserve tests in scope.
 [Local suites](../../../codebase/output/v1-083/checks/) passed 1,955 editor,
 73 desktop and 5,633 Python checks, with 114 skips and the existing
 Starlette warning. All 466 inventory counts matched. Catalogue and
