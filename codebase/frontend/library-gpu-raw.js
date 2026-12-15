@@ -1700,6 +1700,24 @@
     }
     };
     gpuResult = await scheduledDevelopment({mosaic, meta, lensData, syncStages:!!root.HDRLibraryProfile, background:liveScene, importance, grant, edges, consume:nativeMode ? finish : null}, signal);
+    if (sharedJob && grant) {
+      // A Single request can join a thumbnail while the GPU is working.
+      // Both sizes are reserved. Finish the newly requested size before
+      // switching the grant to saving, while the decoded source is still ours.
+      const extra = [...sharedJob.edges].filter(size => !edges.includes(size) && !sharedJob.results.has(size));
+      if (extra.length) {
+        // Do not capture mosaic or lensData in a local closure. Direct
+        // preview callbacks can retain the entire source through that scope.
+        const more = await scheduledDevelopment({mosaic, meta, lensData, syncStages:!!root.HDRLibraryProfile, background:liveScene, importance, grant, edges:extra}, signal);
+        Object.assign(gpuResult.reduced, more.reduced);
+        gpuResult.memory_peak_bytes = Math.max(gpuResult.memory_peak_bytes, more.memory_peak_bytes);
+        edges.push(...extra);
+      }
+      // Freeze the sizes going to disk. Later demand is rediscovered by
+      // loadOnce under a fresh grant, never under this saving reservation.
+      sharedJob.edges = new Set(edges);
+      sharedJob.saving = true;
+    }
     if (!nativeMode) await finish(gpuResult);
     body=null;
     root.HDRLibraryStopwatch?.("picture_development", {path, duration_ms:performance.now()-begun, gpu_ms:gpuMs, sensor_ms:sensorMs, source_ms:meta.source_timings_ms, gpu_stages_ms:gpuResult.timings, quantiles_ms:quantileMs, handoff_ms:performance.now()-handoffStarted});
@@ -1764,7 +1782,7 @@
     const tier = liveScene && !nativeMode ? 0 : edge;
     const key = `${path}|${tier}|${savedGradeOnly}|${nativeMode}|${liveScene}|${sceneIdentity}`;
     let job = inflight.get(key);
-    if (job?.controller.signal.aborted || (job?.done && !job.results.has(edge))) job = null;
+    if (job?.controller.signal.aborted || (job?.saving && !job.edges.has(edge)) || (job?.done && !job.results.has(edge))) job = null;
     if (!job) {
       const controller = new AbortController();
       job = { controller, users: 0, edges:edges || new Set([edge]), results:new Map(), source:null };

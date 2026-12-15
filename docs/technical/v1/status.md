@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Retain the 2 GB reserve and app limits during the original all-files and filtered surveys. Keep all failures and track coverage independently.
 
-Coordinator on feabf804. [Original evidence](../performance-table.md#december-15-2026--cold-library-checks-on-macbook-neo).
+Coordinator on feabf804. [Original evidence](../performance-table.md#december-15-2026--cold-library-checks-on-macbook-neo). [First overlapping-work trials](../performance-table.md#december-15-2026--library-overlap-trials-on-macbook-neo) restored the reserve once. Repeat the original workloads. EXR missed the scroll.
 
 ## Current work
 

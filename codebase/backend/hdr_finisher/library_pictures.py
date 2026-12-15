@@ -650,7 +650,13 @@ def original_preview(path, edge):
                 pass
         image = Image.fromarray(rgb)
     else:
-        with Image.open(path) as source:
+        try:
+            opened = Image.open(path)
+        except Image.DecompressionBombError:
+            # This optional shortcut cannot read the panorama. Leave the
+            # pixel guard intact and let normal development seek admission.
+            return None
+        with opened as source:
             width, height = source.size
             orientation = source.getexif().get(274, 1)
             if orientation in {5, 6, 7, 8}: width, height = height, width

@@ -1446,7 +1446,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 33,
+      "test_count": 35,
       "seconds": {
         "windows": 0.323,
         "mac": 0.2024
@@ -5493,7 +5493,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library pictures behavior and regression contracts.",
-      "test_count": 26,
+      "test_count": 27,
       "seconds": {
         "windows": 3.1299,
         "mac": 1.2174
@@ -5622,7 +5622,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
-      "test_count": 59,
+      "test_count": 60,
       "seconds": {
         "windows": 0.1277,
         "mac": 0.0216

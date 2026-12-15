@@ -1,3 +1,25 @@
+## December 15, 2026 — Library overlap trials on MacBook Neo
+
+V1-086–088, `feabf804` plus local changes. Original mixed v1, 90 s,
+1408 × 794 on 8 GB A18 Pro, shared lock, separate plain Electron
+profiles. Keep each failed experiment. Normal desktop load throughout.
+
+- [First separation](../../codebase/output/quick-library-check/prepc-guard/report.json)
+  avoided the earlier large CPU overlap. A new callback for the TIFF
+  fix captured source views in the same scope as long-lived preview
+  callbacks. Renderer charge stayed near 1.6 GB after both DJI files.
+  31/50, minimum available 1.398 GB. [Reusing a transfer block](../../codebase/output/quick-library-check/prepc-block/report.json)
+  failed at 25/50 and 1.300 GB. [Closing each download worker](../../codebase/output/quick-library-check/prepc-worker/report.json)
+  failed at 24/50 and 1.295 GB. A process map during this last run
+  rules it out for timing. Both transfer experiments removed.
+- [Without that callback](../../codebase/output/quick-library-check/prepc-inline/report.json),
+  49/50 with the gain-map AVIF pictured. EXR cancelled 1.78 s into
+  development when scrolling. No fallback. Longest main-thread block
+  67 ms, 364 samples, peak 3.085 GB, final 0.282 GB and minimum available
+  3.608 GB. This includes a temporary buffer-release diagnostic.
+  The optional quick reader now declines the oversized panorama before
+  normal development. The image-size guard remains in force.
+
 ## December 15, 2026 — Mixed Grade memory on MacBook Neo
 
 V1-089, A18 Pro 8 GB, `feabf804` plus local test instrumentation,

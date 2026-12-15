@@ -80,6 +80,14 @@ class Job:
                 and Path(self.path.split("|copy|", 1)[0]).suffix.lower()
                 in {".tif", ".tiff", ".exr", ".pfm", ".hdr"})
 
+    def overlaps_dng_decode(self, other):
+        # The corrected DNG holds both the float source and three full host
+        # planes while reducing its last tiles. A large CPU decode can reach
+        # its own peak before that handoff, even after source reading ends.
+        return (self.payload_bound and self.decoder_bytes > FLOOR
+                and Path(self.path.split("|copy|", 1)[0]).suffix.lower() == ".dng"
+                and other.kind in {"cpu", "edge-cpu"} and other.decoder_bytes > FLOOR)
+
     @property
     def blocks_development(self):
         if self.kind != "quick" or self.cls != "now":
@@ -675,6 +683,9 @@ class Scheduler:
                 reason = "paused for Grade"
             elif job.estimate > FLOOR and (self.pressure == "critical" or
                     (total_without_grade is not None and total_without_grade > self.ceiling)):
+                reason = "room"
+            elif (self.ram and self.ram <= 8 * 1024**3 and
+                  any(job.overlaps_dng_decode(j) or j.overlaps_dng_decode(job) for j in normal)):
                 reason = "room"
             elif any(j.alone or j.floor for j in normal):
                 reason = "room"

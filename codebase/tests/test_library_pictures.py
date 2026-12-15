@@ -271,6 +271,16 @@ def test_default_mezzanine_filter_reads_tiff_header_without_pixels(tmp_path, mon
     assert mezzanine_tiff(path, stat.st_size, stat.st_mtime_ns) is expected
 
 
+def test_oversized_original_skips_quick_preview_without_disabling_pixel_guard(tmp_path, monkeypatch):
+    from hdr_finisher.library_pictures import original_preview
+    path = tmp_path / "panorama.jpg"
+    Image.new("RGB", (80, 40)).save(path)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    assert original_preview(path, 640) is None
+    with pytest.raises(Image.DecompressionBombError):
+        Image.open(path)
+
+
 def test_plain_sdr_picture_keeps_orientation_and_pixels_without_grade(tmp_path):
     from base64 import b64decode
     from io import BytesIO

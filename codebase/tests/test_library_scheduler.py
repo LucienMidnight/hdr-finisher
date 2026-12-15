@@ -917,3 +917,30 @@ def test_foreground_disconnect_only_releases_its_own_ticket():
     assert s.foreground_active()
     s.disconnect("second")
     assert not s.foreground_active()
+
+
+def test_large_cpu_decode_does_not_overlap_corrected_dng_handoff_on_8gb():
+    def dng(s):
+        return s.ask("dng", "window", "photo.DNG", "source", 1_344_000_000,
+                     gpu_bytes=296_955_904, gpu_unified=True, payload_bound=576_000_000)
+
+    def cpu(s):
+        return ask(s, "photo.ARW", 1_054_435_200, kind="cpu")
+
+    for first, second in [(dng, cpu), (cpu, dng)]:
+        s = Scheduler()
+        s.update(available=6*GB, ram=8*1024**3)
+        s.gpu_budget = 2*GB
+        running, waiting = first(s), second(s)
+        assert running.granted is not None and waiting.granted is None
+        if first is dng:
+            s.gpu_done(running.id, running.owner)
+            assert waiting.granted is None
+        s.finish(running.id)
+        assert waiting.granted is not None
+
+    s = Scheduler()
+    s.update(available=6*GB, ram=8*1024**3)
+    s.gpu_budget = 2*GB
+    assert dng(s).granted is not None
+    assert ask(s, "small.ARW", 300_000_000, kind="cpu").granted is not None

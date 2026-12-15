@@ -131,7 +131,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0751 | 0.043 |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0173 | 0.0101 |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0383 | 0.0098 |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 33 | 0.323 | 0.2024 |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 35 | 0.323 | 0.2024 |  |
 | tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.1847 | 0.1233 |  |
 | tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 27 | 0.076 | 0.0384 |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | 0.0941 |  |
@@ -383,7 +383,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6643 | 0.6405 |  |
 | tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 7.2522 |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 17.1539 | 2.948 |  |
-| tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 26 | 3.1299 | 1.2174 |  |
+| tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 27 | 3.1299 | 1.2174 |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 12.3324 | 11.6268 |  |
 | tests/test_library_raw.py | Checks library raw behavior and regression contracts. | 15 | 1.503 | 0.8801 |  |
 | tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 39 | 1.9204 | 1.3289 |  |
@@ -391,7 +391,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 72 | 23.3658 | 6.089 | needs_native_helper; needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | 0.0216 |  |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 60 | 0.1277 | 0.0216 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 10 | 1.624 | 0.1574 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |

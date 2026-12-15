@@ -1,3 +1,15 @@
+### December 15, 2026 — Cold Library memory and Single
+
+On the 8 GB Neo, avoid running a CPU decode over the existing 1 GB
+floor alongside a corrected DNG over that floor. Wait through the
+handoff. Smaller photos can still overlap. Keep the original grants,
+cache limits and OS reserve. Complete a joined screen-size request
+before giving up the thumbnail's GPU reservation. A later request
+during saving must use fresh admission. Keep full source views out
+of long-lived preview callbacks. An oversized file declined by the
+quick reader still needs normal development and memory checks.
+[Trials and missed photos](../../technical/performance-table.md#december-15-2026--library-overlap-trials-on-macbook-neo).
+
 ### December 14, 2026 — Saving finished screen previews
 
 Steve approved converting saved HDR and SDR previews in groups of rows.
