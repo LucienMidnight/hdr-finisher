@@ -1,3 +1,65 @@
+## December 15, 2026 — Open Grade reserve failure on MacBook Neo
+
+V1-085 at `8da7ff9e`. Separate 1408 × 794 disposable desktop on AC with
+shared lock and normal background activity. [Two-edit check](../../codebase/output/v1-081/integrated/grade-pair.log)
+stopped after the first return. Default Clean Grain on DSC00636.ARW,
++0.25 EV. Exact 50 MP Q100 16-bit PQ JPEG XL in 57.69 s. Library
+picture 0.55 s later. Both preview captures and saved edit passed.
+
+[70 of 459 readings](../../codebase/output/library-grade-delivery-jxl/neo-integrated-memory.jsonl)
+failed the 2 GB reserve, even with duplicate debugger uploads disabled.
+First warning 2.59 s into export. Minimum available 1.465 GB,
+percentage estimate 3.178 GB, app 2.128 GB. Another warning 82.31 s
+after request, during Library work. Whole-app peak 2.604 GB.
+[Trace](../../codebase/output/library-grade-delivery-jxl/neo-integrated-backend.log)
+shows native calibration followed by tiled reconstruction. The hidden
+renderer still charged about 321 MB during the second warning. No
+result for +0.50 EV. Keep this failure separate from the default queue.
+
+## December 15, 2026 — Paired 20-photo reserve check on MacBook Neo
+
+V1-083, integrated `8da7ff9e`, A18 Pro 8 GB on AC. One approved
+`--batch=queue` in a disposable 1408 × 794 desktop under the shared lock.
+[Run](../../codebase/output/v1-081/integrated/v1-083-paired20.log)
+and [145 activity samples](../../codebase/output/v1-081/integrated/v1-083-paired20.load)
+include T3, media analysis and macOS services. No observed screen lock
+or concurrent suite. Normal-use result. Scratch stayed at 34.1 GB.
+
+[All 20 files](../../codebase/output/grain-native-readback/batch-queue-QXQlMg/queue/delivery.json)
+used automatic CPU strips, no fallback. One full-size guaranteed Q100
+16-bit PQ HDR JPEG XL per default RAW. Same source fingerprints and
+order as the [original CPU control](#december-15-2026--twenty-default-raws-on-macbook-neo)
+and [previous automatic run](#december-15-2026--automatic-20-raw-queue-on-macbook-neo).
+All 20 hashes, shapes, pre-encode peaks and real decoded peaks matched
+both runs exactly. Maximum 4094.92 nits before encoding and 4095.14
+after, within the 10000-nit limit. No correction. Sony and Canon
+also matched their [independent Proofs](#december-15-2026--default-pair-after-clean-grain-integration-on-macbook-neo).
+
+Sony 30.76 s. Final file 429.43 s, [queue complete](../../codebase/output/grain-native-readback/batch-queue-QXQlMg/queue/queue.json)
+at 429.53 s. Mean 21.47 s, including 15.06 s of additional peak
+audits across the queue. The final four consecutive 42 MP files
+averaged 28.69 s. All 752 observed progress states were monotonic,
+each completion followed publication and 100% came after file 20.
+
+[Paired memory readings](../../codebase/output/grain-native-readback/batch-queue-QXQlMg/memory.json)
+covered all 20 distinct workers. Peak app 1.933 GB during Sony RAW
+development, settled 0.667 GB. All 1708 samples showed normal pressure,
+maximum gap 339 ms rounded up. Minimum available 4.381 GB. Secondary
+Mach minimum 2.050 GB at 11.65 s during Sony encoding, app 0.794 GB.
+Neither fell below 2 GB. 427 partial outside process snapshots.
+[Replay](../../codebase/output/v1-081/integrated/paired20-analysis.log)
+found 15 process census retries. Eleven had identical neighbours.
+Four crossed verified handoffs between consecutive workers and each
+matched one adjacent full census. No missing worker.
+
+In the final 2.5 s of Sony encoding, app and worker peaks were
+1.098 GB and 469 MB, near the earlier failed 1.108 GB and 473 MB.
+Both readings remained above reserve, minima 4.381 and 2.124 GB.
+The original [1.089 GB failure](#december-15-2026--sony-reserve-replay-on-macbook-neo)
+remains unexplained. No warning transition occurred in this run.
+Keep both traces on the next naturally occurring warning. No change
+to admission, memory rules or output.
+
 ## December 15, 2026 — Default pair after Clean Grain integration on MacBook Neo
 
 V1-083, `bd684d5c`, A18 Pro 8 GB on AC, 1408 × 794, separate locked

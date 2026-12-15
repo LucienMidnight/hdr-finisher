@@ -56,7 +56,16 @@ on `bd684d5c` matched the CPU controls and both new full-size Proofs.
 The paired observer saw normal pressure in 440 samples. The earlier
 1.089 GB failure remains open. The original automatic 20-photo run
 lacks simultaneous host readings. Keep the distinct inputs and order
-if repeating it. Require approval for a new sustained run.
+if repeating it. Steve approved one [integrated repeat](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo).
+20/20 matched on `8da7ff9e`. No pressure change to diagnose. Keep
+the original failure open. Steve subsequently authorised necessary
+testing in this thread. The shared lock and all limits still apply.
+
+### V1-085 open Grade reserve
+
+[Two-edit production check](../performance-table.md#december-15-2026--open-grade-reserve-failure-on-macbook-neo) on `8da7ff9e` failed the reserve
+during the first edit and its return to Library. Preserve all three
+open Grade failures. Require the full two-edit control on any fix.
 
 ## December 15 · V1-081 sustained Clean Grain check
 
