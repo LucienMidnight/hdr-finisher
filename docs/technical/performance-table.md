@@ -1,3 +1,29 @@
+## December 15, 2026 — Compact Clean Grain Fit on MacBook Neo
+
+V1-089, `0ebfab4f` plus the compact Grade workspace, 8 GB A18 Pro,
+1408 × 794 Electron, disposable profile, AC, shared lock, normal T3
+and macOS activity. [Canon parity](../../codebase/output/neo-prepc/canonfit.log)
+passed all eight CPU/GPU comparisons at Fit and 110%, HDR and SDR,
+colour cleanup off and on. App peak 3.305 GB. That comparison measures
+the app only. The [six-edit session](../../codebase/output/neo-prepc/mixed3.log)
+measured both host and app through delivery and idle. No observed lock.
+
+- First pass +0.25 EV. Full-size Sony 56.67 s, Canon 21.48 s,
+  Olympus 18.00 s. Exact file hashes against all three controls.
+- Reopen and change to +0.50 EV. Sony 53.43 s, Canon 21.64 s,
+  Olympus 17.67 s. These have no separate hash references. Every
+  file passed real final decode and validation, PQ, 16-bit, dimensions,
+  GPU with CPU finishing, no fallback. All six saved edits survived
+  the other switches and both preview renditions were freshly accepted
+  per return. Total 502.3 s from first grid to final idle, including
+  edits, disk checks, returns and six five-second idle holds.
+- On both Canon visits the Fit reservation was 571 MB, previously
+  942 MB. [1,965 samples](../../codebase/output/library-grade-mixed-u56dzY/memory.jsonl)
+  peaked at 3.032 GB across the app and kept at least 2.835 GB
+  available. Idle after Olympus 2.269 then 2.299 GB. Two cycles do
+  not establish indefinite stability. Keep the [earlier warning](#december-15-2026--mixed-grade-memory-on-macbook-neo)
+  and the unrelated V1-083 failure.
+
 ## December 15, 2026 — Library overlap trials on MacBook Neo
 
 V1-086–088, `feabf804` plus local changes. Original mixed v1, 90 s,

@@ -453,7 +453,7 @@ def snapshot(refresh=False, cached_only=False):
                 targetBytes=TARGET,reservedBytes=reserved,caches=caches,cacheRevision=cache_revision,
                 pressure=pressure,level=level,waiting=waiting,budgetPressure=safety_total>TARGET,gradeBytes=grade_bytes,
                 sampleId=sample_time, gradePressure=pressure_level(total,pressure), unifiedMemory=unified_memory(),
-                gradeCacheTrim=grade_trim, reclaim=level!='none')
+                gradeCacheTrim=grade_trim, compactGrainFit=is_8gb_neo(), reclaim=level!='none')
 
 
 def refresh_after_scratch(additional_bytes):

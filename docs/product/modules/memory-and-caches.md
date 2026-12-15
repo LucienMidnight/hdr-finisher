@@ -1,3 +1,12 @@
+## December 15 — Compact Clean Grain Fit on smaller Neo photos
+
+V1-089. A 24 MP Canon triggered a reserve failure at Fit after a
+50 MP Sony. On the 8 GB Neo use the existing native 512 px tile
+workspace for split Clean Grain in Grade even below the large-photo
+cache threshold. Keep optional zoom preparation, HSL guides, source
+coverage, reconstruction, cache shares and delivery unchanged.
+[Canon agreement and six edits](../../technical/performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo).
+
 ## December 15 — Open Grade memory measurement on the Neo
 
 V1-085. The macOS full-size JPEG XL Grade journey verifies the delivered

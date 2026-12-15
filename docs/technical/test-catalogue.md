@@ -3094,7 +3094,7 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 
 #### `tests/grain-large-photo-parity.js`
 
-50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only.
+50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only. Add --canon on the 8 GB Neo for the same checks with the read-only 24 MP IMG_7723.CR3 from the verified mixed v1 folder and compact Fit workspace.
 
 - Expected minutes: Windows 2.366; Mac 1.667.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3826,7 +3826,7 @@ Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every v
 
 #### `tests/grain-large-photo-parity.js`
 
-50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only.
+50 MP Sony Clean Grain with colour cleanup off and on, GPU and CPU finished HDR/SDR agreement at Fit and 110%. Capture the submitted canvas before tiled validation and check the accepted frame, visible opacity, sample overlap, colour and Mac app footprint. The delayed read is diagnostic only. Add --canon on the 8 GB Neo for the same checks with the read-only 24 MP IMG_7723.CR3 from the verified mixed v1 folder and compact Fit workspace.
 
 - Expected minutes: Windows 2.366; Mac 1.667.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

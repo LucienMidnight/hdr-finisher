@@ -10153,7 +10153,11 @@
       const margin = (grainSourceMargin(grain, controls));
       const alignmentPad = grain.split ? 2 * (SPLIT_GRAIN_ALIGNMENT - 1) : 0;
       const checkpoint = checkpointKey && this.denoiseGrainReduced.get(checkpointKey);
-      const fitTile = allowWideTile && !trim && grain.split && width > ADAPTIVE_DENOISE_TILE
+      // The extra wide-tile workspace can exhaust the Neo reserve even
+      // for a 24 MP source. Keep optional zoom levels under their existing
+      // policy. Only Grade uses this smaller reconstruction workspace.
+      const compactFit = trim || (gradeReduction && this.grainMemorySample?.compactGrainFit);
+      const fitTile = allowWideTile && !compactFit && grain.split && width > ADAPTIVE_DENOISE_TILE
         && height > ADAPTIVE_DENOISE_TILE && checkpoint?.wideTile !== false
         && SPLIT_GRAIN_FIT_TILE.width + 2 * margin + alignmentPad <= workEdge ? SPLIT_GRAIN_FIT_TILE : null;
       const fitScratchBytes = fitTile ? this.splitCleanGrainScratchBytes(margin, fitTile) : 0;

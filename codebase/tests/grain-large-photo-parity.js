@@ -9,7 +9,9 @@ const { pythonExecutable } = require("../tools/lib/platform.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const reusePhoto = require("./helpers/reuse-test-photo.cjs");
-const PHOTO = reusePhoto("DSC00636.ARW", path.join(ROOT, "output/grain-large-photo-parity/DSC00636.ARW"));
+const canon = process.argv.includes("--canon");
+const PHOTO = canon ? path.join(ROOT, "output/test-photos/library-mixed-v1-run/IMG_7723.CR3") :
+  reusePhoto("DSC00636.ARW", path.join(ROOT, "output/grain-large-photo-parity/DSC00636.ARW"));
 const methods = ["clean_grain_off", "clean_grain"];
 const lanes = ["hdr", "sdr"];
 const views = ["Fit", "110%"];
@@ -48,7 +50,7 @@ async function openPhoto(page) {
   }, PHOTO);
   await page.waitForFunction(() => viewerState().status === "ready", null, { timeout: 35000 });
   const source = await page.evaluate(() => ({ width: state.session.source.width, height: state.session.source.height }));
-  assert.deepEqual(source, { width: 8660, height: 5784 });
+  assert.deepEqual(source, canon ? { width: 6024, height: 4020 } : { width: 8660, height: 5784 });
 }
 
 async function installCapture(page) {
@@ -320,13 +322,19 @@ assert not failures, "Finished Grain disagreement: " + ", ".join(failures)
 (async () => {
   const start = Date.now();
   assert.ok(process.env.HDR_FINISHER_URL, "Run this driver through tests/run-in-electron.js");
-  assert.ok(fs.existsSync(PHOTO), `Missing the reusable 50 MP Sony copy at ${PHOTO}`);
+  assert.ok(fs.existsSync(PHOTO), `Missing the reusable RAW at ${PHOTO}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-finisher-large-grain-"));
   let browser;
   try {
     browser = await chromium.launch();
     const page = await browser.newPage();
     await openPhoto(page);
+    if (canon) {
+      assert.ok(await page.evaluate(async () => {
+        await state.gpuPreview.refreshGrainMemorySample();
+        return state.gpuPreview.grainMemorySample?.compactGrainFit;
+      }), "Use --canon on the 8 GB MacBook Neo");
+    }
     await installCapture(page);
     for (const method of methods) {
       for (const useGpu of [true, false]) {

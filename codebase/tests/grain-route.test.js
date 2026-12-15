@@ -986,6 +986,15 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   assert.deepEqual([...trimmed.blocks.keys()].sort(), ["1024x684", "1285x858", "2817x1881"]);
   const zoomBlocks = trimmed.blocks.get("2817x1881");
   assert.equal(zoomBlocks.reduce((sum, r) => sum + r.w * r.h, 0), zoom.width * zoom.height);
+  const compact = await build(400e6, levels, gpu => {
+    gpu.denoiseSourceSelector.cache.grain.split = true;
+    gpu.observeGradeMemory = true;
+    gpu.grainMemorySample = { unifiedMemory: true, compactGrainFit: true, gradeCacheTrim: false, receivedAt: performance.now() };
+    gpu.reserveDenoiseGpu = async (_kind, allocations) => { reservations.push(allocations); };
+  });
+  assert.equal(reservations.at(-1).fitTileScratch, undefined);
+  assert.ok(Math.max(...compact.heights) <= 512);
+  assert.deepEqual([...compact.blocks.keys()].sort(), [...blocks.keys()].sort());
   const roomy = await build(400e6, levels, gpu => {
     gpu.denoiseSourceSelector.cache.grain.split = true;
     gpu.observeGradeMemory = true;

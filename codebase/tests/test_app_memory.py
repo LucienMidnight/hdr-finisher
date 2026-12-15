@@ -88,6 +88,9 @@ def test_unified_profile_counts_grade_and_gates_background_fill(monkeypatch):
     retained = 0
     value = app_memory.snapshot()
     assert not value["gradeCacheTrim"]
+    for neo in (True, False):
+        monkeypatch.setattr(app_memory, "is_8gb_neo", lambda: neo)
+        assert app_memory.snapshot()["compactGrainFit"] is neo
     assert value["caches"]["raw"]["limitBytes"] == limit["raw"]
     total = 3_200_000_000
     pressure = "critical"
