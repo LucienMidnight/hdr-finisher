@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 2 · P1 20 · P2 4 · P3 0. 23 blocked across all phases.
+**Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 22 blocked across all phases.
 
 **Next · V1-019** — Revisit the nine examples, including the three refusals. Report body colour errors separately from the highlight review.
 
@@ -23,14 +23,13 @@ Windows at 9d3b0b46. [Nine source checks](../briefs/v1-stabilization.md#december
 - **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
 - **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — PC, Windows-only decoder and browser prerequisites. Use V1-014/015 for independent delivery and memory, V1-021 for file ownership and V1-051 for physical checks.
-- **V1-092 · Keep the CPU-prepared Clean Grain preview within the existing precision limit** (P1, Windows, blocked) — Steve’s approval before changing displayed preview pixels.
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-087 · a3b1aa47 · Neo. [Forward and return](../performance-table.md#december-15-2026--single-navigation-on-macbook-neo) used the GPU without fallback. V1-090 tracks the independent 255 ms pause.
-- V1-088 · db141566 · Neo. [Three committed surveys](../performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo) showed 50/50 each. EXR at 27.535, 29.049 and 29.734 s. No fallback. Minimum available 3.865 GB, one secondary Mach sample below 2 GB at normal pressure. Forced transfer failure recovered. Keep V1-083 separate.
 - V1-089 · a3b1aa47 · Neo. [Six edits and Canon parity](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo) passed on the local code committed here. Minimum available 2.835 GB. Earlier reserve failure retained.
 - V1-090 · 9fc19b45 · Neo. [Forward and return](../performance-table.md#december-16-2026--single-display-rows-on-macbook-neo) passed. Worst main-thread block 181 ms. The earlier 255 ms failure remains recorded.
 - V1-091 · d8b07b55 · Neo. The [corrected driver](../performance-table.md#december-16-2026--mac-library-package-check-on-macbook-neo) passed on the unpacked app and development build. Larger layouts skipped.
+- V1-092 · 74a0dd5a · Windows RTX 4070 Ti. [Two real-app runs](../briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media) passed. Worst ratio 0.88, repeat 0 of 4,500,000 RGB values outside the allowance. Signed and halfway rounding, 921,041 packed pixels, HDR and SDR zoom, blend and recalculation passed. V1-093 covers the separate Windows delivery failure.
+- V1-093 · 13c5af52 · Windows. [Delivery checks](../briefs/v1-stabilization.md#december-16--windows-delivery-reply) passed 9 focused cases and 240/240 repeats. All three deliberate real-app rejections produced the exact CPU file. Valid GPU files before and after matched each other. Local suites passed 7,721 with 113 skipped.
