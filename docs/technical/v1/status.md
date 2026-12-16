@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 23 blocked across all phases.
+**Outstanding** — P0 2 · P1 20 · P2 4 · P3 0. 23 blocked across all phases.
 
-**Next · V1-015** — Ask Steve whether to use the tested 32-row transfer on large Windows AVIF gain-map and Ultra HDR JPEG exports and Proofs. If approved, verify the shipping path with the original mixed workload, consecutive saves, cancellation and CPU recovery. Keep the 6.810 GB breach open.
+**Next · V1-015** — Paused by Steve. On resume obtain approval for about 25 more minutes of Windows GPU checks on 84219c32. Run 12 consecutive saves plus two Proofs and both worker fault sequences. Investigate the JPEG CPU Proof versus GPU colour failure. Run grouped suites and refresh the changed inventory.
 
 **Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
 
-Windows 47009485. [Earlier observations](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) found 288 MB steps in Electron main and spikes between polls. [Twelve exports and two Proofs](../briefs/v1-stabilization.md#v1-015--windows-transfer-reliability) matched exactly. Peak fell from 5.984 to 4.107 GB at a cost of 14.11 s total. Four cancellations left no files and six CPU recoveries matched exactly. Full-quality AVIF passed both colour checks. Windows suites passed 7,727 with 113 skips. Test-only on the suspect card. No shipping change or V1-014 qualification.
+[Direct Windows candidate](../briefs/v1-stabilization.md#v1-015--windows-production-transfers). Steve approved smaller transfers. Two SDR socket connections failed and fell back to exact CPU files. JPEG Proof exceeded colour limits versus GPU exports. Direct HTTP rows matched six original GPU files at 4.014 GB versus 5.912 GB, adding 14.59 s total. Both 1,000-nit Proofs passed. Preserve the historical 6.810 GB breach. No release qualification or push.
 
 ## Current work
 
@@ -23,6 +23,7 @@ Windows 47009485. [Earlier observations](../briefs/v1-stabilization.md#v1-015--w
 - **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
 - **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — Grade DNG, DNG warp, GPU and UI checks remain on the PC list. Keep V1-014/015, V1-021 and V1-051 separate.
+- **V1-096 · Prevent a completed GPU request being claimed again on Windows** (P1, Windows, open)
 
 ## Evidence and handoff
 
