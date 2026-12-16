@@ -8,13 +8,9 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 3 · P1 20 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-088** — Verify 50/50 after source release and faster RAW preparation, including both host readings and app peak.
-
-**Finish when** — All 50 real photos pictured in the original 90 seconds with unchanged scroll, memory, frame and fallback checks. Preserve earlier results.
-
-Coordinator on f7c0f8ef. Mac Library helper committed as d8b07b55. [Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Steve approved [Mac Library integration](../performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo). Both integrated surveys showed the AVIF and missed the EXR at the first scroll. EXR waited 26.86 and 27.69 s before admission. Keep V1-083 open independently. Coordinator on 16c65b53. [EXR and RAW trials](../performance-table.md#december-16-2026--first-scroll-exr-on-macbook-neo) matched samples. A failed AVIF transfer blocked the queue, 42/50. Two further runs showed 50/50. Coordinator on 7200f362. [Fault checks](../performance-table.md#december-16-2026--library-transfer-recovery-on-macbook-neo) passed after the claim fix.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
@@ -30,8 +26,8 @@ Coordinator on f7c0f8ef. Mac Library helper committed as d8b07b55. [Stock Mac](.
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-086 · a3b1aa47 · Neo. [Both surveys](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) met both memory limits. Keep the separate V1-088 coverage failure.
 - V1-087 · a3b1aa47 · Neo. [Forward and return](../performance-table.md#december-15-2026--single-navigation-on-macbook-neo) used the GPU without fallback. V1-090 tracks the independent 255 ms pause.
+- V1-088 · db141566 · Neo. [Three committed surveys](../performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo) showed 50/50 each. EXR at 27.535, 29.049 and 29.734 s. No fallback. Minimum available 3.865 GB, one secondary Mach sample below 2 GB at normal pressure. Forced transfer failure recovered. Keep V1-083 separate.
 - V1-089 · a3b1aa47 · Neo. [Six edits and Canon parity](../performance-table.md#december-15-2026--compact-clean-grain-fit-on-macbook-neo) passed on the local code committed here. Minimum available 2.835 GB. Earlier reserve failure retained.
 - V1-090 · 9fc19b45 · Neo. [Forward and return](../performance-table.md#december-16-2026--single-display-rows-on-macbook-neo) passed. Worst main-thread block 181 ms. The earlier 255 ms failure remains recorded.
 - V1-091 · d8b07b55 · Neo. The [corrected driver](../performance-table.md#december-16-2026--mac-library-package-check-on-macbook-neo) passed on the unpacked app and development build. Larger layouts skipped.

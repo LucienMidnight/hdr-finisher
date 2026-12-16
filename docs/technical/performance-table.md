@@ -1,3 +1,56 @@
+## December 16, 2026 — First-scroll verification on MacBook Neo
+
+V1-088 on `db141566`, 8 GB A18 Pro on AC, normal T3 and macOS activity,
+no screen lock observed. Each run used the shared lock and a new 1408 × 794
+profile. Unchanged 90 s mixed v1 all-files survey, scroll at 30 s.
+[First](../../codebase/output/quick-library-check/neo-exr-verify1/report.json),
+[second](../../codebase/output/quick-library-check/neo-exr-verify2/report.json)
+and [third](../../codebase/output/quick-library-check/neo-exr-verify3/report.json)
+each showed **50/50** with no unexpected fallback, failed photo or
+observer error. Last pictures appeared by 72.09 s. Worst frame gap
+67 ms and main-thread block 93 ms.
+
+- DSC01287.exr appeared at **27.535, 29.049 and 29.734 s** from grid start.
+  The waits for admission were 23.388, 24.623 and 25.294 s. Development
+  occupied 2.075–2.231 s including 0.854–0.912 s decoding in the app.
+  The smallest margin was 0.266 s. Keep the same test for release.
+  Its source colour remains unverified.
+- Across 1,092 simultaneous readings, app peak 3.225 GB, minimum available
+  3.865 GB under the [normal-pressure rule](../product/modules/memory-and-caches.md#november-13-8-gb-mac-native-preflight-and-failed-photo-admission).
+  All pressure readings were normal. Secondary Mach minima
+  [2.129](../../codebase/output/quick-library-check/neo-exr-verify1/memory.jsonl),
+  [2.124](../../codebase/output/quick-library-check/neo-exr-verify2/memory.jsonl)
+  and [1.839 GB](../../codebase/output/quick-library-check/neo-exr-verify3/memory.jsonl).
+  One secondary reading fell below 2 GB during the third EXR source grant.
+  The app used 2.546 GB then and macOS reported 3.865 GB available.
+  The next secondary sample recovered to 2.84 GB. Keep V1-083 separate.
+- [Forced interruption](../../codebase/output/neo-exr/transfer.log) dropped
+  a successful DSC08883.avif response before the renderer saw its header.
+  The real app's next request found the first token released after 0.913 s.
+  The picture displayed on attempt two, 4.173 s overall. This tests
+  recovery. It does not identify the original transfer fault.
+- [Exact source tests](../../codebase/output/neo-exr/exact.log) retained
+  EXR bytes and interpretation, both 48 MP DJI float images and the 24
+  signed RAW controls. [Finished DJI comparison](../../codebase/output/neo-exr/finished.log)
+  passed all four HDR/SDR image and border checks, plus cancellation,
+  allocation failure, memory refusal and all 59 geometry cases.
+- [Three additional RAWs](../../codebase/output/neo-exr/other.log)
+  compared the original cleanup and native AHD from `16c65b53` with
+  the committed build in separate processes. Complete corrected RGB
+  arrays, noise fits and repair counts matched for DSC00636.ARW
+  (8660 × 5784), IMG_7723.CR3 and P1010004.ORF. On both reads the
+  [Canon EXIF reader](../../codebase/output/neo-exr/exif.log) returned
+  no tags and printed a format warning. The RAW pixels decoded.
+  No new lens identification or delivery qualification.
+- [Node](../../codebase/output/neo-exr/checks/node.log) 1,960 passed,
+  one skipped in 47.56 s. [Desktop](../../codebase/output/neo-exr/checks/desktop.log)
+  73 passed in 3.53 s. [Python](../../codebase/output/neo-exr/checks/python.log)
+  5,631 parallel and 53 serial passed, 113 skipped in 516.73 s.
+  Existing Starlette deprecation in both phases. **7,717 passed,
+  114 skipped**. Counts matched all 466 inventory files. No Windows
+  check or hosted CI claimed. Earlier [49/50 and 42/50 failures](#december-16-2026--first-scroll-exr-on-macbook-neo)
+  remain part of the record.
+
 ## December 16, 2026 — Library transfer recovery on MacBook Neo
 
 V1-088 on `7200f362` with the shared-source release fix. The interrupted

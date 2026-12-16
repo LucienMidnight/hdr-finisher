@@ -1,3 +1,11 @@
+### December 16, 2026 — Neo first-scroll verification
+
+[Three original surveys](../../technical/performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo)
+on `db141566` showed all 50 photos. The EXR's narrowest margin was
+0.266 s. Retain that workload at release. A deliberately interrupted
+AVIF transferred again on the next attempt. The original transport
+failure remains unexplained.
+
 ### December 16, 2026 — Interrupted source transfers
 
 A shared request owns its source token until it reads a valid frame

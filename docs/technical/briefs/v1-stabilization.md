@@ -4,6 +4,15 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · V1-088 verified on the Neo.** [Three committed surveys](../performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo)
+on `db141566` showed 50/50 each. EXR appeared at 27.535–29.734 s.
+Keep the 30 s first scroll for release. Its smallest margin was only
+0.266 s. No colour decision for DSC01287.exr. The app recovered after
+a deliberately dropped AVIF response. Keep the earlier missed photos.
+Normal macOS pressure across 1,092 samples. Minimum available 3.865 GB.
+One secondary Mach estimate was 1.839 GB. Keep the independent Sony
+V1-083 warning open. Local checks 7,717 passed, 114 skipped. No push.
+
 **December 16 · V1-088.** [EXR and RAW preparation](../performance-table.md#december-16-2026--first-scroll-exr-on-macbook-neo)
 preserved samples. A separate failed AVIF transfer left its source
 claimed. Retain 42/50 and the earlier first-scroll misses. Check
