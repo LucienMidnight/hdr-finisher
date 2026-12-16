@@ -554,3 +554,31 @@ test('packed gain map upload restores exact floats through partial bands',async(
     assert.ok(actual.every((value,i)=>value===Math.fround(codes[i]*scale)));
   }
 });
+
+test('an interrupted shared source transfer releases its claim before the next attempt', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../frontend/library-gpu-raw'), 'utf8');
+  const claims = new Set(), releases = [];
+  const context = {
+    performance, crypto:require('node:crypto').webcrypto, DOMException, AbortController, clearInterval,
+    navigator:{gpu:{requestAdapter:async()=>({limits:{maxStorageBufferBindingSize:1<<28}})}},
+    HDRLibraryUpload:{fetchSource:async (_url, {body}) => {
+      assert.equal(claims.size, 0);
+      claims.add(JSON.parse(body).source_job);
+      if (!releases.length) throw new TypeError('network error');
+      return {ok:true, status:200, headers:new Headers(), arrayBuffer:async()=>new ArrayBuffer(1)};
+    }},
+    fetch:async (url, {method}) => {
+      assert.equal(method, 'DELETE');
+      const token = url.split('/').at(-1);
+      assert.ok(claims.delete(token));
+      releases.push(token);
+    },
+  };
+  require('node:vm').runInNewContext(source, context);
+  const request = () => context.HDRLibraryGpuRaw.liveScene('photo.avif', 640, new AbortController().signal);
+  await assert.rejects(request(), /network error/);
+  assert.equal(claims.size, 0);
+  await assert.rejects(request(), {name:'RangeError'});
+  assert.equal(claims.size, 0);
+  assert.equal(new Set(releases).size, 2);
+});

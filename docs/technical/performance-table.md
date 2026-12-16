@@ -1,3 +1,13 @@
+## December 16, 2026 — Library transfer recovery on MacBook Neo
+
+V1-088 on `7200f362` with the shared-source release fix. The interrupted
+transfer test [reproduced the leak](../../codebase/output/neo-exr/before-fix.log)
+before the change. [53 focused checks](../../codebase/output/neo-exr/checks/transfer.log)
+passed afterwards. A failed download and a truncated frame both released
+the requested token before retry. The original 42/50 remains recorded
+[below](#december-16-2026--first-scroll-exr-on-macbook-neo). The initial
+local transport error itself is unexplained.
+
 ## December 16, 2026 — First-scroll EXR on MacBook Neo
 
 V1-088, A18 Pro 8 GB on AC, local changes from `16c65b53`. Original

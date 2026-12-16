@@ -1,3 +1,11 @@
+### December 16, 2026 — Interrupted source transfers
+
+A shared request owns its source token until it reads a valid frame
+header. Release that token if transfer or parsing fails. A successful
+handoff still has one owner through the last tier or retained picture.
+Keep existing lease lengths, retry rules, GPU limits and CPU recovery.
+[Fault checks](../../technical/performance-table.md#december-16-2026--library-transfer-recovery-on-macbook-neo).
+
 ### December 16, 2026 — First-scroll EXR
 
 V1-088. Reduce the time occupied by RAWs ahead of an EXR and read the

@@ -1740,11 +1740,8 @@
         duration_ms: Math.round(performance.now() - begun),
       }, action);
       // CPU fallback must never wait on this attempt's own source claim.
-      if(error.gpuUnavailable && sourceJob){
-        if(sharedJob)sharedJob.source=null;
-        await fetch("/api/library/live-source/"+sourceJob,{method:"DELETE"}).catch(()=>{});
-      }
-      if(error.libraryRequeue && !error.gpuRetry && body && sourceJob && root.HDRLibraryRAM?.admit('sharp',body.byteLength)){
+      if(error.gpuUnavailable && sharedJob)sharedJob.source=null;
+      if(error.libraryRequeue && !error.gpuUnavailable && !error.gpuRetry && body && sourceJob && root.HDRLibraryRAM?.admit('sharp',body.byteLength)){
         decodedSources.set(decodedKey,{body,token:sourceJob,renewal:sourceRenewal});retainedSource=true;
         root.HDRLibraryRAM.enforce();
       }
@@ -1752,7 +1749,10 @@
     } finally {
       if(!retainedSource)clearInterval(sourceRenewal);
       if(!retainedSource)for(const picture of Object.values(gpuResult?.reduced || {}))for(const texture of picture.textures || [])texture.destroy();
-      if(sourceJob && !retainedSource && !sharedJob) await fetch("/api/library/live-source/"+sourceJob,{method:"DELETE"}).catch(()=>{});
+      // Until the frame header arrives, even a shared request owns its
+      // claim here. A failed transfer must not leave the next reader
+      // polling that claim until the backend idle lease expires.
+      if(sourceJob && !retainedSource && !sharedJob?.source) await fetch("/api/library/live-source/"+sourceJob,{method:"DELETE"}).catch(()=>{});
     }
   }
 
