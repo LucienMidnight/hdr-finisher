@@ -14,6 +14,8 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Account for all cases under the unchanged safety limits and confirm refused edits leave the earlier SDR grade intact.
 
+Windows at 9d3b0b46. [Nine source checks](../briefs/v1-stabilization.md#december-16--windows-sdr-match-sources) matched their saved fingerprints. All nine raised Film Look notices and eight raised Denoise notices. Preserve the previous edits and report the current interpretation separately. No Match result yet.
+
 ## Current work
 
 - **V1-019 · Recheck SDR Match on the PC** (P1, Windows, open)

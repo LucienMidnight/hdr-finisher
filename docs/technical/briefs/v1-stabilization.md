@@ -4,6 +4,20 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 16 · Windows SDR Match sources
+
+V1-019, `9d3b0b46`. Read the eight original saved examples under
+`output/test-photos/sdr-match-tone-fit` and the separate cached
+`_DSC7970.ARW.hdrf`. All nine photos matched their saved SHA-256
+fingerprints, including DSC09738, PC290598 and _DSC7970 from the
+[three refusals](../performance-table.md#november-27-brighter-sdr-match-target-pc).
+All nine edits produced HDR and SDR Film Look notices in the current
+loader. Eight also reported Denoise, with WCFA0332.HEIC the exception.
+P8060847.ORF’s saved HDR Ektar 100 loads with no stock. Preserve the
+originals. A current-loader comparison must record the loaded grades
+before measuring Match and keep the historical results separate.
+No Match action or grade write in this inventory.
+
 ## December 16 · Windows Clean Grain and media
 
 Windows PC, 2560 × 1440, isolated checkout of `stabilization/v1` from
