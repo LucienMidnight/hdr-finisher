@@ -370,3 +370,85 @@ def test_native_avif_transport_preserves_reconstructed_samples_and_cpu_fallback(
     np.testing.assert_array_equal(hdr,fallback_hdr)
     np.testing.assert_array_equal(sdr,fallback_sdr)
     assert metadata["gain_map_applied"] and fallback_metadata["gain_map_applied"]
+
+
+@pytest.mark.parametrize("failure", ["missing", "unsupported", "short", "dimensions", "invalid", "cancelled"])
+def test_mac_library_avif_refusal_keeps_ordinary_decoder_unless_cancelled(monkeypatch, tmp_path, failure):
+    gain = gainmap_decoders
+    native = tmp_path / "hdrf-library-avif-decode"
+    utility = tmp_path / "avifgainmaputil"
+    if failure != "missing":
+        native.touch()
+    monkeypatch.setattr(gain, "bundled_binary_dir", lambda: tmp_path)
+    calls = []
+
+    def run(command, *, cancelled):
+        calls.append(Path(command[0]))
+        if calls[-1] == utility:
+            assert command[1] == "tonemap"
+            return
+        if failure in ("unsupported", "cancelled"):
+            raise gain.GainMapDecodeError("Declined this rendition")
+        Path(command[2]).write_bytes(b"\0" * (5 if failure == "short" else 12))
+        return SimpleNamespace(stdout='{"width":2,"height":1}' if failure != "invalid" else 'null', stderr="")
+
+    monkeypatch.setattr(gain, "_run", run)
+
+    def reconstruct():
+        return gain._reconstruct_avif_hdr(
+            tmp_path / "photo.avif", tmp_path, utility, 2.0, mac_library=True,
+            resolution="1x2" if failure == "dimensions" else "2x1", cancelled=lambda: failure == "cancelled",
+        )
+
+    if failure == "cancelled":
+        with pytest.raises(gain.GainMapDecodeError, match="cancelled"):
+            reconstruct()
+        assert calls == [native]
+    else:
+        assert reconstruct() == (tmp_path / "hdr.png", None)
+        assert calls == ([utility] if failure == "missing" else [native, utility])
+
+
+@pytest.mark.mac_only
+@pytest.mark.needs_native_helper
+@pytest.mark.skipif(sys.platform != "darwin", reason="Mac Library decoder")
+def test_mac_native_avif_only_serves_library_and_matches_ordinary_pixels(monkeypatch, tmp_path):
+    from hdr_finisher import library_pictures, library_rgb
+    from hdr_finisher.library_live import recipe
+
+    gain = gainmap_decoders
+    source = Path(__file__).resolve().parents[1] / "samples/hdr_reference.avif"
+    native = gain.bundled_binary_dir() / "hdrf-library-avif-decode"
+    if not native.is_file():
+        pytest.skip("Mac Library AVIF decoder is not installed")
+    calls = []
+    run = gain._run
+
+    def record(command, **options):
+        calls.append((Path(command[0]), command[1]))
+        return run(command, **options)
+
+    monkeypatch.setattr(gain, "_run", record)
+    load_image(source)
+    with gain.avif_delivery_hdr_bands(source, 32) as (shape, bands):
+        assert sum(len(band) for band in bands) == shape[0]
+    utility = gain.resolve_binary("avifgainmaputil")
+    assert calls.count((utility, "tonemap")) == 2
+    assert all(tool != native for tool, _ in calls)
+
+    def previews():
+        _, parts = library_rgb.decoded(source, recipe(None))
+        pixels, sdr, _ = library_pictures.decode_picture(source, 512, "quick")
+        return [bytes(part) for part in parts], pixels, sdr
+
+    calls.clear()
+    actual = previews()
+    assert calls.count((native, str(source))) == 2
+    assert (utility, "tonemap") not in calls
+    monkeypatch.setattr(gain, "bundled_binary_dir", lambda: tmp_path)
+    calls.clear()
+    reference = previews()
+    assert calls.count((utility, "tonemap")) == 2
+    assert len(actual[0]) == 2 and actual[0] == reference[0]
+    for got, expected in zip(actual[1:], reference[1:]):
+        np.testing.assert_array_equal(got, expected)

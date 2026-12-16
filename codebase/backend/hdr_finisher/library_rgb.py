@@ -166,7 +166,9 @@ def decoded_precision(path, inputs, edge=2560, cancelled=None):
         facts.update(orientation=None, effective_bits=int(metadata["bit_depth"]), sample_type=metadata["sample_type"], jpegxl_info=metadata["jpegxl_info"])
     elif suffix == ".avif":
         try:
-            pixels, reference, metadata = loader.decode_avif(path, encoded_samples=True)
+            pixels, reference, metadata = loader.decode_avif(
+                path, encoded_samples=True, library_preview=True, cancelled=cancelled
+            )
         except loader.GainMapDecodeError as error:
             raise NotEligible(str(error)) from error
         facts.update(effective_bits=int(metadata["bit_depth"]), intermediate_bits=16, orientation=metadata["orientation"])

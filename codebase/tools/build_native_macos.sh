@@ -106,6 +106,8 @@ cp "$libavif_build/_deps/libyuv-src/PATENTS" "$license_dir/libyuv-PATENTS.txt"
 cp "$libavif_build/_deps/zlib-src/LICENSE" "$license_dir/zlib-LICENSE.txt"
 cp "$libavif_build/libjpeg/src/libjpeg/LICENSE.md" "$license_dir/libjpeg-turbo-LICENSE.md"
 
+"$script_dir/avif-rendition-decode/build-macos.sh" "$libavif_source" "$libavif_build/_deps"
+
 libultrahdr_source="$work_dir/libultrahdr-source"
 libultrahdr_build="$work_dir/libultrahdr-build"
 checkout_ref "https://github.com/google/libultrahdr.git" "$libultrahdr_source" "$libultrahdr_ref"

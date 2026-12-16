@@ -14,6 +14,8 @@ from lib.machine_settings import CODEBASE, settings, python_executable, photos_p
 from lib.test_photos import photo_root, verify_photos
 
 TOOLS = ('avifenc', 'avifdec', 'avifgainmaputil', 'ultrahdr_app')
+if sys.platform == 'darwin':
+    TOOLS += ('hdrf-library-avif-decode',)
 
 
 def run(args, **kwargs):
@@ -44,7 +46,12 @@ def native_tools(config):
     name = 'macos' if sys.platform == 'darwin' else 'linux'
     script = CODEBASE / f'tools/build_native_{name}.sh'
     # Key on the exact recipe and architecture. Never adopt unknown old binaries.
-    identity = hashlib.sha256(script.read_bytes() + platform.machine().encode() + sys.platform.encode() + ''.join(os.environ.get(key, '') for key in ('HDR_FINISHER_LIBAVIF_REF', 'HDR_FINISHER_LIBULTRAHDR_REF')).encode()).hexdigest()
+    recipe = script.read_bytes()
+    if sys.platform == 'darwin':
+        helper = script.parent / 'avif-rendition-decode'
+        for source in ('build-macos.sh', 'decode.cpp', 'low_memory_decode.py'):
+            recipe += (helper / source).read_bytes()
+    identity = hashlib.sha256(recipe + platform.machine().encode() + sys.platform.encode() + ''.join(os.environ.get(key, '') for key in ('HDR_FINISHER_LIBAVIF_REF', 'HDR_FINISHER_LIBULTRAHDR_REF')).encode()).hexdigest()
     shared = Path(config['nativeToolsRoot']) / f'{sys.platform}-{platform.machine()}' / identity[:16]
     manifest = shared / 'validated.json'
     valid = False

@@ -24,6 +24,14 @@ exports.default = async function afterPack(context) {
   if (version !== "13.59") throw Error(`Packaged ExifTool did not run: ${version}`);
   if (context.electronPlatformName !== "darwin") return;
 
+  const bin = path.dirname(path.dirname(runtime));
+  fs.accessSync(path.join(bin, "hdrf-library-avif-decode"), fs.constants.X_OK);
+  for (const notice of ["libavif-LICENSE", "libaom-LICENSE", "libaom-PATENTS",
+    "libaom-fastfeat-LICENSE", "libaom-vector-LICENSE", "libyuv-LICENSE", "libyuv-PATENTS"]) {
+    const file = path.join(bin, "licenses", notice + ".txt");
+    if (!fs.statSync(file).size) throw Error("Empty AVIF notice: " + file);
+  }
+
   const appPath = path.join(
     context.appOutDir,
     `${context.packager.appInfo.productFilename}.app`,

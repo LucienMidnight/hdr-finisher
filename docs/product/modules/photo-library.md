@@ -1,3 +1,12 @@
+### December 16, 2026 — Mac Library AVIF previews
+
+Both GPU source preparation and CPU pictures may use the dedicated
+[Mac decoder](import-and-raw.md#december-16--mac-library-gain-map-avif).
+Pass the reconstructed RGB16 pixels directly instead of compressing an
+intermediate PNG. Preserve all existing memory estimates and the original
+scroll workload. [Results](../../technical/performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo)
+separate the large AVIF from the first-screen EXR.
+
 ### December 16, 2026 — Sharp Single display on the Neo
 
 V1-090. Direct pictures interleave one row at a time and convert each

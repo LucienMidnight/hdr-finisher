@@ -300,7 +300,10 @@ resolve both global and pass names through the production definitions.
 patches independent reconstruction rows; `low_memory_decode.py` opts only
 the helper process into AOM tile-only threading. It copies decoded base/map
 planes before releasing the decoder. Rebuild/copy the matching `avif.dll`
-and helper together; the tool README pins versions and build flags.
+and helper together on Windows. On macOS, `build-macos.sh` in the same
+folder builds the separate Library-only tool. `library_rgb.py` and
+`library_pictures.py` opt in through `gainmap_decoders.py`.
+The tool README pins versions and build flags.
 
 ## Which checks cover what
 

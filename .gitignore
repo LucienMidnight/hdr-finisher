@@ -58,6 +58,7 @@ codebase/bin/lens_correction.so
 codebase/bin/avifenc
 codebase/bin/avifdec
 codebase/bin/avifgainmaputil
+codebase/bin/hdrf-library-avif-decode
 codebase/bin/ultrahdr_app
 
 # Local test media and personal captures

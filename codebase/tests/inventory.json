@@ -4236,25 +4236,30 @@
       "suite": "python",
       "area": "gainmap",
       "purpose": "Checks gainmap import behavior and regression contracts.",
-      "test_count": 13,
+      "test_count": 20,
       "seconds": {
         "windows": 7.7812,
-        "mac": 1.1834
+        "mac": 2.1002
       },
       "markers": [
+        "mac_only",
         "needs_native_helper",
         "parametrize",
         "skipif",
         "slow"
       ],
       "requirements": [
+        "mac_only",
         "needs_native_helper"
       ],
       "platform_notes": [
         "Conditional skip: capabilities[capability_name].status != CapabilityStatus.AVAILABLE",
+        "Conditional skip: not native.is_file()",
         "Conditional skip: resolve('hdrf-avif-decode') is None",
         "pytest.mark.skipif(     probe_capabilities()[\"avif_decoder\"].status != CapabilityStatus.AVAILABLE,     reason=\"avifdec is unavailable\", )",
         "pytest.mark.skipif(     probe_capabilities()[\"avif_gain_map_decoder\"].status != CapabilityStatus.AVAILABLE,     reason=\"AVIF gain-map decoder tools are unavailable\", )",
+        "pytest.mark.skipif(sys.platform != \"darwin\", reason=\"Mac Library decoder\")",
+        "pytest.skip(\"Mac Library AVIF decoder is not installed\")",
         "pytest.skip(\"Native AVIF handoff is not built on this platform\")",
         "pytest.skip(capabilities[capability_name].detail)"
       ]

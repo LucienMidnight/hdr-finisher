@@ -1,3 +1,18 @@
+## Mac Library build · December 16, 2026
+
+The Mac native build uses `build-macos.sh` with its checked-out
+libavif and dependencies. In an existing Mac setup, run
+`tools/avif-rendition-decode/build-macos.sh` from `codebase` to
+rebuild only this decoder. The script checks the existing notices.
+It installs `bin/hdrf-library-avif-decode`, separate from the Windows
+helper below. Use the regular Mac setup for a fresh checkout.
+
+Only the Library's gain-map AVIF previews opt in. The Mac binary uses
+bounded AOM tile workers and serial gain-map reconstruction. The app
+looks in its own bundle only. Do not install a generic helper on PATH.
+The ordinary tools keep their own unmodified copy of libavif. The
+historical isolated trial at the end is no longer the build procedure.
+
 # AVIF rendition transport
 
 `hdrf-avif-decode` uses libavif's gain-map reconstruction and preserves the

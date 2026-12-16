@@ -36,7 +36,7 @@ if [[ $skip_native_tools -eq 0 ]]; then
   "$script_dir/build_native_macos.sh"
 fi
 
-for tool in avifenc avifdec avifgainmaputil ultrahdr_app; do
+for tool in avifenc avifdec avifgainmaputil hdrf-library-avif-decode ultrahdr_app; do
   if [[ ! -x "$codebase_dir/bin/$tool" ]]; then
     echo "Missing native encoder tool: codebase/bin/$tool" >&2
     echo "Run build_native_macos.sh or use --skip-native-tools only for a capability-limited package." >&2

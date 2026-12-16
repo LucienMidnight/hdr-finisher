@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-088** — Check the gain-map AVIF wait, full source preparation and any first-screen misses with normal desktop activity.
+**Next · V1-088** — Investigate the first-screen delay before EXR development. Preserve the original queue, memory guards, scrolling and source interpretation.
 
 **Finish when** — All 50 real photos pictured in the original 90 seconds with unchanged scroll, memory, frame and fallback checks. Preserve earlier results.
 
-Coordinator on 9fc19b45. [Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Library-only integration needs Steve’s approval. Keep V1-083 open independently.
+[Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Steve approved [Mac Library integration](../performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo). Both integrated surveys showed the AVIF and missed the EXR at the first scroll. Keep V1-083 open independently.
 
 ## Current work
 

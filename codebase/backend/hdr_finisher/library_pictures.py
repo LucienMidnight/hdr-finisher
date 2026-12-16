@@ -868,7 +868,7 @@ def _decode_picture(path, edge, quality):
         image, reference, metadata = loader.decode_ultrahdr_jpeg(path)
         metadata["sdr_reference_image"] = reference
     elif suffix == ".avif":
-        image, reference, metadata = loader.decode_avif(path)
+        image, reference, metadata = loader.decode_avif(path, library_preview=True)
         metadata["sdr_reference_image"] = reference
     elif suffix == ".jxl":
         image, metadata = loader.decode_jpegxl(path)

@@ -124,7 +124,9 @@ HDR Finisher can redistribute statically built command-line tools from
 License. The macOS native-tool build copies the exact upstream license into
 `codebase/bin/licenses/` together with the licenses and patent notices for the statically linked AOM,
 libargparse, libjpeg-turbo, libpng, libwebp/SharpYUV, libyuv, and zlib dependencies. Packages containing
-`avifenc`, `avifdec`, or `avifgainmaputil` must retain those files.
+`avifenc`, `avifdec`, `avifgainmaputil`, `hdrf-avif-decode` or the macOS Library helper
+`hdrf-library-avif-decode` must retain the applicable files. The Library helper links
+libavif with the HDR Finisher tile-threading modification, libaom and libyuv.
 
 HDR Finisher vendors a selected set of outline SVGs from
 [`Tabler Icons`](https://github.com/tabler/tabler-icons). Tabler Icons is Copyright (c) 2020-2026

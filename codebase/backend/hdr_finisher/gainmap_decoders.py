@@ -7,6 +7,7 @@ import mmap
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from typing import Any, Callable
 from time import perf_counter
@@ -16,7 +17,7 @@ import numpy as np
 import os
 from .cpu_budget import logical_cpus
 from .avif_info import AVIFInfoError, inspect_avif
-from .binaries import resolve_binary
+from .binaries import bundled_binary_dir, resolve_binary
 from .subprocess_utils import hidden_window_options
 from .color import (
     acescg_to_linear_srgb,
@@ -205,6 +206,7 @@ def decode_avif(
     *,
     progress: Callable[[str, str], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
+    library_preview: bool = False,
     encoded_samples: bool = False,
 ) -> tuple[np.ndarray, np.ndarray | None, dict[str, Any]]:
     """Decode plain, direct-HDR, or ISO 21496-1 gain-map AVIF to ACEScg."""
@@ -222,7 +224,8 @@ def decode_avif(
     inspect_ms = (perf_counter() - inspect_started) * 1000.0
     if info.get("gain_map_present"):
         image, sdr, metadata = _decode_avif_gain_map(
-            path, info, progress=progress, cancelled=cancelled, encoded_samples=encoded_samples
+            path, info, progress=progress, cancelled=cancelled, encoded_samples=encoded_samples,
+            mac_library=library_preview and sys.platform == "darwin",
         )
         metadata.setdefault("decode_timings_ms", {})["inspect"] = round(inspect_ms, 3)
         return image, sdr, metadata
@@ -304,26 +307,41 @@ def _avif_gain_map_headrooms(info: dict[str, Any]) -> tuple[float, float]:
     return hdr_headroom, sdr_headroom
 
 
-def _reconstruct_avif_hdr(path, temp_dir, utility, hdr_headroom, *, cancelled=None):
+def _native_avif_route(mac_library: bool) -> str:
+    # On Mac only AV1 tile decoding uses workers. Gain-map rows are serial.
+    return "native-tile-decode" if mac_library else "native-parallel-rows"
+
+
+def _reconstruct_avif_hdr(path, temp_dir, utility, hdr_headroom, *, cancelled=None,
+                          mac_library=False, resolution=None):
     # Preserve the import decoder's choice of transport and its libavif
     # gain-map math, including the 10-bit YUV to 16-bit RGB boundary.
-    native = resolve_binary("hdrf-avif-decode")
+    # The dedicated Mac preview tool must never be discovered by Grade,
+    # Proof or delivery checks. Only trust the copy inside this installation.
+    if mac_library:
+        native = bundled_binary_dir() / "hdrf-library-avif-decode"
+        if not native.is_file():
+            native = None
+    else:
+        native = resolve_binary("hdrf-avif-decode")
     if native is not None:
         raw_path = temp_dir / "hdr.rgb16"
         try:
             decoded = _run([str(native), str(path), str(raw_path), _format_float(hdr_headroom)], cancelled=cancelled)
             dimensions = json.loads(decoded.stdout)
             width, height = int(dimensions["width"]), int(dimensions["height"])
+            if mac_library and resolution != f"{width}x{height}":
+                raise ValueError("Native AVIF rendition dimensions disagree with the source")
             if width <= 0 or height <= 0 or raw_path.stat().st_size != width * height * 6:
                 raise ValueError("Incomplete native AVIF rendition")
-        except (GainMapDecodeError, OSError, ValueError, KeyError):
+        except (GainMapDecodeError, OSError, ValueError, KeyError, TypeError, OverflowError):
             if cancelled is not None and cancelled():
                 raise GainMapDecodeError("Import cancelled")
         else:
             from .library_diagnostics import log
             match = re.search(r"threads=(\d+) decode_ms=([\d.]+) reconstruction_ms=([\d.]+)", decoded.stderr)
             if match:
-                log("picture_avif_native_stages", path=str(path), route="native-parallel-rows",
+                log("picture_avif_native_stages", path=str(path), route=_native_avif_route(mac_library),
                     workers=int(match[1]), decode_ms=float(match[2]), reconstruction_ms=float(match[3]),
                     duration_ms=float(match[2])+float(match[3]))
             return raw_path, (height, width)
@@ -429,6 +447,7 @@ def _decode_avif_gain_map(
     *,
     progress: Callable[[str, str], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
+    mac_library: bool = False,
     encoded_samples: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     utility = resolve_binary("avifgainmaputil")
@@ -448,12 +467,15 @@ def _decode_avif_gain_map(
         if progress:
             progress("hdr_reconstruction", "Reconstructing full-resolution HDR gain map")
         phase_started = perf_counter()
-        hdr_path, shape = _reconstruct_avif_hdr(path, temp_dir, utility, hdr_headroom, cancelled=cancelled)
+        hdr_path, shape = _reconstruct_avif_hdr(
+            path, temp_dir, utility, hdr_headroom, cancelled=cancelled,
+            mac_library=mac_library, resolution=info.get("resolution"),
+        )
         if shape is None:
             reconstruction_route = "serial-utility"
             encoded_hdr = _decode_png_pixels(hdr_path)
         else:
-            reconstruction_route = "native-parallel-rows"
+            reconstruction_route = _native_avif_route(mac_library)
             encoded_hdr = np.fromfile(hdr_path, dtype="<u2").reshape(*shape, 3).astype(np.float32)
             encoded_hdr *= np.float32(1.0) / np.float32(65535)
         timings["hdr_reconstruction"] = round((perf_counter() - phase_started) * 1000.0, 3)

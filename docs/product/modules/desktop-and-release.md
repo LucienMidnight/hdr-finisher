@@ -443,7 +443,9 @@ check, and a release process that is quick to run and safe.
 - The Electron shell: windows by role (main, Library pop-out), display and
   HDR capability detection, menus, file drops, single instance.
 - Packaging: Windows installer, macOS app, Linux (Flatpak and others),
-  bundled encoder binaries.
+  bundled encoder binaries. The Mac package includes the dedicated
+  [Library AVIF decoder](import-and-raw.md#december-16--mac-library-gain-map-avif)
+  with its notices. Verify the executable and notices before signing.
 - Updates panel, settings, diagnostics.
 - The release process and its checks.
 

@@ -1,3 +1,35 @@
+## December 16, 2026 — Mac Library AVIF integration on MacBook Neo
+
+V1-088, 8 GB A18 Pro on AC, local changes based on `8ecde255`.
+Normal T3 and macOS activity. Shared lock, no observed screen lock.
+The [private build](../../codebase/output/neo-avif/native.log)
+uses the ordinary Mac build's pinned sources in a separate directory.
+The first standalone build stopped on trailing blank lines in the
+AOM notices. The check now ignores trailing newlines only.
+
+- [Four pairs](../../codebase/output/neo-avif/verify.log). Complete
+  encoded HDR and SDR hashes exactly matched the ordinary Mac utility.
+  Both renditions of the 42 MP file took 21.40 s with the utility and
+  10.33 s with the installed Library helper. Urban scene 1.24 and 0.61 s,
+  HDR base 0.94 and 0.90 s. Small reference 0.22 and 0.54 s on the first
+  invocation. These are decoder waits, excluding the Library queue.
+- [Focused tests](../../codebase/output/neo-avif/fixed.log) 42 passed,
+  one generic native helper check skipped. A first test mistakenly
+  called the delivery iterator. [Final import checks](../../codebase/output/neo-avif/coverage.log)
+  confirmed preview selection, both fallback pictures, cancellation,
+  ordinary Grade import and independent delivery decoding.
+- Fresh 1408 × 794 profiles, original mixed v1 all-files survey, 90 s.
+  [First](../../codebase/output/quick-library-check/neo-avif-first/report.json)
+  and [repeat](../../codebase/output/quick-library-check/neo-avif-repeat/report.json)
+  both **failed 49/50**. The 42 MP AVIF appeared at 73.59 and 82.23 s
+  from grid start, 43.22 and 51.02 s after request including queue time.
+  Both logged native tile decoding. The first scroll cancelled DSC01287.exr
+  after 1,058 and 26 ms of development, before the large AVIF was requested.
+  No source colour assumption. No unexpected fallback. Worst frame gap
+  67 ms, main-thread block 86 ms. App peaks 2.582 and 2.757 GB,
+  minimum available 3.694 and 2.749 GB over 365 and 366 readings
+  including shutdown. V1-088 stays open.
+
 ## December 16, 2026 — Local suites on MacBook Neo
 
 8 GB A18 Pro, `9fc19b45`, ordinary Mac decoder, no concurrent GPU run.

@@ -1,3 +1,13 @@
+### December 16 — Mac Library gain-map AVIF
+
+Steve approved the faster decoder for Mac Library previews only.
+The [Mac build](../../../codebase/tools/avif-rendition-decode/README.md)
+keeps its own bounded copy of libavif. Preserve the ordinary Grade
+import, Proof, export and final-file validation. An absent helper,
+unsupported profile, transform, alpha, malformed output or wrong
+dimensions keeps the ordinary utility. Cancellation stops the request.
+The SDR base and the existing HDR and SDR conversion rules stay unchanged.
+
 ## December 16 — Mac AVIF trial
 
 The [Neo experiment](../../technical/performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo)

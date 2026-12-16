@@ -22,6 +22,10 @@ Create `codebase/.venv` with Python 3.12 or newer, install `codebase/requirement
 ./tools/build_desktop_macos.sh
 ```
 
+The Mac build includes a dedicated gain-map AVIF decoder
+for Library previews. The package check requires its executable and
+licence and patent notices. Grade and export keep the ordinary utilities.
+
 The normal build includes `exifread`, `rawpy`/LibRaw, `lensfunpy`, and the Lensfun database in the private PyInstaller backend. Do not use `--skip-native-tools` for a release candidate; that option intentionally creates a capability-limited package without rebuilding the native HDR encoders. The finished Apple Silicon `.app`, `.dmg`, `.zip`, and `SHA256SUMS-macOS.txt` are written below `codebase/dist-electron/`.
 
 Before distributing a build, import representative RAW files from more than one manufacturer. Include at least one Sony file and files from other available systems such as Canon, Nikon, Fujifilm, Panasonic, OM System/Olympus, Pentax/Ricoh, Leica, or a supported phone/drone DNG. Expand **Metadata** in the left panel and verify that every row is present:
