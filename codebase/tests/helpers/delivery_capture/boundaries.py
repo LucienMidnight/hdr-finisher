@@ -18,6 +18,25 @@ def install(receipt_path):
 
     current = ContextVar("gain_map_delivery_boundaries", default=None)
 
+    if os.environ.get("HDR_FINISHER_TEST_CANON_BATCH") == "1":
+        # The worker normally replaces PYTHONPATH. Carry only this test hook
+        # into its isolated interpreter, just as in the grain batch experiment.
+        from hdr_finisher import batch_export
+        original = batch_export.subprocess
+
+        class CanonWorker:
+            def __getattr__(self, name):
+                return getattr(original, name)
+
+            def Popen(self, command, **options):
+                assert command[1:3] == ["-m", "hdr_finisher.batch_export_worker"]
+                env = options["env"]
+                env["PYTHONPATH"] = str(Path(__file__).parent) + os.pathsep + env["PYTHONPATH"]
+                env.pop("HDR_FINISHER_TEST_CANON_BATCH")
+                return original.Popen(command, **options)
+
+        batch_export.subprocess = CanonWorker()
+
     def file_hash(path):
         with Path(path).open("rb") as handle:
             return file_digest(handle, "sha256").hexdigest()

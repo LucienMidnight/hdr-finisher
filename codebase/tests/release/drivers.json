@@ -1068,7 +1068,7 @@
         ],
         "requires": "Reuses output/test-photos/open-export-baseline/<RAW>; steve needs a current shared-Denoise recipe at the git-ignored local-test-media/recipes/steve-DSC05622.json (skips if absent). Run under gpu-run-lock.py; set HDR_FINISHER_EXPORT_STAGE_TRACE=1 and _FILE for retry splits."
       },
-      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate. The paired AVIF diagnostic uses Maximum Fidelity. Ordinary timing and single-Proof runs retain their previous settings. On Windows --memory-trace records per-process private commit and system reserve every 200 ms, app census samples and 10 seconds of settling for diagnosis. Both readings must respect the 6.6 GB brief peak and stay below 5.4 GB in the final two seconds. Keep the system reserve. Only the paired Canon AVIF trace accepts --canon-web-default to reproduce December 5 settings, optionally alongside Ultra HDR JPEG. Compare Electron main heap and external memory with its total private commit. On this replay only, --canon-socket-rows selects the existing strip transport via the test hook to isolate whole-frame upload cost. Use --without-delivery-recording on both controls to omit duplicate WebSocket debug copies on the hidden target. Keep page and file validation active. Compare all hashes against the unmodified replay. Keep Maximum Fidelity as the normal agreement check.",
+      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate. The paired AVIF diagnostic uses Maximum Fidelity. Ordinary timing and single-Proof runs retain their previous settings. On Windows --memory-trace records per-process private commit and system reserve every 200 ms, app census samples and 10 seconds of settling for diagnosis. Both readings must respect the 6.6 GB brief peak and stay below 5.4 GB in the final two seconds. Keep the system reserve. Only the paired Canon AVIF trace accepts --canon-web-default to reproduce December 5 settings, optionally alongside Ultra HDR JPEG. Compare Electron main heap and external memory with its total private commit. On this replay only, --canon-socket-rows selects the existing strip transport via the test hook to isolate whole-frame upload cost. Use --without-delivery-recording on both controls to omit duplicate WebSocket debug copies on the hidden target. Keep page and file validation active. Compare all hashes against the unmodified replay. --canon-sets 2 or 3 repeats the export sequence without closing Grade and compares every pair against the final Proof with fresh job IDs. --canon-batch-recovery jpeg_ultrahdr or avif_gain_map adds isolated worker cancellation and fault recovery with both lanes before the original comparisons. Keep Maximum Fidelity as the normal agreement check.",
       "expectedMinutes": {
         "win": null,
         "mac": 1
@@ -3804,6 +3804,19 @@
       "deadlinePolicy": "Parent attempt deadline applies.",
       "requirements": ["Parent --batch mode with original DSC00636.ARW or selected survey RAW, JPEG XL support, shared GPU lock and disposable scratch."],
       "platforms": {"os": ["mac"], "notes": ["Checks the existing Neo CPU and GPU reference digests."]}
+    },
+    {
+      "path": "tests/helpers/canon-batch-recovery.cjs",
+      "areas": ["export-proof"],
+      "tier": "diagnostic",
+      "protects": "V1-015 Canon batch cancellation and whole-image CPU recovery.",
+      "launch": {"method": "helper", "via": ["tests/performance/open-export-baseline.js"]},
+      "brief": "Run the Windows Canon socket control with --canon-batch-recovery jpeg_ultrahdr or avif_gain_map. Check forced CPU and ordinary GPU controls, cancellation after two acknowledged packets, disconnects and invalid HDR and SDR pixels on Ultra HDR JPEG. For Maximum Fidelity AVIF check both cancellations, an HDR disconnect, invalid SDR and native decoded HDR and SDR renderer agreement. Require exact independent recovery files and fresh GPU jobs before the paired exports and Proof.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Full IMG_0114.CR2 and curated grade, shared lock, unpackaged Windows Electron, disposable profile, GPU delivery and the parent recording control."],
+      "platforms": {"os": ["win"], "notes": ["Test-only row transport. The worker uses a private output folder per job."]}
     },
     {
       "path": "tests/helpers/grain-batch.cjs",

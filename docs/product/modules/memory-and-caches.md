@@ -4,9 +4,12 @@ V1-015. [Canon controls](../../technical/performance-table.md#december-16-2026--
 show that the main process can hold several full image uploads while
 the next job runs. Count these bytes and the GPU process's private commit.
 Keep both readings, the original 6.810 GB failure and the existing limits.
-The 32-row transfer trial lives in the test harness only. Changing the
-shipping transfer needs review of its time cost, cancellation, failures
-and repeatability. No change to renderer choice, pixels or fallback.
+[Consecutive saves and recovery](../../technical/briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
+on the same Canon lowered the sampled peak from 5.984 to 4.107 GB in
+the 32-row trial. The extra wait was 14.11 s over 12 exports and two
+Proofs. Keep this test-only pending Steve’s decision. Keep both clocks
+for any shipping check, including the memory held by each process while
+its successor works. No change to renderer choice, pixels or fallback.
 
 ## December 15 — Compact Clean Grain Fit on smaller Neo photos
 

@@ -1,3 +1,52 @@
+## December 16, 2026 — Windows Canon transfer reliability
+
+`59401161` plus V1-015 diagnostics. Same quiet Windows PC, disposable
+2560 × 1440 profiles, shared GPU lock, full IMG_0114.CR2 with its old
+Film Look notice, no active peak cap. Same recording control as the
+[earlier pair](#december-16-2026--windows-canon-proof-memory).
+Both memory readings include Electron and its children. Use the larger
+sample in decimal GB. Time sums cover the actions only, excluding Grade
+open and scripted pauses. No renderer, encoder or budget change.
+
+- Repeat of the six-action pair. [Whole uploads](../../codebase/output/open-export-baseline/canon-rel-01.json)
+  used 5.912 GB in 102.63 s. [32 rows](../../codebase/output/open-export-baseline/canon-rel-02.json)
+  used 4.021 GB in 107.98 s. Electron main peaked at 2.116 and 0.105 GB.
+- Three sets in one session with no forced cleanup. [Whole uploads](../../codebase/output/open-export-baseline/canon-rel-05.json)
+  used 5.984 GB in 230.63 s. [32 rows](../../codebase/output/open-export-baseline/canon-rel-06.json)
+  used 4.107 GB in 244.75 s. That saved 1.877 GB and added 14.11 s
+  (6.1%). Electron main fell from 2.120 GB to 0.107 GB.
+  Each session made six Web Default AVIF and six Ultra HDR JPEG exports,
+  then one fresh full Proof per format. Every source, finished image,
+  encoder attempt and file matched the original mixed control.
+- [JPEG worker recovery](../../codebase/output/open-export-baseline/canon-rel-04.json)
+  peaked at 4.457 GB. Forced CPU took 27.98 s, five GPU files took
+  10.76–11.66 s. HDR and SDR disconnects took 28.94 and 32.38 s with
+  CPU recovery. Invalid HDR and SDR each took one GPU attempt and
+  finished on CPU in 32.51 and 33.57 s. Cancel took 307 and 408 ms.
+  [Worker events](../../codebase/output/v1-pc-dec16/canon-rel-04-batch.jsonl).
+- [Maximum Fidelity AVIF worker recovery](../../codebase/output/open-export-baseline/canon-rel-07.json)
+  peaked at 5.112 GB while encoding the CPU replacement for the HDR
+  disconnect. Forced CPU took 80.05 s, GPU 63.38 s and GPU
+  after recovery 63.36 s. HDR and SDR cancellation took 412 and 425 ms.
+  The HDR disconnect and invalid SDR pixel took 81.19 and 85.70 s with
+  CPU recovery. Both fallback files matched forced CPU exactly. Both
+  GPU files matched the earlier Maximum Fidelity GPU control. Comparing
+  the decoded CPU and GPU controls after the timed session gave HDR
+  ΔE ITP mean/p99.9 of 0.4484/2.1172 and SDR ΔE 2000 of 0.0217/0.1739.
+  Both passed. Native decode and comparison time is separate.
+
+Worker times run from submission through terminal status including
+publication, with polling up to 200 ms. Cancel times start at the
+request and include polling up to 50 ms. Each worker ran one photo.
+Each recovery session ran the workers in sequence, then the original
+six actions without restarting. Across the six completed sessions,
+the highest final two-second reading was
+3.772 GB and available memory stayed at or above 32.52 GB.
+[Failures and scope](briefs/v1-stabilization.md#v1-015--windows-transfer-reliability).
+Windows suites passed 7,727 with 113 skips. [Python](../../codebase/output/v1-pc-dec16/canon-rel-python.log)
+took 289.76 s, [editor](../../codebase/output/v1-pc-dec16/canon-rel-editor.log)
+27.92 s and [desktop](../../codebase/output/v1-pc-dec16/canon-rel-desktop.log) 0.92 s.
+
 ## December 16, 2026 — Windows Library previews through a junction
 
 `d500e726` plus V1-095, RTX 4070 Ti, 2560 × 1440, disposable profile,

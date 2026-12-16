@@ -159,6 +159,9 @@ let startupTimer;
       process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = path.join(userDataDirectory, "delivery-boundaries.jsonl");
       launchEnvironment.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
       delete launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS;
+      delete launchEnvironment.HDR_FINISHER_TEST_CANON_BATCH;
+      if (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--canon-batch-recovery"))
+        launchEnvironment.HDR_FINISHER_TEST_CANON_BATCH = "1";
       if (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--canon-socket-rows"))
         launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS = "1";
     }
@@ -659,6 +662,14 @@ let startupTimer;
     if (!hidden) throw Error("Missing GPU delivery target for the Canon recording control");
     const client = playwright._connection.toImpl(hidden)?.delegate?._mainFrameSession?._client;
     if (!client) throw Error("Cannot identify Playwright's GPU delivery recording session");
+    // Keep console diagnostics even when the debug connection cannot
+    // record the full image stream. Exclude any query strings from the log.
+    for (const target of app.windows()) target.on("console", message => {
+      if (message.type() !== "error" || !message.text().includes("404")) return;
+      const resource = message.location().url;
+      console.error("[Canon 404]", target === hidden ? "delivery" : "page",
+        resource?.startsWith(origin + "/") ? new URL(resource).pathname : "unidentified");
+    });
     await client.send("Network.disable");
     console.log("[runner] Canon control omitted hidden delivery network recording");
   }

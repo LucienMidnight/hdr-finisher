@@ -51,6 +51,14 @@ const socketRows = process.argv.includes('--canon-socket-rows');
 const omitRecording = process.argv.includes('--without-delivery-recording');
 if (omitRecording) assert.ok(replayCanon, 'Recording control needs the Windows Canon replay');
 if (socketRows) assert.ok(omitRecording, 'Use --without-delivery-recording for the Canon row transfer trial');
+const batchRecovery = option('--canon-batch-recovery', null);
+if (process.argv.includes('--canon-batch-recovery')) assert.ok(socketRows && ['jpeg_ultrahdr','avif_gain_map'].includes(batchRecovery),
+  'Batch recovery needs the Canon socket trial and an explicit gain-map format');
+const sets = Number(option('--canon-sets', '1'));
+if (sets !== 1) {
+  assert.ok(omitRecording && !batchRecovery && [2, 3].includes(sets),
+    'Repeat two or three sets separately from the batch recovery check');
+}
 const compareAvif = checkDelivery && !proofOnly;
 const avifPreset = compareAvif ? (replayCanon ? 'web_default' : 'maximum_fidelity') : null;
 const capNits = process.argv.includes('--cap-nits') ? Number(option('--cap-nits')) : null;
@@ -177,6 +185,16 @@ const traceLines = file => file && fs.existsSync(file)
   ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
 const round1 = value => Math.round(value * 10) / 10;
 
+async function compareDecoded(format, first, second) {
+  const compared = await execute(pythonExecutable(), ['-c',
+    "import json,sys; from pathlib import Path; sys.path.insert(0,'tests/helpers'); from delivery_comparison import decoded_lanes,metric; a,b=(decoded_lanes(Path(p),sys.argv[1],203) for p in sys.argv[2:]); print(json.dumps({lane:metric(a[lane],b[lane],lane) for lane in ('hdr','sdr')}))",
+    format, first, second], {
+    cwd: root, encoding: 'utf8', timeout: 180000,
+    env: {...process.env, PYTHONPATH: path.join(root, 'backend')},
+  });
+  return JSON.parse(compared.stdout);
+}
+
 async function checkAgreement(report) {
   const rows = traceLines(process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES);
   const issues = [];
@@ -242,13 +260,7 @@ async function checkAgreement(report) {
       const byteIdentical = first.file_sha256 === second.file_sha256;
       let perceptual = {hdr: {mean: 0, p999: 0, passed: true}, sdr: {mean: 0, p999: 0, passed: true}};
       if (!byteIdentical) {
-        const compared = await execute(pythonExecutable(), ['-c',
-          "import json,sys; from pathlib import Path; sys.path.insert(0,'tests/helpers'); from delivery_comparison import decoded_lanes,metric; a,b=(decoded_lanes(Path(p),sys.argv[1],203) for p in sys.argv[2:]); print(json.dumps({lane:metric(a[lane],b[lane],lane) for lane in ('hdr','sdr')}))",
-          format, await fileFor(first), await fileFor(second)], {
-          cwd: root, encoding: 'utf8', timeout: 180000,
-          env: {...process.env, PYTHONPATH: path.join(root, 'backend')},
-        });
-        perceptual = JSON.parse(compared.stdout);
+        perceptual = await compareDecoded(format, await fileFor(first), await fileFor(second));
       }
       pairs.push({format, comparison, first: first.action, second: second.action, differences, byteIdentical, perceptual});
       if (!perceptual.hdr.passed || !perceptual.sdr.passed) issues.push(format + ' ' + comparison + ' exceeded perceptual limits');
@@ -732,8 +744,14 @@ async function proofOnce(page, format, log, memory) {
     report.zooms.push(await zoomTo(page, 'fit', memory));
     await page.evaluate(() => activateWorkflowTab('grade'));
     await page.waitForTimeout(2000);
+    if (batchRecovery) {
+      await require('../helpers/canon-batch-recovery.cjs')({
+        page, harness, photo, exportsDir, report, format:batchRecovery,
+      });
+    }
     report.exports = [];
-    for (const format of exportFormats) {
+    if (sets > 1) report.exportSets = sets;
+    for (const format of Array.from({length: sets}, () => exportFormats).flat()) {
       const row = await exportOnce(page, format, log, memory, photo);
       report.exports.push(row);
       console.log(JSON.stringify({export: {format, wall: row.wallSeconds, route: row.route, retries: row.ceilingRetries.length, status: row.finalStatus, memory: row.memory}}));
@@ -761,8 +779,31 @@ async function proofOnce(page, format, log, memory) {
       assert.equal(memory.child.exitCode, null, 'Windows observer stopped early');
     }
     report.wholeRunPeak = memory.peak(0, Date.now());
-    if (checkDelivery) await checkAgreement(report);
+    if (sets > 1) {
+      // Maintain the same open document, with no pressure calls or forced cleanup.
+      // Compare each pair against the final fresh Proof of that format.
+      const pairs = [];
+      for (let i = 0; i < sets; i++) {
+        const start = i * exportFormats.length;
+        const group = {...report, exports: report.exports.slice(start, start + exportFormats.length)};
+        await checkAgreement(group);
+        pairs.push(...group.deliveryAgreement.pairs);
+        report.deliveryAgreement = {...group.deliveryAgreement, pairs};
+      }
+      const {jobs} = report.deliveryAgreement;
+      assert.equal(jobs.length, report.exports.length + report.proofs.length);
+      assert.equal(new Set(jobs.flatMap(job => job.gpu_jobs)).size, jobs.length, 'GPU turn reused across sets');
+      for (const pair of pairs) assert.deepEqual(pair.differences, [], pair.comparison);
+    } else if (checkDelivery) await checkAgreement(report);
     if (traceMemory) checkWindowsMemory(report.windowsMemory);
+    // Decode the two worker controls after the measured session. Use Maximum
+    // Fidelity for renderer agreement, independently of the Web Default replay.
+    if (batchRecovery === 'avif_gain_map') {
+      const [cpu, gpu] = report.batchRecovery.cases;
+      const pixels = report.batchRecovery.decoded = await compareDecoded(batchRecovery,
+        cpu.results[0].output_path, gpu.results[0].output_path);
+      assert.ok(pixels.hdr.passed && pixels.sdr.passed, JSON.stringify(pixels));
+    }
     if (report.errors.length) throw Error('Renderer errors made this launch invalid');
     report.completed = true;
   } catch (error) {

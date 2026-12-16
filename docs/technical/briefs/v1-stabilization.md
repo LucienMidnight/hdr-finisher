@@ -167,8 +167,50 @@ observer 5.655 GB. The GPU process rose from 1.566 to 1.857 GB between
 With row transfer, Electron main peaked at 0.104 GB against 2.116 GB.
 All six finished files, encoder attempts and numerical sources matched
 the original mixed control. The cost was 9.36 s across the six actions.
-Keep it experimental pending independent repeats, cancellation, lost
-connection and fallback tests. No production transfer change.
+The repeat and fault checks below keep the production transfer unchanged.
+
+### V1-015 · Windows transfer reliability
+
+[Paired evidence](../performance-table.md#december-16-2026--windows-canon-transfer-reliability).
+Use `--canon-sets 3` on both paired runs. The same document stays
+open and every save gets a new GPU job. The ordinary control reached
+5.984 GB. In the 32-row trial that fell to 4.107 GB. Across 14
+actions the extra wait was 14.11 s. All 14 results matched the
+control byte for byte. The December 5 peak of 6.810 GB still counts.
+Keep the 6.6 GB peak, settled limit below 5.4 GB and system reserve.
+
+Run `--canon-batch-recovery jpeg_ultrahdr` or `avif_gain_map` separately
+on the 32-row control. In a disposable delivery window, wait for two
+acknowledged packets and hold the next one for cancellation via the
+real batch endpoint. Recheck the empty destination after subsequent
+jobs. For faults, close the socket or change one component at (1, 64).
+Check the exact rejection, one GPU attempt, CPU reason, same source,
+finished HDR and SDR, encoder inputs and final bytes against a fresh
+forced CPU job. Require a later clean GPU job and ordinary full Proof
+without restarting.
+
+CPU and GPU files can differ. All six fallback files matched forced
+CPU exactly. All four cancellations left empty folders. The five clean
+JPEG and two clean AVIF worker files matched their GPU controls.
+The Maximum Fidelity AVIF pair passed both decoded colour gates.
+JPEG recovery covered both faults on each lane. AVIF covered HDR
+disconnect and invalid SDR. Both formats covered both cancellations.
+
+The [first cancellation probe](../../../codebase/output/open-export-baseline/canon-rel-03.json)
+cancelled without a file. Its test counter skipped the held packet on
+release and failed the row-order check. Routing release back through
+the counter corrected the test. No checks weakened. One unidentified
+404 in the [short control](../../../codebase/output/v1-pc-dec16/canon-rel-01.log)
+remains unattributed. The [long control](../../../codebase/output/v1-pc-dec16/canon-rel-05.log)
+logged a late progress POST for a retired AVIF job. Its ID matched the
+successful GPU receipt and exact file. Keep the message in the logs.
+
+This is one photo on the suspect card, with duplicate hidden-window
+network capture disabled. It does not qualify the Windows GPU, an
+active ceiling, Neo memory or a 20-photo queue. Keep the trial
+in tests until Steve decides whether the measured cost is acceptable
+for large Windows gain-map transfers. Recheck the unmodified app path
+after any integration, including cancellation and fallback.
 
 ### V1-021 and V1-094 · Windows file protection
 
