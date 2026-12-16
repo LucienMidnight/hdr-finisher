@@ -1,3 +1,12 @@
+## December 16, 2026 — Windows delivery reply verification
+
+V1-093, `74a0dd5a` plus Windows result read fix. The six rejection
+cases failed twice in 124 attempts with diagnostic logging. After
+the change the [six cases repeated 40 times](briefs/v1-stabilization.md#december-16--windows-delivery-reply)
+passed in 25.91 s. Separate local suites took 284.00 s Python,
+27.57 s editor and 0.94 s desktop. Functional checks on the RTX 4070 Ti.
+No full-size export benchmark.
+
 ## December 16, 2026 — Windows Clean Grain preview rounding
 
 V1-092, `a00df17b` with final preview rounding, RTX 4070 Ti. Two

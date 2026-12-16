@@ -4,6 +4,38 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 16 · Windows delivery reply
+
+**V1-093.** During V1-092 verification, an intentionally bad SDR
+WebSocket result was rejected, then a fresh job reused CPU fallback.
+The [initial failure](../../../codebase/output/v1-pc-dec16/round-python.log)
+showed a generic delivery failure followed by two cache hits. A
+[traced repeat](../../../codebase/output/v1-pc-dec16/round-retry-diagnostic.log)
+reproduced this twice with HTTP. Windows denied opening the published
+`result.json`, hiding the job-specific rejection from the worker.
+
+On Windows only, wait one 30 ms poll after this permission error and
+read the same reply once more unless cancelled. Three injected file
+cases failed [before](../../../codebase/output/v1-pc-dec16/round-locked-before.log).
+All [nine focused cases](../../../codebase/output/v1-pc-dec16/round-locked-after.log)
+passed with the change, including persistent denial and cancellation.
+[Forty rounds](../../../codebase/output/v1-pc-dec16/round-retry-confirm.log)
+of six invalid-pixel cases passed 240/240. Check the reported reason,
+both lanes, no GPU resubmission and a fresh job on the next request.
+
+The [real-app guard](../../../codebase/output/v1-pc-dec16/round-result-guard.log)
+ran separately on Windows under the shared lock in a disposable
+2560 × 1440 profile. Injected HDR, SDR and SDR Peak Fit faults each
+logged one rejection and used one GPU turn. All three Ultra HDR JPEGs
+matched the forced CPU file byte for byte. The unmodified GPU files
+before and after also matched each other. This small synthetic test
+does not qualify the PC GPU for V1-014.
+
+Final local suites passed 7,721 with 113 skips. [Python](../../../codebase/output/v1-pc-dec16/round-final-python.log)
+passed 5,641 parallel and 52 serial, [editor](../../../codebase/output/v1-pc-dec16/round-final-editor.log)
+1,960 and [desktop](../../../codebase/output/v1-pc-dec16/round-final-desktop.log)
+68. Existing Starlette deprecation warning. No new Mac or hosted run.
+
 ## December 16 · Windows SDR Match sources
 
 V1-019, `9d3b0b46`. Read the eight original saved examples under

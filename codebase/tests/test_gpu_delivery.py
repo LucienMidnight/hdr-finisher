@@ -680,6 +680,36 @@ def test_deep_clean_streams_larger_ordered_bands_to_encoder(tmp_path, monkeypatc
         np.testing.assert_array_equal(pending.result(timeout=5)["sdr"], expected)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing")
+@pytest.mark.parametrize("outcome", ["released", "locked", "cancelled"])
+def test_delivery_result_briefly_locked_after_publication(tmp_path, monkeypatch, outcome):
+    from pathlib import Path
+
+    result = tmp_path / "result.json"
+    result.write_text('{"error":"bad pixels","invalid_delivery":true}', encoding="utf-8")
+    read = Path.read_text
+    attempts = 0
+
+    def locked(path, *args, **kwargs):
+        nonlocal attempts
+        if path == result:
+            attempts += 1
+            if attempts == 1 or outcome == "locked":
+                raise PermissionError("result still locked")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    frame = SimpleNamespace(delivery_cancelled=lambda: outcome == "cancelled" and attempts > 0)
+    if outcome == "released":
+        assert gpu_delivery._wait_for_result(tmp_path, tmp_path, frame) == {
+            "error": "bad pixels", "invalid_delivery": True,
+        }
+    else:
+        with pytest.raises(PermissionError if outcome == "locked" else gpu_delivery.CancelledError):
+            gpu_delivery._wait_for_result(tmp_path, tmp_path, frame)
+    assert attempts == (1 if outcome == "cancelled" else 2)
+
+
 @pytest.mark.parametrize("transport,lane,bad_value,capped", [
     ("shared", "hdr", 1e38, False),
     ("shared", "sdr", 1.01, False),
@@ -758,6 +788,7 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
             if corrupt:
                 assert pair is None
                 assert frame._delivery_record["renderer"] == "cpu"
+                assert frame._delivery_record["fallback_reason"] == f"GPU delivery returned invalid {lane.upper()} pixels."
                 assert gpu_delivery.render_pair(frame, settings, frame.adjustments) is None
                 assert client.get("/api/delivery/gpu/next").json() is None
             else:

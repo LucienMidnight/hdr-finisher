@@ -733,7 +733,8 @@ def _wait_for_result(directory, root, frame):
     last_activity = time.monotonic()
     activity_stamp = None
     reported_pixels = 0
-    while not (directory / "result.json").exists():
+    result = directory / "result.json"
+    while not result.exists():
         if getattr(frame, "delivery_cancelled", lambda: False)():
             raise CancelledError("Delivery cancelled.")
         if not directory.exists():
@@ -760,7 +761,19 @@ def _wait_for_result(directory, root, frame):
         if not (root / "heartbeat").exists() or time.time() - (root / "heartbeat").stat().st_mtime > 10:
             raise RuntimeError("The GPU delivery renderer stopped or timed out.")
         time.sleep(.03)
-    return json.loads((directory / "result.json").read_text(encoding="utf-8"))
+    try:
+        reply = result.read_text(encoding="utf-8")
+    except PermissionError:
+        if os.name != "nt":
+            raise
+        # On Windows the published name can be visible just before the
+        # file opens for reading. Wait one poll for the same reply so an
+        # invalid-pixel rejection stays scoped to its original job.
+        time.sleep(.03)
+        if getattr(frame, "delivery_cancelled", lambda: False)():
+            raise CancelledError("Delivery cancelled.")
+        reply = result.read_text(encoding="utf-8")
+    return json.loads(reply)
 
 
 def create_gpu_delivery_router():

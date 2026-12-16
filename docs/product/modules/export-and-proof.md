@@ -1,3 +1,14 @@
+## December 16 — Windows GPU delivery reply
+
+After a GPU job finishes, Windows can briefly deny access to its
+published reply. On a permission error reading that file, wait one
+30 ms polling interval, check cancellation and read the same reply
+once more. A persistent error still reaches the normal failure path.
+Keep the whole-job CPU fallback for invalid pixels and the rejection
+reason for both lanes. Do not resubmit that GPU job. An independent
+delivery gets its own attempt under the existing rules.
+[Windows evidence](../../technical/briefs/v1-stabilization.md#december-16--windows-delivery-reply).
+
 ## December 15 — Approved v1 Clean Grain delivery
 
 Steve approved tiled GPU Clean Grain and conditional highlight
