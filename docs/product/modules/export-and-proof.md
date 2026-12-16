@@ -11,6 +11,16 @@ Stop on a read failure. Windows blocks writers during each read. The last
 check and replacement remain separate operations. Unused names retain
 exclusive publication and batch collision rules are unchanged.
 
+## December 16 — Retiring Windows GPU requests
+
+V1-096. A completed delivery must never become available again during
+cleanup. Windows can keep a request file open while its directory is
+being emptied. Withdraw the request before removing the claim and
+cancellation markers. If removal is blocked, keep the markers and
+let the existing sweep clean up later. A cancelled request must not
+keep the GPU busy. This leaves live preemption and retry rules intact.
+[Reproduction and checks](../../technical/briefs/v1-stabilization.md#v1-096--retired-windows-delivery).
+
 ## December 16 — Windows GPU delivery reply
 
 After a GPU job finishes, Windows can briefly deny access to its

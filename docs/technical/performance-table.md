@@ -1,3 +1,13 @@
+## December 16, 2026 — Windows delivery cleanup
+
+V1-096, `b4f5e362` plus the Windows transfer change, same settings and
+machine as the reliability run. The [first integrated session](../../codebase/output/open-export-baseline/canon-win-01.json)
+peaked at 4.058 GB. Its 14 actions took 245.12 s and matched all
+original hashes. Count it as a failure because an old GPU job was
+claimed again. [Reproduction](briefs/v1-stabilization.md#v1-096--retired-windows-delivery)
+with a locked request failed under the earlier cleanup. The corrected
+focused suite passed 15 checks in 1.38 s.
+
 ## December 16, 2026 — Windows Canon transfer reliability
 
 `59401161` plus V1-015 diagnostics. Same quiet Windows PC, disposable

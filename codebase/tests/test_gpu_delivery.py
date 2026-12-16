@@ -1060,6 +1060,35 @@ def test_waiting_export_gets_the_gpu_before_newer_visible_library_pictures(tmp_p
         assert client.get("/api/delivery/gpu/next").json()["id"] == "delivery-export"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file")
+def test_busy_completed_request_cannot_reenter_the_gpu_queue(tmp_path, monkeypatch):
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    root = gpu_delivery.Path(os.environ[gpu_delivery.ROOT_ENV])
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(), frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        directory = root / job["id"]
+        with (directory / "request.json").open("rb"):
+            for lane in job["lanes"]:
+                data = np.full((4, 6, 4), .18, dtype="<f4")
+                assert client.post(f"/api/delivery/gpu/{job['id']}/pixels/{lane}", content=data.tobytes()).is_success
+            assert client.post(f"/api/delivery/gpu/{job['id']}/complete", json={}).is_success
+            assert pending.result(timeout=5) is not None
+            assert (directory / "request.json").exists()
+            assert client.get("/api/delivery/gpu/next").json() is None
+            assert client.get("/api/delivery/gpu/permit").json()["idle"]
+            old = time.time() - 3600
+            os.utime(directory / "result.json", (old, old))
+            assert client.get("/api/delivery/gpu/next").json() is None
+        assert client.get("/api/delivery/gpu/next").json() is None
+        assert not directory.exists()
+
+
 def test_finished_and_stale_spools_are_removed(tmp_path, monkeypatch):
     app = _broker(tmp_path, monkeypatch)
     import os

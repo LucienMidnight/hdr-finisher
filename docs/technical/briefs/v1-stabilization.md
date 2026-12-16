@@ -212,6 +212,27 @@ in tests until Steve decides whether the measured cost is acceptable
 for large Windows gain-map transfers. Recheck the unmodified app path
 after any integration, including cancellation and fallback.
 
+### V1-096 · Retired Windows delivery
+
+The [first production replay](../../../codebase/output/v1-pc-dec16/canon-win-01.log)
+failed queue reliability despite exact files. The [backend log](../../../codebase/output/v1-pc-dec16/canon-win-01-queue.log)
+shows a successful GPU turn followed by a queue poll trying to reopen
+released source memory (WinError 2, HTTP 500). The job directory still
+contained a request for that same mapping. A separate late progress
+404 belonged to a successful JPEG. Preserve both observations.
+
+Holding the real request open across completion reproduced the
+[same error with the prior cleanup](../../../codebase/output/v1-pc-dec16/canon-win-lock-before.log).
+Recursive cleanup could delete the claim and cancellation markers while
+Windows kept the request. The original reader is unknown. Remove the
+request first on Windows. On failure retain the markers through the
+next sweep and exclude cancelled work from the busy signal.
+[15 focused checks](../../../codebase/output/v1-pc-dec16/canon-win-lock-after.log)
+passed, including a poll during the lock, collection after release,
+preemption, rejection of stale uploads and transfer selection.
+The Windows baseline now fails on hidden HTTP 5xx responses even when
+all published files match.
+
 ### V1-021 and V1-094 · Windows file protection
 
 [NTFS](../../../codebase/output/v1-pc-dec16/file-safety-NTFS.log)

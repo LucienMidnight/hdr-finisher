@@ -111,6 +111,19 @@ def _age(path):
     except OSError: return 0.
 
 
+def _remove_delivery_directory(directory):
+    if os.name == "nt":
+        # A sharing violation can leave request.json behind while rmtree
+        # deletes claimed and cancelled. A later poll would then claim the
+        # retired job and open shared memory that no longer exists. Withdraw
+        # the request first or leave its markers intact for the next sweep.
+        try:
+            (directory / "request.json").unlink(missing_ok=True)
+        except OSError:
+            return
+    shutil.rmtree(directory, ignore_errors=True)
+
+
 def _sweep(root, active):
     for directory in root.glob("delivery-*"):
         if directory.name in active:
@@ -119,7 +132,7 @@ def _sweep(root, active):
         if (finished and _age(directory / ("result.json" if (directory / "result.json").exists() else "cancelled")) > FINISHED_SPOOL_SECONDS) \
                 or _age(directory) > ABANDONED_SPOOL_SECONDS:
             with _lock: _sessions.pop(directory.name, None)
-            shutil.rmtree(directory, ignore_errors=True)
+            _remove_delivery_directory(directory)
 
 
 def _remove_stale_roots(current):
@@ -700,7 +713,7 @@ def _render_pair(frame, owner, settings, adjustments):
                 _deep_clean_fit_sources.pop(directory.name, None)
             try: (directory / "cancelled").touch()
             except OSError: pass
-            shutil.rmtree(directory, ignore_errors=True)
+            _remove_delivery_directory(directory)
         memory.close()
         for release in resources:
             release()
@@ -1024,7 +1037,9 @@ def create_gpu_delivery_router():
             # not other GPU work. Counting it kept the Library dropping and
             # redrawing its picture in a loop while zoomed.
             "idle": not active and not any(not job.get("retained") for job in raw_jobs.values())
-                and not any(root.glob("delivery-*/request.json")),
+                # A retired Windows request can outlive its worker while a reader holds it.
+                and not any(os.name != "nt" or not (p.parent / "cancelled").exists()
+                            for p in root.glob("delivery-*/request.json")),
             "budget": max(0, _activity["budget"] - _activity["bytes"])}
 
     @router.post("/{identity}/progress")
