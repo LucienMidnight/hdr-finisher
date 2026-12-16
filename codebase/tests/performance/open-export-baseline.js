@@ -10,6 +10,8 @@
 // optional full-size Proof. Repeat by relaunching (open-export-baseline-campaign.cjs).
 // --check-delivery-agreement instead makes two independent exports and a
 // full-size Proof per format, checking encoder inputs, bytes and perceptual agreement.
+// --memory-trace adds paired Windows private-commit samples. --canon-web-default
+// replays the original paired Canon AVIF preset, optionally followed by Ultra HDR.
 // With --photo canon, --cap-nits 1000 --proof-only opens a disposable capped
 // grade and checks one full-size GPU Proof without scheduling edits during it.
 //   sony   DSC08360.ARW, no sidecar: the default new-RAW look.
@@ -40,8 +42,17 @@ const PHOTOS = {
 const spec = PHOTOS[which];
 assert.ok(Object.hasOwn(PHOTOS, which), `Unknown --photo ${which}`);
 const checkDelivery = process.argv.includes('--check-delivery-agreement');
+// Opt in for Windows diagnosis only. Keep the normal benchmark cadence unchanged.
+const traceMemory = process.argv.includes('--memory-trace');
+if (traceMemory) assert.equal(process.platform, 'win32', 'Memory trace needs Windows private commit');
 const proofOnly = process.argv.includes('--proof-only');
+const replayCanon = process.argv.includes('--canon-web-default');
+const socketRows = process.argv.includes('--canon-socket-rows');
+const omitRecording = process.argv.includes('--without-delivery-recording');
+if (omitRecording) assert.ok(replayCanon, 'Recording control needs the Windows Canon replay');
+if (socketRows) assert.ok(omitRecording, 'Use --without-delivery-recording for the Canon row transfer trial');
 const compareAvif = checkDelivery && !proofOnly;
+const avifPreset = compareAvif ? (replayCanon ? 'web_default' : 'maximum_fidelity') : null;
 const capNits = process.argv.includes('--cap-nits') ? Number(option('--cap-nits')) : null;
 if (proofOnly || capNits !== null) assert.ok(checkDelivery && (capNits === null ||
   (which === 'canon' && Number.isFinite(capNits) && capNits >= 600 && capNits <= 10000)));
@@ -50,6 +61,10 @@ const proofFormats = checkDelivery ? [...new Set(formats)] : option('--proof', '
 const exportFormats = proofOnly ? [] : checkDelivery ? proofFormats.flatMap(format => [format, format]) : formats;
 const zooms = option('--zooms', checkDelivery ? ',' : '50,100').split(',').filter(Boolean).map(Number);
 if (checkDelivery) assert.ok(formats.length && formats.every(format => ['avif_gain_map', 'jpeg_ultrahdr'].includes(format)));
+if (replayCanon) {
+  assert.ok(traceMemory && compareAvif && which === 'canon', 'Canon replay needs paired Windows memory tracing');
+  assert.deepEqual(formats, formats.length === 1 ? ['avif_gain_map'] : ['avif_gain_map', 'jpeg_ultrahdr']);
+}
 const folder = path.join(root, 'output/open-export-baseline');
 let exportsDir;
 // Reports are written only inside output/open-export-baseline, as new .json files.
@@ -63,6 +78,32 @@ const harness = global.HDRFinisherElectronTestHarness;
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const EXPORT_TIMEOUT_MS = Number(option('--export-timeout-s', '1200')) * 1000;
 
+// Test-only Windows limits from the v1 scorecard. Keep raw samples on failure.
+// The relay may repeat a cached census. Compare capture times, not page receipt.
+function checkWindowsMemory({observer, relay}) {
+  assert.ok(observer.length && relay.length, 'Incomplete Windows process trace');
+  const end = observer.at(-1).mono;
+  for (const row of observer) {
+    assert.ok(row.physical > 0 && row.available >= Math.max(2e9, row.physical / 10),
+      'Windows available memory fell below the system reserve');
+  }
+  for (const samples of [observer, relay]) {
+    let settled = false;
+    for (const row of samples) {
+      const time = row.mono ?? row.sampleId;
+      assert.ok(Number.isFinite(time) && row.processes.length, 'Missing Windows census');
+      assert.equal(row.processes.reduce((sum, p) => sum + p.chargedBytes, 0), row.bytes,
+        'Process charges do not reconcile with the Windows total');
+      assert.ok(row.bytes <= 6.6e9, 'Exceeded Windows brief peak');
+      if (time >= end - 2) {
+        assert.ok(row.bytes < 5.4e9, 'Windows memory did not settle');
+        settled = true;
+      }
+    }
+    assert.ok(settled, 'Missing Windows settled sample');
+  }
+}
+
 // Whole-app footprint (macOS phys_footprint / Windows charged) of the Electron
 // tree, once a second, using the shared export-speed sampler.
 function sampleMemory() {
@@ -70,10 +111,14 @@ function sampleMemory() {
 import json, os, sys, time
 from export_speed_profile import process_category, process_rows
 root = int(sys.argv[1])
+trace = sys.argv[2] == "trace"
+if trace:
+    from hdr_finisher.resource_preflight import windows_memory_status
 while True:
     try:
         rows = process_rows(root)
     except OSError:
+        if trace: raise
         time.sleep(0.25); continue
     if not rows: break
     total = sum((r.get("chargedBytes") or r.get("workingSetBytes") or 0) for r in rows)
@@ -81,9 +126,14 @@ while True:
     for r in rows:
         c = process_category(r, root)
         by[c] = by.get(c, 0) + (r.get("chargedBytes") or r.get("workingSetBytes") or 0)
-    print(json.dumps({"t": time.time(), "bytes": total, "by": by}))
-    time.sleep(1)
-`, String(process.env.HDR_FINISHER_ELECTRON_MAIN_PID)], {cwd: path.join(root, 'tools')});
+    sample = {"t": time.time(), "bytes": total, "by": by}
+    if trace:
+        memory = windows_memory_status()
+        sample.update(mono=time.monotonic(), processes=rows, available=memory.available_bytes,
+                      physical=memory.ullTotalPhys)
+    print(json.dumps(sample))
+    time.sleep(.2 if trace else 1)
+`, String(process.env.HDR_FINISHER_ELECTRON_MAIN_PID), traceMemory ? 'trace' : 'normal'], {cwd: path.join(root, 'tools')});
   const samples = [];
   let buffer = '';
   child.stdout.on('data', chunk => {
@@ -91,7 +141,8 @@ while True:
     buffer = lines.pop();
     for (const line of lines.filter(Boolean)) { try { samples.push(JSON.parse(line)); } catch {} }
   });
-  return {child, peak(from, to) {
+  if (traceMemory) child.stderr.on('data', chunk => process.stderr.write(chunk));
+  return {child, samples, peak(from, to) {
     const inside = samples.filter(s => s.t * 1000 >= from && s.t * 1000 <= to);
     const top = inside.reduce((best, s) => (!best || s.bytes > best.bytes ? s : best), null);
     return top && {gb: Math.round(top.bytes / 1e6) / 1000, by: Object.fromEntries(Object.entries(top.by).map(([k, v]) => [k, Math.round(v / 1e6) / 1000])), samples: inside.length};
@@ -141,6 +192,8 @@ async function checkAgreement(report) {
       const matches = rows.filter(row => row.action === action && row.kind === kind && row.format === format);
       assert.equal(matches.length, 1, `Expected one fresh ${format} ${kind} for ${action}`);
       const job = matches[0];
+      if (socketRows && job.test_transfer !== 'socket_rows')
+        issues.push(format + ' ' + kind + ' did not use the requested row transfer');
       if (!job.accepted || job.renderer !== renderer || !job.attempts.length || job.file_sha256 !== sha256)
         issues.push(`${format} ${kind} did not produce the expected ${renderer} file`);
       if (job.gpu_jobs.length !== (renderer === 'gpu' ? 1 : 0) || job.gpu_jobs.some(id => gpuJobs.has(id)))
@@ -342,17 +395,17 @@ async function zoomTo(page, percent, memory) {
 
 async function exportOnce(page, format, log, memory, photo) {
   const file = path.join(exportsDir, `${which}-${Date.now()}.${format === 'avif_gain_map' ? 'avif' : 'jpg'}`);
-  await page.evaluate(({format, checkDelivery, compareAvif}) => {
+  await page.evaluate(({format, checkDelivery, avifPreset}) => {
     activateWorkflowTab('export');
     els.exportFormat.value = format;
     els.exportFormat.dispatchEvent(new Event('change', {bubbles: true}));
-    if (compareAvif && format === 'avif_gain_map') applyExportPreset(format, 'maximum_fidelity');
+    if (avifPreset && format === 'avif_gain_map') applyExportPreset(format, avifPreset);
     if (checkDelivery) {
       // Proof checks the encoded picture and doesn't apply descriptive export metadata.
       els.exportMetadataPolicy.value = 'none';
       els.exportDithering.value = 'off';
     }
-  }, {format, checkDelivery, compareAvif});
+  }, {format, checkDelivery, avifPreset});
   const {settings, source, sessionId} = await page.evaluate(() => ({settings: currentExportSettings(),
     source: {width: state.session.source.width, height: state.session.source.height}, sessionId: state.session.session_id}));
   await harness.selectExportPath(file);
@@ -467,16 +520,16 @@ async function leaveCuratedGradeNotice(page) {
 }
 
 async function proofOnce(page, format, log, memory) {
-  const source = await page.evaluate(({format, checkDelivery, compareAvif}) => {
+  const source = await page.evaluate(({format, checkDelivery, avifPreset}) => {
     activateWorkflowTab('proof');
     document.querySelector('[data-proof-preview="delivered"]').click();
     for (const [id, value] of [['chrome-proof-format', format], ['chrome-proof-size', 'full']]) {
       const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', {bubbles: true}));
     }
-    if (compareAvif && format === 'avif_gain_map') applyExportPreset(format, 'maximum_fidelity');
+    if (avifPreset && format === 'avif_gain_map') applyExportPreset(format, avifPreset);
     if (checkDelivery) els.exportDithering.value = 'off';
     return {id: state.session.session_id, width: state.session.source.width, height: state.session.source.height};
-  }, {format, checkDelivery, compareAvif});
+  }, {format, checkDelivery, avifPreset});
   log.mark();
   const responses = [];
   const requests = [];
@@ -548,7 +601,9 @@ async function proofOnce(page, format, log, memory) {
         durationS: e.duration / 1000, status: e.responseStatus})), await page.evaluate(() => window.__proofStart));
     const logged = log.since();
     const records = actionRecords(logged, action);
-    return {format, wallSeconds: (to - from) / 1000, artifact, view, url, direct, action, toggle, resources,
+    const trace = traceMemory ? {from, to, events: records.map(({time, event, area, duration_ms}) =>
+      ({time, event, area, duration_ms}))} : undefined;
+    return {format, wallSeconds: (to - from) / 1000, artifact, view, url, direct, action, toggle, resources, trace,
       gpu: gpuEvents(records), processPressure: processPressure(logged, from, to),
       appFootprint: await appFootprint(page, from, to),
       ceilingRetries: records.filter(r => r.event === 'ceiling_retry').length,
@@ -567,6 +622,19 @@ async function proofOnce(page, format, log, memory) {
     startedAt: new Date().toISOString(), errors: []};
   const save = () => fs.writeFileSync(output, JSON.stringify(report, null, 1), {flag: 'wx'});
   let memory = null;
+  let snapshotMain;
+  const main = [];
+  let sampling = false;
+  const captureMain = async () => {
+    if (sampling) return;
+    sampling = true;
+    try {
+      const {main: usage} = await harness.memory();
+      main.push({t: Date.now(), ...usage});
+    } finally {
+      sampling = false;
+    }
+  };
   try {
     fs.mkdirSync(folder, {recursive: true});
     const realFolder = path.join(fs.realpathSync(root), 'output/open-export-baseline');
@@ -613,18 +681,39 @@ async function proofOnce(page, format, log, memory) {
         marks: {rating: 0, pick: 'unmarked', label: '', tags: []}, grade}));
       report.sidecar = 'local-test-media/recipes/steve-DSC05622.json as sidecar grade';
     }
+    if (traceMemory) {
+      report.avifPreset = avifPreset;
+      report.socketRowsTrial = socketRows;
+      report.omitDeliveryRecording = omitRecording;
+    }
     memory = sampleMemory();
+    if (traceMemory) {
+      await captureMain();
+      snapshotMain = setInterval(() => captureMain().catch(error => report.errors.push(error.message)), 1000);
+    }
     const log = backendLog();
     const page = await browser.newPage();
     page.on('pageerror', error => report.errors.push(error.message));
-    await page.addInitScript(() => {
+    if (traceMemory) {
+      report.httpErrors = [];
+      page.on('response', res => {
+        if (res.status() >= 400) report.httpErrors.push({t: Date.now(), status: res.status(), path: new URL(res.url()).pathname});
+      });
+    }
+    await page.addInitScript(trace => {
       window.__baselineFootprint = [];
       window.addEventListener('message', event => {
         const bytes = event.data?.value?.totalBytes;
-        if (event.origin === location.origin && event.data?.type === 'hdr-memory-pressure' && Number.isFinite(bytes)) window.__baselineFootprint.push({t: Date.now(), bytes});
+        if (event.origin !== location.origin || event.data?.type !== 'hdr-memory-pressure' || !Number.isFinite(bytes)) return;
+        const row = {t: Date.now(), bytes};
+        if (trace) {
+          const {sampleId, processes, pressure, gradeBytes, reservedBytes} = event.data.value;
+          Object.assign(row, {sampleId, processes, pressure, gradeBytes, reservedBytes});
+        }
+        window.__baselineFootprint.push(row);
       });
       try { performance.setResourceTimingBufferSize(100000); } catch {}
-    });
+    }, traceMemory);
     for (const name of ['close', 'crash']) page.on(name, () => console.error(`[baseline] page ${name} at ${new Date().toISOString()}`));
     page.on('framenavigated', frame => { if (frame === page.mainFrame()) console.error(`[baseline] navigated ${frame.url()}`); });
     await page.goto(process.env.HDR_FINISHER_URL, {waitUntil: 'networkidle'});
@@ -661,11 +750,25 @@ async function proofOnce(page, format, log, memory) {
       }
       report.proof = report.proofs[0];
     }
+    if (traceMemory) {
+      // Preserve both clocks. The page gets cached samples, sometimes more than
+      // once. Its receipt time is distinct from the backend's monotonic sample ID.
+      const {roles} = await harness.memory();
+      await page.waitForTimeout(10000);
+      const relay = await page.evaluate(() => window.__baselineFootprint);
+      clearInterval(snapshotMain);
+      report.windowsMemory = {roles, relay, observer: memory.samples.slice(), main};
+      assert.equal(memory.child.exitCode, null, 'Windows observer stopped early');
+    }
     report.wholeRunPeak = memory.peak(0, Date.now());
     if (checkDelivery) await checkAgreement(report);
+    if (traceMemory) checkWindowsMemory(report.windowsMemory);
     if (report.errors.length) throw Error('Renderer errors made this launch invalid');
     report.completed = true;
   } catch (error) {
+    if (traceMemory && memory && !report.windowsMemory) {
+      report.partialMemory = {observer: memory.samples.slice(), main};
+    }
     report.errors.push(String(error.stack || error));
     process.exitCode = 1;
     console.error(error);
@@ -674,6 +777,7 @@ async function proofOnce(page, format, log, memory) {
       if (exportsDir) save();
     } finally {
       try {
+        clearInterval(snapshotMain);
         memory?.child.kill();
         if (exportsDir) fs.rmSync(exportsDir, {recursive: true, force: true});
         reusePhoto.cleanup();

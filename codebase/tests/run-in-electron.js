@@ -158,6 +158,9 @@ let startupTimer;
     if (captureBoundaries) {
       process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = path.join(userDataDirectory, "delivery-boundaries.jsonl");
       launchEnvironment.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
+      delete launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS;
+      if (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--canon-socket-rows"))
+        launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS = "1";
     }
     launchEnvironment.PYTHONPATH = [path.join(__dirname, "helpers", "delivery_capture"),
       path.resolve(__dirname, "../backend"), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
@@ -640,6 +643,25 @@ let startupTimer;
   };
 
   clearTimeout(startupTimer);
+  if (path.basename(testPath) === "open-export-baseline.js" && process.platform === "win32"
+      && testArguments.includes("--canon-web-default") && testArguments.includes("--memory-trace")
+      && testArguments.includes("--without-delivery-recording")) {
+    // Playwright records every WebSocket frame. Two 288 MB RGBA transfers
+    // overflow its DevTools connection. Stop only the hidden target's Network
+    // subscription. A new CDP session cannot turn off the existing recorder.
+    // The app creates its hidden delivery window one second after reveal.
+    const deadline = Date.now() + 10000;
+    let hidden;
+    while (!hidden && Date.now() < deadline) {
+      hidden = app.windows().find(page => page !== window && page.url() === origin + "/static/gpu-delivery.html");
+      if (!hidden) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    if (!hidden) throw Error("Missing GPU delivery target for the Canon recording control");
+    const client = playwright._connection.toImpl(hidden)?.delegate?._mainFrameSession?._client;
+    if (!client) throw Error("Cannot identify Playwright's GPU delivery recording session");
+    await client.send("Network.disable");
+    console.log("[runner] Canon control omitted hidden delivery network recording");
+  }
   console.log("[runner] driver start");
   process.argv = [process.argv[0], path.resolve(testPath), ...testArguments];
   // Set require.main as a direct Node invocation would, including drivers

@@ -1,3 +1,37 @@
+## December 16, 2026 — Windows Canon Proof memory
+
+`ed530168` plus the [V1-015 test instrumentation](briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control).
+Quiet Ryzen 5 7600, RTX 4070 Ti, 64 GB, Electron 43.4, 2560 × 1440,
+fresh profiles, shared lock. IMG_0114.CR2 at 3464 × 5202 with curated
+sidecar and Denoise off. The loader warned about old Film Look settings.
+Each run used independent GPU jobs with dithering and descriptive metadata
+off. No active cap in this grade. The two exports per format and full Proof
+matched through final bytes. Force SDR and Auto reused the artifact.
+Times below cover individual actions. Each reported peak is sampled
+private commit in decimal GB. Use the larger observation to check limits.
+
+| AVIF preset and sequence | AVIF exports (s) | AVIF Proof (s) | Proof peak app / observer (GB) | Whole run peak (GB) | End (GB) | Minimum available (GB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Maximum Fidelity](../../codebase/output/open-export-baseline/canon-trace.json) | 63.13 / 63.77 | 73.00 | 4.965 / 4.965 | 5.002 | 3.310 | 35.633 |
+| [Web Default](../../codebase/output/open-export-baseline/canon-web.json) | 24.40 / 23.74 | 28.71 | 5.124 / 5.160 | 5.160 | 4.444 | 35.056 |
+| [Web Default plus JPEG](../../codebase/output/open-export-baseline/canon-mixed.json) | 23.97 / 23.95 | 29.33 | 5.732 / 5.865 | 5.865 | 3.304 | 34.099 |
+| [Paired whole images](../../codebase/output/open-export-baseline/canon-blob-paired.json) | 23.77 / 23.11 | 29.01 | 5.947 / 5.655 | 5.947 | 3.191 | 34.586 |
+| [Paired 32-row trial](../../codebase/output/open-export-baseline/canon-rows-paired.json) | 25.29 / 24.97 | 30.72 | 3.954 / 4.065 | 4.065 | 3.219 | 36.080 |
+
+The mixed sequence adds two Ultra HDR JPEG exports before the AVIF
+Proof, then JPEG Proof. Original JPEG times were 8.93 / 8.70 and 9.79 s.
+The first Maximum Fidelity run logged one unidentified 404 between saves.
+Both Proof requests returned 200. Subsequent instrumented pages recorded
+no HTTP errors. The December 5 6.810 GB failure remains open.
+
+Both paired runs use the mixed sequence and omit the hidden window's
+duplicate network recording after two interrupted trials. JPEG exports
+and Proof took 8.59 / 8.94 and 9.61 s with whole images, 10.05 / 10.10
+and 11.27 s with rows. Sum of six action waits 103.04 versus 112.39 s.
+These sums exclude the open and test pauses. Peak private commit fell by
+1.882 GB. All six output hashes and every encoder attempt matched across
+all three mixed runs. Keep the ordinary path while investigating recovery.
+
 ## December 16, 2026 — Windows overwrite verification
 
 `0a298e8d` plus V1-094. [Live AVIF overwrite checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)

@@ -101,7 +101,9 @@ are separate from the minimum-Mac measurements. The
 matched both exports and full-size Proof for all four photo/format pairs.
 The independent process-tree sample of 6.810 GB on instrumented Canon
 AVIF Proof exceeded the 6.6 GB allowance even though the app census on
-that action was 6.521 GB. Memory remains open alongside the known-good
+that action was 6.521 GB. [December 16 paired controls](performance-table.md#december-16-2026--windows-canon-proof-memory)
+isolated retained upload memory in Electron. Keep the small-section
+transfer experimental. Memory remains open alongside the known-good
 GPU recheck. Steve approved the December 5 Windows Phase 6 run. Its
 verified CPU recoveries do not close item 1, which still needs a known-good
 GPU to qualify that route.

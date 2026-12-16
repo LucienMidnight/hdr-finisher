@@ -90,9 +90,55 @@ In a [headless control](../../../codebase/output/v1-pc-dec16/windows-census.log)
 fresh app and driver polls agreed on the owned process IDs before,
 during and after a test helper. Both counted its 39,464,960 private
 bytes and both dropped it on exit. This does not clear the actual
-Proof memory limit. On a quiet PC record per-process rows at capture
-time, the app sample ID, page receipt and Proof stages in one run.
-Keep the 6.6 GB brief and 5.4 GB settled limits.
+Proof memory limit. Keep the 6.6 GB brief and 5.4 GB settled limits.
+
+**December 16 · quiet PC.** [Matched Canon traces](../performance-table.md#december-16-2026--windows-canon-proof-memory)
+pair Windows private commit samples about every 0.21 s with the app’s
+monotonic capture ID, page receipt and action events. Use the same
+2560 × 1440 isolated Electron driver under the shared lock with
+`--photo canon --check-delivery-agreement --memory-trace`. Select
+`--formats avif_gain_map` for AVIF alone. Add `--canon-web-default` to
+replay the December 5 preset. The default format list adds two Ultra HDR
+JPEG exports before either Proof. The current grade loader warns about
+older Film Look settings. Leave the original grade untouched.
+
+On the mixed run Electron main grew by about 288 MB per full-size RGBA
+upload (3,464 × 5,202 × 16 = 288,315,648 bytes). At the independent AVIF
+Proof peak of 5.865 GB it held 2.116 GB, including only about 13 MB JS
+heap in use and 4 MB external in the closest Node sample. The next
+readings show release during a moderate trim. At 3.923 and 3.938 s after
+Proof started, the app and observer counted the same process IDs.
+GPU process private commit rose from 1.555 to 1.688 GB. That accounts
+for nearly the entire 133 MB gap. The encoder had yet to start. Do not
+subtract these bytes or add device VRAM. The old 6.810 GB reading lacks
+these rows and still stands. V1-015 remains open.
+
+**Test only.** The recorded [first row attempt](../../../codebase/output/v1-pc-dec16/canon-rows.log)
+and [repeat](../../../codebase/output/v1-pc-dec16/canon-rows-repeat.log)
+both lost their test connection after the first AVIF. Both first files and
+their codec inputs matched the ordinary first export. The repeat logged
+pending DevTools writes larger than 268,435,456 bytes. The initial
+recording control looked for the hidden window before it opened and
+stopped before testing. The runner now waits for that window.
+
+For the controlled pair use both formats, Web Default and
+`--without-delivery-recording` on both runs. This stops Playwright's
+Network subscription on the hidden delivery window only. It uses the
+pinned Playwright session and must fail explicitly if that session is
+unavailable. Keep the visible page, backend, all in-flight processes,
+independent job IDs, exact files and Proof checks. Add
+`--canon-socket-rows` for the test-hook comparison. It posts the same
+finished RGBA values in at most 32 rows per message through the existing
+WebSocket path. The renderer and encoder are unchanged.
+
+On the second ordinary upload run the app caught 5.947 GB and the
+observer 5.655 GB. The GPU process rose from 1.566 to 1.857 GB between
+3.876 and 3.896 s. Either clock can miss a brief peak. Use both.
+With row transfer, Electron main peaked at 0.104 GB against 2.116 GB.
+All six finished files, encoder attempts and numerical sources matched
+the original mixed control. The cost was 9.36 s across the six actions.
+Keep it experimental pending independent repeats, cancellation, lost
+connection and fallback tests. No production transfer change.
 
 ### V1-021 and V1-094 · Windows file protection
 
