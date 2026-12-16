@@ -1,3 +1,11 @@
+## December 16, 2026 — CPU-prepared Clean Grain preview
+
+For [CPU-prepared Clean Grain](denoise.md#december-16--windows-cpu-clean-grain-reference)
+round the final RGB after Evenness to the nearest representable half
+before writing the preview texture. This avoids a second truncation
+on the Windows GPU. A displayed channel may move by one step. Exclude
+GPU-prepared layers even if their data resembles the CPU record flag.
+
 ## December 11, 2026 — Settled Clean Grain scope cache priority
 
 Settled scopes and Peak Fit can reuse the viewer's exact Clean Grain

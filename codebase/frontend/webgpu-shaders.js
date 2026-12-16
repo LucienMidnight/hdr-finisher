@@ -890,6 +890,15 @@ fn adaptiveGrainMixMain(@builtin(global_invocation_id) id: vec3u) {
 
 @group(0) @binding(8) var preparedTex: texture_2d<u32>;
 
+// Some rgba16float stores truncate after the colour mix has already
+// rounded once. Snap the final CPU-prepared preview to the nearest half
+// (ties to even). Half has ten fraction bits and a minimum step of 2^-24.
+fn nearestPreviewHalf(rgb: vec3f) -> vec3f {
+  let exponent = bitcast<vec3u>(max(abs(rgb), vec3f(0x1p-14))) & vec3u(0x7f800000u);
+  let step = bitcast<vec3f>(exponent - vec3u(10u << 23u));
+  return select(rgb, round(rgb / step) * step, abs(rgb) <= vec3f(65504.));
+}
+
 @compute @workgroup_size(8, 8)
 fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(ap.tile.z) || id.y >= u32(ap.tile.w)) { return; }
@@ -900,7 +909,10 @@ fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
     var mix: vec4f;
     if (ap.strength.z > 1.5) { mix = mixGrainLayers(unpackGrainLayers(fields)); }
     else { mix = cleanGrainMix(fields,ap.strength.x); }
-    textureStore(outTex,storeAt,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.));
+    var rgb = mix.rgb + vec3f(ap.strength.y * mix.a);
+    // Only the CPU-prepared record uses word 2. GPU layers reuse the word for data.
+    if (ap.strength.z <= 1.5 && fields.w == 2u) { rgb = nearestPreviewHalf(rgb); }
+    textureStore(outTex,storeAt,vec4f(rgb,1.));
     return;
   }
   let base = bitcast<vec3f>(fields.xyz);

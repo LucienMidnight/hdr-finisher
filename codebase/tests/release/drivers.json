@@ -3700,7 +3700,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Clean Grain preview against the prepared CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. Compare cached and direct HDR and SDR on a dark colour edge at three strengths and check brightness and channel floors inside the shared GPU mix before half-float storage. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Clean Grain preview against the prepared CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. Check the final CPU-prepared Evenness write against nearest half across two partial tiles, including ties and signed values. Compare cached and direct HDR and SDR on a dark colour edge at three strengths and check brightness and channel floors inside the shared GPU mix before half-float storage. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

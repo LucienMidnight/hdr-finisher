@@ -44,6 +44,55 @@ function halfToFloat(bits) {
   return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
 }
 
+async function checkPreparedRounding(page) {
+  await page.evaluate(async () => {
+    const renderer = state.gpuPreview;
+    const { device } = renderer;
+    // Zero chroma isolates the final Evenness write. Include both tie
+    // directions, negative values and wider steps in the highlights.
+    const step = 2 ** -10;
+    const samples = [
+      [1, -1, 1 + step, step / 2],
+      [-1, 1, -1 - step, -step / 2],
+      [1, -1, 1 - step / 2, step * 0.75],
+      [32, -32, 64, step * 24],
+    ];
+    const width = samples.length;
+    const fields = new Float16Array(samples.flatMap(row => [...row, 0, 0, 0, 0]));
+    const words = new Uint32Array(fields.buffer);
+    for (let x = 0; x < width; x++) words[x * 4 + 3] = 2; // CPU-prepared record
+    const expected = new Float16Array(samples.flatMap(([r, g, b, offset]) =>
+      [r + offset, g + offset, b + offset, 1]));
+    const texture = device.createTexture({ size: [width, 1], format: "rgba32uint",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    const output = renderer.createDenoiseTexture(width, 1, "cpu-prepared-rounding");
+    const readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    let uniforms;
+    try {
+      device.queue.writeTexture({ texture }, words, { bytesPerRow: width * 16 }, [width, 1]);
+      const encoder = device.createCommandEncoder();
+      const origin = { x: 510, y: 0 };
+      const items = [0, 2].map(x => ({ prepared: { texture }, sourceOffset: { x, y: 0 },
+        target: { x: origin.x + x, y: 0, width: 2, height: 1 } }));
+      uniforms = renderer.encodePreparedDenoiseBatch(encoder, items, output, origin,
+        { method: "clean_grain", grainEvenness: 1, colorSplotches: 1 }).paramBuffer;
+      encoder.copyTextureToBuffer({ texture: output.texture }, { buffer: readback, bytesPerRow: 256 }, [width, 1]);
+      device.queue.submit([encoder.finish()]);
+      await readback.mapAsync(GPUMapMode.READ);
+      const actual = new Float16Array(readback.getMappedRange(), 0, expected.length);
+      for (let i = 0; i < expected.length; i++) {
+        if (actual[i] !== expected[i]) throw Error(`CPU-prepared channel ${i} gave ${actual[i]}, expected ${expected[i]}`);
+      }
+    } finally {
+      readback.destroy();
+      uniforms?.destroy();
+      output.texture.destroy();
+      texture.destroy();
+    }
+  });
+  console.log("CPU-prepared Clean Grain rounding across adjacent tiles matched nearest half exactly.");
+}
+
 async function checkSplitGrainSeams(page) {
   const result = await page.evaluate(async () => {
     const renderer = state.gpuPreview;
@@ -429,6 +478,7 @@ for lane, pair in (("hdr", images), ("sdr", [_hdr_to_sdr_display(rgb) for rgb in
     await page.waitForFunction(() => viewerState().status === "ready", null, { timeout: 300000 });
     await page.waitForTimeout(900);
     await checkSplitGrainSeams(page);
+    await checkPreparedRounding(page);
 
     await page.evaluate(() => {
       // Fine and Clean originally used CPU preparation in this check. Keep
@@ -608,7 +658,7 @@ downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.f
       }
       const fraction = beyond / count;
       console.log(`${method}: GPU vs Python on ${context.width}x${context.height}: worst ${worst.toFixed(2)}x the half-float allowance, `
-        + `${(fraction * 100).toFixed(4)}% of samples beyond it; removed RMS ${Math.sqrt(removedEnergy / count).toExponential(3)}`);
+        + `${(fraction * 100).toFixed(4)}% of samples beyond it (${beyond}/${count}); removed RMS ${Math.sqrt(removedEnergy / count).toExponential(3)}`);
       assert(Math.sqrt(removedEnergy / count) > 1e-5, "The reference removed nothing, so parity would prove nothing.");
       assert(fraction < 1e-4 && worst < 8,
         `The GPU adaptive denoise disagrees with the Python reference beyond half-float precision.`);

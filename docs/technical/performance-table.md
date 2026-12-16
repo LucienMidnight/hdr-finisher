@@ -1,3 +1,16 @@
+## December 16, 2026 — Windows Clean Grain preview rounding
+
+V1-092, `a00df17b` with final preview rounding, RTX 4070 Ti. Two
+[locked Electron checks](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+at 2560 × 1440, disposable profiles, 1500 × 1000 photo. CPU preparation
+with GPU blend. Preparation and readback took 5.030–5.138 s with colour
+cleaning, 1.900–2.009 s without. Live blend and readback took
+1.827–1.856 s. Worst error 0.88 times the allowance in both runs,
+0/4,500,000 outside it in the counted repeat. Functional checks only.
+No export timing or Neo measurement. Separate local suites took
+292.14 s Python, 27.48 s editor and 0.90 s desktop. One parallel
+Python failure in the separate delivery handoff after rejection.
+
 ## December 16, 2026 — Windows CPU Clean Grain and preview
 
 Windows PC, RTX 4070 Ti, `c96b12a7` plus local reference fix. The

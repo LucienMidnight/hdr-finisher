@@ -16,9 +16,8 @@ speed comparison is finished. Still open:
 
 **December 16, Windows.** [V1-013, V1-065 and V1-066](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
 Detail and both exFAT picker grades passed. The four offline Clean
-Grain comparisons now agree exactly. V1-092 tracks the separate
-CPU-prepared preview rounding failure. All required
-media matched. Keep the 17 additional files separate from any claim of
+Grain comparisons now agree exactly. Two V1-092 preview checks passed
+after the final rounding change. All required media matched. Keep the 17 additional files separate from any claim of
 an identical folder. No new GPU delivery or release qualification.
 
 **PC confirmation from the 0.9.3 focused Mac release check (November 14):**

@@ -7,9 +7,18 @@ whole photo’s row alignment and final partial vector at native, half and
 quarter resolution. Project the colour correction before trimming the
 window. The independent full-frame calculation and exact equality checks
 stay intact. The prepared renderer used by the app keeps its original
-windows, arithmetic and memory budget. V1-092 tracks a separate
-failure in the GPU blend of CPU-prepared preview pixels at 100% on the RTX 4070 Ti. The earlier rejected fixed-order
-experiment stays out. See the [Windows checks](../../technical/briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
+windows, arithmetic and memory budget. The earlier rejected fixed-order
+experiment stays out.
+
+**V1-092 · CPU-assisted preview.** Steve approved rounding the final
+preview RGB to the nearest half-precision value after Evenness on
+December 16. Halfway values use the even neighbour. Only CPU-prepared
+Clean Grain records take this step. Keep the earlier colour mix,
+GPU-prepared layers, Proof and export unchanged. In two
+[Windows checks](../../technical/briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+the worst difference at 100% stayed within 0.88 times the existing
+allowance. Keep the signed and halfway cases across a tile boundary
+alongside the independent photo comparison.
 
 ## December 16 — Bayer cleanup before demosaic
 

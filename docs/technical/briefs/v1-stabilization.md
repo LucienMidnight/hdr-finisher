@@ -79,17 +79,33 @@ the existing half-precision allowance (0.0342%, limit strictly below
 0.01%, worst ratio 1.098). With just the final write rounded to nearest
 in an offline calculation, zero exceeded it and the worst ratio was
 0.879. This could shift a displayed channel by 0.0004883 on this image.
-Keep the actual failure, including the unexecuted later assertions.
-Changing the preview needs Steve’s approval. Preserve the shader and
-all limits pending that decision. This is separate from the V1-014
-delivery discrepancy and V1-083 on the Neo.
+The original runs stopped at this assertion.
+
+**V1-092 verified on Windows.** Steve approved the preview trial on
+December 16. Round only the final CPU-prepared RGB after Evenness.
+The [first run](../../../codebase/output/v1-pc-dec16/round-preview.log)
+and [repeat](../../../codebase/output/v1-pc-dec16/round-confirm.log)
+passed under the shared lock in separate 2560 × 1440 profiles on the
+RTX 4070 Ti. Both reached 0.88 times the allowance at worst. The repeat
+counted 0 of 4,500,000 outside it and checked rounding exactly across
+adjacent partial tiles, including signed values, highlights and ties.
+All three packed comparisons matched across 921,041 pixels. HDR and
+SDR Fit versus downscaled 100% comparisons passed, as did dark edges,
+Color Splotches zero versus off, reuse and Recalculate. The driver
+explicitly selects CPU preparation with GPU blending. Keep GPU-prepared
+layers, Proof, export and limits unchanged. This check does not resolve
+V1-014 delivery or V1-083 on the Neo.
 
 [Windows records](../../../codebase/output/v1-pc-dec16/) include the
 original four failures, focused repeat, editor, desktop and Python
-suites, Detail, picker and both preview runs. All local suites passed
-(1,960 editor, 68 desktop, 5,638 parallel and 52 serial Python, 113
-skipped). Existing Starlette deprecation warning. The separate real-app
-preview failure remains open. No hosted checks on these local changes.
+suites, Detail, picker and both failing preview runs. The original
+suites passed (7,718 passed, 113 skipped). On the preview change the
+editor (1,960), desktop (68) and serial Python (52) checks passed.
+Parallel Python passed 5,637 with one failure in the separate Windows
+delivery handoff after a deliberate SDR rejection. Keep the
+[failed run](../../../codebase/output/v1-pc-dec16/round-python.log)
+and [file access diagnostic](../../../codebase/output/v1-pc-dec16/round-retry-diagnostic.log).
+No hosted checks on these local changes.
 
 **December 16 · V1-088 verified on the Neo.** [Three committed surveys](../performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo)
 on `db141566` showed 50/50 each. EXR appeared at 27.535–29.734 s.
