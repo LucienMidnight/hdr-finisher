@@ -1,3 +1,14 @@
+## December 16 — Windows whole-picture SDR Match
+
+The [headless CPU check](../../technical/briefs/v1-stabilization.md#v1-019--whole-match-through-the-cpu-session)
+matched all nine current loads. Worst body mean ΔE2000 was 0.8474
+rounded up, below 2. One Undo restored each document. Two deliberately
+unsafe fits left prior edits and history intact. Preserve November’s
+three refusals. Saved Film Look and Denoise settings have loading
+notices, including Ektar 100 falling back to no stock on P8060847.
+Keep the page GPU search, local colour outliers and the separate
+highlight review visible. No target or safety threshold changed.
+
 ## December 11, 2026 — Detail sliders: one per detail size (Steve's decision)
 
 **Status: Texture and Clarity built for review.** Steve found Global Clarity far too

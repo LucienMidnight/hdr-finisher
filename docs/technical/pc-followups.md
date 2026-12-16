@@ -41,11 +41,11 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
    disposable session to the curated RAW (matching source hash), without
    rewriting the protected project. The PC has the separate
    `saved-grades/DSC07060.ARW.hdrf`. No current driver requires that edit.
-7. Confirm ISO AVIF disk-plane reference lookup, Grade DNG's standalone browser
-   launch and JPEG XL colour metadata helper on PC. Mac ISO fails its reference
-   `.npz` lookup on both versions; Grade DNG requires absent Microsoft Edge;
-   the native JPEG XL oracle remains Windows-only. DNG warp GPU preparation
-   also needs confirmation at the unchanged app memory limit.
+7. [December 16 PC checks](briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks)
+   verified CPU ISO AVIF disk lookup, headless Edge launch and the Windows
+   JPEG XL colour helper. Confirm live GPU publication and drawing for
+   ISO AVIF and JPEG XL, full Grade DNG imports and DNG warp GPU preparation
+   at the unchanged limit. Keep the prior Mac ISO lookup failure separate.
 8. Check the two UI fixes (compact Metadata first click and shared status bar
    over an iframe modal), Mac physical-footprint overlay sampling, and the
    portable test harness changes, including exited-child memory census handling.
@@ -160,8 +160,8 @@ parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
 
 **December 6 Mac bug audit fixes ([audit](audits/2026-12-06-mac/README.md)):**
 
-10. Run the fast suites on the PC and confirm the Windows-only parts: R4-8
-    (a corrupt RAW thumbnail is discarded and rebuilt), the export overwrite
-    identity on Windows volumes (R1-1/R6-1, `export-overwrite-race.js`), and
-    the `taskkill` shutdown path (R1-7). Also view a rendition-test export
-    (W-1 badge) on the PC's HDR display.
+10. [Windows file checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
+    passed R4-8 thumbnail recovery on NTFS and exFAT and R1-7 owned
+    process shutdown. V1-094 remains open for in-place edits. Run
+    `export-overwrite-race.js` on both volumes for R1-1/R6-1, then
+    view a rendition-test export (W-1 badge) on the PC's HDR display.

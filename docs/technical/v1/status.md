@@ -8,21 +8,22 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 22 blocked across all phases.
+**Outstanding** — P0 3 · P1 19 · P2 4 · P3 0. 24 blocked across all phases.
 
-**Next · V1-019** — Revisit the nine examples, including the three refusals. Report body colour errors separately from the highlight review.
+**Next · V1-015** — Pair the app and independent process-tree samples during Canon AVIF Proof. Confirm which owned allocations explain the historical 6.810 GB peak.
 
-**Finish when** — Account for all cases under the unchanged safety limits and confirm refused edits leave the earlier SDR grade intact.
+**Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
 
-Windows at 9d3b0b46. [Nine source checks](../briefs/v1-stabilization.md#december-16--windows-sdr-match-sources) matched their saved fingerprints. All nine raised Film Look notices and eight raised Denoise notices. Preserve the previous edits and report the current interpretation separately. No Match result yet.
+Windows 02786092. [Accounting control](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) passed with a disposable child. Both polls use Windows private commit. Obtain synchronized process rows on a quiet PC. The historical 6.810 GB breach remains open.
 
 ## Current work
 
-- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, open)
+- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Repeat the nine current grades with the normal page GPU search on a quiet PC. CPU safety and Undo passed.
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
 - **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
-- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — PC, Windows-only decoder and browser prerequisites. Use V1-014/015 for independent delivery and memory, V1-021 for file ownership and V1-051 for physical checks.
+- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — Live Windows GPU and UI checks remain. See the PC list for the remaining cases. Keep V1-014/015, V1-021 and V1-051 separate.
+- **V1-094 · Prevent stale overwrite approval after same-size in-place changes** (P0, Windows, blocked) — Steve’s decision on checking file contents for approved overwrites.
 
 ## Evidence and handoff
 

@@ -4,6 +4,121 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 16 · Windows headless PC checks
+
+`02786092`, Windows PC, local [receipts](../../../codebase/output/v1-pc-dec16/).
+CPU work used idle priority and three logical processors during other GPU
+activity. No speed or peak memory conclusions. No installed app profile,
+personal edit, original or renderer changed.
+
+### V1-019 · Whole Match through the CPU session
+
+For each [verified input](#december-16--windows-sdr-match-sources), open
+the saved grade with the current reader in a separate file-backed session.
+Call `apply_sdr_match_action` on the whole picture with no browser bridge.
+Observe the candidate and target at the normal quality check, without
+altering either. Compare all body pixels at or below the 0.75 knee separately
+from the shoulder using ΔE2000. The last two columns are the app’s own
+P95 checks with its normal shadow floor, limits 0.06 and 0.05. The input
+is the 384-pixel analysis proxy, 203-nit white. Denoise loaded off in all
+nine. Both lanes loaded the same film stock name on each photo.
+
+| Photo | Loaded stock | Locals | Body mean | Body P99.9 | Shoulder mean | P95 luma | P95 OKLab |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| _DSC7970.ARW | none | 0 | 0.000003 | 0.000 | 0.534 | 0.000000 | 0.000000 |
+| DSC07654.ARW | fujifilm pro 400h | 0 | 0.046497 | 0.372 | 0.907 | 0.000944 | 0.001307 |
+| DSC07708.ARW | kodak portra 400 | 0 | 0.062864 | 0.391 | 0.486 | 0.000932 | 0.000821 |
+| DSC07721.ARW | kodak portra 400 | 0 | 0.073264 | 0.499 | 0.767 | 0.001330 | 0.002138 |
+| DSC09738.ARW | kodak portra 400 | 0 | 0.382561 | 1.252 | 0.801 | 0.011684 | 0.007863 |
+| P1011900.ORF | none | 1 | 0.609515 | 4.607 | 2.736 | 0.020765 | 0.016300 |
+| P8060847.ORF | none | 2 | 0.713239 | 16.370 | 1.186 | 0.021432 | 0.022055 |
+| PC290598.ORF | kodak gold 200 | 0 | 0.042004 | 0.840 | 0.520 | 0.001186 | 0.001108 |
+| WCFA0332.HEIC | none | 0 | 0.847332 | 2.086 | 0.526 | 0.029489 | 0.015077 |
+
+All nine returned matched, including the three November refusals.
+Each changed one revision, preserved HDR and restored the complete
+loaded document on one Undo. All photo and sidecar hashes stayed fixed.
+Every body mean met the ≤2 target. Keep the high local errors visible,
+especially P8060847 (Ektar 100 now loads as no stock in both lanes)
+and the fireworks. P8060847’s mean body RGB channel span was 0.000071.
+Highlights remain for V1-055. The earlier failures stand for those older
+grades. This run does not check the page GPU search or certify appearance.
+
+In separate disposable [flower](../../../codebase/output/v1-pc-dec16/control-refusal-DSC09738.ARW.json)
+and [two-local](../../../codebase/output/v1-pc-dec16/control-refusal-P8060847.ORF.json)
+controls, replace only the test candidates with saturated green. Both
+hit the actual safety refusal. The previous SDR, locals, full document,
+revision, dirty flag and Undo/Redo counts stayed identical.
+
+### V1-067 · Windows import and cache checks
+
+- [JPEG XL](../../../codebase/output/v1-pc-dec16/jxl-oracle.json). The verified
+  real P3/PQ sample and six P3, sRGB and BT.2020 PQ/HLG fixtures supplied
+  structured DATA profiles. At 100 and 203 nits Grade needed no override.
+  All 14 CPU source comparisons passed against the independent decoder
+  calculation including negative-channel handling. Worst mean ΔE ITP
+  0.000014, worst P99.9 0.000044 (rounded up). Live GPU drawing remains open.
+- ISO gain-map AVIF. CPU Library development of reference, urbanscape,
+  HDR-base and edited samples published both 2560 and native files.
+  The original key lookup found all eight files. Each reopened from cache
+  and both stored planes agreed with Grade at the unchanged 0.001 absolute
+  and relative tolerances. The [first diagnostic](../../../codebase/output/v1-pc-dec16/avif-cpu.log)
+  finished comparisons but failed temporary folder cleanup because its
+  SQLite connection was open. Closed the disposable process ledger before
+  cleanup on [repeat](../../../codebase/output/v1-pc-dec16/avif-cpu-repeat.json).
+  Identical receipts. GPU publication and the original Mac miss remain open.
+- [Headless Edge](../../../codebase/output/v1-pc-dec16/edge-launch.log)
+  159.0.4402.55 opened two 2560 × 1440 pages under the shared lock.
+  The cached Leica, DJI and DxO DNG hashes and sizes matched the manifest.
+  This establishes the prerequisites only. No GPU DNG render.
+- [67 focused tests](../../../codebase/output/v1-pc-dec16/pc-headless-checks.log)
+  passed, covering Match state and bridge, gain maps, DNG and memory
+  accounting. Exited Mac children used simulated process rows. The Mac
+  physical footprint and independent Canon Proof memory checks stay open.
+
+### V1-015 · Windows memory accounting control
+
+The curated IMG_0114.CR2, its grade and DSC08360.ARW matched the
+manifest by size and SHA-256. On Windows the driver’s once-per-second
+process sample and the app both call `app_memory.process_tree` and charge
+private commit. They run at different times. The driver groups its
+second sample by process category and the page records the app total
+when it receives the message. The app can reuse a recent census.
+Separate maxima alone cannot identify the cause of the 6.810 GB peak.
+
+In a [headless control](../../../codebase/output/v1-pc-dec16/windows-census.log)
+fresh app and driver polls agreed on the owned process IDs before,
+during and after a test helper. Both counted its 39,464,960 private
+bytes and both dropped it on exit. This does not clear the actual
+Proof memory limit. On a quiet PC record per-process rows at capture
+time, the app sample ID, page receipt and Proof stages in one run.
+Keep the 6.6 GB brief and 5.4 GB settled limits.
+
+### V1-021 and V1-094 · Windows file protection
+
+[NTFS](../../../codebase/output/v1-pc-dec16/file-safety-NTFS.log)
+and [exFAT](../../../codebase/output/v1-pc-dec16/file-safety-exFAT.log)
+each passed 20 tests and skipped two POSIX cases. All five damaged RAW
+thumbnail cases discarded the bad entry and served the rebuilt cache.
+[Windows shutdown](../../../codebase/output/v1-pc-dec16/owned-stop.log)
+stopped an owned test backend and its encoder child. A second stop was
+safe and an unrelated control kept writing. The live AVIF dialog and
+physical HDR badge still require separate checks.
+
+**P0 · V1-094.** The [different-file control](../../../codebase/output/v1-pc-dec16/windows-identity.log)
+preserved a replacement even with identical size and modification time
+on both drives. Node and Python agreed on the file ID, size and timestamp.
+A fresh approval succeeded. The [same-file probe](../../../codebase/output/v1-pc-dec16/windows-equal-size-edit.log)
+showed a different risk. With an immediate equal-length edit, the old
+approval was accepted 1/3 times on NTFS and 3/3 on exFAT.
+
+The [shared export executor](../../../codebase/output/v1-pc-dec16/windows-equal-stage.log)
+then staged disposable test bytes and changed the approved file in place
+after 0.2, 0.5, 0.5 and 1.0 seconds. No timestamp manipulation. NTFS
+asked again 4/4 times. On exFAT the 0.2 s and one 0.5 s case overwrote
+changed bytes because all identity fields were identical. Preserve this
+failure. No user files involved. Content verification awaits approval.
+
 ## December 16 · Windows delivery reply
 
 **V1-093.** During V1-092 verification, an intentionally bad SDR

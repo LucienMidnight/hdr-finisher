@@ -1,3 +1,13 @@
+## December 16 — Open overwrite safety issue
+
+[V1-094](../../technical/briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection).
+A different file identity requires a fresh approval on both Windows
+volumes. An in-place edit can retain the size, file ID and modification
+time. On exFAT the old approval allowed publication over changed bytes
+twice in four controlled attempts. Require a fresh decision for changed
+contents. Content verification is pending. Preserve exclusive publication
+to unused names and the batch collision rules.
+
 ## December 16 — Windows GPU delivery reply
 
 After a GPU job finishes, Windows can briefly deny access to its

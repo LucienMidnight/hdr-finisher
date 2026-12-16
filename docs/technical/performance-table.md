@@ -1,3 +1,15 @@
+## December 16, 2026 — Background Windows correctness checks
+
+[Headless checks](briefs/v1-stabilization.md#december-16--windows-headless-pc-checks)
+on `02786092`, CPU sessions, idle priority, three logical processors,
+concurrent game. Whole SDR Match body mean ΔE2000 0.000003–0.847332
+across nine loaded grades. Both deliberate refusal controls preserved
+edits. Windows JPEG XL source 14/14 and CPU ISO AVIF disk lookup 8/8.
+Do not compare background diagnostics with the November 27 click
+measurements or use this session to qualify memory. Windows file safety
+V1-094 reproduced a stale approval after 0.2 s and 0.5 s on exFAT.
+These are deliberate waits during staging, not export speeds.
+
 ## December 16, 2026 — Windows delivery reply verification
 
 V1-093, `74a0dd5a` plus Windows result read fix. The six rejection
