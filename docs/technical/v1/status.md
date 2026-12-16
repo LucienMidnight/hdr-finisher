@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 23 blocked across all phases.
 
-**Next · V1-015** — Repeat the paired Canon run under load from consecutive deliveries. Check interrupted transfer, cancellation and CPU recovery before considering a Windows transfer change. Preserve the historical 6.810 GB breach.
+**Next · V1-015** — Ask Steve whether to use the tested 32-row transfer on large Windows AVIF gain-map and Ultra HDR JPEG exports and Proofs. If approved, verify the shipping path with the original mixed workload, consecutive saves, cancellation and CPU recovery. Keep the 6.810 GB breach open.
 
 **Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
 
-Windows d500e726. [Synchronized Canon observations](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) found real GPU process spikes between polls and 288 MB steps in Electron main. Whole images peaked at 5.947 GB versus 4.065 GB in the 32-row test. Six identical results cost 9.36 s extra in total. Two earlier test connections broke. Keep the original 6.810 GB failure open and the shipping transfer unchanged.
+Windows 47009485. [Earlier observations](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) found 288 MB steps in Electron main and spikes between polls. [Twelve exports and two Proofs](../briefs/v1-stabilization.md#v1-015--windows-transfer-reliability) matched exactly. Peak fell from 5.984 to 4.107 GB at a cost of 14.11 s total. Four cancellations left no files and six CPU recoveries matched exactly. Full-quality AVIF passed both colour checks. Windows suites passed 7,727 with 113 skips. Test-only on the suspect card. No shipping change or V1-014 qualification.
 
 ## Current work
 
