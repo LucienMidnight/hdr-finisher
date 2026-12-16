@@ -8,19 +8,20 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 3 · P1 20 · P2 4 · P3 0. 26 blocked across all phases.
+**Outstanding** — P0 2 · P1 20 · P2 4 · P3 0. 23 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-019** — Revisit the nine examples, including the three refusals. Report body colour errors separately from the highlight review.
+
+**Finish when** — Account for all cases under the unchanged safety limits and confirm refused edits leave the earlier SDR grade intact.
 
 ## Current work
 
-- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Needs the Windows photo set and PC.
-- **V1-013 · Check CPU tile and strip exactness** (P0, Windows, blocked) — Windows handover of the agreed revision.
+- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, open)
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
-- **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, blocked) — Windows handover and independent process sampling.
-- **V1-065 · Verify current Detail and picker coverage on Windows** (P1, Windows, blocked) — Physical Windows checkout, shared lock and exFAT volume. Mac cannot verify Windows file semantics.
-- **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — Windows media inventory and Steve for any missing personal original.
+- **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
+- **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
 - **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — PC, Windows-only decoder and browser prerequisites. Use V1-014/015 for independent delivery and memory, V1-021 for file ownership and V1-051 for physical checks.
+- **V1-092 · Keep the CPU-prepared Clean Grain preview within the existing precision limit** (P1, Windows, blocked) — Steve’s approval before changing displayed preview pixels.
 
 ## Evidence and handoff
 
