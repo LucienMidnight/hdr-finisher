@@ -1,3 +1,22 @@
+## December 16, 2026 — Mac Library package check on MacBook Neo
+
+V1-091, 8 GB A18 Pro on AC. App `d8b07b55`, fresh profiles at
+1408 × 794 under the shared lock. The [unpacked arm64 app](../../codebase/output/neo-avif/unpacked.log)
+passed local signature verification and all seven AVIF notice comparisons.
+[Packaged tools](../../codebase/output/neo-avif/packaged-helper.log)
+returned identical complete HDR and SDR samples. No installer or notarization.
+
+The [first smoke check](../../codebase/output/neo-avif/smoke.log) was stopped
+after the driver waited for an export while the app awaited confirmation.
+The old test intercepted window.confirm. The actual Save flow binds
+approval to the observed file in an app dialog. The corrected test uses
+a disposable different file and checks its exact bytes on Cancel, then
+checks PNG replacement on Overwrite. Both [packaged](../../codebase/output/neo-avif/packaged-verified.log)
+and [development](../../codebase/output/neo-avif/dev-verified.log)
+passed with no surviving process. macOS limited height to 851, so
+1440 × 900, 1600 × 900 and 1920 × 1080 layouts were skipped in each.
+No app or export policy change.
+
 ## December 16, 2026 — Mac Library AVIF integration on MacBook Neo
 
 V1-088, 8 GB A18 Pro on AC, local changes based on `8ecde255`.

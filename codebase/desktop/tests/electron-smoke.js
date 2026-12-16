@@ -831,14 +831,25 @@ async function main() {
     await electronApp.evaluate(({ dialog }, selectedPath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: selectedPath });
     }, exportPath);
-    const confirmCount = await window.evaluate(async () => {
-      let calls = 0;
-      const originalConfirm = window.confirm;
-      window.confirm = () => { calls += 1; return true; };
-      try { await exportCurrentSession(); } finally { window.confirm = originalConfirm; }
-      return calls;
-    });
-    assert.equal(confirmCount, 0, "native overwrite approval must not trigger a second frontend confirmation");
+    // Save only supplies a path. The app asks about the file actually
+    // occupying that path, including one replaced after the native dialog.
+    const occupant = Buffer.from("Different file at the selected export path");
+    fs.writeFileSync(exportPath, occupant);
+    const prompt = window.getByRole("dialog", { name: "Overwrite file" });
+    for (const choice of ["Cancel", "Overwrite"]) {
+      await window.evaluate(() => {
+        window.smokeExportFinished = false;
+        void exportCurrentSession().then(() => { window.smokeExportFinished = true; });
+      });
+      await prompt.waitFor({ state: "visible", timeout: 15000 });
+      assert.deepEqual(fs.readFileSync(exportPath), occupant);
+      await prompt.getByRole("button", { name: choice, exact: true }).click();
+      await window.waitForFunction(() => window.smokeExportFinished, null, { timeout: 30000 });
+      const result = fs.readFileSync(exportPath);
+      if (choice === "Cancel") assert.deepEqual(result, occupant);
+      else assert.equal(result.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    }
+    checkpoint("export overwrite and cancellation verified");
 
     await electronApp.evaluate(({ dialog }) => {
       dialog.showSaveDialog = async () => ({ canceled: true });

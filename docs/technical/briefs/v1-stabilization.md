@@ -4,6 +4,10 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · V1-091.** [Unpacked Mac app](../performance-table.md#december-16-2026--mac-library-package-check-on-macbook-neo)
+on `d8b07b55` passed the decoder, notices, signature and corrected
+overwrite check. Keep skipped larger layouts separate. No installer.
+
 **December 16 · Mac Library integration.** Steve approved the
 [dedicated decoder](../performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo).
 All four AVIF pairs matched. Both original surveys showed the AVIF

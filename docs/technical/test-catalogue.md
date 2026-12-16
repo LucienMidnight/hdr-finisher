@@ -3727,7 +3727,7 @@ preview-raw is intentionally an SDR/sRGB byte surface. On an HDR desktop. Runs a
 
 #### `desktop/tests/electron-smoke.js`
 
-electron smoke. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Check the desktop window, import, editing and save flow in a disposable profile. On export, the Save dialog supplies a path. Check that Cancel protects the file there and that only explicit Overwrite replaces it. Use --packaged to check an unpacked app.
 
 - Expected minutes: Windows unknown; Mac 0.167.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
