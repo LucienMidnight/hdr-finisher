@@ -556,8 +556,8 @@ def test_source_changed_during_encoding_cannot_publish_old_pixels(tmp_path, monk
 
 
 @pytest.mark.parametrize("changed", [None, "source", "recipe"])
-@pytest.mark.parametrize("edge", [640, 100000])
-def test_rgb_description_precedes_pixels_and_keeps_publication_guards(tmp_path, monkeypatch, changed, edge):
+@pytest.mark.parametrize("edge,alias", [(640, False), (100000, False), (640, True)])
+def test_rgb_description_precedes_pixels_and_keeps_publication_guards(tmp_path, monkeypatch, changed, edge, alias):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from hdr_finisher.library_api import create_library_router
@@ -572,6 +572,10 @@ def test_rgb_description_precedes_pixels_and_keeps_publication_guards(tmp_path, 
             else: foreground.discard(token)
     photo = tmp_path / "photo.png"
     Image.new("RGB", (8, 4), (120, 80, 20)).save(photo)
+    if alias:
+        # Simulate different display and physical paths without symlink privileges.
+        (tmp_path / "view").mkdir()
+        photo = tmp_path / "view" / ".." / photo.name
     profile = tmp_path / "profile"
     grade = [None]
     monkeypatch.setattr(LivePictures, "document", lambda self, path, **kwargs: grade[0])
@@ -613,8 +617,16 @@ def test_rgb_description_precedes_pixels_and_keeps_publication_guards(tmp_path, 
         if edge == 640: assert accepted.json()["direct_supported"]
         plan = client.post("/api/library/live-plan", json={"path":str(photo),"edge":edge}).json()
         assert described["render_identity"] == plan["render_identity"]
+        if alias:
+            # Recheck the source behind the alias before consuming pending data.
+            stamp = photo.stat()
+            os.utime(photo, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+            stale = client.post("/api/library/live-store/"+described["key"])
+            assert stale.status_code == 409 and "Source changed" in stale.json()["detail"]
+            assert not list(profile.rglob("*.npz"))
+            os.utime(photo, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
         assert client.post("/api/library/live-store/"+described["key"]).status_code == 200
-        assert list(profile.rglob("*.npz"))
+        assert list(profile.rglob(described["source_key"] + ".npz"))
         old = client.post("/api/library/live-plan",json={"path":str(photo),"edge":640}).json()
         from hdr_finisher.models import EditDocument, SourceReference, AdjustmentState
         grade[0] = EditDocument(hdr_reference_white_nits=203,

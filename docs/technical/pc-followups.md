@@ -42,10 +42,9 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
    rewriting the protected project. The PC has the separate
    `saved-grades/DSC07060.ARW.hdrf`. No current driver requires that edit.
 7. [December 16 PC checks](briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks)
-   verified CPU ISO AVIF disk lookup, headless Edge launch and the Windows
-   JPEG XL colour helper. Confirm live GPU publication and drawing for
-   ISO AVIF and JPEG XL, full Grade DNG imports and DNG warp GPU preparation
-   at the unchanged limit. Keep the prior Mac ISO lookup failure separate.
+   verified headless Edge launch. [Live JPEG XL and ISO AVIF](briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage)
+   passed after V1-095. Confirm full Grade DNG imports and DNG warp GPU
+   preparation at the unchanged limit. Keep the Mac ISO miss separate.
 8. Check the two UI fixes (compact Metadata first click and shared status bar
    over an iframe modal), Mac physical-footprint overlay sampling, and the
    portable test harness changes, including exited-child memory census handling.

@@ -3694,7 +3694,7 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export lifecycle behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 19,
       "seconds": {
         "windows": 0.0494,
         "mac": 0.0139
@@ -5605,7 +5605,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library rgb behavior and regression contracts.",
-      "test_count": 73,
+      "test_count": 76,
       "seconds": {
         "windows": 23.3658,
         "mac": 5.3381

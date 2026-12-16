@@ -1,3 +1,13 @@
+### December 16, 2026 — Save previews through linked folders
+
+[V1-095](../../technical/briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage).
+Keep the path shown by Library and its virtual copy identity. Match a
+deferred preview to the same physical source used when building it.
+Check the source key behind a different path before publishing. Retain
+the existing file, recipe and cache invalidation checks. This fixes a
+missing disk preview through a Windows directory junction. Pixel
+processing and the user’s photos are unchanged.
+
 ### December 16, 2026 — Neo first-scroll verification
 
 [Three original surveys](../../technical/performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo)

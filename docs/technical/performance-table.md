@@ -1,3 +1,15 @@
+## December 16, 2026 — Windows Library previews through a junction
+
+`d500e726` plus V1-095, RTX 4070 Ti, 2560 × 1440, disposable profile,
+shared lock. [Live checks](briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage).
+The original ISO AVIF driver failed looking for the reference preview.
+After resolving the publication path, concurrent 640 and 2560 preparation
+took 1.015 s for the reference, 1.231 s for urbanscape, 1.768 s for the
+HDR base and 1.836 s for the edit. One diagnostic pass per photo.
+Both stored sizes and all eight colour comparisons passed. Separate JPEG
+XL check passed 14/14. The grouped Windows suites passed 7,727 with
+113 skips (Python 286.52 s, editor 27.96 s and desktop 0.92 s).
+
 ## December 16, 2026 — Windows Canon Proof memory
 
 `ed530168` plus the [V1-015 test instrumentation](briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control).
@@ -12,7 +24,7 @@ private commit in decimal GB. Use the larger observation to check limits.
 
 | AVIF preset and sequence | AVIF exports (s) | AVIF Proof (s) | Proof peak app / observer (GB) | Whole run peak (GB) | End (GB) | Minimum available (GB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Maximum Fidelity](../../codebase/output/open-export-baseline/canon-trace.json) | 63.13 / 63.77 | 73.00 | 4.965 / 4.965 | 5.002 | 3.310 | 35.633 |
+| [Maximum Fidelity](../../codebase/output/open-export-baseline/canon-trace.json) | 63.13 / 63.77 | 73.00 | 4.965 / 4.965 | 5.002 | 3.333 | 35.633 |
 | [Web Default](../../codebase/output/open-export-baseline/canon-web.json) | 24.40 / 23.74 | 28.71 | 5.124 / 5.160 | 5.160 | 4.444 | 35.056 |
 | [Web Default plus JPEG](../../codebase/output/open-export-baseline/canon-mixed.json) | 23.97 / 23.95 | 29.33 | 5.732 / 5.865 | 5.865 | 3.304 | 34.099 |
 | [Paired whole images](../../codebase/output/open-export-baseline/canon-blob-paired.json) | 23.77 / 23.11 | 29.01 | 5.947 / 5.655 | 5.947 | 3.191 | 34.586 |

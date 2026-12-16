@@ -4,6 +4,34 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 16 · Windows Library colour and preview storage
+
+**V1-067.** [JPEG XL](../../../codebase/output/v1-pc-dec16/jxl-live.log)
+opened the real P3/PQ source without an override. Grade reached exact
+WebGPU presentation. Both sidebar menus passed. All seven Library
+sources passed HDR and SDR at 203 nits, including P3, sRGB and BT.2020
+under PQ and HLG. Worst mean / P99.9 rounded up were 0.026463 / 0.063601
+in HDR and 0.018989 / 0.079398 in SDR. The 100-nit check remains CPU only.
+
+**V1-095.** [Original ISO AVIF failure](../../../codebase/output/v1-pc-dec16/iso-live.log).
+The four native files existed. The comparison could not find the first
+screen preview by its exact source key. The test folder is a Windows
+junction. The cache queued the resolved path on D while the viewer asked
+to save the path on C. The request returned success without finding any
+pending previews. A [small reproduction](../../../codebase/output/v1-pc-dec16/iso-alias-before.log)
+failed only for a second spelling of the same path. Resolve the physical
+source before matching. Verify its key before using an alias. Preserve
+the displayed path and the original publication checks.
+
+[Nine focused cases](../../../codebase/output/v1-pc-dec16/iso-alias-guard.log)
+passed, including refusal on changed source before disk publication.
+The [unchanged real driver](../../../codebase/output/v1-pc-dec16/iso-resolved.log)
+passed on reference, urbanscape, HDR-base and edited AVIFs. It verified
+CPU reconstruction, GPU colour preparation, peak measurements, both
+stored sizes against Grade at the original 0.001 absolute and relative
+limits, native reuse and eight finished colour checks. The Windows
+failure is resolved. The earlier Mac miss still needs a Mac repeat.
+
 ## December 16 · Windows headless PC checks
 
 `02786092`, Windows PC, local [receipts](../../../codebase/output/v1-pc-dec16/).
@@ -57,7 +85,7 @@ revision, dirty flag and Undo/Redo counts stayed identical.
   structured DATA profiles. At 100 and 203 nits Grade needed no override.
   All 14 CPU source comparisons passed against the independent decoder
   calculation including negative-channel handling. Worst mean ΔE ITP
-  0.000014, worst P99.9 0.000044 (rounded up). Live GPU drawing remains open.
+  0.000014, worst P99.9 0.000044 (rounded up). See the [live Windows check](#december-16--windows-library-colour-and-preview-storage) above.
 - ISO gain-map AVIF. CPU Library development of reference, urbanscape,
   HDR-base and edited samples published both 2560 and native files.
   The original key lookup found all eight files. Each reopened from cache
@@ -66,7 +94,7 @@ revision, dirty flag and Undo/Redo counts stayed identical.
   finished comparisons but failed temporary folder cleanup because its
   SQLite connection was open. Closed the disposable process ledger before
   cleanup on [repeat](../../../codebase/output/v1-pc-dec16/avif-cpu-repeat.json).
-  Identical receipts. GPU publication and the original Mac miss remain open.
+  Identical receipts. See V1-095 above for the live Windows result.
 - [Headless Edge](../../../codebase/output/v1-pc-dec16/edge-launch.log)
   159.0.4402.55 opened two 2560 × 1440 pages under the shared lock.
   The cached Leica, DJI and DxO DNG hashes and sizes matched the manifest.
@@ -75,6 +103,8 @@ revision, dirty flag and Undo/Redo counts stayed identical.
   passed, covering Match state and bridge, gain maps, DNG and memory
   accounting. Exited Mac children used simulated process rows. The Mac
   physical footprint and independent Canon Proof memory checks stay open.
+
+## December 16 · Windows export checks
 
 ### V1-015 · Windows memory accounting control
 

@@ -1093,7 +1093,16 @@ def create_library_router(worker, browser, store=None):
             if epoch != file_commands.epoch or quality != live_quality(live.document(item)):
                 raise ValueError("Source settings changed before saving preview data.")
         try:
-            live.cache.persist_pending(str(marks.source_path(item)), validate)
+            # build() queues by resolved source, while the viewer keeps its
+            # original path (possibly through a junction or symbolic link).
+            source = marks.source_path(item)
+            physical = source.resolve(strict=True)
+            if str(source) != str(physical):
+                from .library_live import equivalent_qualities
+                if not any(picture_key(physical, meta["edge"], q) == meta["source_key"]
+                           for q in equivalent_qualities(meta["quality"])):
+                    raise ValueError("Source changed before saving preview data.")
+            live.cache.persist_pending(str(physical), validate)
             return {"saved": True}
         except (ValueError, OSError) as error:
             raise HTTPException(409, str(error)) from error
