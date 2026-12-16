@@ -691,3 +691,52 @@ API int deep_clean_lens_remap(const float *RESTRICT terms, const float *RESTRICT
     }
     return 1;
 }
+
+/* Exact same-sign component and neighbour veto for a Bayer phase.
+ * The input candidate mask includes sites below the absolute floor.
+ * A sixth connected site proves rejection, even for a long thin line.
+ * Never consume the changing eligibility mask as neighbourhood evidence. */
+static int small_component(const uint8_t *candidate, const float *residual,
+                           size_t start, size_t height, size_t width) {
+    size_t sites[5] = {start}, count = 1;
+    int positive = residual[start] > 0;
+    for (size_t head = 0; head < count; ++head) {
+        size_t row = sites[head] / width, col = sites[head] % width;
+        if (!row || !col || row + 1 >= height || col + 1 >= width) return 0;
+        for (size_t y = row - 1; y <= row + 1; ++y) {
+            for (size_t x = col - 1; x <= col + 1; ++x) {
+                size_t next = y * width + x;
+                if (!candidate[next] || (residual[next] > 0) != positive) continue;
+                size_t i = 0;
+                while (i < count && sites[i] != next) ++i;
+                if (i < count) continue;
+                if (count == 5) return 0;
+                sites[count++] = next;
+            }
+        }
+    }
+    return 1;
+}
+
+API void raw_speck_veto(const float *source, const float *residual, const float *sigma,
+                        const uint8_t *candidate, uint8_t *eligible, size_t height, size_t width) {
+    // Candidates have a four-site empty border. Only the 5x5 support
+    // test needs two sites on either side of the centre.
+    for (size_t y = 2; y + 2 < height; ++y) {
+        for (size_t x = 2; x + 2 < width; ++x) {
+            size_t p = y * width + x;
+            if (!eligible[p]) continue;
+            if (!small_component(candidate, residual, p, height, width)) {
+                eligible[p] = 0;
+                continue;
+            }
+            int support = 0;
+            for (size_t yy = y - 2; yy <= y + 2 && support < 2; ++yy) {
+                for (size_t xx = x - 2; xx <= x + 2; ++xx) {
+                    if ((xx != x || yy != y) && fabsf(source[yy * width + xx] - source[p]) <= sigma[p]) ++support;
+                }
+            }
+            if (support >= 2) eligible[p] = 0;
+        }
+    }
+}

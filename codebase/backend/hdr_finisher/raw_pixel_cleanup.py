@@ -5,6 +5,7 @@ from collections import OrderedDict
 from hashlib import sha256
 from threading import Lock
 
+import cv2
 import numpy as np
 
 from .denoise_quality import BAYER_NOISE_REFERENCE, enabled
@@ -17,6 +18,7 @@ HALO = 4
 STRIP_ROWS = 256
 OFFSETS = ((-2, -2), (-2, 0), (-2, 2), (0, -2),
            (0, 2), (2, -2), (2, 0), (2, 2))
+NEIGHBOURS = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], np.uint8)
 DIRECTIONS = ((0, 2), (2, 0), (2, 2), (2, -2))
 CANDIDATE_BATCH = 65_536
 CACHE_BYTES = 24 * 1024 * 1024
@@ -170,15 +172,21 @@ def configuration(sensor, metadata, *, cancelled=None):
             crop = _normalise(sensor[top:top + size, left:left + size], black, spans)
             for phase in range(4):
                 plane = crop[phase // 2::2, phase % 2::2]
+                # Group one row of blocks, keeping the 16 x 16 sample order
+                # and each matrix-vector product and reduction independent.
+                width = plane.shape[1] // 16 * 16
                 for row in range(0, len(plane) - 15, 16):
-                    for column in range(0, plane.shape[1] - 15, 16):
-                        block = plane[row:row + 16, column:column + 16].ravel().astype(float)
-                        residual = (block - design @ (inverse @ block)).reshape(16, 16)
-                        variance = np.sum(residual ** 2) / 253
-                        mean = block.mean()
-                        if mean < 0.85 and variance > 0:
-                            correlation = abs(np.mean(residual[:, 1:] * residual[:, :-1])) + abs(np.mean(residual[1:] * residual[:-1]))
-                            observations[phase].append((max(mean, 0), variance, correlation / variance))
+                    band = plane[row:row + 16, :width].reshape(16, -1, 16)
+                    blocks = band.transpose(1, 0, 2).reshape(-1, 256).astype(float)
+                    fitted = design @ (inverse @ blocks[..., None])
+                    residual = (blocks - fitted[..., 0]).reshape(-1, 16, 16)
+                    variance = np.sum(residual ** 2, axis=(1, 2)) / 253
+                    mean = blocks.mean(axis=1)
+                    horizontal = (residual[:, :, 1:] * residual[:, :, :-1]).mean(axis=(1, 2))
+                    vertical = (residual[:, 1:] * residual[:, :-1]).mean(axis=(1, 2))
+                    correlation = np.abs(horizontal) + np.abs(vertical)
+                    for i in np.flatnonzero((mean < 0.85) & (variance > 0)):
+                        observations[phase].append((max(mean[i], 0), variance[i], correlation[i] / variance[i]))
     noise = [_fit(phase) for phase in observations]
     if any(phase is None for phase in noise):
         return None
@@ -217,10 +225,7 @@ def _hot_repairs(image, config):
         plane = np.ascontiguousarray(image[phase // 2::2, phase % 2::2])
         inset = HALO // 2
         centre = plane[inset:-inset, inset:-inset]
-        largest = np.full_like(centre, -np.inf)
-        for delta_row, delta_column in OFFSETS:
-            y, x = inset + delta_row // 2, inset + delta_column // 2
-            np.maximum(largest, plane[y:y + centre.shape[0], x:x + centre.shape[1]], out=largest)
+        largest = cv2.dilate(plane, NEIGHBOURS)[inset:-inset, inset:-inset]
         variance = shot * np.maximum(centre, 0) + read + steps[phase] ** 2 / 12
         floor = (np.float32(-minimum_excess) * np.sqrt(read + steps[phase] ** 2 / 12)
                  if minimum_excess < 0 else MINIMUM_EXCESS)

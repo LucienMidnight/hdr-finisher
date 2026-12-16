@@ -1,3 +1,54 @@
+## December 16, 2026 — First-scroll EXR on MacBook Neo
+
+V1-088, A18 Pro 8 GB on AC, local changes from `16c65b53`. Original
+mixed v1 folder, all files, 1408 × 794 disposable profiles, 90 s and
+first scroll at 30 s. Shared GPU lock. Count normal T3 and macOS load.
+No change to admission, photo order, scroll, cancellation or colour.
+
+- [Previous misses](#december-16-2026--mac-library-avif-integration-on-macbook-neo)
+  waited 26.86–27.69 s before admission. An [instrumented control](../../codebase/output/quick-library-check/neo-exr-stages/report.json)
+  made 50/50 with the EXR at 29.173 s. [Stages](../../codebase/output/neo-exr/stages.txt)
+  put 4.86 and 3.35 s into cleanup and demosaic for the two 48 MP
+  drone files ahead of the EXR. Keep the DNG and large CPU work separate.
+- [Signed AHD](../../codebase/output/neo-exr/mosaic.log), old/new/new/old
+  for each file. Reuse the exact Lab curve values at the already truncated
+  coordinates. 0.941–0.983 s became 0.524–0.539 s per demosaic.
+  [Complete comparisons](../../codebase/output/neo-exr/compare.log)
+  matched both 576 MB float payloads and all 24 synthetic full/half pairs
+  across four patterns, including negative and over-range coordinates.
+  The same EXR bands took 0.969 s with the original single reader and
+  0.451 s with the Neo's three native workers. RGB bytes and interpretation
+  matched. DSC01287.exr still requires colour confirmation.
+- [Precision pictures](../../codebase/output/neo-exr/rgb.log) passed
+  14/14 HDR and SDR comparisons including layered EXR.
+  [DJI_0071.DNG](../../codebase/output/neo-exr/dng.log) passed whole and
+  border comparisons in both lanes, 59 geometry cases, cancellation,
+  budget refusal and injected allocation failure. The harness linked the
+  existing read-only mixed-folder file into disposable CPU and GPU folders.
+- With EXR and AHD changes alone, [first](../../codebase/output/quick-library-check/neo-exr-first/report.json)
+  and [repeat](../../codebase/output/quick-library-check/neo-exr-repeat/report.json)
+  passed 50/50 at 27.813 and 29.104 s for EXR. [Third](../../codebase/output/quick-library-check/neo-exr-third/report.json)
+  **failed 49/50** after later Sony CPU work and a 27.435 s EXR wait.
+  [Fourth](../../codebase/output/quick-library-check/neo-exr-fourth/report.json)
+  passed 50/50 at 29.517 s. Normal pressure. Minimum available 3.006 GB,
+  secondary Mach 1.567 GB, app peak 2.833 GB.
+- [Grouped noise observations](../../codebase/output/neo-exr/vec2.log)
+  matched individual blocks for seven synthetic sensors and both 48 MP
+  originals. Noise fitting took 0.034–0.036 s instead of 0.093–0.094 s
+  on the real photos. Stopped an earlier self-calling test wrapper.
+  [Speck trial](../../codebase/output/neo-exr/native.log) retained both
+  float hashes. [Focused checks](../../codebase/output/neo-exr/checks/raw.log)
+  passed 116/116 including tiny components and the portable fallback.
+- With faster RAW cleanup, [first](../../codebase/output/quick-library-check/neo-exr-clean1/report.json)
+  **failed 42/50**. The [trace](../../codebase/output/quick-library-check/neo-exr-clean1/backend.log)
+  shows a network error for DSC08883.avif after preparation. Its next
+  successful claim came only after the 60 s lease expired. The EXR
+  never began. [Second](../../codebase/output/quick-library-check/neo-exr-clean2/report.json)
+  and [third](../../codebase/output/quick-library-check/neo-exr-clean3/report.json)
+  passed 50/50. EXR appeared at 28.729 and 29.351 s. Minimum available
+  4.209 GB, secondary Mach 2.209 GB, normal pressure. Peak 3.000 GB.
+  No unexpected GPU fallback or gap over 250 ms. Keep V1-088 open.
+
 ## December 16, 2026 — Integrated Library checks on MacBook Neo
 
 8 GB A18 Pro, `f7c0f8ef` with the Mac Library helper installed.

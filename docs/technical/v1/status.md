@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 3 · P1 21 · P2 4 · P3 0. 26 blocked across all phases.
 
-**Next · V1-088** — Investigate the first-screen delay before EXR development. Preserve the original queue, memory guards, scrolling and source interpretation.
+**Next · V1-088** — Release abandoned shared source claims and recheck the unchanged all-files survey. Keep the original first scroll and every memory guard.
 
 **Finish when** — All 50 real photos pictured in the original 90 seconds with unchanged scroll, memory, frame and fallback checks. Preserve earlier results.
 
-Coordinator on f7c0f8ef. Mac Library helper committed as d8b07b55. [Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Steve approved [Mac Library integration](../performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo). Both integrated surveys showed the AVIF and missed the EXR at the first scroll. EXR waited 26.86 and 27.69 s before admission. Keep V1-083 open independently.
+Coordinator on f7c0f8ef. Mac Library helper committed as d8b07b55. [Stock Mac](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) missed the AVIF. [Isolated helper](../performance-table.md#december-16-2026--isolated-avif-decoder-on-macbook-neo) matched four files. 50/50 then 49/50. The repeat missed DSC01287.exr at the first scroll. Its colour is unverified. Steve approved [Mac Library integration](../performance-table.md#december-16-2026--mac-library-avif-integration-on-macbook-neo). Both integrated surveys showed the AVIF and missed the EXR at the first scroll. EXR waited 26.86 and 27.69 s before admission. Keep V1-083 open independently. Coordinator on 16c65b53. [EXR and RAW trials](../performance-table.md#december-16-2026--first-scroll-exr-on-macbook-neo) matched samples. A failed AVIF transfer blocked the queue, 42/50. Two further runs showed 50/50.
 
 ## Current work
 

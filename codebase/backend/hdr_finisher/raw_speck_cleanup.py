@@ -1,6 +1,10 @@
 """Optional signed Bayer noise-tail clamp, shared before CPU/GPU development."""
 from __future__ import annotations
 
+import ctypes
+import sys
+from functools import lru_cache
+
 import cv2
 import numpy as np
 
@@ -57,6 +61,44 @@ def tame_plane(plane, shot, read, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
     # Test component size on the complete candidate mask, including
     # neighbours below the absolute floor. Only survivors need indices.
     eligible = candidates & (np.abs(residual) > absolute_floor)
+    veto = _native_veto() if sigma.dtype == np.float32 else None
+    if veto is None:
+        _veto_large_components(candidates, residual, eligible)
+    else:
+        veto(source, residual, sigma, candidates, eligible, *source.shape)
+    indices = np.flatnonzero(eligible)
+    for start in range(0, len(indices), CANDIDATE_BATCH):
+        batch_rows, batch_columns = np.divmod(indices[start:start + CANDIDATE_BATCH], source.shape[1])
+        samples = source[batch_rows, batch_columns]
+        noise = sigma[batch_rows, batch_columns]
+        if veto is None:
+            isolated = _isolated(source, batch_rows, batch_columns, samples, noise)
+            batch_rows, batch_columns = batch_rows[isolated], batch_columns[isolated]
+            samples, noise = samples[isolated], noise[isolated]
+        sites = batch_rows, batch_columns
+        ramp = np.clip((distance[sites] - threshold) / (threshold - ENVELOPE), 0, 1)
+        ramp *= ramp * (3 - 2 * ramp)
+        tail = residual[sites]
+        correction = np.sign(tail) * np.maximum(np.abs(tail) - ENVELOPE * noise, 0)
+        result[sites] = samples - STRENGTH * ramp * correction
+    return result
+
+
+@lru_cache(maxsize=1)
+def _native_veto():
+    if sys.platform != "darwin" or MAX_AREA != 5:
+        return None
+    from .denoise_filters import library
+    function = getattr(library(), "raw_speck_veto", None)
+    if function is not None:
+        floats = np.ctypeslib.ndpointer(dtype=np.float32, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED"))
+        mask = np.ctypeslib.ndpointer(dtype=np.bool_, ndim=2, flags="C_CONTIGUOUS")
+        function.argtypes = [floats] * 3 + [mask] * 2 + [ctypes.c_size_t] * 2
+        function.restype = None
+    return function
+
+
+def _veto_large_components(candidates, residual, eligible):
     for polarity in (residual > 0, residual < 0):
         same_sign = candidates & polarity
         if not same_sign.any():
@@ -68,23 +110,14 @@ def tame_plane(plane, shot, read, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
         if rejected.any():
             eligible &= ~rejected[labels]
         del labels, stats, rejected
-    indices = np.flatnonzero(eligible)
-    for start in range(0, len(indices), CANDIDATE_BATCH):
-        batch_rows, batch_columns = np.divmod(indices[start:start + CANDIDATE_BATCH], source.shape[1])
-        samples = source[batch_rows, batch_columns]
-        noise = sigma[batch_rows, batch_columns]
-        support = np.zeros(len(samples), np.uint8)
-        for delta_row, delta_column in SUPPORT_OFFSETS:
-            neighbours = source[batch_rows + delta_row, batch_columns + delta_column]
-            support += np.abs(neighbours - samples) <= noise
-        isolated = support < 2
-        sites = batch_rows[isolated], batch_columns[isolated]
-        ramp = np.clip((distance[sites] - threshold) / (threshold - ENVELOPE), 0, 1)
-        ramp *= ramp * (3 - 2 * ramp)
-        tail = residual[sites]
-        correction = np.sign(tail) * np.maximum(np.abs(tail) - ENVELOPE * noise[isolated], 0)
-        result[sites] = samples[isolated] - STRENGTH * ramp * correction
-    return result
+
+
+def _isolated(source, batch_rows, batch_columns, samples, noise):
+    support = np.zeros(len(samples), np.uint8)
+    for delta_row, delta_column in SUPPORT_OFFSETS:
+        neighbours = source[batch_rows + delta_row, batch_columns + delta_column]
+        support += np.abs(neighbours - samples) <= noise
+    return support < 2
 
 
 def filter_sensor(mosaic, config, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOOR):

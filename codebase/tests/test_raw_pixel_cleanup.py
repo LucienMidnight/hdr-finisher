@@ -283,3 +283,26 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
     sensor[16, 16], sensor[32, 32] = 1121, 1121
     np.testing.assert_array_equal(decode(), sensor)
     assert counts == {'noise': 2, 'hot': 2, 'speck': 4}
+
+
+def test_bayer_noise_blocks_match_individual_observations(monkeypatch):
+    sensor = np.random.default_rng(71).integers(400, 13001, (99, 99), np.uint16)
+    seen = []
+    monkeypatch.setattr(cleanup, "_fit", lambda values: seen.append(values))
+    cleanup.configuration(sensor, metadata())
+    y, x = np.indices((16, 16))
+    design = np.column_stack((np.ones(256), x.ravel(), y.ravel()))
+    inverse = np.linalg.pinv(design)
+    # Each of the nine crops starts at the same even origin for this sensor.
+    for phase in range(4):
+        plane = sensor[phase // 2:98:2, phase % 2:98:2].astype(np.float32)
+        plane = (plane - 1000) * (np.float32(1) / np.float32(12000))
+        expected = []
+        for row in (0, 16, 32):
+            for column in (0, 16, 32):
+                block = plane[row:row + 16, column:column + 16].ravel().astype(float)
+                residual = (block - design @ (inverse @ block)).reshape(16, 16)
+                variance = np.sum(residual ** 2) / 253
+                correlation = abs(np.mean(residual[:, 1:] * residual[:, :-1])) + abs(np.mean(residual[1:] * residual[:-1]))
+                expected.append((block.mean(), variance, correlation / variance))
+        np.testing.assert_array_equal(seen[phase], expected * 9)

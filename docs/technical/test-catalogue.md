@@ -390,7 +390,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.7859 | 0.1821 |  |
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
-| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 72 | 23.3658 | 6.089 | needs_native_helper; needs_test_photos |
+| tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 73 | 23.3658 | 5.3381 | needs_native_helper; needs_test_photos |
 | tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 60 | 0.1277 | 0.0216 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 10 | 1.624 | 0.1574 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
@@ -441,8 +441,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_raw_exposure.py | Checks raw exposure behavior and regression contracts. | 19 | 0.2835 | 0.0462 |  |
 | tests/test_raw_highlight_project_compatibility.py | Checks raw highlight project compatibility behavior and regression contracts. | 1 | 0.0006 | 0.0002 |  |
 | tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 14 | 2.8089 | 0.9221 |  |
-| tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 24 | 0.1792 | 0.0681 |  |
-| tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 25 | 0.0992 | 0.0372 |  |
+| tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 25 | 0.1792 | 0.2734 |  |
+| tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 28 | 0.0992 | 0.0401 | Conditional skip: specks._native_veto() is None; pytest.skip("Native Bayer veto unavailable") |
 | tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 60 | 9.2426 | 3.6789 |  |
 | tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 37 | 20.7767 | 7.8212 | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 1.0761 | 0.4878 |  |

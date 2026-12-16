@@ -5605,10 +5605,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library rgb behavior and regression contracts.",
-      "test_count": 72,
+      "test_count": 73,
       "seconds": {
         "windows": 23.3658,
-        "mac": 6.089
+        "mac": 5.3381
       },
       "markers": [
         "needs_native_helper",
@@ -6481,10 +6481,10 @@
       "suite": "python",
       "area": "raw",
       "purpose": "Checks raw pixel cleanup behavior and regression contracts.",
-      "test_count": 24,
+      "test_count": 25,
       "seconds": {
         "windows": 0.1792,
-        "mac": 0.0681
+        "mac": 0.2734
       },
       "markers": [
         "parametrize"
@@ -6513,16 +6513,19 @@
       "suite": "python",
       "area": "raw",
       "purpose": "Checks raw speck cleanup behavior and regression contracts.",
-      "test_count": 25,
+      "test_count": 28,
       "seconds": {
         "windows": 0.0992,
-        "mac": 0.0372
+        "mac": 0.0401
       },
       "markers": [
         "parametrize"
       ],
       "requirements": [],
-      "platform_notes": []
+      "platform_notes": [
+        "Conditional skip: specks._native_veto() is None",
+        "pytest.skip(\"Native Bayer veto unavailable\")"
+      ]
     },
     {
       "file": "tests/test_render_cache.py",

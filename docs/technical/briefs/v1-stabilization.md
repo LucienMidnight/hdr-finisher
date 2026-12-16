@@ -4,6 +4,11 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · V1-088.** [EXR and RAW preparation](../performance-table.md#december-16-2026--first-scroll-exr-on-macbook-neo)
+preserved samples. A separate failed AVIF transfer left its source
+claimed. Retain 42/50 and the earlier first-scroll misses. Check
+interrupted transfers and repeat the all-files survey.
+
 **December 16 · Integrated Mac checks.** [Local suites](../performance-table.md#december-16-2026--integrated-library-checks-on-macbook-neo)
 on `f7c0f8ef` passed 7,711 with 114 skipped. No hosted CI on this
 revision. V1-088 remains active. The EXR waited 26.86–27.69 s for room

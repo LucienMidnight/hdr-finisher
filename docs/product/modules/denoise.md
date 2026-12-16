@@ -1,3 +1,10 @@
+## December 16 — Bayer cleanup before demosaic
+
+The [RAW preparation changes](import-and-raw.md#december-16--bounded-exr-reads-and-signed-raw-preparation)
+retain the existing Bayer noise observations, support and clamp.
+They do not change hybrid Clean Grain, its calibration or the
+Color Splotches control.
+
 ## December 15 — Compact Clean Grain Fit on smaller Neo photos
 
 V1-089. A 24 MP Canon triggered a reserve failure at Fit after a

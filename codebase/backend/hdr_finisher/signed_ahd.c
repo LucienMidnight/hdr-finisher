@@ -24,9 +24,26 @@ static float lab_curve(float value) {
     return value > 0.008856f ? powf(value, 1.0f / 3.0f) : 7.787f * value + 16.0f / 116.0f;
 }
 
+#ifdef __APPLE__
+#include <pthread.h>
+
+// The Lab transform already truncates to an integer after upper clipping.
+// Cache exactly those curve evaluations, once across concurrent AHD tiles.
+// Negative coordinates still use the signed linear branch.
+static pthread_once_t curve_once = PTHREAD_ONCE_INIT;
+static float curve[65536];
+
+static void build_curve(void) {
+    for (int i = 0; i < 65536; i++) curve[i] = lab_curve((float)i / 65535.0f);
+}
+#endif
+
 API int signed_ahd(const float *sensor, int height, int width, const int *cfa,
                    const float *matrix, float *output) {
     if (height < 2 || width < 2 || !sensor || !cfa || !matrix || !output) return 2;
+#ifdef __APPLE__
+    pthread_once(&curve_once, build_curve);
+#endif
     size_t count = (size_t)height * width;
     float *values = calloc(count, sizeof(float));
     float *green = calloc(count * 2, sizeof(float));
@@ -79,6 +96,12 @@ API int signed_ahd(const float *sensor, int height, int width, const int *cfa,
                     float coordinate = 0.5f;
                     for (int color = 0; color < 3; color++) coordinate += matrix[component * 3 + color] * pixel[color];
                     coordinate = truncf(transport(coordinate));
+#ifdef __APPLE__
+                    if (coordinate >= 0) {
+                        xyz[component] = curve[(int)coordinate];
+                        continue;
+                    }
+#endif
                     xyz[component] = lab_curve(coordinate / 65535.0f);
                 }
                 perceptual[index * 3] = (int32_t)(64 * (116 * xyz[1] - 16));

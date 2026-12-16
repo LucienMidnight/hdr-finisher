@@ -1,3 +1,20 @@
+### December 16 — Bounded EXR reads and signed RAW preparation
+
+On Mac the desktop backend configures OpenEXR's shared pool before
+accepting reads. Keep an existing pool or the ordinary reader if
+thread controls are unavailable. The same bands, channels and colour
+checks apply to all reads. Mac signed AHD reuses 65,536 curve values
+at the existing truncated, upper-clipped coordinates. Negative values
+still take the signed linear branch.
+
+Group the existing 16 × 16 noise samples one block row at a time
+and find the same eight hot-pixel neighbours in one dilation.
+The optional Mac speck filter counts the same connected sites and
+stops once a sixth proves rejection. Preserve neighbours below the
+absolute floor, both signs, the two-neighbour veto and the original
+clamp. Keep the full component test when native support is unavailable.
+[Neo comparisons](../../technical/performance-table.md#december-16-2026--first-scroll-exr-on-macbook-neo).
+
 ### December 16 — Mac Library gain-map AVIF
 
 Steve approved the faster decoder for Mac Library previews only.

@@ -703,6 +703,34 @@ def test_tiff_uses_profile_transform_even_when_its_display_name_says_prophoto(tm
     assert library_rgb.assumed_interpretation(path) is None
 
 
+def test_desktop_exr_workers_respect_existing_pool_and_missing_support(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from hdr_finisher import cpu_budget, loader
+
+    pool = SimpleNamespace(count=0)
+    calls = []
+    pool.global_thread_count = lambda: pool.count
+
+    def resize(count):
+        calls.append(count)
+        pool.count = count
+
+    pool.set_global_thread_count = resize
+    monkeypatch.setitem(sys.modules, "OpenEXR", pool)
+    monkeypatch.setattr(cpu_budget, "native_threads", lambda: 3)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    loader.configure_exr_threads()
+    loader.configure_exr_threads()
+    assert calls == [3]
+    pool.count = 1
+    loader.configure_exr_threads()
+    assert pool.count == 1
+    del pool.global_thread_count
+    loader.configure_exr_threads()
+    assert calls == [3]
+
+
 def test_banded_exr_read_matches_one_whole_read(tmp_path):
     # Bands keep the backend answering during long EXR reads; samples are exact.
     import OpenEXR, Imath

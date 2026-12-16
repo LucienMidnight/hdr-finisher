@@ -124,6 +124,9 @@ from .test_pattern import build_delivery_proof_pattern
 @asynccontextmanager
 async def library_lifecycle(_app):
     from .library_diagnostics import startup_phase
+    from .loader import configure_exr_threads
+    configure_exr_threads()
+
     async def start_helper():
         from .config import APP_DATA_DIR
         from .library_cache import LibraryCache

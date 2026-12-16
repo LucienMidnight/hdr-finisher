@@ -599,6 +599,22 @@ UNRESOLVED_PROFILES = {"unknown", PROPHOTO}
 EXR_BAND_ROWS = 256
 
 
+def configure_exr_threads():
+    """Set the shared Mac EXR pool once before the desktop accepts reads."""
+    import sys
+    if sys.platform != "darwin":
+        return
+    from .cpu_budget import native_threads
+    try:
+        import OpenEXR
+        workers = native_threads()
+        if workers > 1 and OpenEXR.global_thread_count() == 0:
+            OpenEXR.set_global_thread_count(workers)
+    except (ImportError, AttributeError, OSError, RuntimeError):
+        # EXR is optional. Retain ordinary reads if the pool is unavailable.
+        return
+
+
 def _load_exr(
     path: Path, *, cancelled: Callable[[], bool] | None = None, combined_channels: bool = False,
     window: tuple[int, int, int, int] | None = None,

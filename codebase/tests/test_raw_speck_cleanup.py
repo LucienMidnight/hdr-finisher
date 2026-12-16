@@ -201,3 +201,35 @@ def test_smoothstep_and_fixed_envelope_strength(sign, distance):
     ramp = ramp * ramp * (3 - 2 * ramp)
     expected = sign * (distance * sigma - .75 * ramp * max((distance - 1.5) * sigma, 0))
     assert actual[16, 16] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_component_includes_same_sign_diagonal_neighbours_below_floor(monkeypatch, sign):
+    plane = np.zeros((32, 38), np.float32)
+    plane[10, 10] = sign * .04
+    for i in range(1, 5):
+        plane[10 + i, 10 + i] = sign * .004
+    plane[15, 15] = -sign * .004
+    five = specks.tame_plane(plane, 0, 1e-6)
+    assert abs(five[10, 10]) < abs(plane[10, 10])
+    plane[15, 15] = sign * .004
+    np.testing.assert_array_equal(specks.tame_plane(plane, 0, 1e-6), plane)
+    monkeypatch.setattr(specks, "_native_veto", lambda: None)
+    np.testing.assert_array_equal(specks.tame_plane(plane, 0, 1e-6), plane)
+    plane[15, 15] *= -1
+    np.testing.assert_array_equal(specks.tame_plane(plane, 0, 1e-6), five)
+
+
+def test_native_speck_veto_matches_full_component_labels_and_support(monkeypatch):
+    if specks._native_veto() is None:
+        pytest.skip("Native Bayer veto unavailable")
+    rng = np.random.default_rng(82)
+    plane = rng.normal(.1, .01, (513, 517)).astype(np.float32)
+    plane[::5, 1::7] += .18
+    plane[1::4, ::5] -= .16
+    plane[::47, ::33] = 1.1
+    actual = specks.tame_plane(plane, .00003, 1e-6)
+    assert np.count_nonzero(actual != plane) > 100
+    monkeypatch.setattr(specks, "_native_veto", lambda: None)
+    expected = specks.tame_plane(plane, .00003, 1e-6)
+    np.testing.assert_array_equal(actual, expected)
