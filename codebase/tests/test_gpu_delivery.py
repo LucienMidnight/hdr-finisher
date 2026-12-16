@@ -124,6 +124,44 @@ def test_resized_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, mo
         assert identity not in gpu_delivery._borrowed_sources
 
 
+@pytest.mark.parametrize("format_name,threshold,resize,rows,socket", [
+    ("avif_gain_map", 24, False, os.name == "nt", False),
+    ("jpeg_ultrahdr", 24, False, os.name == "nt", False),
+    ("avif_gain_map", 25, False, False, False),
+    ("jpeg_ultrahdr", 25, False, False, False),
+    ("jpegxl_hdr", 24, False, False, False),
+    ("sdr_jpeg", 24, False, False, False),
+    ("avif_gain_map", 6, True, True, False),
+])
+def test_native_gain_map_transfer_scope(tmp_path, monkeypatch, format_name, threshold, resize, rows, socket):
+    # Exercise real broker requests on a 6 x 4 image without reserving hundreds
+    # of MB per case. A resized mutable source already uses HTTP row uploads.
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(gpu_delivery, "WINDOWS_GAIN_MAP_ROW_PIXELS", threshold)
+    frame = _frame()
+    settings = ExportSettings(format=format_name)
+    if resize:
+        settings.output_finishing = OutputFinishingSettings(resize_mode="long_edge", long_edge=3)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        try:
+            assert job["output"] == ([3, 2] if resize else [6, 4])
+            assert not job["streamed"]
+            assert job["row_upload"] is rows
+            assert job["direct_rows"] is (rows and not resize)
+            assert job["socket_rows"] is socket
+            assert job["lanes"] == ["hdr", "sdr"]
+        finally:
+            client.post(f"/api/delivery/gpu/{job['id']}/complete", json={"error": "end of transfer check"})
+        assert pending.result(timeout=5) is None
+        assert gpu_delivery.session(job["id"]) is None
+
+
 @pytest.mark.parametrize("bad", [False, True])
 def test_resized_socket_rows_reassemble_exact_rgba_and_keep_validation(tmp_path, monkeypatch, bad):
     from hdr_finisher import delivery_frames

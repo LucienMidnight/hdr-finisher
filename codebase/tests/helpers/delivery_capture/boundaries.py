@@ -96,14 +96,10 @@ def install(receipt_path):
         receipt = current.get()
         if receipt is not None and path.name == "request.json":
             receipt["gpu_jobs"].append(payload["id"])
-            # V1-015 control. The renderer, shared RGBA destinations, validation
-            # and encoder stay identical. Only replace the two whole Blob posts.
-            if os.environ.get("HDR_FINISHER_TEST_CANON_ROWS") == "1":
-                if (list(payload["output"]) != [3464, 5202] or payload["streamed"]
-                        or payload["row_upload"] or payload["socket_rows"]):
-                    raise ValueError("Expected the full Canon whole-frame transfer")
-                payload = dict(payload, row_upload=True, socket_rows=True)
-                receipt["test_transfer"] = "socket_rows"
+            # Observe the production request. Never select a transfer here.
+            receipt.setdefault("transfers", []).append({
+                key: payload[key] for key in ("output", "streamed", "row_upload", "socket_rows", "direct_rows")
+            })
         return atomic(path, payload)
 
     def trace_writer(original):

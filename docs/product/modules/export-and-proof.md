@@ -11,6 +11,21 @@ Stop on a read failure. Windows blocks writers during each read. The last
 check and replacement remain separate operations. Unused names retain
 exclusive publication and batch collision rules are unchanged.
 
+## December 16 — Windows gain-map transfers
+
+Steve approved smaller transfers for large Windows AVIF gain-map and
+Ultra HDR JPEG exports and Proofs. At 18 million output pixels, a single
+uncompressed RGBA float lane is 288 MB. For native Windows outputs at
+or above that size that would otherwise upload a whole lane, the local
+candidate uses acknowledged HTTP requests of up to 32 rows and the same shared RGBA
+destination. Count the output after geometry and framing. Keep resized
+and already streamed jobs on their existing paths. The two renderers,
+eligibility, priority, retry, rejection and file validation rules remain
+unchanged. The threshold comes from the 3464 × 5202 Canon workload.
+The socket version twice failed to connect during SDR transfer. The
+HTTP version is awaiting repeat and fault tests. Keep the mixed-renderer
+JPEG colour failure open. [Verification](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+
 ## December 16 — Retiring Windows GPU requests
 
 V1-096. A completed delivery must never become available again during

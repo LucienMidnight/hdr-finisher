@@ -484,7 +484,10 @@
           }
           const endpoint=`/api/delivery/gpu/${job.id}/pixels/${lane}`;
           const sendRows=async(row,rows,pixels)=>{
-            const uploaded=await fetch(`${endpoint}?row=${row}&rows=${rows}`,{method:"POST",body:new Blob([pixels])});
+            // Acknowledged before readback reuses this band. Avoid retaining
+            // Blob bodies across consecutive large Windows gain-map jobs.
+            const body=job.direct_rows?pixels:new Blob([pixels]);
+            const uploaded=await fetch(`${endpoint}?row=${row}&rows=${rows}`,{method:"POST",body});
             if(!uploaded.ok)throw Error("GPU encoder strip handoff failed.");
           };
           const texture=await finishing.finish(capture,job,lane);stamp("finishing_ms",lane);

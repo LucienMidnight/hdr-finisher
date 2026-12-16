@@ -212,6 +212,37 @@ in tests until Steve decides whether the measured cost is acceptable
 for large Windows gain-map transfers. Recheck the unmodified app path
 after any integration, including cancellation and fallback.
 
+### V1-015 · Windows production transfers
+
+Steve approved integrating the smaller transfers. Paused on December
+16 at his request before the extended direct-transfer checks. The
+working candidate is **unqualified**. The earlier trial switch has been
+removed. The observer records the actual request. The Windows baseline
+omits duplicate hidden-window binary recording and checks server errors.
+
+After the [queue repair](#v1-096--retired-windows-delivery), the socket
+path twice failed to open its SDR connection, in [JPEG Proof](../../../codebase/output/v1-pc-dec16/canon-win-02-worker.log)
+and in the [last healthy worker control](../../../codebase/output/v1-pc-dec16/canon-win-03-worker.log).
+The cause of the connection failures is unknown. Both jobs reported
+CPU and matched the earlier forced CPU file. All six GPU JPEG exports
+matched their earlier GPU file. Comparing the CPU Proof with the GPU
+exports failed the colour gate. The test stopped on the first pair
+group before retaining numerical differences. The diagnostic now keeps
+failed comparisons and checks decoded JPEG worker controls as well as AVIF.
+No retry or guard changes. Keep the discrepancy open.
+
+The candidate now sends the same float rows in acknowledged local HTTP
+requests. [Measurements](../performance-table.md#december-16-2026--windows-direct-row-candidate).
+Resume with Steve's approval for about 25 minutes of real-app work.
+Use the locked Windows open-export baseline with `--photo canon --formats
+avif_gain_map,jpeg_ultrahdr --check-delivery-agreement --memory-trace
+--canon-web-default`. Add `--canon-sets 3`, then separately
+`--canon-batch-recovery jpeg_ultrahdr` and `--canon-batch-recovery avif_gain_map`.
+The next fault test interrupts a real row POST. Recheck with the
+unchanged colour, cancellation, fallback, ceiling and memory guards.
+Run the grouped Python, editor and desktop suites, refresh the changed
+test inventory and update the register. Keep V1-014 separate.
+
 ### V1-096 · Retired Windows delivery
 
 The [first production replay](../../../codebase/output/v1-pc-dec16/canon-win-01.log)

@@ -1,3 +1,36 @@
+## December 16, 2026 — Windows direct row candidate
+
+`b4f5e362` plus V1-096 and local V1-015 work. Same quiet PC, profiles,
+Canon and limits as the [earlier paired runs](#december-16-2026--windows-canon-transfer-reliability).
+Full 3464 × 5202, 2560 × 1440 window, shared lock. Count both memory
+readings. Preserve the 6.810 GB failure.
+
+- [Socket repeat](../../codebase/output/open-export-baseline/canon-win-02.json)
+  failed after 12 saves and AVIF Proof. The JPEG Proof took 56.78 s
+  including CPU recovery. Its colour comparison failed. The 14 waits
+  summed to 288.04 s. Peak 4.036 GB, settled 3.264 GB.
+- [JPEG worker](../../codebase/output/open-export-baseline/canon-win-03.json)
+  cancelled HDR and SDR in 295 and 459 ms. The two deliberate disconnects
+  and two invalid pixels produced exact CPU files in 28.37–32.84 s.
+  A subsequent unmodified GPU request failed to connect on SDR and
+  delivered the CPU file in 51.86 s. Partial observer peak 4.424 GB.
+  No completed memory or colour pass.
+- [HTTP with Blob bodies](../../codebase/output/open-export-baseline/canon-win-04.json)
+  took 120.86 s across four saves and two Proofs. Peak 5.498 GB.
+  [Direct HTTP rows](../../codebase/output/open-export-baseline/canon-win-05.json)
+  took 117.22 s against 102.63 s for the prior whole uploads.
+  Peak fell from 5.912 to 4.014 GB. Highest settled reading 3.226 GB,
+  minimum available 36.114 GB. Both HTTP runs matched every original
+  mixed GPU file, finished image and encoder input. No active cap.
+- Separate [1,000-nit GPU Proofs](../../codebase/output/open-export-baseline/canon-win-06.json)
+  passed at 3.939 GB peak. Every pre-encode maximum was below 1,000.
+  Initial decodes of 2,447.44 and 2,438.20 nits were rejected. Three
+  AVIF corrections gave 997.90 nits in 131.22 s. Five Ultra HDR JPEG
+  corrections gave 999.84 nits in 43.44 s. No change to final decoding
+  or the existing 1% post-encode allowance.
+
+[Paused qualification](briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+
 ## December 16, 2026 — Windows delivery cleanup
 
 V1-096, `b4f5e362` plus the Windows transfer change, same settings and

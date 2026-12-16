@@ -47,16 +47,12 @@ const traceMemory = process.argv.includes('--memory-trace');
 if (traceMemory) assert.equal(process.platform, 'win32', 'Memory trace needs Windows private commit');
 const proofOnly = process.argv.includes('--proof-only');
 const replayCanon = process.argv.includes('--canon-web-default');
-const socketRows = process.argv.includes('--canon-socket-rows');
-const omitRecording = process.argv.includes('--without-delivery-recording');
-if (omitRecording) assert.ok(replayCanon, 'Recording control needs the Windows Canon replay');
-if (socketRows) assert.ok(omitRecording, 'Use --without-delivery-recording for the Canon row transfer trial');
 const batchRecovery = option('--canon-batch-recovery', null);
-if (process.argv.includes('--canon-batch-recovery')) assert.ok(socketRows && ['jpeg_ultrahdr','avif_gain_map'].includes(batchRecovery),
-  'Batch recovery needs the Canon socket trial and an explicit gain-map format');
+if (process.argv.includes('--canon-batch-recovery')) assert.ok(replayCanon && ['jpeg_ultrahdr','avif_gain_map'].includes(batchRecovery),
+  'Batch recovery needs the Windows Canon replay and an explicit gain-map format');
 const sets = Number(option('--canon-sets', '1'));
 if (sets !== 1) {
-  assert.ok(omitRecording && !batchRecovery && [2, 3].includes(sets),
+  assert.ok(replayCanon && !batchRecovery && [2, 3].includes(sets),
     'Repeat two or three sets separately from the batch recovery check');
 }
 const compareAvif = checkDelivery && !proofOnly;
@@ -210,8 +206,9 @@ async function checkAgreement(report) {
       const matches = rows.filter(row => row.action === action && row.kind === kind && row.format === format);
       assert.equal(matches.length, 1, `Expected one fresh ${format} ${kind} for ${action}`);
       const job = matches[0];
-      if (socketRows && job.test_transfer !== 'socket_rows')
-        issues.push(format + ' ' + kind + ' did not use the requested row transfer');
+      if (process.platform === 'win32' && which === 'canon' && renderer === 'gpu' && !isDeepStrictEqual(job.transfers,
+          [{output:[3464,5202], streamed:false, row_upload:true, socket_rows:false, direct_rows:true}]))
+        issues.push(format + ' ' + kind + ' did not use the Windows row transfer');
       if (!job.accepted || job.renderer !== renderer || !job.attempts.length || job.file_sha256 !== sha256)
         issues.push(`${format} ${kind} did not produce the expected ${renderer} file`);
       if (job.gpu_jobs.length !== (renderer === 'gpu' ? 1 : 0) || job.gpu_jobs.some(id => gpuJobs.has(id)))
@@ -695,8 +692,8 @@ async function proofOnce(page, format, log, memory) {
     }
     if (traceMemory) {
       report.avifPreset = avifPreset;
-      report.socketRowsTrial = socketRows;
-      report.omitDeliveryRecording = omitRecording;
+      report.omitDeliveryRecording = harness.omitDeliveryRecording === true;
+      assert.ok(report.omitDeliveryRecording, 'Hidden network capture would duplicate the measured transfer');
     }
     memory = sampleMemory();
     if (traceMemory) {
@@ -785,10 +782,16 @@ async function proofOnce(page, format, log, memory) {
       const pairs = [];
       for (let i = 0; i < sets; i++) {
         const start = i * exportFormats.length;
-        const group = {...report, exports: report.exports.slice(start, start + exportFormats.length)};
-        await checkAgreement(group);
-        pairs.push(...group.deliveryAgreement.pairs);
-        report.deliveryAgreement = {...group.deliveryAgreement, pairs};
+        const group = {...report, deliveryAgreement: null, exports: report.exports.slice(start, start + exportFormats.length)};
+        try {
+          await checkAgreement(group);
+        } finally {
+          // Keep the failed pair and its measured errors even when agreement throws.
+          if (group.deliveryAgreement) {
+            pairs.push(...group.deliveryAgreement.pairs);
+            report.deliveryAgreement = {...group.deliveryAgreement, pairs};
+          }
+        }
       }
       const {jobs} = report.deliveryAgreement;
       assert.equal(jobs.length, report.exports.length + report.proofs.length);
@@ -796,14 +799,15 @@ async function proofOnce(page, format, log, memory) {
       for (const pair of pairs) assert.deepEqual(pair.differences, [], pair.comparison);
     } else if (checkDelivery) await checkAgreement(report);
     if (traceMemory) checkWindowsMemory(report.windowsMemory);
-    // Decode the two worker controls after the measured session. Use Maximum
-    // Fidelity for renderer agreement, independently of the Web Default replay.
-    if (batchRecovery === 'avif_gain_map') {
+    // Decode both worker controls after the measured session. Measure JPEG
+    // at the actual fallback settings and AVIF at Maximum Fidelity.
+    if (batchRecovery) {
       const [cpu, gpu] = report.batchRecovery.cases;
       const pixels = report.batchRecovery.decoded = await compareDecoded(batchRecovery,
         cpu.results[0].output_path, gpu.results[0].output_path);
       assert.ok(pixels.hdr.passed && pixels.sdr.passed, JSON.stringify(pixels));
     }
+    report.errors.push(...(harness.deliveryErrors || []));
     if (report.errors.length) throw Error('Renderer errors made this launch invalid');
     report.completed = true;
   } catch (error) {

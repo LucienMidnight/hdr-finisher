@@ -103,8 +103,7 @@ AVIF Proof exceeded the 6.6 GB allowance even though the app census on
 that action was 6.521 GB. [December 16 paired controls](performance-table.md#december-16-2026--windows-canon-proof-memory)
 isolated retained upload memory in Electron. [Repeated transfers](briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
 lowered the peak by 1.877 GB at a cost of 14.11 s across 14 actions.
-The small-section transfer is experimental. Keep the original failure
-open until the shipping path is qualified. Separately, keep the known-good
+The approved integration is [paused](briefs/v1-stabilization.md#v1-015--windows-production-transfers) after two socket failures. Repeat the direct HTTP candidate and investigate the CPU Proof versus GPU JPEG colour failure. Keep the original memory failure open. Separately, keep the known-good
 GPU recheck. Steve approved the December 5 Windows Phase 6 run. Its
 verified CPU recoveries do not close item 1, which still needs a known-good
 GPU to qualify that route.

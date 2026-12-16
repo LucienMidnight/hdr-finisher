@@ -158,12 +158,9 @@ let startupTimer;
     if (captureBoundaries) {
       process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = path.join(userDataDirectory, "delivery-boundaries.jsonl");
       launchEnvironment.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
-      delete launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS;
       delete launchEnvironment.HDR_FINISHER_TEST_CANON_BATCH;
       if (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--canon-batch-recovery"))
         launchEnvironment.HDR_FINISHER_TEST_CANON_BATCH = "1";
-      if (path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--canon-socket-rows"))
-        launchEnvironment.HDR_FINISHER_TEST_CANON_ROWS = "1";
     }
     launchEnvironment.PYTHONPATH = [path.join(__dirname, "helpers", "delivery_capture"),
       path.resolve(__dirname, "../backend"), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
@@ -646,11 +643,9 @@ let startupTimer;
   };
 
   clearTimeout(startupTimer);
-  if (path.basename(testPath) === "open-export-baseline.js" && process.platform === "win32"
-      && testArguments.includes("--canon-web-default") && testArguments.includes("--memory-trace")
-      && testArguments.includes("--without-delivery-recording")) {
-    // Playwright records every WebSocket frame. Two 288 MB RGBA transfers
-    // overflow its DevTools connection. Stop only the hidden target's Network
+  if (path.basename(testPath) === "open-export-baseline.js" && process.platform === "win32") {
+    // Playwright can duplicate binary transfers in the DevTools connection.
+    // A 288 MB lane exceeds its buffer. Stop only the hidden target's Network
     // subscription. A new CDP session cannot turn off the existing recorder.
     // The app creates its hidden delivery window one second after reveal.
     const deadline = Date.now() + 10000;
@@ -659,19 +654,24 @@ let startupTimer;
       hidden = app.windows().find(page => page !== window && page.url() === origin + "/static/gpu-delivery.html");
       if (!hidden) await new Promise(resolve => setTimeout(resolve, 100));
     }
-    if (!hidden) throw Error("Missing GPU delivery target for the Canon recording control");
+    if (!hidden) throw Error("Missing GPU delivery target for the Windows baseline");
     const client = playwright._connection.toImpl(hidden)?.delegate?._mainFrameSession?._client;
     if (!client) throw Error("Cannot identify Playwright's GPU delivery recording session");
+    const deliveryErrors = global.HDRFinisherElectronTestHarness.deliveryErrors = [];
     // Keep console diagnostics even when the debug connection cannot
     // record the full image stream. Exclude any query strings from the log.
     for (const target of app.windows()) target.on("console", message => {
-      if (message.type() !== "error" || !message.text().includes("404")) return;
+      if (message.type() !== "error") return;
+      const status = message.text().match(/server responded with a status of (404|5\d\d)\b/)?.[1];
+      if (!status) return;
       const resource = message.location().url;
-      console.error("[Canon 404]", target === hidden ? "delivery" : "page",
-        resource?.startsWith(origin + "/") ? new URL(resource).pathname : "unidentified");
+      const endpoint = resource?.startsWith(origin + "/") ? new URL(resource).pathname : "unidentified";
+      console.error("[Windows baseline " + status + "]", target === hidden ? "delivery" : "page", endpoint);
+      if (status.startsWith("5")) deliveryErrors.push(status + " " + endpoint);
     });
     await client.send("Network.disable");
-    console.log("[runner] Canon control omitted hidden delivery network recording");
+    global.HDRFinisherElectronTestHarness.omitDeliveryRecording = true;
+    console.log("[runner] Windows baseline omitted hidden delivery network recording");
   }
   console.log("[runner] driver start");
   process.argv = [process.argv[0], path.resolve(testPath), ...testArguments];

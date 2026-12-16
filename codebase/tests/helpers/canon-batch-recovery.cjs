@@ -43,33 +43,41 @@ module.exports = async function checkCanonBatch({page, harness, photo, exportsDi
   const readReceipts = () => fs.existsSync(receiptPath)
     ? fs.readFileSync(receiptPath, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
   await hidden.evaluate(() => {
-    const send = WebSocket.prototype.send;
-    window.__restoreCanon = () => { WebSocket.prototype.send = send; };
-    WebSocket.prototype.send = function(packet) {
+    const send = window.fetch;
+    window.__restoreCanon = () => { window.fetch = send; };
+    window.fetch = async function(url, options) {
       const state = window.__canon;
-      const match = new URL(this.url).pathname.match(/^\/api\/delivery\/gpu\/([^/]+)\/rows\/(hdr|sdr)$/);
-      if (state && match && ArrayBuffer.isView(packet)) {
+      const target = new URL(url, location.href);
+      const match = target.pathname.match(/^\/api\/delivery\/gpu\/([^/]+)\/pixels\/(hdr|sdr)$/);
+      if (state && match && options?.method === 'POST') {
         const [, id, lane] = match;
-        const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
-        const row = view.getUint32(0, true);
-        const n = (packet.byteLength - 4) / (3464 * 16);
+        const row = Number(target.searchParams.get('row'));
+        const n = Number(target.searchParams.get('rows'));
         const entry = state.jobs[id] ||= {hdr:0, sdr:0};
-        if (row !== entry[lane] || !Number.isInteger(n) || n < 1 || n > 32) state.badRows = true;
+        if (row !== entry[lane] || !Number.isInteger(n) || n < 1 || n > 32 ||
+            options.body.byteLength !== n * 3464 * 16) state.badRows = true;
         if (!state.trigger && lane === state.lane && row === 64) {
-          // Sending is sequential. Reaching this row requires both previous acknowledgments.
+          // Only count accepted rows. Pause after the first two responses.
           state.trigger = {id, lane, row, at:Date.now()};
           if (state.mode === 'cancel') {
-            // Hold the packet until the batch endpoint accepts Cancel.
-            // Re-enter the counter on release. The trigger is already recorded.
-            window.__releaseCanon = () => { if (this.readyState === WebSocket.OPEN) this.send(packet); };
-            return;
+            await new Promise(resolve => { window.__releaseCanon = resolve; });
+          } else if (state.mode === 'disconnect') {
+            // Interrupt the next real POST after two acknowledged transfers.
+            const controller = new AbortController();
+            const pending = send(url, {...options, signal:controller.signal});
+            controller.abort(new DOMException('Interrupted row transfer', 'AbortError'));
+            return pending;
+          } else if (state.mode === 'invalid') {
+            const pixels = new Uint8Array(options.body.buffer, options.body.byteOffset, options.body.byteLength).slice().buffer;
+            new DataView(pixels).setFloat32(16, lane === 'hdr' ? 1e38 : 1.01, true);
+            options = {...options, body:pixels};
           }
-          if (state.mode === 'disconnect') return this.close(4001, 'Interrupted test transfer');
-          if (state.mode === 'invalid') view.setFloat32(4 + 16, lane === 'hdr' ? 1e38 : 1.01, true);
         }
-        entry[lane] += n;
+        const response = await send(url, options);
+        if (response.ok) entry[lane] += n;
+        return response;
       }
-      return send.call(this, packet);
+      return send(url, options);
     };
   });
   const seen = new Set();
@@ -111,18 +119,18 @@ module.exports = async function checkCanonBatch({page, harness, photo, exportsDi
     if (row.cancelRequested) row.cancelMs = row.finishedAt - row.cancelRequested;
     row.state = job.state;
     row.results = job.results;
-    row.socket = await hidden.evaluate(() => window.__canon);
+    row.transfer = await hidden.evaluate(() => window.__canon);
     row.files = fs.readdirSync(dir);
     row.receipts = readReceipts().filter(r => r.action === action);
     console.log('[Canon batch]', mode, lane, job.state, row.wallSeconds, job.results[0]?.renderer, job.results[0]?.fallback_reason);
-    assert.ok(!row.socket.badRows, 'Noncontiguous or oversized transfer');
-    const ids = Object.keys(row.socket.jobs);
+    assert.ok(!row.transfer.badRows, 'Noncontiguous or oversized transfer');
+    const ids = Object.keys(row.transfer.jobs);
     assert.equal(ids.length, forced ? 0 : 1, JSON.stringify(row));
     if (!forced) {
       assert.ok(!seen.has(ids[0]), 'GPU job reused');
       seen.add(ids[0]);
     }
-    if (lane) assert.equal(row.socket.trigger?.row, 64);
+    if (lane) assert.equal(row.transfer.trigger?.row, 64);
     if (mode === 'cancel') {
       assert.ok(['cancelling','cancelled'].includes(row.cancelReply));
       assert.equal(job.state, 'cancelled');
@@ -136,11 +144,11 @@ module.exports = async function checkCanonBatch({page, harness, photo, exportsDi
     const result = job.results[0];
     assert.equal(result.outcome, 'exported', JSON.stringify(result));
     assert.equal(result.renderer, mode === 'gpu' ? 'gpu' : 'cpu', JSON.stringify(result));
-    if (mode === 'disconnect') assert.match(result.fallback_reason, /strip (connection|handoff) failed/i);
+    if (mode === 'disconnect') assert.equal(result.fallback_reason, 'Interrupted row transfer');
     if (mode === 'invalid') assert.match(result.fallback_reason, new RegExp('invalid ' + lane + ' pixels', 'i'));
     if (mode === 'gpu') assert.ok(!result.fallback_reason);
     if (forced) assert.match(result.fallback_reason, /CPU forced/i);
-    if (mode === 'gpu') assert.deepEqual(row.socket.jobs[ids[0]], {hdr:5202, sdr:5202});
+    if (mode === 'gpu') assert.deepEqual(row.transfer.jobs[ids[0]], {hdr:5202, sdr:5202});
     assert.equal(path.dirname(result.output_path), dir);
     assert.deepEqual(row.files, [path.basename(result.output_path)]);
     assert.equal(row.receipts.length, 1);
@@ -149,7 +157,8 @@ module.exports = async function checkCanonBatch({page, harness, photo, exportsDi
     assert.deepEqual(receipt.gpu_jobs, ids);
     assert.equal(receipt.renderer, result.renderer);
     assert.equal(receipt.fallback_reason, result.fallback_reason);
-    if (!forced) assert.equal(receipt.test_transfer, 'socket_rows');
+    if (!forced) assert.deepEqual(receipt.transfers,
+      [{output:[3464,5202], streamed:false, row_upload:true, socket_rows:false, direct_rows:true}]);
     assert.ok(receipt.attempts.length);
     const hash = crypto.createHash('sha256').update(fs.readFileSync(result.output_path)).digest('hex');
     assert.equal(hash, receipt.file_sha256);
@@ -197,7 +206,7 @@ module.exports = async function checkCanonBatch({page, harness, photo, exportsDi
       if (row.mode === 'invalid') {
         const [detail] = rejected;
         row.rejection = detail;
-        assert.equal(detail.job, row.socket.trigger.id);
+        assert.equal(detail.job, row.transfer.trigger.id);
         assert.equal(detail.lane, row.lane);
         assert.equal(detail.count, 1);
         assert.deepEqual(detail.first_xy, [1, 64]);

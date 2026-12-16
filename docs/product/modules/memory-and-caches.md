@@ -7,7 +7,9 @@ Keep both readings, the original 6.810 GB failure and the existing limits.
 [Consecutive saves and recovery](../../technical/briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
 on the same Canon lowered the sampled peak from 5.984 to 4.107 GB in
 the 32-row trial. The extra wait was 14.11 s over 12 exports and two
-Proofs. Keep this test-only pending Steve’s decision. Keep both clocks
+Proofs. Steve approved integration. Two SDR socket connections then failed.
+The [direct HTTP candidate](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers)
+reached 4.014 GB over six actions. Qualification is paused. Keep both clocks
 for any shipping check, including the memory held by each process while
 its successor works. No change to renderer choice, pixels or fallback.
 

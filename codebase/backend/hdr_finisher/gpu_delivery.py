@@ -41,6 +41,9 @@ STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 NEO_STRIPS_REASON = "CPU strips selected to limit memory use on this 8 GB MacBook Neo."
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
+# Each native 18 MP RGBA32F upload is 288 MB. Electron on Windows
+# can retain several of these bodies across consecutive saves and Proof.
+WINDOWS_GAIN_MAP_ROW_PIXELS = 18_000_000
 GRAIN_COLUMNS, GRAIN_ROWS = 4096, 512
 DEEP_CLEAN_STREAM_ROWS = 64
 ROW_FILE_MAX_BYTES = 16 * 1024**2
@@ -622,6 +625,13 @@ def _render_pair(frame, owner, settings, adjustments):
         denoise = getattr(frame, "denoise", None) or DenoiseDocumentSettings()
         from .denoise_measurement import scene_noise_floor, source_identity
         floor = scene_noise_floor(frame)
+        row_upload = grain_trial or deep_clean or resized
+        # Only replace whole-image uploads. Preserve streamed file output,
+        # existing resize transfers, source ownership and both RGBA buffers.
+        socket_rows = borrow and not streamed
+        direct_rows = (os.name == "nt" and not streamed and not row_upload
+                       and settings.format in {"avif_gain_map", "jpeg_ultrahdr"}
+                       and output[0] * output[1] >= WINDOWS_GAIN_MAP_ROW_PIXELS)
         request = {
             "memory": {"source": source_memory, "reference": reference_memory, "raw": raw_memory, **lane_memory},
             "file_sources": file_sources, "streamed": streamed, "lanes": lanes,
@@ -641,12 +651,9 @@ def _render_pair(frame, owner, settings, adjustments):
             "deep_clean": deep_clean,
             "full_finish": full_finish,
             "row_file_upload": streamed and not grain_trial and (not deep_clean or full_finish),
-            # Do not allocate another full final-size RGBA array for browser
-            # readback and upload while a resized job holds finishing buffers.
-            "row_upload": grain_trial or deep_clean or resized,
-            # Electron can retain a full lane of Blob bodies between uploads.
-            # Only the transport changes. Validate the shared RGBA result as usual.
-            "socket_rows": borrow and not streamed,
+            "row_upload": row_upload or direct_rows,
+            "direct_rows": direct_rows,
+            "socket_rows": socket_rows,
             "retire_before_finish": resized and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
             "priority": getattr(frame, "delivery_priority", 20), "created": time.time()}
