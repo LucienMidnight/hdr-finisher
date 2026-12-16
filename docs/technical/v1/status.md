@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 23 blocked across all phases.
 
-**Next · V1-015** — Pair the app and independent process-tree samples during Canon AVIF Proof. Confirm which owned allocations explain the historical 6.810 GB peak.
+**Next · V1-015** — Repeat the paired Canon run under load from consecutive deliveries. Check interrupted transfer, cancellation and CPU recovery before considering a Windows transfer change. Preserve the historical 6.810 GB breach.
 
 **Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
 
-Windows 02786092. [Accounting control](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) passed with a disposable child. Both polls use Windows private commit. Obtain synchronized process rows on a quiet PC. The historical 6.810 GB breach remains open.
+Windows d500e726. [Synchronized Canon observations](../briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control) found real GPU process spikes between polls and 288 MB steps in Electron main. Whole images peaked at 5.947 GB versus 4.065 GB in the 32-row test. Six identical results cost 9.36 s extra in total. Two earlier test connections broke. Keep the original 6.810 GB failure open and the shipping transfer unchanged.
 
 ## Current work
 
@@ -22,14 +22,14 @@ Windows 02786092. [Accounting control](../briefs/v1-stabilization.md#v1-015--win
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
 - **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
-- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — Live Windows GPU and UI checks remain. See the PC list for the remaining cases. Keep V1-014/015, V1-021 and V1-051 separate.
+- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — Grade DNG, DNG warp, GPU and UI checks remain on the PC list. Keep V1-014/015, V1-021 and V1-051 separate.
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-090 · 9fc19b45 · Neo. [Forward and return](../performance-table.md#december-16-2026--single-display-rows-on-macbook-neo) passed. Worst main-thread block 181 ms. The earlier 255 ms failure remains recorded.
 - V1-091 · d8b07b55 · Neo. The [corrected driver](../performance-table.md#december-16-2026--mac-library-package-check-on-macbook-neo) passed on the unpacked app and development build. Larger layouts skipped.
 - V1-092 · 74a0dd5a · Windows RTX 4070 Ti. [Two real-app runs](../briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media) passed. Worst ratio 0.88, repeat 0 of 4,500,000 RGB values outside the allowance. Signed and halfway rounding, 921,041 packed pixels, HDR and SDR zoom, blend and recalculation passed. V1-093 covers the separate Windows delivery failure.
 - V1-093 · 13c5af52 · Windows. [Delivery checks](../briefs/v1-stabilization.md#december-16--windows-delivery-reply) passed 9 focused cases and 240/240 repeats. All three deliberate real-app rejections produced the exact CPU file. Valid GPU files before and after matched each other. Local suites passed 7,721 with 113 skipped.
 - V1-094 · a92bb36b · Windows. [Overwrite checks](../briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection) passed 19 per volume with two POSIX skips each. NTFS and exFAT both preserved the edited bytes on Cancel, asked again after a replacement during GPU rendering and validated CPU and GPU AVIFs. Full suites passed 7,724 with 113 skips.
+- V1-095 · f004ae49 · [Windows directory junction](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage). Nine focused cases passed. The unchanged live ISO AVIF driver found all eight cached products, passed all eight colour checks and verified native reuse. Windows suites passed 7,727 with 113 skips.
