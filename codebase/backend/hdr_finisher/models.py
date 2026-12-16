@@ -1484,6 +1484,7 @@ class ExportTargetIdentity(BaseModel):
     inode: str
     size: str
     modifiedNs: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 _ENCODING_FIELD_ORDER = (

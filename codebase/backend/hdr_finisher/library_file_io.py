@@ -216,6 +216,26 @@ def remove_owned(path, stamp, checksum):
         if not remove(handle,4,ctypes.byref(flag),ctypes.sizeof(flag)): raise ctypes.WinError(ctypes.get_last_error())
 
 
+def open_windows_reader(path):
+    """Share reads but prevent writes or replacement while checking the file."""
+    import msvcrt
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p,
+                       ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+    create.restype = ctypes.c_void_p
+    handle = create(str(path), 0x80000000, 1, None, 3, 0, None)  # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except OSError:
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        raise
+    return os.fdopen(fd, "rb")
+
+
 @contextmanager
 def read_guard(path, stamp, checksum):
     """Verify destinations and retain captured Mac originals until the guard exits."""
@@ -252,13 +272,7 @@ def read_guard(path, stamp, checksum):
                 _removals.reset(token)
         return
     if os.name != 'nt': raise ValueError('Original-file removal requires Windows or macOS.')
-    import msvcrt
-    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
-    create=kernel.CreateFileW;create.argtypes=[ctypes.c_wchar_p,ctypes.c_uint,ctypes.c_uint,ctypes.c_void_p,ctypes.c_uint,ctypes.c_uint,ctypes.c_void_p];create.restype=ctypes.c_void_p
-    handle=create(str(path),0x80000000,1,None,3,0,None)
-    if handle==ctypes.c_void_p(-1).value: raise ctypes.WinError(ctypes.get_last_error())
-    fd=msvcrt.open_osfhandle(handle,os.O_RDONLY|os.O_BINARY)
-    with os.fdopen(fd,'rb') as stream:
+    with open_windows_reader(path) as stream:
         s=os.fstat(stream.fileno())
         if not matches_handle(path,[s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns],stamp) or hashlib.file_digest(stream,'sha256').hexdigest()!=checksum:
             raise ValueError('The checked copy changed. The original was kept.')

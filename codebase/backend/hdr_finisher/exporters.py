@@ -9,11 +9,13 @@ from dataclasses import dataclass, field
 import ctypes
 import errno
 import gc
+import hashlib
 from io import BytesIO
 import os
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
+import stat
 import subprocess
 import sys
 from time import perf_counter
@@ -1902,8 +1904,21 @@ def _export_target_identity(path: Path) -> ExportTargetIdentity | None:
         info = path.lstat()
     except FileNotFoundError:
         return None
+    if not stat.S_ISREG(info.st_mode):
+        raise ExportProcessError("Choose a regular file for the export.")
+
+    # In-place edits can retain every metadata field, especially on exFAT.
+    # Stream the existing file at the prompt, on approval and before publication.
+    from .library_file_io import open_windows_reader
+
+    with (open_windows_reader(path) if sys.platform == "win32" else path.open("rb")) as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        checked = path.lstat()
+        if ((info.st_dev, info.st_ino) != (checked.st_dev, checked.st_ino) or info.st_size != checked.st_size
+                or info.st_mtime_ns != checked.st_mtime_ns or info.st_ctime_ns != checked.st_ctime_ns):
+            raise ExportProcessError("The destination changed while it was being checked. Try exporting again.")
     return ExportTargetIdentity(device=str(info.st_dev), inode=str(info.st_ino),
-                                size=str(info.st_size), modifiedNs=str(info.st_mtime_ns))
+                                size=str(info.st_size), modifiedNs=str(info.st_mtime_ns), sha256=checksum)
 
 
 def _require_overwrite_permission(output_path: Path, settings: ExportSettings) -> bool:
@@ -1914,8 +1929,8 @@ def _require_overwrite_permission(output_path: Path, settings: ExportSettings) -
     # Node and Python report different device numbers for the same Windows volume.
     if (settings.overwrite and approved is not None and
             (os.name == "nt" or current.device == approved.device) and
-            (current.inode, current.size, current.modifiedNs) ==
-            (approved.inode, approved.size, approved.modifiedNs)):
+            (current.inode, current.size, current.modifiedNs, current.sha256) ==
+            (approved.inode, approved.size, approved.modifiedNs, approved.sha256)):
         return True
     raise ExportOverwriteRequired(output_path, current)
 

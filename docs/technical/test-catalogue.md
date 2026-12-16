@@ -722,7 +722,7 @@ Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, 
 
 #### `tests/export-overwrite-race.js`
 
-Runs the real single-photo Save and AVIF delivery flow with disposable files. The probe pauses a real GPU HDR handoff to swap the approved occupant while export is running, then requires a new prompt for the rival. An ordinary CPU overwrite must also publish after one approval.
+Runs the real single-photo Save and AVIF delivery flow with disposable files. The probe pauses a real GPU HDR handoff to swap the approved occupant while export is running, then requires a new prompt for the rival. An equal-length edit with unchanged metadata must prompt again and survive Cancel. An ordinary CPU overwrite must also publish after one approval. Use --scratch-parent=PATH for a second volume.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

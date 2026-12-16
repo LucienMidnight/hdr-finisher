@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import errno
 import inspect
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -231,6 +232,70 @@ def test_overwrite_approval_applies_only_to_the_confirmed_file(tmp_path, change)
             run()
         assert error.value.overwrite_target == exporters._export_target_identity(output)
         assert output.read_bytes() == (b"edited since confirmation" if change == "edit" else b"a different file")
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_equal_length_edit_with_unchanged_timestamp_needs_fresh_approval(tmp_path, when):
+    output = tmp_path / "photo.png"
+    original = b"a" * (1024 * 1024 + 1)
+    edited = original[:-1] + b"b"
+    output.write_bytes(original)
+    stamp = output.stat()
+    approved = exporters._export_target_identity(output)
+    settings = _settings(output).model_copy(update={"overwrite": True, "overwrite_target": approved})
+    writes = []
+
+    def edit():
+        output.write_bytes(edited)
+        os.utime(output, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        current = output.stat()
+        assert current.st_ino == stamp.st_ino and current.st_mtime_ns == stamp.st_mtime_ns
+
+    def write(path):
+        writes.append(path)
+        path.write_bytes(b"new export")
+        if when == "during" and len(writes) == 1:
+            edit()
+
+    def run():
+        return exporters._execute_export(
+            SimpleNamespace(name="fixture"), SimpleNamespace(session_id="session"), settings, suffix=".png",
+            prepare=lambda: exporters._PreparedExport(".png", write, lambda _: None),
+            success_message=lambda *_: "saved", failure_prefix=None,
+        )
+
+    if when == "before":
+        edit()
+    with pytest.raises(exporters.ExportOverwriteRequired) as conflict:
+        run()
+    assert len(writes) == int(when == "during")
+    assert list(tmp_path.iterdir()) == [output] and output.read_bytes() == edited
+    assert conflict.value.overwrite_target != approved
+    settings.overwrite_target = conflict.value.overwrite_target
+    assert run().accepted and output.read_bytes() == b"new export"
+
+
+def test_unreadable_overwrite_target_during_publication_keeps_original(tmp_path, monkeypatch):
+    output = tmp_path / "photo.png"
+    output.write_bytes(b"original")
+    settings = _settings(output).model_copy(update={
+        "overwrite": True, "overwrite_target": exporters._export_target_identity(output),
+    })
+
+    def fail(*args):
+        raise PermissionError("Cannot verify destination")
+
+    def write(path):
+        path.write_bytes(b"encoded export")
+        monkeypatch.setattr(exporters.hashlib, "file_digest", fail)
+
+    result = exporters._execute_export(
+        SimpleNamespace(name="fixture"), SimpleNamespace(session_id="session"), settings, suffix=".png",
+        prepare=lambda: exporters._PreparedExport(".png", write, lambda _: None),
+        success_message=lambda *_: "saved", failure_prefix=None,
+    )
+    assert not result.accepted and "Cannot verify destination" in result.message
+    assert list(tmp_path.iterdir()) == [output] and output.read_bytes() == b"original"
 
 
 def test_existing_file_needs_an_identity_bound_to_the_prompt(tmp_path):

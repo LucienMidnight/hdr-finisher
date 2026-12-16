@@ -1,3 +1,12 @@
+## December 16, 2026 — Windows overwrite verification
+
+`0a298e8d` plus V1-094. [Live AVIF overwrite checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
+passed on both volumes at 2560 × 1440. Existing destinations add a
+streamed read per check. New names need no fingerprint. Focused file
+tests took 0.71 s on NTFS and 7.03 s on exFAT. Windows regression suites
+passed 7,724 with 113 skips (Python 291.76 s, editor 28.05 s, desktop
+1.02 s). These are test durations only.
+
 ## December 16, 2026 — Background Windows correctness checks
 
 [Headless checks](briefs/v1-stabilization.md#december-16--windows-headless-pc-checks)

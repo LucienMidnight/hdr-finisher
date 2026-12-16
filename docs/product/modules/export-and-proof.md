@@ -1,12 +1,15 @@
-## December 16 — Open overwrite safety issue
+## December 16 — Overwrite approval follows file contents
 
 [V1-094](../../technical/briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection).
 A different file identity requires a fresh approval on both Windows
 volumes. An in-place edit can retain the size, file ID and modification
 time. On exFAT the old approval allowed publication over changed bytes
-twice in four controlled attempts. Require a fresh decision for changed
-contents. Content verification is pending. Preserve exclusive publication
-to unused names and the batch collision rules.
+twice in four controlled attempts. Steve approved checking contents.
+Stream a SHA-256 fingerprint of an existing target at the prompt, again
+on approval and immediately before replacement. Ask again if it differs.
+Stop on a read failure. Windows blocks writers during each read. The last
+check and replacement remain separate operations. Unused names retain
+exclusive publication and batch collision rules are unchanged.
 
 ## December 16 — Windows GPU delivery reply
 

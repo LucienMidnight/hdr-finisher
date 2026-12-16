@@ -4601,7 +4601,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Runs the real single-photo Save and AVIF delivery flow with disposable files. The probe pauses a real GPU HDR handoff to swap the approved occupant while export is running, then requires a new prompt for the rival. An ordinary CPU overwrite must also publish after one approval.",
+      "brief": "Runs the real single-photo Save and AVIF delivery flow with disposable files. The probe pauses a real GPU HDR handoff to swap the approved occupant while export is running, then requires a new prompt for the rival. An equal-length edit with unchanged metadata must prompt again and survive Cancel. An ordinary CPU overwrite must also publish after one approval. Use --scratch-parent=PATH for a second volume.",
       "expectedMinutes": {
         "win": null,
         "mac": null

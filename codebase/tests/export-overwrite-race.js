@@ -1,5 +1,6 @@
 // Real Electron Save flow and AVIF publication, using only disposable targets.
 const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -26,7 +27,9 @@ function assertAvif(file, result, renderer) {
 }
 
 async function run() {
-  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-export-overwrite-')));
+  const parent = process.argv.find(arg => arg.startsWith('--scratch-parent='))?.slice('--scratch-parent='.length);
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(parent || os.tmpdir(), 'hdr-export-overwrite-')));
+  console.log('Testing overwrite protection in', scratch);
   try {
     const browser = await chromium.launch();
     const page = await browser.newPage();
@@ -53,7 +56,8 @@ async function run() {
       assert.equal(detail.code, 'overwrite_required');
       assert.equal(detail.output_path, file);
       const stat = fs.statSync(file, {bigint: true});
-      const {device, ...identity} = detail.overwrite_target;
+      const {device, sha256, ...identity} = detail.overwrite_target;
+      assert.equal(sha256, createHash('sha256').update(bytes).digest('hex'));
       // Node and Python report different device numbers on Windows.
       if (process.platform !== 'win32') assert.equal(device, String(stat.dev));
       assert.deepEqual(identity, {inode: String(stat.ino), size: String(stat.size), modifiedNs: String(stat.mtimeNs)});
@@ -62,10 +66,12 @@ async function run() {
       return detail.overwrite_target;
     };
     const original = Buffer.from('file that occupied the chosen name');
+    const fixedTime = new Date('2025-01-01T00:00:00Z');
     const start = async file => {
       // Test-mode Save dialog returns a path, not permission to overwrite it.
       await harness.selectExportPath(file);
       fs.writeFileSync(file, original);
+      fs.utimesSync(file, fixedTime, fixedTime);
       // Export's default workspace shows batch controls. Invoke the same
       // single-photo handler as the Export button, without switching modes.
       const [reply] = await Promise.all([exportResponse(), page.evaluate(() => { void exportCurrentSession(); })]);
@@ -121,6 +127,25 @@ async function run() {
     await page.waitForFunction(file => state.lastExportPath === file, file);
 
     await json('/api/delivery/preferences', {force_cpu: true});
+    // An external editor changes the same file while the prompt is open.
+    // Leave the file ID, byte count and timestamp exactly as approved.
+    const edited = path.join(scratch, 'edited.avif');
+    const before = await start(edited);
+    const changed = Buffer.from(original);
+    changed[changed.length - 1] ^= 1;
+    fs.writeFileSync(edited, changed);
+    fs.utimesSync(edited, fixedTime, fixedTime);
+    const stale = await confirm();
+    assert.deepEqual(stale.request().postDataJSON().overwrite_target, before);
+    const after = await conflict(stale, edited, changed);
+    assert.notEqual(after.sha256, before.sha256);
+    assert.deepEqual(after, {...before, sha256: after.sha256});
+    await page.getByRole('dialog', {name: 'Overwrite file'}).getByRole('button', {name: 'Cancel'}).click();
+    await page.waitForFunction(() => !els.exportConfirmButton.disabled);
+    assert.deepEqual(fs.readFileSync(edited), changed);
+    assert.equal(fs.readdirSync(scratch).some(name => name.startsWith('.hdr-export-')), false);
+    console.log('PASS same-size edit required a new approval and survived Cancel.');
+
     const ordinary = path.join(scratch, 'approved.avif');
     const identity = await start(ordinary);
     const approved = await confirm();

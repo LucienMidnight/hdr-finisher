@@ -102,8 +102,8 @@ each passed 20 tests and skipped two POSIX cases. All five damaged RAW
 thumbnail cases discarded the bad entry and served the rebuilt cache.
 [Windows shutdown](../../../codebase/output/v1-pc-dec16/owned-stop.log)
 stopped an owned test backend and its encoder child. A second stop was
-safe and an unrelated control kept writing. The live AVIF dialog and
-physical HDR badge still require separate checks.
+safe and an unrelated control kept writing. Only the physical HDR badge
+review remains for V1-021.
 
 **P0 · V1-094.** The [different-file control](../../../codebase/output/v1-pc-dec16/windows-identity.log)
 preserved a replacement even with identical size and modification time
@@ -117,7 +117,19 @@ then staged disposable test bytes and changed the approved file in place
 after 0.2, 0.5, 0.5 and 1.0 seconds. No timestamp manipulation. NTFS
 asked again 4/4 times. On exFAT the 0.2 s and one 0.5 s case overwrote
 changed bytes because all identity fields were identical. Preserve this
-failure. No user files involved. Content verification awaits approval.
+failure. No user files involved. Steve approved checking contents on December 16.
+
+V1-094 now checks a streamed SHA-256 fingerprint at the prompt, on
+approval and immediately before replacement. The last check and rename
+are separate operations. The deterministic last-byte change got through
+both before rendering and during staging on each volume before the fix.
+Afterwards [NTFS](../../../codebase/output/v1-pc-dec16/overwrite-final-NTFS.log)
+and [exFAT](../../../codebase/output/v1-pc-dec16/overwrite-final-exFAT.log)
+each passed 19 checks with two POSIX skips, including read failure cleanup.
+In the real app on [NTFS](../../../codebase/output/v1-pc-dec16/overwrite-ntfs.log)
+and [exFAT](../../../codebase/output/v1-pc-dec16/overwrite-exfat.log),
+Cancel kept the equal-length edit after a second prompt. A replacement
+during GPU work survived until fresh approval. CPU and GPU AVIFs validated.
 
 ## December 16 · Windows delivery reply
 

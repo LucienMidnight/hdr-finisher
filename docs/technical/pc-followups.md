@@ -162,6 +162,5 @@ parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
 
 10. [Windows file checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
     passed R4-8 thumbnail recovery on NTFS and exFAT and R1-7 owned
-    process shutdown. V1-094 remains open for in-place edits. Run
-    `export-overwrite-race.js` on both volumes for R1-1/R6-1, then
-    view a rendition-test export (W-1 badge) on the PC's HDR display.
+    process shutdown. R1-1/R6-1 passed both live AVIF overwrite checks
+    after V1-094. View a rendition-test export (W-1 badge) on the PC's HDR display.

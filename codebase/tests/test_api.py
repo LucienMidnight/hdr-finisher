@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 import json
 import struct
 from io import BytesIO
@@ -1776,6 +1777,7 @@ def test_export_endpoint_requires_explicit_overwrite_confirmation(monkeypatch, t
     assert response.json()["detail"]["overwrite_target"] == {
         "device": str(current.st_dev), "inode": str(current.st_ino),
         "size": str(current.st_size), "modifiedNs": str(current.st_mtime_ns),
+        "sha256": hashlib.sha256(b"existing").hexdigest(),
     }
 
 
