@@ -38,7 +38,7 @@ first correct picture and to the exact settled result separately.
 
 | Machine | Evidence still needed |
 | --- | --- |
-| Windows PC · 2560 × 1440 | Re-establish each relevant row on the agreed build. At `9f084128`, Dec 5 Sony/Canon exact Fit took 5.5/3.6 s. The earlier Proof path has since changed. An independent Canon AVIF Proof sample at `dd468c9c` reached 6.810 GB. See V1-014/015 for good-card and memory checks. |
+| Windows PC · 2560 × 1440 | [Dec 16 Windows](../briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media) CPU reference, Detail and picker functional checks passed. V1-092 preview rounding failed. No new speed qualification. At `9f084128`, Dec 5 Sony/Canon exact Fit took 5.5/3.6 s. The earlier Proof path has since changed. An independent Canon AVIF Proof sample at `dd468c9c` reached 6.810 GB. See V1-014/015 for good-card and memory checks. |
 | Physical Linux · 8 GB minimum | Record hardware, display and driver. Exercise startup, Library, editing, export, warnings and actual hardware WebGPU. Treat Flatpak and Linux package startup as separate evidence. |
 
 At defaults the Neo and Linux budget is 4 GB, Windows 6 GB. Brief peaks

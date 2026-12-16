@@ -13,17 +13,13 @@ speed comparison is finished. Still open:
    with 55 and 54 invalid GPU pixels in Library development; the safety check
    rejects them and uses the CPU. Matches Steve's November 13 decision 7 (PC
    card suspected); keep until he decides.
-2. V1-065. Verify the HSL picker on the PC exFAT drive, including
-   the stacked grade. The driver now reuses a cached working RAW without
-   hard links. Check the original grade bytes and the restored working
-   folder on Windows. Track the following media and legacy items in
-   V1-066 and V1-067.
 
-**Test photos added on the Mac (November 18):** copy `DSC00512.ARW`,
-`DSC00786.ARW`, `DSC05293.ARW`, `DSC05622.ARW`, `DSC08360.ARW`, `_DSC7970.ARW`,
-`P7310446.ORF`, `P7310465.ORF`, `PA310516.ORF` and `PC131157.ORF` (noisy RAWs
-for Denoise research) into the PC's `HDR Test Images`; setup checks them against
-the manifest.
+**December 16, Windows.** [V1-013, V1-065 and V1-066](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
+Detail and both exFAT picker grades passed. The four offline Clean
+Grain comparisons now agree exactly. V1-092 tracks the separate
+CPU-prepared preview rounding failure. All required
+media matched. Keep the 17 additional files separate from any claim of
+an identical folder. No new GPU delivery or release qualification.
 
 **PC confirmation from the 0.9.3 focused Mac release check (November 14):**
 
@@ -44,8 +40,8 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 6. November 26 PC follow-up: the noise-free EXR requirement and lab case are
    retired at Steve's request. DSC00950 review drivers explicitly relink their
    disposable session to the curated RAW (matching source hash), without
-   rewriting the protected project. DSC07060.ARW.hdrf remains a separate
-   missing private fixture, not the source selected by these two drivers.
+   rewriting the protected project. The PC has the separate
+   `saved-grades/DSC07060.ARW.hdrf`. No current driver requires that edit.
 7. Confirm ISO AVIF disk-plane reference lookup, Grade DNG's standalone browser
    launch and JPEG XL colour metadata helper on PC. Mac ISO fails its reference
    `.npz` lookup on both versions; Grade DNG requires absent Microsoft Edge;
@@ -69,8 +65,8 @@ Windows recheck also passed both Library Grade Saving variants, Overlay
 Backlog and the unified-scrollbar Workspace Panel Alignment check. In the December 5 run Tiled
 Direct Parity matched the rendered bytes but took 60 analysis passes
 against 24 for Clarity Radius. The fixed-size replacement in `a7f4950e`
-removed that control and the corresponding test. V1-065 requires the PC
-to pass the current Sharpen Radius and zero-analysis drag checks.
+removed that control and the corresponding test. V1-065 verified the
+current Sharpen Radius and zero-analysis drag checks on December 16.
 [Neo evidence](briefs/v1-stabilization.md#v1-017--current-detail-and-hsl-checks). The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
 The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW still fails
@@ -150,7 +146,7 @@ lens-corrected Micro Grain viewports now use the parent frame's filter columns
 and pass their original exact comparisons. A reference replay against
 `f3284e76` found zero changed whole-frame writes across 3,044,655 HSL weights
 and 2,029,770 Detail colour samples. The locked HSL GPU/CPU driver also
-passed with exact tile and band seams. The four Clean Grain cases remain open.
+passed with exact tile and band seams. The four Clean Grain cases were still open at this checkpoint.
 The exactness candidate met Steve's scene-linear bound but exceeded the
 existing visibility limit after HDR AVIF encoding and was not adopted.
 The isolated gain-map encode reproduces the difference, so the next route

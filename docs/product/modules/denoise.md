@@ -1,3 +1,16 @@
+## December 16 — Windows CPU Clean Grain reference
+
+V1-013. The four December 6 failures reproduced on Windows at
+`c96b12a7`. Since the hybrid was adopted, these checks explicitly select
+the offline split reference. Its tile and strip windows now keep the
+whole photo’s row alignment and final partial vector at native, half and
+quarter resolution. Project the colour correction before trimming the
+window. The independent full-frame calculation and exact equality checks
+stay intact. The prepared renderer used by the app keeps its original
+windows, arithmetic and memory budget. V1-092 tracks a separate
+failure in the GPU blend of CPU-prepared preview pixels at 100% on the RTX 4070 Ti. The earlier rejected fixed-order
+experiment stays out. See the [Windows checks](../../technical/briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
+
 ## December 16 — Bayer cleanup before demosaic
 
 The [RAW preparation changes](import-and-raw.md#december-16--bounded-exr-reads-and-signed-raw-preparation)

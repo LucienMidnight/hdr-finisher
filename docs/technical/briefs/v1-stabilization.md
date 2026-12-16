@@ -4,6 +4,79 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 16 · Windows Clean Grain and media
+
+Windows PC, 2560 × 1440, isolated checkout of `stabilization/v1` from
+`c96b12a7`. The [hosted deterministic run](https://github.com/LucienMidnight/hdr-finisher/actions/runs/49709005973)
+passed on that parent. It does not cover the following local changes.
+
+**V1-013.** All four CPU split reference cases failed before the fix.
+The full-width strips agreed in a separate diagnostic. Misaligned tile
+windows affected the wavelet and fringe magnitude, and cropping before
+the last colour projection could change a sample even with matching
+inputs. Keep the original independent 419 × 454 calculation. Align
+the offline windows outward and project before cropping. All four
+132 × 132 tile and 124-row strip comparisons passed exactly. Require
+partial windows and also exercise the resolver on 132 px tiles with
+Evenness off. Four prepared CPU outputs (419 × 454 and 537 × 731,
+Color Splotches 100% and 83%) matched their pre-change SHA-256 hashes.
+The Mac renderer, release limits and tests for encoded files remain
+unchanged. Keep the earlier AVIF failure on the discarded arithmetic.
+
+**V1-066.** The PC setup verified all 61 manifest entries, including
+the ten November RAWs and the protected project. No missing or changed
+entries. The cached `saved-grades/DSC07060.ARW.hdrf` names DSC07060.ARW.
+No active test or tool requires it. The DSC00950 relink is independent.
+The extra-file check reports 17 additional files. Leave them in place.
+Use only verified sources in individual checks. Do not qualify a
+whole-folder run against this directory.
+
+- Eight additional HDR Finisher edits for A7R00619.exr, DSC00786.ARW,
+  DSC05293.ARW, DSC05622.ARW, IMG_0790.CR2, IMG_3129.CR2, PC131157.ORF
+  and _DSC7970.ARW.
+- Two XMPs for DSC01212 and DSC05622, three DxO sidecars for DSC00786,
+  DSC05293 and DSC05622, and four IMG_0790 DxO TIFF variants.
+
+**V1-065.** Windows, shared lock and disposable 2560 × 1440 desktop.
+Direct and tiled comparisons at 256 and 512 px had zero differing
+pixels. The six-tile Detail stack reused all 18 analyses on repeat
+and local Amount, rebuilt 12 on global Amount, and rebuilt 6 + 12 on
+Sharpen Radius. The exFAT picker check used `DSC00264.ARW`, plain
+and with a disposable current Clean Grain and Portra 400 grade at
+50 in both lanes. At Fit and 100%, HDR and SDR, 56/56 requests returned
+200, including 40 overlays and eight picks. No Exposure interception.
+The original RAW and grade still matched the manifest. The cached
+RAW matched and the working folder returned to having no sidecar.
+Functional coverage only, 1× display and `--check-only`. Separate
+the original Mac Retina check and any future timing comparison.
+
+**Windows preview failure, V1-092.** `denoise-adaptive-parity.js`
+passed the dark-edge comparisons and all three packed comparisons
+(921,041 pixels), then failed the 1500 × 1000 Clean Grain comparison
+at 100% with colour cleaning enabled. The driver deliberately uses
+CPU preparation and a GPU blend here. The same failure occurred on
+the original `c96b12a7` renderer. The candidate's full CPU reference
+matched the original bytes. No GPU fallback cleared the failure.
+
+Replaying the packed base, colour and Evenness terms showed two
+conversions toward zero, after the colour mix and after adding Evenness.
+That replay matched all 4,500,000 captured RGB values. 1,540 exceeded
+the existing half-precision allowance (0.0342%, limit strictly below
+0.01%, worst ratio 1.098). With just the final write rounded to nearest
+in an offline calculation, zero exceeded it and the worst ratio was
+0.879. This could shift a displayed channel by 0.0004883 on this image.
+Keep the actual failure, including the unexecuted later assertions.
+Changing the preview needs Steve’s approval. Preserve the shader and
+all limits pending that decision. This is separate from the V1-014
+delivery discrepancy and V1-083 on the Neo.
+
+[Windows records](../../../codebase/output/v1-pc-dec16/) include the
+original four failures, focused repeat, editor, desktop and Python
+suites, Detail, picker and both preview runs. All local suites passed
+(1,960 editor, 68 desktop, 5,638 parallel and 52 serial Python, 113
+skipped). Existing Starlette deprecation warning. The separate real-app
+preview failure remains open. No hosted checks on these local changes.
+
 **December 16 · V1-088 verified on the Neo.** [Three committed surveys](../performance-table.md#december-16-2026--first-scroll-verification-on-macbook-neo)
 on `db141566` showed 50/50 each. EXR appeared at 27.535–29.734 s.
 Keep the 30 s first scroll for release. Its smallest margin was only

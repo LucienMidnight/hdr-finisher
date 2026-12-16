@@ -41,12 +41,14 @@ def _origins(height, width, size):
     return product(range(0, height, size), range(0, width, size))
 
 
-def _region(read, height, width, origin, size, margin):
+def _region(read, height, width, origin, size, margin, *, reference=False):
     y, x = origin
     rows, columns = (size, size) if isinstance(size, int) else size
     bottom, right = min(y + rows, height), min(x + columns, width)
     top, left = max(0, y - margin), max(0, x - margin)
     end_y, end_x = min(height, bottom + margin), min(width, right + margin)
+    if reference:
+        top, left, end_y, end_x = _reference_bounds(top, left, end_y, end_x, height, width)
     pixels = read(top, left, end_y, end_x)[..., :3]
     core = np.s_[y-top:bottom-top, x-left:right-left]
     edges = adaptive._Edges(top == 0, end_y == height, left == 0, end_x == width, height, width)
@@ -361,11 +363,23 @@ def _resolved_tile(read, height, width, origin, size, downstream, model, control
     return base[top:end_y, left:end_x], inner
 
 
+def _reference_bounds(top, left, bottom, right, height, width):
+    """Extend the offline split reference to the parent frame's vector layout."""
+    # NumPy dot products and OpenCV filters can round differently in a row's
+    # final partial vector. Keep the same row phase and tail at all three
+    # scales, including 16 floats at quarter scale. Only read real pixels.
+    span = 4 * 16
+    return (top - top % span, left - left % span,
+            min(height, bottom + (-bottom) % span), right + (width - right) % span)
+
+
 def _split_tile(read, height, width, origin, size, downstream, model, controls, fit, *, prepared=False):
     from . import denoise_clean_split as split
 
-    pixels, core, _ = _region(read, height, width, origin, size, split.WAVELET_MARGIN + downstream)
     clean = controls.method == "clean_grain"
+    reference = clean and not prepared and not denoise_quality.PREPARED_GRAIN
+    pixels, core, _ = _region(read, height, width, origin, size, split.WAVELET_MARGIN + downstream,
+                              reference=reference)
     if prepared:
         # Keep the prepared colour cleanup strong and brightness close to
         # the default edit. Lost detail cannot be restored by the live mix.
@@ -377,8 +391,10 @@ def _split_tile(read, height, width, origin, size, downstream, model, controls, 
     y, x = (max(0, axis.start - downstream) for axis in core)
     bottom = min(len(base), core[0].stop + downstream)
     right = min(base.shape[1], core[1].stop + downstream)
-    # The end reaches a physical partial cell only at the edge; every
-    # interior crop starts on the original quarter-grid, even in a strip.
+    if reference:
+        y, x, bottom, right = _reference_bounds(y, x, bottom, right, *base.shape[:2])
+    # Start on the original quarter-grid. Any partial cell added at the
+    # reference window's far edge lies outside the requested support.
     area = np.s_[y:bottom, x:right]
     step = split.ALIGNMENT
     quarter = np.s_[y//step:-(-bottom//step), x//step:-(-right//step)]
@@ -918,8 +934,9 @@ def _grain_tile_renderer(source, model, controls, *, serial=False):
             fringe, spots = split.colour_deltas(base, source_y, qvar, controls,
                                                 splotches=splotches, fringes=fringes)
             amount = controls.color_splotches
-            rgb = split.apply(rgb, None if fringe is None else fringe[core],
-                              None if spots is None else spots[core], amount)
+            # This is the unprepared Clean Grain reference. Crop after the
+            # final luminance projection so its vector tail also stays put.
+            rgb = split.apply(base, fringe, spots, amount)[core]
             if use_cn:
                 start, end, stock_end = _cn_endpoints(base, fringe, spots, shift, qvar, core)
                 # Match the prepared path's stock envelope: neither the

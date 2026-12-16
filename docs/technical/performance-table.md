@@ -1,3 +1,16 @@
+## December 16, 2026 — Windows CPU Clean Grain and preview
+
+Windows PC, RTX 4070 Ti, `c96b12a7` plus local reference fix. The
+[Windows checks](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+ran separately from Electron under the normal suite policy. Python
+305.29 s including serial, editor 28.75 s, desktop 0.94 s. Functional
+results only. No export speed comparison. Disposable 2560 × 1440 app
+checks ran one at a time under the shared GPU lock. The Clean Grain
+preview check failed on both the parent renderer and the local change,
+1,540 of 4,500,000 channels outside tolerance in the 100% comparison.
+Keep V1-092 separate from CPU tile exactness and the Neo export record.
+The exFAT picker check deliberately omitted timings.
+
 ## December 16, 2026 — First-scroll verification on MacBook Neo
 
 V1-088 on `db141566`, 8 GB A18 Pro on AC, normal T3 and macOS activity,

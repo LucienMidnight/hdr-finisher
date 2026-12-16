@@ -90,7 +90,9 @@ a lookup location for tests; `P0` is
 | `_DSC7970.ARW` | 86 | Sony A7R III ISO 6400, uncompressed 42 MP | Steve, Mac Desktop `noisy photos` |
 
 The manifest contains 61 files including sidecars and the project, about 2.7 GiB (2.90 GB) with DSC00636 added in `76f1cf12`.
-The ten noisy RAWs added on November 18 must also be copied to the PC.
+All 61 entries, including the ten November 18 RAWs, matched by size and
+SHA-256 on Windows on December 16. The [PC inventory](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+also found 17 unexpected files. Keep the extra-file check and originals intact.
 No extra iPhone samples were added. The source column records provenance, not
 paths a test may read.
 

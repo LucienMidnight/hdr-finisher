@@ -137,7 +137,7 @@ def test_split_clean_grain_at_zero_evenness_matches_variant_a():
     ("large", False, True, 1), ("large", True, False, .5),
 ])
 @pytest.mark.usefixtures("split_reference")
-def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, evenness):
+def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, evenness, monkeypatch):
     from hdr_finisher import denoise_clean_split as split
 
     h, w = 419, 454  # Distinct partial quarter-cells at both physical edges.
@@ -161,19 +161,27 @@ def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, ev
     if shift is not None:
         expected += np.float32(evenness) * shift[..., None]
     np.testing.assert_array_equal(adaptive.resolve_adaptive(rgb, model, settings), expected)
+    # Also exercise the resolver's own crop on a multi-tile reconstruction.
+    # Keep the original whole-photo fit independent of the output layout.
+    if not evenness:
+        with monkeypatch.context() as tiles:
+            tiles.setattr(adaptive, "TILE_SIZE", 132)
+            np.testing.assert_array_equal(adaptive.resolve_adaptive(rgb, model, settings), expected)
     margin = split.colour_margin(True, fringes, size == "large", protect)
     for rows, columns in ((132, 132), (124, w)):
         result = np.empty_like(rgb)
+        partial = False
         for y in range(0, h, rows):
             for x in range(0, w, columns):
                 actual, luma, var, core, shift = grain._split_tile(
                     read, h, w, (y, x), (rows, columns), margin, model, settings, fit)
                 fringe, spots = split.colour_deltas(actual, luma, var, settings, splotches=True, fringes=fringes)
-                output = split.apply(actual[core], None if fringe is None else fringe[core],
-                                     spots[core], settings.color_splotches)
+                partial |= actual.shape != rgb.shape
+                output = split.apply(actual, fringe, spots, settings.color_splotches)[core]
                 if shift is not None:
                     output += np.float32(evenness) * shift[core][..., None]
                 result[y:y+rows, x:x+columns] = output
+        assert partial, "The alternate layout must exercise cropped windows"
         np.testing.assert_array_equal(result, expected)
 
 
