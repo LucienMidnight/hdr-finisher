@@ -1,3 +1,15 @@
+## December 16, 2026 — Integrated Library checks on MacBook Neo
+
+8 GB A18 Pro, `f7c0f8ef` with the Mac Library helper installed.
+[Node](../../codebase/output/neo-avif/checks/node.log) 1,959 passed,
+one skipped in 45.07 s. [Desktop](../../codebase/output/neo-avif/checks/desktop.log)
+73 passed in 3.52 s. [Python](../../codebase/output/neo-avif/checks/python.log)
+5,626 parallel and 53 serial passed, 113 skipped in 514.35 s overall.
+Both phases reported the existing Starlette deprecation. All seven
+new checks passed. The separate generic native decoder test remains
+skipped on this Mac. Total 7,711 passed, 114 skipped. Inventory counts
+matched for all 466 files. Keep the real-app checks separate.
+
 ## December 16, 2026 — Mac Library package check on MacBook Neo
 
 V1-091, 8 GB A18 Pro on AC. App `d8b07b55`, fresh profiles at
@@ -24,7 +36,9 @@ Normal T3 and macOS activity. Shared lock, no observed screen lock.
 The [private build](../../codebase/output/neo-avif/native.log)
 uses the ordinary Mac build's pinned sources in a separate directory.
 The first standalone build stopped on trailing blank lines in the
-AOM notices. The check now ignores trailing newlines only.
+AOM notices. The check now ignores trailing newlines only. The
+[fresh standalone rebuild](../../codebase/output/neo-avif/standalone.log)
+passed and produced exactly the same RGB16 sample as the integrated build.
 
 - [Four pairs](../../codebase/output/neo-avif/verify.log). Complete
   encoded HDR and SDR hashes exactly matched the ordinary Mac utility.
@@ -48,6 +62,18 @@ AOM notices. The check now ignores trailing newlines only.
   67 ms, main-thread block 86 ms. App peaks 2.582 and 2.757 GB,
   minimum available 3.694 and 2.749 GB over 365 and 366 readings
   including shutdown. V1-088 stays open.
+- The [first record](../../codebase/output/quick-library-check/neo-avif-first/photos.json)
+  and [repeat](../../codebase/output/quick-library-check/neo-avif-repeat/photos.json)
+  show EXR waits of 26.86 and 27.69 s before admission. Large AVIF
+  waits were 25.75 and 33.83 s before the source work could start.
+  During the AVIF source grants, available memory stayed at or above
+  4.123 and 4.037 GB. The separate Mach estimates stayed at or above
+  2.063 and 2.145 GB. Across the whole survey the secondary minima were
+  1.860 and 1.355 GB, during other work. The [first trace](../../codebase/output/quick-library-check/neo-avif-first/memory.jsonl)
+  and [repeat](../../codebase/output/quick-library-check/neo-avif-repeat/memory.jsonl)
+  recorded normal macOS pressure in all 731 samples. Keep the existing
+  [pressure rule](../product/modules/memory-and-caches.md#november-13-8-gb-mac-native-preflight-and-failed-photo-admission).
+  No default Sony delivery or V1-083 clearance.
 
 ## December 16, 2026 — Local suites on MacBook Neo
 

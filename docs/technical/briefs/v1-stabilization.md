@@ -4,6 +4,11 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+**December 16 · Integrated Mac checks.** [Local suites](../performance-table.md#december-16-2026--integrated-library-checks-on-macbook-neo)
+on `f7c0f8ef` passed 7,711 with 114 skipped. No hosted CI on this
+revision. V1-088 remains active. The EXR waited 26.86–27.69 s for room
+before the first scroll. Retain all the existing memory limits.
+
 **December 16 · V1-091.** [Unpacked Mac app](../performance-table.md#december-16-2026--mac-library-package-check-on-macbook-neo)
 on `d8b07b55` passed the decoder, notices, signature and corrected
 overwrite check. Keep skipped larger layouts separate. No installer.
