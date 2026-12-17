@@ -8,21 +8,20 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 23 blocked across all phases.
+**Outstanding** — P0 2 · P1 18 · P2 4 · P3 0. 22 blocked across all phases.
 
-**Next · V1-015** — Keep CPU precision. Check the residual CPU/GPU difference at matched precision on another grade before considering renderer changes. The decoded Canon HDR gate remains open.
+**Next · V1-067** — Reconcile items 3–5 and 7–8 in pc-followups.md against the Windows run logs. Include generated SDR, Film extremes, zoom, delivery, Library drawing and recovery, ISO AVIF references, Grade DNG, JPEG XL oracle, UI, census and flaky retries.
 
-**Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
+**Finish when** — Account for each current case using the matching platform or split any remaining defects. Preserve historical failures and every active guard.
 
-[December 17 evidence](../briefs/v1-stabilization.md#v1-015--windows-production-transfers). Direct rows passed the current Canon memory limits. The historical 6.810 GB breach stands. Both earlier SDR socket-open failures produced exact CPU files. The historical JPEG pair repeated byte for byte, with decoded HDR P99.9 14.937 and SDR P99.9 3.779 against 3.000. Both finished lanes passed before encoding. Windows JPEG qualification remains open. At 87527467, swapping only the SDR base gave HDR P99.9 14.842 and only HDR gave 10.115. Maximum quality still failed at 5.679. [Matched crops](../../../codebase/output/jpeg-isolation-17/review.html). At b6423457, modelling GPU source and creative precision reduced pre-encode mean absolute RGB error by 97.9% on both lanes. CPU scratch only. Decoded HDR P99.9 still failed at 9.476. Steve saw no visible difference in the daylight crops.
+Windows coordinator on 2194de29, December 17. Windows 02786092. [Headless coverage](../briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks) includes the JPEG XL oracle at both whites, ISO AVIF CPU disk lookup, DNG input integrity, two-page Edge launch and 67 tests. No GPU drawing, PC speed or memory qualification. [Live checks](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage) passed 14 JPEG XL and eight ISO AVIF HDR/SDR comparisons. V1-095 covers missing Windows previews. Keep the Mac failure separate.
 
 ## Current work
 
 - **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Repeat the nine current grades with the normal page GPU search on a quiet PC. CPU safety and Undo passed.
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
-- **V1-015 · Resolve Canon Proof memory discrepancy** (P1, Windows, open)
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
-- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, blocked) — Grade DNG, DNG warp, GPU and UI checks remain on the PC list. Keep V1-014/015, V1-021 and V1-051 separate.
+- **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, active)
 
 ## Evidence and handoff
 

@@ -1,3 +1,15 @@
+## December 17, 2026 ? CPU and GPU precision in v1
+
+Steve accepts the measured Canon CPU/GPU difference for v1. Keep the
+current rendering precision, CPU fallback and Ultra HDR JPEG presets.
+Before encoding, every pixel was within the colour limits. Matching
+the GPU's two half-precision storage steps in a CPU experiment reduced
+mean absolute RGB differences by 97.9% in both renditions. The decoded
+JPEG pair still exceeded the colour limits. Record that result as an
+accepted exception for this comparison, never as a numerical pass.
+Independent GPU repeats, Proof/export agreement, safety checks and
+all other colour limits still apply. [V1-015 evidence](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+
 ## December 16 — Overwrite approval follows file contents
 
 [V1-094](../../technical/briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection).
