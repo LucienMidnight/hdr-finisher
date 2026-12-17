@@ -275,6 +275,40 @@ visible in the stored renditions, and the healthy GPU files repeat
 exactly across days. Review any proposed JPEG output change with Steve.
 [Per-channel values and coordinates](../../../codebase/output/v1-pc-dec17/jpeg-finished-differences.json).
 
+**JPEG isolation, December 17 at 87527467.** Fresh locked Canon Proofs
+and all four finished arrays matched their earlier SHA-256 values. Replaying
+the writer offline reproduced both files byte for byte. The Web Default
+SDR codes after flooring and 8-bit rounding passed at 0.0308 / 0.9804
+(mean / P99.9 Delta E 2000). Of 54,059,184 channel samples, 1,518,309
+differed by one code and 307 by more. Compressing the base at Q85 with
+4:2:0 and decoding it raised the pair to 0.2395 / 3.7792.
+
+Starting from the GPU control, swap one input and rebuild the full-size
+Q88 gain map from the compressed base each time. Compare every decoded
+pixel with the production colour check at 203 nits.
+
+| Changed input | HDR mean / P99.9 Delta E ITP |
+|---|---:|
+| CPU compressed SDR base only | 1.2509 / 14.8418 |
+| CPU HDR with GPU base and GPU peak | 0.8528 / 10.1146 |
+| CPU HDR with GPU base and CPU peak | 0.8528 / 10.1146 |
+| Both CPU inputs | 1.6592 / 14.9372 |
+
+Either input alone can fail. The effects overlap. Peak metadata did
+not explain the failure. A Q100 map alone gave 1.0598 / 5.7576.
+Even sharing the CPU base with a Q100 map gave 0.6656 / 4.8632.
+Q100 for both with 4:4:4 gave SDR 0.2300 / 2.6805 and HDR
+1.1461 / 5.6790 at 47.7 MB versus 7.4 MB. Keep the preset and limits.
+These controls isolate the amplification to base compression and the
+gain-map path. They do not separate map calculation from map compression.
+Review [matched crops](../../../codebase/output/jpeg-isolation-17/review.html)
+as sRGB previews. Actual HDR appearance needs an HDR display.
+Local [swaps](../../../codebase/output/jpeg-isolation-17/probe.log),
+[controls](../../../codebase/output/jpeg-isolation-17/steps.log) and
+[shared base](../../../codebase/output/jpeg-isolation-17/shared.log).
+Next compare the uncompressed map and its decoded JPEG with fixed inputs
+and trace the earliest renderer divergence before selecting a correction.
+
 **Partial POST with a 1,000-nit cap.** The broker regression reproduced
 HTTP 500 on a client disconnect after part of a row. The shared pixel
 receiver now handles that disconnect as HTTP 409 without crediting the

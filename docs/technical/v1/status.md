@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 2 · P1 19 · P2 4 · P3 0. 23 blocked across all phases.
 
-**Next · V1-015** — Isolate the JPEG encoding step that amplifies CPU/GPU differences. Review matched Canon crops with Steve before approving any output change, then repeat the existing colour gate.
+**Next · V1-015** — Review the matched Canon crops with Steve. Separate gain-map calculation from compression and trace the first CPU/GPU divergence before proposing a rendering change.
 
 **Finish when** — Enforce 6.6 GB brief maximum and settled threshold with validated accounting.
 
-[December 17 evidence](../briefs/v1-stabilization.md#v1-015--windows-production-transfers). Direct rows passed the current Canon memory limits. The historical 6.810 GB breach stands. Both earlier SDR socket-open failures produced exact CPU files. The historical JPEG pair repeated byte for byte, with decoded HDR P99.9 14.937 and SDR P99.9 3.779 against 3.000. Both finished lanes passed before encoding. Windows JPEG qualification remains open.
+[December 17 evidence](../briefs/v1-stabilization.md#v1-015--windows-production-transfers). Direct rows passed the current Canon memory limits. The historical 6.810 GB breach stands. Both earlier SDR socket-open failures produced exact CPU files. The historical JPEG pair repeated byte for byte, with decoded HDR P99.9 14.937 and SDR P99.9 3.779 against 3.000. Both finished lanes passed before encoding. Windows JPEG qualification remains open. At 87527467, swapping only the SDR base gave HDR P99.9 14.842 and only HDR gave 10.115. Maximum quality still failed at 5.679. [Matched crops](../../../codebase/output/jpeg-isolation-17/review.html).
 
 ## Current work
 

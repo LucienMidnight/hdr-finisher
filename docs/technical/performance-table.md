@@ -14,6 +14,12 @@ and an active 1,000-nit Clip grade.
 | [AVIF worker](../../codebase/output/v1-pc-dec17/avif.json) | 110.46 s | 350.37 s | 5.109 / 3.334 | Exact recovery and both colour gates passed |
 | [Capped JPEG partial POST](../../codebase/output/v1-pc-dec17/in-flight-capped.json) | 40.60 s | 195.10 s | 4.444 / 3.157 | Exact recovery after 59.34 s. Ceiling passed. Decoded colour gates failed |
 
+December 17 JPEG isolation at `87527467`, same Canon and window.
+Separate locked Proof-only runs with finished-input capture measured
+[GPU](../../codebase/output/jpeg-isolation-17/jpeg-proof-gpu.json) 13.49 s
+and [forced CPU](../../codebase/output/jpeg-isolation-17/jpeg-proof-cpu.json)
+30.55 s. One observation each. Both reproduced the prior files exactly.
+
 Times sum measured actions and exclude harness waits. Peak and settled
 use the larger of the two app and observer readings. The lowest
 available system memory was 37.910 GB. Preserve the 6.810 GB breach on
