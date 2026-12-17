@@ -27,30 +27,17 @@ an identical folder. No new GPU delivery or release qualification.
 same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../known-limitations.md),
 “Focused 0.9.3 release check on the minimum Mac”. Do not loosen guards.
 
-3. Confirm generated-SDR peak reduction and the extreme HDR Film case.
-   Both reproduce on v0.9.2 on this Mac. (Adaptive Denoise readback was a test
-   transport bug, fixed November 25; it now passes on the Mac.)
-4. Confirm zoomed Denoise, Film/Lens 4K-to-Full, repeated GPU delivery and live
-   Export tiles on the PC. On the Mac these were fixed by `703e7e58` and pass.
-5. Confirm Library Stage A real-format drawing, Stage C filter-clear drawing,
-   native RAW Single, temporary recovery, live native detail and
-   precision-source preparation. Same-Mac tag comparisons
-   reproduce these failures; see the separate DNG comparison qualification.
+3–5. [December 17 Windows results](briefs/v1-stabilization.md#december-17--windows-pause).
+   Repeat live Export tiles and Stage C with reliable recording. Investigate
+   filmstrip selection at 100%. Retain Mac evidence separately.
 6. November 26 PC follow-up: the noise-free EXR requirement and lab case are
    retired at Steve's request. DSC00950 review drivers explicitly relink their
    disposable session to the curated RAW (matching source hash), without
    rewriting the protected project. The PC has the separate
    `saved-grades/DSC07060.ARW.hdrf`. No current driver requires that edit.
-7. [December 16 PC checks](briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks)
-   verified headless Edge launch. [Live JPEG XL and ISO AVIF](briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage)
-   passed after V1-095. Confirm full Grade DNG imports and DNG warp GPU
-   preparation at the unchanged limit. Keep the Mac ISO miss separate.
-8. Check the two UI fixes (compact Metadata first click and shared status bar
-   over an iframe modal), Mac physical-footprint overlay sampling, and the
-   portable test harness changes, including exited-child memory census handling.
-   The final 90-second Library viewport smoke passes. Framing passes; grade paste passes only the
-   runner retry (stale metadata on the first post-fix attempt). Local adjustment
-   overlay and codec-source checks also have explicit flaky results.
+7–8. Windows DNG, JPEG XL and ISO checks passed. Keep the Mac ISO miss
+   and Mac physical sampling separate. Recheck native clipboard paste
+   and the Local Adjustments activity abort, then run grouped suites.
 
 **Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC:**
 9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) remains a historical record. Targeted rechecks closed the Tone, HSL and Local gaps at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
@@ -103,8 +90,10 @@ AVIF Proof exceeded the 6.6 GB allowance even though the app census on
 that action was 6.521 GB. [December 16 paired controls](performance-table.md#december-16-2026--windows-canon-proof-memory)
 isolated retained upload memory in Electron. [Repeated transfers](briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
 lowered the peak by 1.877 GB at a cost of 14.11 s across 14 actions.
-The approved integration is [paused](briefs/v1-stabilization.md#v1-015--windows-production-transfers) after two socket failures. Repeat the direct HTTP candidate and investigate the CPU Proof versus GPU JPEG colour failure. Keep the original memory failure open. Separately, keep the known-good
-GPU recheck. Steve approved the December 5 Windows Phase 6 run. Its
+[December 17 qualification](performance-table.md#december-17-2026--windows-canon-direct-row-qualification)
+passed memory and recovery. Steve accepted the documented JPEG CPU/GPU
+difference for v1. Keep independent hardware qualification open.
+Steve approved the December 5 Windows Phase 6 run. Its
 verified CPU recoveries do not close item 1, which still needs a known-good
 GPU to qualify that route.
 

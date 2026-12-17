@@ -4,6 +4,70 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 17 · Windows pause
+
+**V1-019.** On the RTX 4070 Ti at `fedfb656` (documentation only since
+`2194de29`), all nine matched through the normal page GPU search and
+CPU certification, including the three earlier refusals. Each made one
+revision, preserved stored HDR and restored the full document on Undo.
+Worst P95 luminance and OKLab errors were 0.025622 and 0.022061 against
+0.06 and 0.05. Keep the earlier refusal controls and old Film notices.
+The first DSC09738 probe compared a page value recalculated by analysis
+(504.4794 to 500.9202 nits). Stored edit state stayed at 500.9202.
+Original photo and grade hashes were unchanged.
+
+CPU certification pairs at 384 pixels, ΔE2000 mean / P99.9. All body
+means passed 2. Local errors on P8060847 and the P1011900 shoulder
+remain relevant to Steve's V1-055 visual review.
+
+| Photo | Candidates | Body | Shoulder |
+|---|---:|---:|---:|
+| _DSC7970.ARW | 125 | 0.0060 / 0.0079 | 0.5353 / 2.7690 |
+| DSC07654.ARW | 155 | 0.0500 / 0.3795 | 0.9134 / 4.5501 |
+| DSC07708.ARW | 125 | 0.0652 / 0.3951 | 0.4909 / 2.7852 |
+| DSC07721.ARW | 125 | 0.0778 / 0.5030 | 0.7714 / 2.3280 |
+| DSC09738.ARW | 163 | 0.3901 / 1.2606 | 0.8025 / 6.2549 |
+| P1011900.ORF | 124 | 0.6071 / 4.6187 | 2.7304 / 13.1653 |
+| P8060847.ORF | 145 | 0.7109 / 16.3533 | 1.1850 / 16.1926 |
+| PC290598.ORF | 154 | 0.0459 / 0.8459 | 0.5291 / 1.9387 |
+| WCFA0332.HEIC | 145 | 0.8669 / 1.8857 | 0.5573 / 4.2822 |
+
+**V1-067.** Local [Windows evidence](../../../codebase/output/pc-v1-17/)
+uses disposable profiles and the shared GPU lock. Read each run log
+individually. The queue was stopped by request during the last repeat.
+The last driver's own lock release records its exit.
+
+- Generated SDR reached 10 as expected. Zoomed Denoise passed region,
+  bypass and whole-image checks. Film/Lens passed 4K to Full, all 64
+  stock comparisons including extreme HDR, 72 exposures and preset UI.
+  Framing and compact Metadata passed. Grade DNG passed eight checks.
+  Library DNG passed 59 geometry and 12 picture comparisons at default limits.
+- Stage A, temporary recovery, live native, precision-source preemption,
+  three RAWs against Grade and codec sources passed. Keep earlier flaky
+  results, December 16 ISO/JPEG XL and census evidence, and Mac checks separate.
+- Repeated GPU delivery initially lost Playwright while both windows
+  remained alive. Omitting hidden delivery network recording on Windows
+  as in the baseline passed the diagnostic and tracked rerun with 3 and
+  2 GiB grants. Proof matched each file byte for byte. Keep the progress
+  404 in the log. Live Export tiles hit the 256 MiB DevTools buffer.
+  Rerun with the pending runner change and unchanged 5% limit.
+- Stage C passed filter clear. Shared fixtures contained an extra DNG.
+  DOM order could count a photo twice. A sorted run verified distinct
+  HEIC, ARW and DNG at native size. The tracked rerun overflowed DevTools
+  (296691134 bytes). Finish reusable fixture isolation and investigate
+  recording before rerunning. Separately, clicking DNG in the filmstrip
+  from zoomed RAW selected DNG but native stayed false for 90 seconds
+  (`test-named-stage-c`). Check detailRequested and agree behaviour
+  with Steve before an app change. Arrow navigation worked.
+- Native text paste failed in the tag and plain controls. Windows denied
+  clipboard access (5). Rerun on a clipboard-enabled desktop. The isolated
+  grade dialog, status, redraw, virtual copies and Undo passed.
+  Local Adjustments twice aborted POST /api/delivery/gpu/activity.
+  Trace cancellation and replacement before changing any assertion.
+- Paused before the grouped suites. Test-only edits remain in the
+  working tree. No app or limit change. Independent GPU qualification,
+  physical HDR review and frozen release checks remain separate.
+
 ## December 16 · Windows Library colour and preview storage
 
 **V1-067.** [JPEG XL](../../../codebase/output/v1-pc-dec16/jxl-live.log)

@@ -1,3 +1,15 @@
+## December 17, 2026 — Windows Library checks
+
+Windows RTX 4070 Ti, 2560 × 1440, shared lock, `fedfb656`.
+[Individual logs](../../codebase/output/pc-v1-17/). Single-session observations.
+
+| Machine | Action | Elapsed ms |
+|---|---|---:|
+| Windows PC | Three Sony RAWs, cold screen / reuse | 4948–6439 / 12.5–20.2 |
+| Windows PC | Same RAWs, native / neighbour | 5755–6303 / 82 |
+| Windows PC | EXR preparation median CPU / GPU | 8155.8 / 3049 |
+| Windows PC | TIFF preparation median CPU / GPU | 447.2 / 230.3 |
+
 ## December 17, 2026 — Windows Canon direct row qualification
 
 Quiet RTX 4070 Ti PC, Canon IMG_0114.CR2 at 3,464 × 5,202, 2,560 × 1,440

@@ -8,17 +8,16 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 2 · P1 18 · P2 4 · P3 0. 22 blocked across all phases.
+**Outstanding** — P0 2 · P1 17 · P2 4 · P3 0. 21 blocked across all phases.
 
 **Next · V1-067** — Reconcile items 3–5 and 7–8 in pc-followups.md against the Windows run logs. Include generated SDR, Film extremes, zoom, delivery, Library drawing and recovery, ISO AVIF references, Grade DNG, JPEG XL oracle, UI, census and flaky retries.
 
 **Finish when** — Account for each current case using the matching platform or split any remaining defects. Preserve historical failures and every active guard.
 
-Windows coordinator on 2194de29, December 17. Windows 02786092. [Headless coverage](../briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks) includes the JPEG XL oracle at both whites, ISO AVIF CPU disk lookup, DNG input integrity, two-page Edge launch and 67 tests. No GPU drawing, PC speed or memory qualification. [Live checks](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage) passed 14 JPEG XL and eight ISO AVIF HDR/SDR comparisons. V1-095 covers missing Windows previews. Keep the Mac failure separate.
+Windows coordinator paused at Steve’s request on fedfb656. [Results and remaining checks](../briefs/v1-stabilization.md#december-17--windows-pause). Resume with Stage C and live tiles, clipboard, filmstrip zoom and Local Adjustments, then grouped suites. Windows coordinator on 2194de29, December 17. Windows 02786092. [Headless coverage](../briefs/v1-stabilization.md#v1-067--windows-import-and-cache-checks) includes the JPEG XL oracle at both whites, ISO AVIF CPU disk lookup, DNG input integrity, two-page Edge launch and 67 tests. No GPU drawing, PC speed or memory qualification. [Live checks](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage) passed 14 JPEG XL and eight ISO AVIF HDR/SDR comparisons. V1-095 covers missing Windows previews. Keep the Mac failure separate.
 
 ## Current work
 
-- **V1-019 · Recheck SDR Match on the PC** (P1, Windows, blocked) — Repeat the nine current grades with the normal page GPU search on a quiet PC. CPU safety and Undo passed.
 - **V1-014 · Qualify independent Sony and Canon deliveries** (P0, Windows, blocked) — Known-good Windows GPU and matching sources.
 - **V1-066 · Verify the PC photo set and missing private example** (P1, Windows, blocked) — All 61 required files match. The strict PC folder check still reports 17 extras. Preserve them until Steve decides how to separate them.
 - **V1-067 · Close outstanding 0.9.3 platform checks** (P1, Windows, active)
