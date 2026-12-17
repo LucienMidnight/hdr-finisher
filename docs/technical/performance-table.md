@@ -1,3 +1,34 @@
+## December 17, 2026 — Windows Canon direct row qualification
+
+Quiet RTX 4070 Ti PC, Canon IMG_0114.CR2 at 3,464 × 5,202, 2,560 × 1,440
+Electron window, shared lock and independently sampled Windows private
+commit. The three production runs used `84219c32` at docs-only head
+`5ec75f0b`. AVIF saves and Proof used Web Default. The AVIF worker used
+Maximum Fidelity. The final probe used the targeted disconnect handler
+and an active 1,000-nit Clip grade.
+
+| Run | Save and Proof time | Worker actions | Peak / settled GB | Result |
+|---|---:|---:|---:|---|
+| [12 saves, 2 Proofs](../../codebase/output/v1-pc-dec17/sustained.json) | 263.79 s | — | 4.064 / 3.259 | All 14 outputs exact |
+| [JPEG worker](../../codebase/output/v1-pc-dec17/jpeg.json) | 110.83 s | 222.10 s | 4.459 / 3.276 | Exact recovery. Decoded HDR and SDR gates failed |
+| [AVIF worker](../../codebase/output/v1-pc-dec17/avif.json) | 110.46 s | 350.37 s | 5.109 / 3.334 | Exact recovery and both colour gates passed |
+| [Capped JPEG partial POST](../../codebase/output/v1-pc-dec17/in-flight-capped.json) | 40.60 s | 195.10 s | 4.444 / 3.157 | Exact recovery after 59.34 s. Ceiling passed. Decoded colour gates failed |
+
+Times sum measured actions and exclude harness waits. Peak and settled
+use the larger of the two app and observer readings. The lowest
+available system memory was 37.910 GB. Preserve the 6.810 GB breach on
+December 5. The separate instrumented [CPU Proof](../../codebase/output/v1-pc-dec17/jpeg-proof-cpu.json)
+and [GPU Proof](../../codebase/output/v1-pc-dec17/jpeg-proof-gpu.json)
+reproduced the disagreeing JPEG files in 28.79 s and 12.66 s with peaks
+of 3.090 GB and 3.741 GB.
+
+[AVIF decoded values](../../codebase/output/v1-pc-dec17/avif-decoded-differences.json)
+were HDR mean / P99.9 0.4483 / 2.1172 and SDR 0.0217 / 0.1739.
+[JPEG capped values](../../codebase/output/v1-pc-dec17/in-flight-capped-decoded-differences.json)
+were 2.1910 / 24.8647 HDR and 0.2398 / 3.7894 SDR. Every accepted capped
+file decoded to 999.84 nits after the existing correction passes.
+[Qualification notes](briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+
 ## December 16, 2026 — Windows direct row candidate
 
 `b4f5e362` plus V1-096 and local V1-015 work. Same quiet PC, profiles,

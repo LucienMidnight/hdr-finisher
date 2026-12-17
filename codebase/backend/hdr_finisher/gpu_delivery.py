@@ -27,6 +27,7 @@ from weakref import finalize
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.requests import ClientDisconnect
 from .color_context import RenderColorContext
 from .desktop_security import secret_matches
 from .export_timing import stage as _timed_stage
@@ -1365,11 +1366,19 @@ def create_gpu_delivery_router():
 
     async def copy_pixel_body(request: Request, pixels):
         offset = 0
-        async for body in request.stream():
-            if offset + len(body) > pixels.size:
-                raise HTTPException(400, "Incorrect delivery pixel size.")
-            pixels[offset:offset + len(body)] = np.frombuffer(body, dtype=np.uint8)
-            offset += len(body)
+        try:
+            async for body in request.stream():
+                if offset + len(body) > pixels.size:
+                    raise HTTPException(400, "Incorrect delivery pixel size.")
+                pixels[offset:offset + len(body)] = np.frombuffer(body, dtype=np.uint8)
+                offset += len(body)
+        except ClientDisconnect as error:
+            from .diagnostics import log
+
+            log("gpu", "gpu_delivery_upload_disconnected", job=request.path_params["identity"],
+                lane=request.path_params["lane"], row=request.query_params.get("row"),
+                received_bytes=offset, expected_bytes=pixels.size)
+            raise HTTPException(409, "GPU delivery upload disconnected.") from error
         if offset != pixels.size:
             raise HTTPException(400, "Incorrect delivery pixel size.")
 

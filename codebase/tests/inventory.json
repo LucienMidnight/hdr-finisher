@@ -4315,9 +4315,9 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 106,
+      "test_count": 118,
       "seconds": {
-        "windows": 11.2226,
+        "windows": 8.91,
         "mac": 5.7959
       },
       "markers": [
@@ -4327,7 +4327,9 @@
       ],
       "requirements": [],
       "platform_notes": [
-        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows private-commit admission\")"
+        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows open readers deny deletion of the request file\")",
+        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows private-commit admission\")",
+        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows result-file sharing\")"
       ]
     },
     {

@@ -231,17 +231,71 @@ group before retaining numerical differences. The diagnostic now keeps
 failed comparisons and checks decoded JPEG worker controls as well as AVIF.
 No retry or guard changes. Keep the discrepancy open.
 
-The candidate now sends the same float rows in acknowledged local HTTP
-requests. [Measurements](../performance-table.md#december-16-2026--windows-direct-row-candidate).
-Resume with Steve's approval for about 25 minutes of real-app work.
-Use the locked Windows open-export baseline with `--photo canon --formats
+The candidate sends the same float rows in acknowledged local HTTP
+requests. [December 16 measurements](../performance-table.md#december-16-2026--windows-direct-row-candidate).
+Steve approved the December 17 run. Use the locked Windows open-export
+baseline with `--photo canon --formats
 avif_gain_map,jpeg_ultrahdr --check-delivery-agreement --memory-trace
 --canon-web-default`. Add `--canon-sets 3`, then separately
 `--canon-batch-recovery jpeg_ultrahdr` and `--canon-batch-recovery avif_gain_map`.
-The next fault test interrupts a real row POST. Recheck with the
-unchanged colour, cancellation, fallback, ceiling and memory guards.
-Run the grouped Python, editor and desktop suites, refresh the changed
-test inventory and update the register. Keep V1-014 separate.
+
+**December 17 · RTX 4070 Ti.** Candidate `84219c32` and the docs-only
+head `5ec75f0b` have identical app and test code. All twelve saves and
+both Proofs matched their format's earlier GPU control byte for byte.
+The AVIF worker run passed. The JPEG worker run passed its cancellation,
+one-attempt fault recovery and later GPU jobs, and failed its decoded
+CPU/GPU colour gate. All six injected faults across the two worker runs
+matched their independent forced-CPU files and all four cancellation
+destinations stayed empty. The four HTTP 404s were delayed row uploads
+for the cancelled jobs. The two earlier SDR socket-open failures
+produced exact CPU files. This replay used direct HTTP for both lanes.
+[Timings and memory](../performance-table.md#december-17-2026--windows-canon-direct-row-qualification).
+
+Both Windows private-commit totals reconciled against their process
+rows. At the JPEG relay peak the observer counted the same process IDs
+94 ms earlier. The Electron GPU process accounted for 874.8 MB of the
+875.1 MB difference between those samples. The larger readings remained
+within the 6.6 GB brief limit and settled below 5.4 GB. The historical
+6.810 GB breach stands. Keep V1-014 separate.
+
+**JPEG colour.** The fresh CPU and GPU Proofs, worker controls and the
+December 16 socket-fallback comparison reproduced the same two file
+hashes for their respective renderers. The finished HDR and SDR
+inputs also matched the hashes recorded in the original comparison.
+Before encoding, mean / P99.9 were 0.0423 / 0.2815 HDR and
+0.0159 / 0.1493 SDR. After JPEG reconstruction they were
+1.6592 / 14.9372 HDR and 0.2395 / 3.7792 SDR, against mean below 1
+and P99.9 at most 3. The decoded maxima were 61.2229 ΔE ITP at
+(3294, 5175) and 13.1004 ΔE 2000 at (1755, 3191). There were
+3,185,493 HDR and 54,550 SDR pixels above 3. The embedded JPEG base
+differed by up to 18 / 19 / 20 RGB code values and the gain map by
+134 / 127 / 171. This is repeatable amplification of small finished
+input differences through the JPEG delivery codec. The failure is
+visible in the stored renditions, and the healthy GPU files repeat
+exactly across days. Review any proposed JPEG output change with Steve.
+[Per-channel values and coordinates](../../../codebase/output/v1-pc-dec17/jpeg-finished-differences.json).
+
+**Partial POST with a 1,000-nit cap.** The broker regression reproduced
+HTTP 500 on a client disconnect after part of a row. The shared pixel
+receiver now handles that disconnect as HTTP 409 without crediting the
+incomplete upload. In the real app the backend recorded 4,096 of
+1,773,568 bytes for SDR row 64 after two complete acknowledgements.
+The two cancellations stayed empty. The interrupted job used one GPU
+attempt and matched the forced-CPU file, and the next GPU job and full
+Proof matched the initial GPU control. The highest pre-encode value was
+1,000 nits and every final reconstruction reached 999.84 nits. The
+existing colour gate still failed for the capped JPEG controls.
+[Fault receipt](../../../codebase/output/v1-pc-dec17/in-flight-capped.json).
+
+The grouped Python run passed 5,703 with 112 skipped. Five of those
+skips came from the isolated photo cache and passed against the
+restored read-only Library fixtures. The first editor run failed its
+disposable-profile negative case because the test temp path contained
+`test-`. The full retry passed 1,960 with one skip after using a
+neutral temp path. Desktop passed 68 with five skips. Final coverage
+was 7,736 passes and 113 skips. The changed broker inventory records
+118 cases, which also passed as an isolated group. V1-015 remains open
+for JPEG colour qualification.
 
 ### V1-096 · Retired Windows delivery
 
@@ -263,6 +317,17 @@ passed, including a poll during the lock, collection after release,
 preemption, rejection of stale uploads and transfer selection.
 The Windows baseline now fails on hidden HTTP 5xx responses even when
 all published files match.
+
+**December 17 verification.** The candidate sustained fourteen fresh
+GPU jobs with zero HTTP 5xx responses, queue errors or WinError 2.
+The spool watcher started after the first two requests and observed
+the remaining twelve retire while the app stayed open. The spool was
+empty at the end. The JPEG and AVIF worker runs observed all seventeen
+and twelve directories respectively, including cancelled jobs, and
+finished with empty spools. The Windows locked-request and live
+preemption regressions passed in the 118-case broker suite and in
+the grouped Python suite.
+[Sustained request trace](../../../codebase/output/v1-pc-dec17/sustained-spool.jsonl).
 
 ### V1-021 and V1-094 · Windows file protection
 

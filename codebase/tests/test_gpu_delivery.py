@@ -1098,6 +1098,53 @@ def test_waiting_export_gets_the_gpu_before_newer_visible_library_pictures(tmp_p
         assert client.get("/api/delivery/gpu/next").json()["id"] == "delivery-export"
 
 
+def test_disconnected_row_body_cannot_complete_a_delivery(tmp_path, monkeypatch):
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    settings = ExportSettings(format="avif_gain_map")
+    settings.output_finishing = OutputFinishingSettings(resize_mode="long_edge", long_edge=3)
+    row = np.full((1, 3, 4), .18, dtype="<f4").tobytes()
+
+    async def with_interrupted_body(scope, receive, send):
+        if (b"x-test-disconnect", b"1") not in scope.get("headers", ()):
+            await app(scope, receive, send)
+            return
+        messages = iter([
+            {"type": "http.request", "body": row[:16], "more_body": True},
+            {"type": "http.disconnect"},
+        ])
+
+        async def receive_partial():
+            return next(messages)
+
+        await app(scope, receive_partial, send)
+
+    with (
+        TestClient(with_interrupted_body, raise_server_exceptions=False) as client,
+        ThreadPoolExecutor(max_workers=1) as worker,
+    ):
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        delivery_url = f"/api/delivery/gpu/{job['id']}"
+        try:
+            assert client.post(f"{delivery_url}/pixels/hdr?row=0&rows=1", content=row).is_success
+            aborted = client.post(f"{delivery_url}/pixels/hdr?row=1&rows=1",
+                                  headers={"x-test-disconnect": "1"})
+            assert aborted.status_code == 409
+            assert client.post(f"{delivery_url}/pixels/sdr?row=0&rows=2", content=row * 2).is_success
+        finally:
+            assert client.post(f"{delivery_url}/complete", json={}).is_success
+        assert pending.result(timeout=5) is None
+        assert "incomplete lanes" in frame._delivery_record["fallback_reason"]
+        assert client.get("/api/delivery/gpu/next").json() is None
+        root = gpu_delivery.Path(os.environ[gpu_delivery.ROOT_ENV])
+        assert not (root / job["id"]).exists()
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file")
 def test_busy_completed_request_cannot_reenter_the_gpu_queue(tmp_path, monkeypatch):
     app = _broker(tmp_path, monkeypatch)
