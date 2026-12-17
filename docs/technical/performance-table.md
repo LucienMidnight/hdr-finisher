@@ -20,6 +20,11 @@ Separate locked Proof-only runs with finished-input capture measured
 and [forced CPU](../../codebase/output/jpeg-isolation-17/jpeg-proof-cpu.json)
 30.55 s. One observation each. Both reproduced the prior files exactly.
 
+At `b6423457` the [instrumented Canon CPU Proof](../../codebase/output/precision17/jpeg-proof-cpu.json)
+took 37.95 s with additional source and grade capture. This single
+diagnostic run reproduced the CPU file. Exclude capture overhead from
+performance comparisons.
+
 Times sum measured actions and exclude harness waits. Peak and settled
 use the larger of the two app and observer readings. The lowest
 available system memory was 37.910 GB. Preserve the 6.810 GB breach on

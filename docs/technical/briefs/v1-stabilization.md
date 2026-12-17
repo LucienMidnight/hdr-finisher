@@ -306,8 +306,46 @@ as sRGB previews. Actual HDR appearance needs an HDR display.
 Local [swaps](../../../codebase/output/jpeg-isolation-17/probe.log),
 [controls](../../../codebase/output/jpeg-isolation-17/steps.log) and
 [shared base](../../../codebase/output/jpeg-isolation-17/shared.log).
-Next compare the uncompressed map and its decoded JPEG with fixed inputs
-and trace the earliest renderer divergence before selecting a correction.
+
+**Renderer precision, December 17 at b6423457.** Steve saw no visible
+difference in the daylight crops and requested CPU/GPU isolation. The
+following measurements use the original Canon, Denoise off, no resize
+or sharpening. A fresh forced CPU Proof matched the prior SHA-256.
+An offline strip replay using its captured source and adjustments
+matched every finished CPU channel. The GPU reference is the previously
+verified full-size Proof. The original worst single pixel before encoding
+was 0.655 HDR or 0.366 SDR. No pixel crossed 3 in either lane.
+
+The source transport requests rgba16f and the GPU stores the graded
+picture in rgba16float before final output mapping. Model these separately
+in CPU scratch using nearest half on input and rounding toward zero at
+creative storage. The latter is an empirical fit for this Windows GPU,
+not a portable rounding guarantee. For SDR, round before peak measurement
+and highlight compression. Compare all 18,019,728 pixels against GPU.
+
+| CPU replay | HDR mean absolute RGB error | SDR mean absolute RGB error |
+|---|---:|---:|
+| Unmodified | 0.000039300 | 0.000116949 |
+| Half source only | 0.000028295 | 0.000073158 |
+| Creative storage only | 0.000028735 | 0.000087568 |
+| Both | 0.000000822 | 0.000002441 |
+
+Both steps cut mean absolute channel error by 97.9% per lane. Exact
+three-channel pixel matches reached 96.74% HDR and 85.90% SDR.
+Pre-encode mean / P99.9 fell to 0.00172 / 0.08643 HDR and
+0.00072 / 0.03538 SDR. Rounding SDR only after output mapping left
+0.00002175 mean absolute RGB error. Rounding HDR to nearest at both
+steps left 0.00002727. The residual arithmetic differences remain
+unattributed. This experiment adjusted CPU scratch only.
+
+With the unchanged Web Default writer, differing base channel codes
+fell from 1,518,616 to 36,078. Decoded SDR passed at 0.01596 / 2.03661.
+HDR mean passed at 0.13221 but P99.9 still failed at 9.47596. Keep
+CPU precision and the original gate. Do not ship this emulation.
+Local [replay](../../../codebase/output/precision17/replay.log),
+[SDR storage](../../../codebase/output/precision17/creative.log) and
+[delivery check](../../../codebase/output/precision17/verify.log).
+
 
 **Partial POST with a 1,000-nit cap.** The broker regression reproduced
 HTTP 500 on a client disconnect after part of a row. The shared pixel
