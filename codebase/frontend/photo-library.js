@@ -1329,7 +1329,12 @@
       state.nativeSource?.abort(); state.fullDetail = null; state.detailRefused = false; state.fullSceneQuality = null;
       state.fullIdentity = fullIdentity; state.nativeSource = new AbortController();
     }
-    state.single?.abort(); state.native?.abort(); state.nativeMeta = null; state.nativeLoading = false; state.fitMeta = null; $("native-picture").hidden = true;
+    state.single?.abort(); state.native?.abort(); state.nativeLoading = false;
+    // Evicting Fit can restart this exact selection. Its finished crop
+    // remains valid while Fit rebuilds, including the framing used to pan.
+    if (!identity || !state.zoom || state.nativeMeta?.singleIdentity !== identity) {
+      state.nativeMeta = null; state.fitMeta = null; $("native-picture").hidden = true;
+    }
     if (!photo || !state.active || state.view !== "single") return;
     // Single covers the grid: unfinished grid cells are abandoned at their
     // next safe point instead of holding a development place, a save place or
@@ -1463,7 +1468,7 @@
   async function showNative() {
     const photo = selected(); if (!photo || !state.fitMeta || !state.zoom || state.detailRequested !== photo.path || !state.active || state.view !== "single") return;
     const stage = $("single-stage"), dpr = window.devicePixelRatio || 1, scale = state.zoomScale, percent = `${Math.round(scale * 100)}%`;
-    const fit = state.fitMeta;
+    const fit = state.fitMeta, singleIdentity = state.singleIdentity;
     if (fit.route !== 'stored-screen-preview' && HDRLibraryZoom.fitCovers(fit, scale)) {
       state.native?.abort(); state.nativeMeta = null; state.nativeLoading = false; $("native-picture").hidden = true; positionZoom();
       status(`${percent} · ${state.index + 1} of ${state.photos.length.toLocaleString()} · ${photo.name}`); return;
@@ -1501,7 +1506,7 @@
       const shown = $("native-picture");
       shown.id = "native-picture-next"; shown.hidden = true; shown.removeAttribute("aria-label"); shown.setAttribute("aria-hidden", "true");
       next.id = "native-picture"; next.removeAttribute("aria-hidden"); next.setAttribute("aria-label", "Detail preview");
-      state.nativeMeta = {...meta,width,height,crop_x:x,crop_y:y}; next.dataset.picturePath = photo.path; positionZoom();
+      state.nativeMeta = {...meta,singleIdentity,width,height,crop_x:x,crop_y:y}; next.dataset.picturePath = photo.path; positionZoom();
       if(full.directScene?.native)HDRLibraryScenes.save(full,true);
       status(`${percent} · ${state.index + 1} of ${state.photos.length.toLocaleString()} · ${photo.name}`);
     } catch (error) {

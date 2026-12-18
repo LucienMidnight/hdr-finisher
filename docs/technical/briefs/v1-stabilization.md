@@ -4,6 +4,18 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Rebuilding Fit
+
+**V1-102.** A failed ready-memory poll evicts the Fit canvas and
+restarts Single. The old restart hid the separate native canvas too.
+A controlled poll failure reproduced the lost HEIC detail with zoom,
+selection and centre unchanged. The first spontaneous failure did
+not log its trigger. Keep the crop only for an identical Single
+identity. The forced eviction passed after the fix. The permanent
+test also changes grade during rebuild. Stage C checks the same
+visible crop on both sides of the screenshot. See [Neo evidence](../performance-table.md#december-18-2026--fit-eviction-on-the-neo).
+Track the independent DNG pressure warning in V1-103.
+
 ## December 18 · DNG detail
 
 **V1-100.** The selected DNG has a full SDR reference and uses the CPU by

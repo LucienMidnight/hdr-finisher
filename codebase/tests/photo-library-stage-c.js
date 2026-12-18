@@ -196,6 +196,10 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
     }, expected, { timeout: 90000 })
      .catch(async error => { throw new Error(error.message + " " + JSON.stringify(await library.evaluate(() => { const s = HDRLibrary.getSnapshot(); return { selected: s.selected, zoom: s.zoom, native: !!s.native, nativeLoading: s.nativeLoading, status: document.querySelector("#library-status")?.textContent, shown: [...document.querySelectorAll("#single-stage canvas[data-picture-path]")].filter(c => !c.hidden).map(c => [c.id,c.dataset.picturePath]), stages: window.stageCLog.filter(line => !/^picture_(window|trace)/.test(line)).slice(-40) }; }))); });
     const snap = await library.evaluate(() => HDRLibrary.getSnapshot());
+    if (!snap.native) assert.fail("Detail disappeared after the ready check: " + JSON.stringify(await library.evaluate(() => ({
+      selected: HDRLibrary.getSnapshot().selected, status: document.querySelector("#library-status").textContent,
+      stages: window.stageCLog.slice(-12)
+    }))));
     assert.equal(snap.selected, expected);
     assert.ok(snap.zoom);
     assert.equal(snap.zoomScale, 1);
@@ -206,6 +210,12 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
     assert.ok(await canvas.isVisible(), "Native detail must be visible");
     await page.screenshot({ path: path.join(output, "native-" + i + ".png") });
     assert.equal(await canvas.getAttribute("data-picture-path"), expected);
+    const shown = await library.evaluate(() => HDRLibrary.getSnapshot());
+    assert.equal(shown.selected, expected);
+    assert.ok(await canvas.isVisible(), "Detail disappeared during the screenshot");
+    assert.deepEqual(shown.native, snap.native, "Detail crop changed during the screenshot");
+    assert.deepEqual(shown.zoomCenter, center);
+    assert.equal(shown.zoomScale, 1);
     console.log("Native format passed:", path.extname(snap.selected), snap.native.width, snap.native.height);
     if (i + 1 < paths.length) {
       const target = path.basename(paths[i + 1]);

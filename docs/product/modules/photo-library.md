@@ -1,3 +1,10 @@
+### December 18, 2026 — Keep detail visible while Fit rebuilds
+
+[V1-102](../../technical/briefs/v1-stabilization.md#december-18--rebuilding-fit).
+Releasing the fitted canvas may start another Fit draw. Keep the
+finished 100% crop on screen for the identical selection only.
+A different photo, grade, file revision or display still clears it.
+
 ### December 18, 2026 — Stored DNG detail
 
 [V1-101](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).

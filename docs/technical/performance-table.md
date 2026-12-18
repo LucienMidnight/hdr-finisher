@@ -1,3 +1,20 @@
+## December 18, 2026 — Fit eviction on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794. Locked cold Stage C at `ac0526a5`.
+The [ordinary control](../../codebase/output/v1-099/stable/run.log)
+showed all three at 100%. DNG grant wait 381 ms. Minimum available
+3.264 GB, highest observed app charge 3.079 GB. Process sampling had gaps.
+
+[Rejecting one Fit accounting report](../../codebase/output/v1-099/evict/run.log)
+cleared detail for the still-selected HEIC at centre (0.692, 0.5).
+[Same control with V1-102](../../codebase/output/v1-099/keepcrop/run.log)
+released Fit and kept the visible crop at (2041, 2412), source 4284 × 5712.
+Sony and DNG displayed. DNG waited 946 ms before starting. The
+[host trace](../../codebase/output/v1-099/keepcrop/sample.jsonl) fell
+to 1.410 GB during DNG decode under pressure, despite 4.381 GB
+at admission. Highest observed app charge 3.149 GB. Display passed,
+reserve failed. Keep the gap in process coverage and the earlier lows.
+
 ## December 18, 2026 — Native DNG on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `d81068ac` with

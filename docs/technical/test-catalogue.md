@@ -157,7 +157,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 25 | 0.1737 | 0.1281 |  |
 | tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 69 | 2.7552 | 3.1477 |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.0032 | 0.0044 |  |
-| tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 12 | 0.1155 | 0.0255 |  |
+| tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 12 | 0.1155 | 0.058 |  |
 | tests/library-smart-rules.test.js | every filter field is available to the smart album and handles is not | 5 | 0.0935 | 0.0354 |  |
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0049 | 0.0039 |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.0267 | 0.0199 |  |

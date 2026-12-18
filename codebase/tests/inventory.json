@@ -1813,7 +1813,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.1155,
-        "mac": 0.0255
+        "mac": 0.058
       },
       "markers": [],
       "requirements": [],
