@@ -131,14 +131,19 @@ test('fullscreen entry resets inherited zoom and explicit detail demand to Fit',
 });
 
 
-test('a retained failed detail request becomes eligible for an explicit user retry',async()=>{
+for(const late of [false,true])test(late ? 'a stored preview memory refusal stays visible for retry' :
+ 'a retained failed detail request becomes eligible for an explicit user retry',async()=>{
  const source=fs.readFileSync(require.resolve('../frontend/photo-library'),'utf8');
  const fn=source.slice(source.indexOf('  async function showNative()'),source.indexOf('  function singleFrameInset('));
  const error=Object.assign(Error('Not enough memory'),{needsMemory:true});
- const state={fitMeta:{route:'stored-screen-preview'},zoom:true,detailRequested:'photo',active:true,view:'single',zoomScale:1,fullDetail:Promise.reject(error)};
- const messages=[],context={publicationGuard:()=>()=>true,state,selected:()=>({path:'photo',name:'photo'}),window:{devicePixelRatio:1},$:()=>({}),AbortController,aborted:()=>false,status:s=>messages.push(s)};
+ const state={fitMeta:{route:'stored-screen-preview'},zoom:true,detailRequested:'photo',active:true,view:'single',zoomScale:1,fullDetail:late ? Promise.resolve({width:5304,height:7954}) : Promise.reject(error)};
+ const messages=[],context={publicationGuard:()=>()=>true,state,selected:()=>({path:'photo',name:'photo'}),window:{devicePixelRatio:1},$:()=>({clientWidth:64,clientHeight:48}),AbortController,aborted:()=>false,status:s=>messages.push(s)};
+ if(late){
+   context.drawPicture=async()=>{throw Error('Full preview is estimated to need 0.28 GiB of host working memory; only 0.00 GiB is safely available.');};
+ }
  vm.runInNewContext(fn+';this.run=showNative;',context);await context.run();
  assert.equal(state.detailRefused,true);assert.equal(state.nativeLoading,false);assert.match(messages.at(-1),/unavailable/);
+ if(late)assert.match(messages.at(-1),/0.28 GiB/);
 });
 
 

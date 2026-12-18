@@ -950,3 +950,32 @@ def test_live_plan_rules_out_hdr_tiff_before_requesting_quick_ram(tmp_path, monk
         result = client.post('/api/library/live-plan', json={'path': str(path), 'edge': 640})
     assert result.status_code == 200
     assert result.json()['original_file'] is original
+
+
+@pytest.mark.parametrize("first", ["hdr", "sdr"])
+def test_stored_native_dng_materializes_only_requested_renditions(tmp_path, first):
+    from hdr_finisher.models import PreviewKind
+    path = photo(tmp_path)
+    root = tmp_path / "cache"
+    service = LivePictures(root, LibraryMarks(root))
+    meta = service.describe(path, develop_cpu(root, path, None, 640))
+    rng = np.random.default_rng(911)
+    pixels = rng.uniform(-1, 15, (19, 37, 3)).astype(np.float16)
+    reference = rng.uniform(0, 1, pixels.shape).astype(np.float16)
+    scene = tmp_path / "native.npz"
+    np.savez(scene, pixels=pixels, reference=reference)
+    service.cache.open = lambda key: scene
+    meta.update(edge=100000, path="stored.DNG", scene_width=37, scene_height=19, has_reference=True)
+    meta["adjustments"]["sdr"]["use_authored_base"] = True
+    frame = service.frame(meta)
+    assert service.held_frame_memory()["bytes"] == 0
+    for i, lane in enumerate((first, "sdr" if first == "hdr" else "hdr"), 1):
+        cache = frame.render_cache
+        proxy, space, _ = cache.geometry_source_proxy(PreviewKind(lane), 100000, frame.adjustments)
+        expected = (reference if lane == "sdr" else pixels).astype(np.float32)
+        assert space == ("linear-srgb" if lane == "sdr" else "acescg")
+        np.testing.assert_array_equal(proxy.view(np.uint32), expected.view(np.uint32))
+        assert service.held_frame_memory()["bytes"] == i * expected.nbytes
+        assert service.frame(meta) is frame
+    assert frame.image is cache.image and frame.sdr_reference_image is cache.sdr_reference_image
+    service.release_other_frame("next.dng")

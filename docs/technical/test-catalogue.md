@@ -157,7 +157,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 25 | 0.1737 | 0.1281 |  |
 | tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 69 | 2.7552 | 3.1477 |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.0032 | 0.0044 |  |
-| tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 11 | 0.1155 | 0.0483 |  |
+| tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 12 | 0.1155 | 0.0255 |  |
 | tests/library-smart-rules.test.js | every filter field is available to the smart album and handles is not | 5 | 0.0935 | 0.0354 |  |
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0049 | 0.0039 |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.0267 | 0.0199 |  |
@@ -371,7 +371,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 48 | 21.2979 | 6.2208 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 50 | 21.2979 | 6.4651 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3376 |  |

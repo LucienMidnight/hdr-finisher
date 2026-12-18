@@ -15,6 +15,15 @@ Use a fresh reading and retain all final checks. Skip the unused
 peak search during native preparation. Avoid expanding the already
 half-float reference before the cache conversion. See [Neo evidence](../performance-table.md#december-18-2026--native-dng-on-the-neo).
 
+**V1-101.** The stored route goes straight to a draw. Clearing idle
+renderers did not prevent the 0.28 GiB host check from refusing the
+preview. Expanding both renditions held 1.013 GB in the backend while
+the previous GPU work was retiring. Read one immutable NPZ member on
+demand and defer peak indexing. The same frame can still draw both.
+Two focused tests compare each lane bit for bit in both orders and
+check resident bytes. A late preview refusal now keeps its warning.
+[Stored control](../performance-table.md#december-18-2026--native-dng-on-the-neo).
+
 ## December 18 · Native HEIC
 
 **V1-099.** The Neo could not reserve both a complete decoder and GPU

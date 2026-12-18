@@ -2546,6 +2546,9 @@ class SessionRenderCache:
         getattr(self, name)[key] = value
         return True
 
+    def resident_sources(self):
+        return self.image, self.sdr_reference_image
+
     def _retained_bytes_locked(self):
         from dataclasses import fields, is_dataclass
         seen = set()
@@ -2566,7 +2569,10 @@ class SessionRenderCache:
             return 0
         # The active decoded source belongs to the current document, not a
         # reconstructible cache. Views into it allocate no additional payload.
-        count(self.image); count(self.sdr_reference_image)
+        # A stored Library frame may only have materialised the visible
+        # rendition. Counting its cache must not load the other one.
+        for source in self.resident_sources():
+            count(source)
         return sum(count(getattr(self, name)) for name in self._ram_collections())
 
     @staticmethod

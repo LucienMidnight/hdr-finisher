@@ -17,6 +17,13 @@ working changes for V1-100. All three photos started uncached.
   3.436 GB. Largest observed app charge 3.191 GB. Process sampling gaps
   prevent whole-run peak certification. Preserve the earlier failures.
 
+With DNG alone prepared, [Stage C on the Neo](../../codebase/output/v1-099/stored-lanes/run.log)
+at `5ca041cd` plus V1-101 displayed all three at original dimensions.
+HEIC grant wait 28.14 s. [Host low](../../codebase/output/v1-099/stored-lanes/sample.jsonl)
+3.092 GB. Highest observed app charge 3.015 GB. The process census
+had gaps. The DNG draw kept one 506 MB rendition. Neither the preview
+check nor the reserve changed.
+
 ## December 18, 2026 — Native HEIC on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `4fae0cbd` and

@@ -1505,7 +1505,10 @@
       if(full.directScene?.native)HDRLibraryScenes.save(full,true);
       status(`${percent} · ${state.index + 1} of ${state.photos.length.toLocaleString()} · ${photo.name}`);
     } catch (error) {
-      if (error.needsMemory && current()) state.detailRefused = true;
+      // A host preview refusal can arrive after a stored scene was found.
+      // Keep its message visible through the next folder refresh too.
+      if (current() && (error.needsMemory || /Full preview is estimated to need .*host working memory/i.test(error.message)))
+        state.detailRefused = true;
       if (error.libraryYield && current()) { setTimeout(()=>{ if (current()) void showNative(); },100); }
       else if (!aborted(error) && current()) status(`${percent} unavailable · ${error.message}`);
     }

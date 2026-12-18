@@ -1,3 +1,12 @@
+## December 18 — Drawing stored DNG detail
+
+For a full-size DNG with a separate SDR reference in the on-disk
+scene, expand only the requested rendition. Cache accounting observes
+the arrays already loaded. It must never load a second one. A second
+rendition or a peak search can still request the other pixels. Drop
+the previous short hold before building a different native frame.
+Keep active draws alive. See [V1-101](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+
 ## December 18 — DNG full detail admission
 
 [V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).

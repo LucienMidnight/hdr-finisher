@@ -1,3 +1,10 @@
+### December 18, 2026 — Stored DNG detail
+
+[V1-101](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+Read HDR and authored SDR from the same saved DNG scene as needed.
+If the host cannot draw a full preview, keep the warning visible
+through a folder refresh. A new explicit zoom can try again.
+
 ### December 18, 2026 — Opening a DNG at full detail
 
 [V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).

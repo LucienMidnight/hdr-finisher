@@ -1810,10 +1810,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "releasing the last ready picture still reports pooled thumbnail bytes",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 0.1155,
-        "mac": 0.0483
+        "mac": 0.0255
       },
       "markers": [],
       "requirements": [],
@@ -5308,10 +5308,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 48,
+      "test_count": 50,
       "seconds": {
         "windows": 21.2979,
-        "mac": 6.2208
+        "mac": 6.4651
       },
       "markers": [
         "parametrize",

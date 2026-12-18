@@ -372,6 +372,57 @@ class _NativeFrame(SimpleNamespace):
     """Weakly shared while drawing requests own the scene."""
 
 
+class _StoredDngCache(SessionRenderCache):
+    """Read each immutable native rendition once, when a draw actually asks for it."""
+
+    def __init__(self, archive, shape, **kwargs):
+        self._archive = archive
+        self._shape = shape
+        super().__init__(None, None, eager_peak_candidates=False, **kwargs)
+
+    def _read(self, name):
+        with self._lock:
+            field = "_pixels" if name == "pixels" else "_reference"
+            pixels = getattr(self, field)
+            if pixels is None:
+                with np.load(self._archive, allow_pickle=False) as stored:
+                    pixels = stored[name]
+                    if pixels.shape != self._shape:
+                        raise ValueError("Stored DNG dimensions changed.")
+                    pixels = pixels.astype(np.float32)
+                setattr(self, field, pixels)
+            return pixels
+
+    @property
+    def image(self):
+        return self._read("pixels")
+
+    @image.setter
+    def image(self, pixels):
+        self._pixels = pixels
+
+    @property
+    def sdr_reference_image(self):
+        return self._read("reference")
+
+    @sdr_reference_image.setter
+    def sdr_reference_image(self, pixels):
+        self._reference = pixels
+
+    def resident_sources(self):
+        return self._pixels, self._reference
+
+
+class _StoredDngFrame(_NativeFrame):
+    @property
+    def image(self):
+        return self.render_cache.image
+
+    @property
+    def sdr_reference_image(self):
+        return self.render_cache.sdr_reference_image
+
+
 class LivePictures:
     def __init__(self, root, marks, documents=None):
         self.cache = LibraryPictureCache(root)
@@ -493,6 +544,9 @@ class LivePictures:
         with self._native_frames_lock:
             frame = self._native_frames.get(metadata["key"])
             if frame is None and native:
+                # A stored scene bypasses source admission. Drop the old
+                # drawing hold before expanding a different scene.
+                self._drop_hold()
                 frame = self._native_frames[metadata["key"]] = self._frame(metadata)
         if frame is None:
             # Reduced frames of different photos (grid thumbnails) build in parallel.
@@ -511,6 +565,9 @@ class LivePictures:
     def held_frame_memory(self):
         with self._native_frames_lock:
             frame = self._held
+            if isinstance(frame, _StoredDngFrame):
+                return dict(key=frame.session_id, path=frame.source.path,
+                    bytes=sum(a.nbytes for a in frame.render_cache.resident_sources() if a is not None))
             return dict(key=frame.session_id, path=frame.source.path,
                 bytes=frame.image.nbytes + (frame.sdr_reference_image.nbytes
                     if frame.sdr_reference_image is not None else 0)) if frame else None
@@ -521,10 +578,13 @@ class LivePictures:
             held = self.held_frame_memory()
             if held is None or held["path"] == str(path):
                 return None
-            if self._held_timer is not None:
-                self._held_timer.cancel()
-            self._held = self._held_timer = self._held_token = None
+            self._drop_hold()
             return held
+
+    def _drop_hold(self):
+        if self._held_timer is not None:
+            self._held_timer.cancel()
+        self._held = self._held_timer = self._held_token = None
 
     def _hold(self, frame, seconds=5.0):
         from threading import Timer
@@ -543,16 +603,26 @@ class LivePictures:
         self._held_timer.start()
 
     def _frame(self, metadata):
-        with np.load(self.cache.open(metadata["source_key"]), allow_pickle=False) as stored:
-            pixels = stored["pixels"].astype(np.float32)
-            reference = stored["reference"].astype(np.float32) if "reference" in stored else None
-        context = RenderColorContext(metadata["white"])
         from .denoise_measurement import scene_noise_floor
-        render_cache = SessionRenderCache(pixels, reference, color_context=context,
-            pre_tca_noise_floor=scene_noise_floor(metadata=metadata, edge=max(pixels.shape[:2])))
+        archive = self.cache.open(metadata["source_key"])
+        context = RenderColorContext(metadata["white"])
+        if (metadata["edge"] == 100000 and metadata.get("has_reference")
+                and Path(metadata["path"]).suffix.lower() == ".dng" and isinstance(archive, Path)):
+            width, height = metadata["scene_width"], metadata["scene_height"]
+            render_cache = _StoredDngCache(archive, (height, width, 3), color_context=context,
+                pre_tca_noise_floor=scene_noise_floor(metadata=metadata, edge=max(width, height)))
+            frame_type, sources = _StoredDngFrame, {}
+        else:
+            with np.load(archive, allow_pickle=False) as stored:
+                pixels = stored["pixels"].astype(np.float32)
+                reference = stored["reference"].astype(np.float32) if "reference" in stored else None
+            height, width = pixels.shape[:2]
+            render_cache = SessionRenderCache(pixels, reference, color_context=context,
+                pre_tca_noise_floor=scene_noise_floor(metadata=metadata, edge=max(width, height)))
+            frame_type, sources = _NativeFrame, dict(image=pixels, sdr_reference_image=reference)
         render_cache.library_screen = metadata["edge"] != 100000
-        return _NativeFrame(session_id=metadata["key"], image=pixels, sdr_reference_image=reference,
-            source=SimpleNamespace(width=pixels.shape[1], height=pixels.shape[0], path=metadata["path"]),
+        return frame_type(session_id=metadata["key"], **sources,
+            source=SimpleNamespace(width=width, height=height, path=metadata["path"]),
             adjustments=validate_saved(AdjustmentState, metadata["adjustments"]),
             local_adjustments=[validate_saved(LocalAdjustment, item) for item in metadata["locals"]],
             denoise=validate_saved(DenoiseDocumentSettings, metadata["denoise"]),
