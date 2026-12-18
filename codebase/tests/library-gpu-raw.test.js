@@ -582,3 +582,34 @@ test('an interrupted shared source transfer releases its claim before the next a
   assert.equal(claims.size, 0);
   assert.equal(new Set(releases).size, 2);
 });
+
+test('exclusive native uploads drain each copy and release only the uploaded input',async()=>{
+ const upload=globalThis.HDRLibraryGpuRaw.shared.uploadBuffer;
+ const pixels=new Uint8Array(4*1024*1024+16).fill(23),expected=pixels.slice(),output=new Uint8Array(pixels.length);
+ const reference=new Uint8Array(16).fill(31);
+ let pending=false,drained=0;
+ const queue={writeBuffer(_,offset,source,start,length){
+   assert.equal(pending,false);
+   output.set(new Uint8Array(source,start,length),offset);pending=true;
+ },async onSubmittedWorkDone(){
+   assert.ok(pixels.byteLength);assert.ok(pending);pending=false;drained++;
+ }};
+ await upload({queue},{},pixels,pixels.length,null,null,null,true);
+ assert.equal(drained,2);assert.equal(pixels.byteLength,0);
+ assert.deepEqual(output,expected);assert.equal(reference[0],31);
+});
+
+test('releasing a screen for detail preserves a replacement that arrives during saving',async()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../frontend/library-gpu-raw'),'utf8');
+ const directScenes=new Map(),events=[],key='photo|grade';
+ const release=require('node:vm').runInNewContext(source.slice(source.indexOf('  async function releaseScreen('),
+   source.indexOf('  function selectDirect('))+';releaseScreen',{directScenes});
+ const next={store:async()=>events.push('store'),dispose:()=>events.push('dispose')};
+ directScenes.set(key,{store:async()=>directScenes.set(key,next),dispose:()=>assert.fail('disposed a replaced entry')});
+ assert.equal(await release('photo','grade'),false);
+ assert.equal(directScenes.get(key),next);
+ assert.equal(await release('photo','grade'),true);
+ assert.deepEqual(events,['store','dispose']);assert.equal(directScenes.size,0);
+ directScenes.set(key,{native:true});
+ assert.equal(await release('photo','grade'),false);assert.equal(directScenes.size,1);
+});

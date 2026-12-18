@@ -55,6 +55,7 @@ class Job:
     gpu_bytes: int = 0
     gpu_unified: bool = False
     payload_bound: int = 0
+    native_transfer: bool = False
     decoder_bytes: int = 0
     bypassed: bool = False
     reclaimed: bool = False
@@ -351,7 +352,7 @@ class Scheduler:
                 if self.clock()-seen > seconds:
                     self.disconnect(owner)
 
-    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0):
+    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0, native_transfer=False):
         if cls not in CLASSES:
             raise ValueError("Unknown Library priority")
         with self.lock:
@@ -373,6 +374,7 @@ class Scheduler:
                 # copies during transfer, then one copy plus the full GPU
                 # estimate, including fixed room for framing and socket I/O.
                 job.payload_bound = payload_bound
+                job.native_transfer = native_transfer
                 job.estimate = max(amount, MINIMUM + payload_bound + max(payload_bound, job.gpu_bytes))
             elif job.gpu_unified:
                 job.estimate += job.gpu_bytes

@@ -341,3 +341,16 @@ def test_jpegxl_admission_and_watchdog_do_not_launch_metadata_process(tmp_path, 
     for _ in range(3):
         assert dimensions(path) == (expected["width"], expected["height"]) == shape[::-1]
         assert LibraryWorker.decoder_timeout(path) == 6
+
+
+def test_native_heic_staging_needs_matching_full_rate_header(monkeypatch):
+    from hdr_finisher import library_estimates
+    pixels = 4284 * 5712
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: (4284, 5712))
+    def bound(kind="source", edge=100000, amount=52 * pixels, reason=""):
+        return library_estimates.source_payload_bound("phone.heic", kind, edge, amount, reason)
+    assert bound() == pixels * 24
+    assert not bound(kind="cpu") and not bound(edge=2560) and not bound(edge=5000)
+    assert not bound(amount=52 * pixels - 1) and not bound(reason="unknown size")
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: None)
+    assert not bound()

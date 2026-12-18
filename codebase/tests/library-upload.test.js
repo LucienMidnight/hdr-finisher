@@ -107,3 +107,20 @@ test('source downloads fill one exact buffer and reject short or extra data',asy
  await assert.rejects(read(4),/Incomplete/);
  await assert.rejects(read(2),/exceeds/);
 });
+
+test('a native reference crosses network chunks without joining the two renditions',async()=>{
+ const context={Uint8Array,AbortController,self:{}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../frontend/library-upload-worker.js'),'utf8'),context);
+ const read=size=>context.sourceBuffer(new Response(new ReadableStream({start(controller){
+   controller.enqueue(Uint8Array.of(1,2));controller.enqueue(Uint8Array.of(3,4,5));
+   controller.enqueue(Uint8Array.of(6,7));controller.close();
+ }}),{headers:{'content-type':'application/octet-stream','content-length':'7','x-library-reference-bytes':String(size)}}));
+ for(const size of [2,3,5]){
+   const [primary,reference]=await read(size);
+   const expected=[1,2,3,4,5,6,7];
+   assert.deepEqual([...new Uint8Array(primary)],expected.slice(0,-size));
+   primary.transfer(0);
+   assert.deepEqual([...new Uint8Array(reference)],expected.slice(-size));
+ }
+ for(const size of [-1,7,8,1.5])await assert.rejects(read(size),/Invalid Library reference/);
+});

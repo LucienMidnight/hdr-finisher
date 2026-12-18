@@ -57,17 +57,23 @@ async function sourceBuffer(response) {
     return response.arrayBuffer();
   const reader = response.body.getReader();
   try {
-    const bytes = new Uint8Array(length);
+    const referenceSize = Number(response.headers.get('x-library-reference-bytes'));
+    if (!Number.isSafeInteger(referenceSize) || referenceSize < 0 || referenceSize >= length)
+      throw Error('Invalid Library reference length.');
+    const bytes = new Uint8Array(length - referenceSize);
+    const reference = referenceSize ? new Uint8Array(referenceSize) : null;
     let offset = 0;
     for (;;) {
       const {done, value} = await reader.read();
       if (done) break;
       if (value.byteLength > length - offset) throw Error('Library source exceeds its declared length.');
-      bytes.set(value, offset);
+      const primary = Math.min(value.byteLength, Math.max(0, bytes.length - offset));
+      if (primary) bytes.set(value.subarray(0, primary), offset);
+      if (primary < value.byteLength) reference.set(value.subarray(primary), offset + primary - bytes.length);
       offset += value.byteLength;
     }
     if (offset !== length) throw Error('Incomplete Library source.');
-    return bytes.buffer;
+    return reference ? [bytes.buffer, reference.buffer] : bytes.buffer;
   } catch (error) {
     await reader.cancel().catch(()=>{});
     throw error;
@@ -86,7 +92,7 @@ self.onmessage=async({data})=>{
     const response=await request;
     if(responseType==='buffer'){
       const buffer=await sourceBuffer(response),headerEntries=[...response.headers.entries()];
-      self.postMessage({id,ok:response.ok,status:response.status,body:buffer,headerEntries},[buffer]);
+      self.postMessage({id,ok:response.ok,status:response.status,body:buffer,headerEntries},Array.isArray(buffer) ? buffer : [buffer]);
     }else{
       const text=await response.text();self.postMessage({id,ok:response.ok,status:response.status,text});
     }

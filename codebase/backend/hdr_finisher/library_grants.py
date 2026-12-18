@@ -116,7 +116,8 @@ async def backend_grant(path, kind="source", priority=10, token=None, cancelled=
         if not own and not scheduler.valid(token, str(path), kind):
             raise HTTPException(409, "Library grant expired; request it again.")
         job = scheduler.jobs[token]
-        if job.payload_bound and (job.decode_holds or getattr(job, "gpu_started", False) or edge > 2560):
+        wrong_tier = edge != 100000 if job.native_transfer else edge > 2560
+        if job.payload_bound and (job.decode_holds or getattr(job, "gpu_started", False) or wrong_tier):
             raise HTTPException(409, "Library source needs a fresh transfer reservation.")
         held = scheduler.hold_decode(token, all_kinds=True)
     outcome = "finished"
@@ -189,7 +190,7 @@ def add_routes(router, marks):
                     payload = await asyncio.to_thread(source_payload_bound, path, kind, edge, amount, reason) if gpu and unified else 0
                     scheduler.ask(id,owner,path,kind,amount,
                         "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"),
-                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload)
+                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload, native_transfer=edge == 100000)
                 elif action == "reclaimed":
                     scheduler.reclaimed(command.get("epoch"), owner, command.get("released", 0))
                 elif action == "gpu-done":

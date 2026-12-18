@@ -1446,10 +1446,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 36,
+      "test_count": 38,
       "seconds": {
         "windows": 0.323,
-        "mac": 0.2225
+        "mac": 0.2036
       },
       "markers": [],
       "requirements": [],
@@ -1782,10 +1782,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "quick stored-scene misses never start a source; a stopped request may prepare it",
-      "test_count": 67,
+      "test_count": 68,
       "seconds": {
         "windows": 2.7552,
-        "mac": 3.153
+        "mac": 3.1407
       },
       "markers": [],
       "requirements": [],
@@ -1880,10 +1880,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "streamed detail bands transfer once, upload bounded pieces and release ownership",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.1051,
-        "mac": 0.0273
+        "mac": 0.0369
       },
       "markers": [],
       "requirements": [],
@@ -4951,10 +4951,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library estimates behavior and regression contracts.",
-      "test_count": 75,
+      "test_count": 76,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.5004
+        "mac": 0.4618
       },
       "markers": [
         "parametrize"
@@ -5246,10 +5246,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.0395
+        "mac": 0.4688
       },
       "markers": [],
       "requirements": [],

@@ -519,9 +519,13 @@ def create_library_router(worker, browser, store=None):
                 job = scheduler.jobs.get(grant)
                 if job and job.payload_bound and (payload > job.payload_bound or len(prefix) > 1024**2):
                     raise HTTPException(409, "Library source exceeds its transfer reservation.")
-            size = len(prefix) + payload
+            headers = {"Content-Length": str(len(prefix) + payload)}
+            if job and job.native_transfer:
+                # Let the worker fill two independent buffers in wire order.
+                # Each rendition can be discarded as soon as its upload finishes.
+                headers["X-Library-Reference-Bytes"] = str(header.get("sdr_reference", {}).get("bytes", 0))
             super().__init__(chain((prefix,), chunks), media_type="application/octet-stream",
-                             headers={"Content-Length": str(size)})
+                             headers=headers)
             if not scheduler.hold_decode(grant, all_kinds=True):
                 raise HTTPException(409, "Library grant expired; request it again.")
 

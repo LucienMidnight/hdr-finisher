@@ -40,8 +40,9 @@ window.HDRLibraryUpload = (() => {
   // avoids a hundreds-of-MB arrayBuffer completion on the window thread.
   async function fetchSource(url,options={}){
     const response=await send(url,{...options,responseType:'buffer',timeoutMs:310000});
-    const bytes=response.body,entries=new Map(response.headerEntries||[]);delete response.body;
-    return {...response,headers:{get:name=>entries.get(name.toLowerCase())??null},
+    const [bytes,reference]=Array.isArray(response.body) ? response.body : [response.body];
+    const entries=new Map(response.headerEntries||[]);delete response.body;
+    return {...response,reference,headers:{get:name=>entries.get(name.toLowerCase())??null},
       arrayBuffer:async()=>bytes,json:async()=>JSON.parse(new TextDecoder().decode(bytes))};
   }
   // Full-size detail is written in bounded bands: open, write(buffer)..., end.

@@ -1,3 +1,17 @@
+## December 18 — Native HEIC on unified memory
+
+[V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).
+Steve approved applying the December 14 transfer calculation to full
+detail for .heic files with known dimensions and the full 52 bytes per
+pixel decoder estimate. Allow for RGB and an equally sized SDR reference
+at 24 bytes per pixel combined. The decoder, two transfer copies and
+one copy plus the full GPU estimate are separate stages. Keep both
+transport allowances, the GPU reservation throughout and the 2 GB
+system reserve. The source stream must close before GPU allocation.
+A screen grant cannot be used for detail or vice versa. Discard native
+inputs after upload. A yielded job must obtain complete samples again.
+Other native formats and unknown sizes keep their previous admission.
+
 ## December 18 — Full detail after switching photos
 
 [V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).

@@ -1,3 +1,12 @@
+### December 18, 2026 — Uncached HEIC detail
+
+[V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).
+At 100% the selected HEIC can release its saved screen textures before
+requesting the larger GPU reservation. Keep the displayed preview in
+place. Transfer native RGB and its optional SDR reference separately
+on unified memory. Release each after its last upload. Pixel values,
+the two colour paths and the memory limits are unchanged.
+
 ### December 18, 2026 — Full detail when memory is tight
 
 [V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).

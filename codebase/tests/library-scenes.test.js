@@ -800,3 +800,14 @@ test('promoting a waiting source releases lower-priority discovery immediately',
  try {assert.deepEqual(started,['heavy']);}
  finally {preview.resolve();await Promise.all([raw,heavy]);}
 });
+
+test('selected HEIC publishes released screen memory before asking for full detail',async()=>{
+ const events=[],path='phone.HEIC';
+ const {scenes,context}=setup({[path]:{bytes:1e6,render_identity:'saved',revision:'1'}},
+   async(_,edge)=>({edge,key:'native'}));
+ context.HDRLibraryGpuRaw.releaseScreen=async(file,version)=>{events.push([file,version]);return true;};
+ scenes.onReclaim(async bytes=>events.push(['report',bytes]));
+ context.HDRLibraryGrants.acquire=async()=>{events.push(['grant']);return {id:'test'};};
+ assert.equal((await scenes.load(path,100000,undefined,0)).key,'native');
+ assert.deepEqual(events,[[path,'saved'],['report',0],['grant']]);
+});

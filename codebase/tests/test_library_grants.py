@@ -246,3 +246,58 @@ def test_staged_reservation_cannot_reopen_while_transferring_or_after_gpu_start(
         await refused()
 
     asyncio.run(run())
+
+
+def test_native_heic_waits_for_reserve_and_last_source_chunk(tmp_path, monkeypatch):
+    import asyncio
+    import pytest
+    from fastapi import HTTPException
+    from hdr_finisher import gpu_delivery, library_estimates, library_scheduler
+
+    path = str(tmp_path / "photo.HEIC")
+    pixels = 4284 * 5712
+    gpu = 1_828_963_840
+    peak = 64_000_000 + 24 * pixels + gpu
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: (4284, 5712))
+    s = Scheduler()
+    s.update(available=2_000_000_000 + peak - 1, ram=8_000_000_000)
+    monkeypatch.setattr(library_scheduler, "scheduler", s)
+    monkeypatch.setattr(library_grants, "scheduler", s)
+    monkeypatch.setenv(gpu_delivery.ROOT_ENV, "")
+    monkeypatch.delenv("HDR_FINISHER_DESKTOP_SECRET", raising=False)
+    monkeypatch.setattr(gpu_delivery, "_clients", {})
+    monkeypatch.setattr(gpu_delivery, "_activity", dict(gpu_delivery._activity))
+    app = FastAPI()
+    app.include_router(gpu_delivery.create_gpu_delivery_router())
+    router = APIRouter()
+    library_grants.add_routes(router, type("Marks", (), {"source_path": staticmethod(Path)})())
+    app.include_router(router)
+    url = "/api/delivery/gpu/raw-budget/heic"
+    payload = dict(bytes=gpu, background=True, grant="native")
+
+    async def transfer():
+        with pytest.raises(HTTPException, match="fresh transfer"):
+            async with library_grants.backend_grant(path, token="native", edge=2560):
+                pytest.fail("Native grant was reused for a screen preview")
+        async with library_grants.backend_grant(path, token="native", edge=100000):
+            # The streaming response holds a second reference after the handler exits.
+            assert s.hold_decode("native", all_kinds=True)
+
+    with TestClient(app) as client, client.websocket_connect("/grants") as window:
+        for kind in ("grade", "grade-opening", "grade-foreground"):
+            assert window.receive_json()["type"] == kind
+        client.post("/api/delivery/gpu/activity", json=dict(bytes=0, budget=2_000_000_000))
+        window.send_json(dict(type="ask", id="native", path=path, edge=100000,
+                              gpu_bytes=gpu, gpu_unified=True))
+        assert window.receive_json()["reason"] == "system reserve"
+        job = s.jobs["native"]
+        assert job.decoder_bytes == 52 * pixels and job.estimate == peak
+        assert job.payload_bound == 24 * pixels and job.granted is None
+        s.update(available=2_000_000_000 + peak, ram=8_000_000_000)
+        assert window.receive_json()["type"] == "granted" and s.gpu_reserved() == gpu
+        asyncio.run(transfer())
+        assert client.post(url, json=payload).json() == {"granted": False, "waiting": "source"}
+        s.release_decode("native")
+        assert client.post(url, json=payload).json()["granted"]
+        client.delete(url)
+        assert job.decode_holds == 0

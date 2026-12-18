@@ -10,7 +10,7 @@
   // Bound CPU copies, not GPU passes. Yielding here leaves bytes, permits and
   // queue ordering unchanged while letting input and animation tasks run.
   const yieldToWindow = () => new Promise(resolve=>setTimeout(resolve,0));
-  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal, check, wireMaximum) {
+  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal, check, wireMaximum, releaseInput = false) {
     let slice=performance.now();
     const band=4*1024*1024;
     // The CPU verified these codes against the decoder's float32 samples.
@@ -27,8 +27,12 @@
         for(let i=0;i<size/4;i++)expanded[i]=codes[offset/4+i]*scale;
         device.queue.writeBuffer(target,offset,expanded.buffer,0,size);
       }else device.queue.writeBuffer(target,offset,bytes.buffer,bytes.byteOffset+offset,size);
+      // Native HEIC owns this rendition exclusively. Drain each staging
+      // copy before queuing another, then drop the CPU input before colour.
+      if(releaseInput)await device.queue.onSubmittedWorkDone();
       if(offset+band<count&&performance.now()-slice>=4){await yieldToWindow();slice=performance.now();}
     }
+    if(releaseInput)bytes.buffer.transfer(0);
   }
 
   const COMMON = /* wgsl */ `
@@ -1430,6 +1434,15 @@
   function releaseNative(except = null) {
     for(const [key,entry] of directScenes)if(entry.native && entry.path!==except){entry.dispose();directScenes.delete(key);}
   }
+  async function releaseScreen(path,version) {
+    const key=path+"|"+version,entry=directScenes.get(key);
+    if(!entry || entry.native)return false;
+    await entry.store();
+    if(directScenes.get(key)!==entry)return false;
+    entry.dispose();
+    directScenes.delete(key);
+    return true;
+  }
   function selectDirect(path) { releaseNative(path); }
   root.HDRLibraryRAM?.register('direct','sharp',directBytes,target=>{
     for(const [key,entry] of directScenes){if(directBytes()<=target)break;if(entry.native)continue;entry.dispose();directScenes.delete(key);}
@@ -1508,7 +1521,8 @@
     }
     const transferAt = performance.now();
     body = kept?.body || await response.arrayBuffer();
-    root.HDRLibraryStopwatch?.("picture_source_transfer",{path,duration_ms:performance.now()-transferAt,bytes:body.byteLength,request_wait_ms:requestWaitMs});
+    const reference=response?.reference;
+    root.HDRLibraryStopwatch?.("picture_source_transfer",{path,duration_ms:performance.now()-transferAt,bytes:body.byteLength+(reference?.byteLength || 0),request_wait_ms:requestWaitMs});
     const sensorMs = performance.now() - begun;
     const length = new DataView(body).getUint32(0, true);
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(body, 4, length)));
@@ -1529,7 +1543,17 @@
     }
     if(meta.sdr_reference){
       const ref=meta.sdr_reference;
-      ref.samples=new Uint8Array(body,4+length+ref.offset,ref.wire_bytes ?? ref.bytes);
+      if(reference && (reference.byteLength!==ref.bytes || 4+length+ref.offset!==body.byteLength))
+        throw Error('Invalid Library reference boundary.');
+      ref.samples=reference ? new Uint8Array(reference) : new Uint8Array(body,4+length+ref.offset,ref.wire_bytes ?? ref.bytes);
+    }
+    // Split native inputs cannot be reused after a yield. A fresh grant
+    // must read the complete source again, even if only one plane uploaded.
+    if(reference || response?.headers.get("X-Library-Reference-Bytes")==="0"){
+      if(!grant || !nativeMode || sharedJob || !!reference!==!!meta.sdr_reference)
+        throw Error('Unexpected split Library source.');
+      meta.release_input=true;
+      body=null;
     }
     const lensData = meta.lens_grid ? new Float32Array(body, 4 + length + meta.lens_offset, meta.lens_grid.floats) : null;
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
@@ -1960,7 +1984,7 @@
     if(!response.ok)throw Error('GPU scheduling unavailable.');
     return {bytes:Math.max(0,(await response.json()).budget-(640*640*64+64*1024**2)),unified};
   }
-  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,retireIdleDevice,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
+  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, releaseScreen, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,retireIdleDevice,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
   root.HDRLibraryGpuRaw = exported;
   root.HDRLensGridShader = Object.freeze({ grid: LENS, remap: LENS_REMAP });
   root.HDRHighIsoAhdSources = floatAhdSources;

@@ -260,9 +260,20 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
 
 def source_payload_bound(path, kind, edge, amount, reason):
     """Bound the wire pixels from the approved decode charge, never the client."""
-    if kind != "source" or reason or edge > 2560 or amount <= MINIMUM:
+    if kind != "source" or reason or amount <= MINIMUM:
         return 0
     suffix = Path(path).suffix.lower()
+    if edge > 2560:
+        if edge != 100000 or suffix != ".heic":
+            return 0
+        # Native HEIC sends float32 RGB and at most one same-size SDR
+        # reference. Only stage a known full-rate decode of this image.
+        try:
+            width, height = dimensions(path)
+        except Exception:
+            return 0
+        pixels = width * height
+        return 24 * pixels if amount == pixels * RATES[suffix] else 0
     if suffix == ".dng":
         # Only the full-rate mosaiced DNG bridge with mandatory RGB
         # corrections returns one original-size float32 RGB image. The

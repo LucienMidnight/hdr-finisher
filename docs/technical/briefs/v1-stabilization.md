@@ -4,6 +4,26 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Native HEIC
+
+**V1-099.** The Neo could not reserve both a complete decoder and GPU
+development at once. Steve approved using the existing transfer stages.
+The first trial displayed the photo but breached the host reserve.
+The HEIC had two renditions in one buffer. Keep the original wire bytes
+and fill separate buffers in the receiving worker. Drain each 4 MiB
+upload before the next and release each rendition before processing it.
+A GPU lease waits for the server to release the stream. Avoid waiting
+for the 30-second screen texture timer by saving and releasing that
+same screen entry before requesting detail. Preserve any replacement
+that arrives during the save.
+
+[Neo checks](../performance-table.md#december-18-2026--native-heic-on-the-neo)
+include a fresh profile and a separate stored-DNG control. Keep V1-100
+and V1-101 separate. The first concerns decoder admission and the second
+concerns drawing a stored scene. The October 11 Match note in Grade
+section 5 reports wrong colours followed by a failure. Steve no longer
+has the original photo or message.
+
 ## December 18 · Neo zoomed navigation
 
 **V1-097.** On `e3a2f9f8` the filmstrip click selected the DNG at 100%

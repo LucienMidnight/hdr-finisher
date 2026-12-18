@@ -1,3 +1,29 @@
+## December 18, 2026 — Native HEIC on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `4fae0cbd` and
+working changes for V1-099. The grant wait excludes decode and drawing.
+Reserve checks use the pressure-selected reading. The second reading
+is diagnostic only. No comparison across machines or claim of a fixed wait.
+
+- Neo [baseline](../../codebase/output/v1-099/baseline/run.log).
+  No HEIC detail in 90 s. The 3.101 GB request needed 5.101 GB free.
+  The 1.272 GB decoder and 1.829 GB GPU estimates now give a 2.480 GB
+  peak including a 587 MB transfer and 64 MB for transport.
+- Neo [first attempt](../../codebase/output/v1-099/staged/sample.jsonl).
+  The native transfer completed before GPU work. Available memory
+  fell to 0.999 GB during processing. Incomplete process samples in
+  this diagnostic cannot establish the whole-run app peak.
+- Neo [split upload](../../codebase/output/v1-099/split/run.log).
+  Cold HEIC and Sony passed. HEIC grant wait 29.96 s, minimum available
+  3.350 GB across 127 readings through release. The DNG decoder refused
+  1.93 GiB with only 1.28 GiB safely available.
+- Neo [saved screen released](../../codebase/output/v1-099/stored/run.log).
+  Cold HEIC and Sony with only DNG prepared. HEIC grant wait 12.47 s,
+  request to release 15.39 s. [All 59 readings in that interval](../../codebase/output/v1-099/stored/sample.jsonl)
+  had at least 3.092 GB available. App peak 2.804 GB. Stage C displayed
+  all three native photos. During the subsequent stored DNG draw, host
+  memory dropped to 1.239 GB. Keep that failure under V1-101.
+
 ## December 18, 2026 — Neo zoomed Library selection
 
 MacBook Neo, 8 GB, 1408 × 794, shared lock. Stage C on `e3a2f9f8`

@@ -169,6 +169,12 @@ window.HDRLibraryScenes = (() => {
       error.needsMemory = true; error.estimate = plan.detail_memory.bytes;
       throw error;
     }
+    // The displayed canvas survives releasing its stored screen textures.
+    // Otherwise their 30-second hold can block the same HEIC's native grant.
+    if(edge===100000 && urgency===0 && /\.heic$/i.test(path) && !cpuRoute &&
+       HDRLibraryGpuRaw.enabled() && await HDRLibraryGpuRaw.releaseScreen?.(path,version)){
+      await reclaim(0); // Publish the smaller GPU charge before requesting detail.
+    }
     await options.beforeSource?.();
     if (signal?.aborted) throw new DOMException("Cancelled","AbortError");
     // Navigation can outlive the plan. Do not reserve memory for a result

@@ -300,7 +300,7 @@ window.HDRLibraryRGB = (() => {
       if(beforeSubmit) await beforeSubmit();
       const mosaicBuf = make(meta.mosaic_bytes);
       const whole = Math.floor(meta.mosaic_bytes / 4) * 4;
-      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local,meta.wire_maximum);
+      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local,meta.wire_maximum,meta.release_input);
       if (whole < mosaic.byteLength) { const tail = new Uint8Array(4); tail.set(mosaic.subarray(whole)); device.queue.writeBuffer(mosaicBuf, whole, tail); }
       await stage("upload");
 
