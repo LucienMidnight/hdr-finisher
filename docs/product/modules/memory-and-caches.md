@@ -1,3 +1,15 @@
+## December 18 — DNG full detail admission
+
+[V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+Steve approved waiting for native CPU DNG import to fit. Read the
+decoder’s header estimate before admission. Keep the larger of the
+CPU estimate and import peak. Apply the stricter host reserve separately
+from the app charge, including when admitting other work during import.
+Wait for a fresh reading. Keep the decoder’s own final safety check,
+normal handling of unknown sizes and invalid files, and the existing
+screen and GPU paths. The embedded half-float SDR rendition stays
+compact on its way to full-size Library storage.
+
 ## December 18 — Native HEIC on unified memory
 
 [V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).

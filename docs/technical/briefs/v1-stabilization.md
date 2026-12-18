@@ -4,6 +4,17 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · DNG detail
+
+**V1-100.** The selected DNG has a full SDR reference and uses the CPU by
+design. The first memory check covers the detail handoff. The CPU grant
+then admitted 1.055 GB while the decoder needed 2.077 GB plus its own
+2 GiB reserve. A refusal after starting is deliberately remembered.
+Steve approved waiting for that import requirement before starting.
+Use a fresh reading and retain all final checks. Skip the unused
+peak search during native preparation. Avoid expanding the already
+half-float reference before the cache conversion. See [Neo evidence](../performance-table.md#december-18-2026--native-dng-on-the-neo).
+
 ## December 18 · Native HEIC
 
 **V1-099.** The Neo could not reserve both a complete decoder and GPU

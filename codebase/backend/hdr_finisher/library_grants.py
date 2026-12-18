@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 import os
 import inspect
 import time
+from pathlib import Path
 from threading import Event, Thread
 from uuid import uuid4
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
@@ -13,6 +14,25 @@ from .library_diagnostics import log
 from .library_estimates import estimate_details, exposure_reservation, source_payload_bound
 from .library_scheduler import scheduler, priority_class
 from .resource_preflight import detect_memory_resources
+
+
+def grant_estimate(path, kind, ceiling, edge):
+    """Pair the working estimate with any stricter import reserve."""
+    amount, reason = estimate_details(path, kind, ceiling, edge)
+    if reason or kind not in {"cpu", "edge-cpu"} or edge != 100000 or Path(path).suffix.lower() != ".dng":
+        return amount, reason, 0
+    from .linear_dng import LinearDngError, inspect_dng
+    try:
+        inspection = inspect_dng(Path(path))
+    except (LinearDngError, OSError, ValueError):
+        return amount, reason, 0
+    # A temporary shortage still supplies the decoder's actual header-based
+    # estimate. Preserve the ordinary error path for invalid files.
+    estimate = inspection.resource_estimate
+    if (estimate is None or estimate.safety_reserve_bytes is None
+            or (inspection.rejection and inspection.rejection.code != "unsafe_resources")):
+        return amount, reason, 0
+    return max(amount, estimate.conservative_import_peak_bytes), reason, estimate.safety_reserve_bytes
 
 
 class Runtime:
@@ -96,11 +116,12 @@ async def backend_grant(path, kind="source", priority=10, token=None, cancelled=
     own = token is None
     if own:
         token = uuid4().hex
+        reserve = 0
         if kind == "exposure":
             kind, amount, reason = await asyncio.to_thread(exposure_reservation,path,scheduler.ceiling)
         else:
-            amount, reason = await asyncio.to_thread(estimate_details, path, kind, scheduler.ceiling, edge)
-        job = scheduler.ask(token, "backend", str(path), kind, amount, priority_class(priority), size_reason=reason)
+            amount, reason, reserve = await asyncio.to_thread(grant_estimate, path, kind, scheduler.ceiling, edge)
+        job = scheduler.ask(token, "backend", str(path), kind, amount, priority_class(priority), size_reason=reason, host_reserve=reserve)
         try:
             while job.granted is None:
                 if job.outcome == "needs more memory" or job.reason == "needs more memory":
@@ -184,13 +205,13 @@ def add_routes(router, marks):
                     if kind not in {"source","cpu","edge-cpu","quick","sensor"}:
                         raise ValueError("Invalid Library job")
                     edge = int(command.get("edge", 2560))
-                    amount, reason = await asyncio.to_thread(estimate_details, path, kind, scheduler.ceiling, edge)
+                    amount, reason, reserve = await asyncio.to_thread(grant_estimate, path, kind, scheduler.ceiling, edge)
                     gpu = max(0, int(command.get("gpu_bytes", 0)))
                     unified = bool(command.get("gpu_unified"))
                     payload = await asyncio.to_thread(source_payload_bound, path, kind, edge, amount, reason) if gpu and unified else 0
                     scheduler.ask(id,owner,path,kind,amount,
                         "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"),
-                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload, native_transfer=edge == 100000)
+                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload, native_transfer=edge == 100000, host_reserve=reserve)
                 elif action == "reclaimed":
                     scheduler.reclaimed(command.get("epoch"), owner, command.get("released", 0))
                 elif action == "gpu-done":

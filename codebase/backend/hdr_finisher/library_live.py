@@ -194,6 +194,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
     source = prepared.get("source") if prepared is not None else None
     repaired = prepared.get("repaired_pixels") if prepared is not None else None
     saved = validate_saved(EditDocument, document) if document else None
+    native_dng = edge == 100000 and Path(path).suffix.lower() == ".dng"
     if source is None:
         if xtrans: raw_threads(logical_cpus())
         try:
@@ -204,7 +205,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
                     interpretation_override=SourceInterpretationOverride.model_validate(interpretation),
                     hdr_reference_white_nits=inputs["hdr_reference_white_nits"],
                     library_edge=5120 if edge <= 2560 and not inputs.get("repairs") else None,
-                    **({"eager_peak_candidates":False} if rejected_gpu_pixels.get() or inputs.get("repairs") else {}))
+                    **({"eager_peak_candidates":False} if native_dng or rejected_gpu_pixels.get() or inputs.get("repairs") else {}))
         finally:
             if xtrans:
                 raw_threads(native_threads())
@@ -270,9 +271,14 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
             if assumed:
                 default.interpretation_override = SourceInterpretationOverride.model_validate(inputs["interpretation_override"])
             metadata["default_document"] = default.model_dump(mode="json")
+        # The DNG decoder already supplies display-linear half samples.
+        # Avoid a full float32 copy before the cache's bounded conversion.
+        reference = source.sdr_reference_image
+        if reference is not None and not (native_dng and reference.dtype == np.float16 and max(reference.shape[:2]) <= size):
+            reference = reduce(reference, size)
         item = cache.build(path, size, source_quality, cancelled,
             (reduce(source.image if repaired is None else repaired, size),
-             reduce(source.sdr_reference_image, size) if source.sdr_reference_image is not None else None, metadata), defer_store=draw_first, cache_epoch=cache_epoch)
+             reference, metadata), defer_store=draw_first, cache_epoch=cache_epoch)
         if size == edge:
             result = item
     from .library_diagnostics import log

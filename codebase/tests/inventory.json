@@ -1449,7 +1449,7 @@
       "test_count": 38,
       "seconds": {
         "windows": 0.323,
-        "mac": 0.2036
+        "mac": 0.2671
       },
       "markers": [],
       "requirements": [],
@@ -1782,10 +1782,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "quick stored-scene misses never start a source; a stopped request may prepare it",
-      "test_count": 68,
+      "test_count": 69,
       "seconds": {
         "windows": 2.7552,
-        "mac": 3.1407
+        "mac": 3.1477
       },
       "markers": [],
       "requirements": [],
@@ -1883,7 +1883,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.1051,
-        "mac": 0.0369
+        "mac": 0.0601
       },
       "markers": [],
       "requirements": [],
@@ -4954,7 +4954,7 @@
       "test_count": 76,
       "seconds": {
         "windows": 0.8527,
-        "mac": 0.4618
+        "mac": 0.4344
       },
       "markers": [
         "parametrize"
@@ -5246,10 +5246,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.4688
+        "mac": 0.0479
       },
       "markers": [],
       "requirements": [],
@@ -5823,7 +5823,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.7191,
-        "mac": 0.312
+        "mac": 0.6058
       },
       "markers": [
         "needs_native_helper",

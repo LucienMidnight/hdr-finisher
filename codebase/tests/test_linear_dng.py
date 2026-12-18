@@ -98,6 +98,13 @@ def test_full_resolution_rendered_preview_becomes_compact_sdr_reference(tmp_path
     assert float(reference[0, 0, 0]) == pytest.approx(0.21586, abs=3e-4)
     assert metadata["dng_sdr_rendition"] == "embedded_full_resolution"
 
+    from hdr_finisher.library_live import develop_cpu
+    from hdr_finisher.library_pictures import LibraryPictureCache
+    root = tmp_path / "library"
+    scene = develop_cpu(root, path, None, 100000)
+    with np.load(LibraryPictureCache(root).open(scene["key"]), allow_pickle=False) as stored:
+        np.testing.assert_array_equal(stored["reference"].view(np.uint16), reference.view(np.uint16))
+
 
 def test_mosaiced_primary_wins_over_reduced_linear_proxy(tmp_path: Path) -> None:
     path = tmp_path / "mosaic.dng"

@@ -131,7 +131,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0751 | 0.043 |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0173 | 0.0101 |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0383 | 0.0098 |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 38 | 0.323 | 0.2036 |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 38 | 0.323 | 0.2671 |  |
 | tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.1847 | 0.1233 |  |
 | tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 27 | 0.076 | 0.0384 |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | 0.0941 |  |
@@ -155,14 +155,14 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-rgb-layout.test.js | RGB clamp flag occupies lensc.z without aliasing DNG tile dimensions | 1 | 0.0014 | 0.0017 |  |
 | tests/library-rules.test.js | Offered values come from the photos on screen, with counts and honest gaps | 7 | 0.0214 | 0.0141 |  |
 | tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 25 | 0.1737 | 0.1281 |  |
-| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 68 | 2.7552 | 3.1407 |  |
+| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 69 | 2.7552 | 3.1477 |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.0032 | 0.0044 |  |
 | tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 11 | 0.1155 | 0.0483 |  |
 | tests/library-smart-rules.test.js | every filter field is available to the smart album and handles is not | 5 | 0.0935 | 0.0354 |  |
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0049 | 0.0039 |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.0267 | 0.0199 |  |
 | tests/library-tile-pool.test.js | completed surfaces are reused without disposal and the recent pool stays bounded | 3 | 0.0017 | 0.002 |  |
-| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 6 | 0.1051 | 0.0369 |  |
+| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 6 | 0.1051 | 0.0601 |  |
 | tests/library-zoom.test.js | 100% needs detail unless the Fit picture on screen is full size | 5 | 0.0024 | 0.0023 |  |
 | tests/local-adjustment-drafts.test.js | tool clicks create selected unused drafts; another type converts and the lit tool creates anew | 5 | 0.0366 | 0.0082 |  |
 | tests/local-detail-passes.test.js | only shader-active Detail needs packed bands | 3 | 0.0663 | 0.0033 |  |
@@ -352,7 +352,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2205 | 0.0677 |  |
 | tests/test_library_edge_fallback.py | Scoped reconstruction timing, cancellation and isolation after GPU rejection. | 10 | 0.5823 | 0.0056 | pytest.mark.skipif(os.name != "nt", reason="Windows private-commit recovery") |
 | tests/test_library_embedded_jpeg.py | Checks library embedded jpeg behavior and regression contracts. | 11 | 0.0402 | 0.0925 | needs_test_photos; Conditional skip: not path.exists(); pytest.skip('Mixed v1 fixture required: ' + name) |
-| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 76 | 0.8527 | 0.4618 |  |
+| tests/test_library_estimates.py | Checks library estimates behavior and regression contracts. | 76 | 0.8527 | 0.4344 |  |
 | tests/test_library_file_cache_index.py | Checks library file cache index behavior and regression contracts. | 16 | 1.1291 | 0.2812 |  |
 | tests/test_library_file_commands.py | Checks library file commands behavior and regression contracts. | 43 | 7.5071 | 1.1217 | windows_only; Conditional skip: os.name != 'nt'; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.skip('Windows named streams') |
 | tests/test_library_file_delete.py | Checks library file delete behavior and regression contracts. | 52 | 18.7519 | 1.4498 | mac_only; windows_only; Conditional skip: kind == 'link'; Conditional skip: not library_recycle.available(photo); Conditional skip: os.name != 'nt'; Conditional skip: os.name == 'nt' and getattr(e, 'winerror', None) == 1314; pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.'); pytest.mark.skipif(os.name != 'nt', reason='Only Windows offers explicit permanent deletion.'); pytest.mark.skipif(sys.platform!='darwin',reason='macOS Trash registers in-app Undo.'); pytest.skip('This disposable drive has no Bin'); pytest.skip('Windows did not grant symlink creation'); pytest.skip('Windows explicit RecycleItem') |
@@ -367,7 +367,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.2549 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 3.0355 |  |
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9462 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
-| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 10 | 0.2345 | 0.4688 |  |
+| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 11 | 0.2345 | 0.0479 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
@@ -403,7 +403,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_trim_concurrency.py | A blocked disk spill must not own the shared transport lock. | 1 | 0.0572 | 0.0436 |  |
 | tests/test_library_worker.py | Checks library worker behavior and regression contracts. | 25 | 38.4441 | 21.7622 |  |
 | tests/test_linear_dng_probe.py | Checks linear dng probe behavior and regression contracts. | 11 | 0.0071 | 0.0026 |  |
-| tests/test_linear_dng.py | Checks linear dng behavior and regression contracts. | 26 | 0.7191 | 0.312 | needs_native_helper; needs_test_photos; Conditional skip: compression in {'jpegxl', 'jpegxl_lossy'}; Conditional skip: not imagecodecs.JPEGXL.available; Conditional skip: not root.exists(); pytest.skip("Shared HDR Test Images corpus is not present."); pytest.skip('JPEG XL decoder unavailable') |
+| tests/test_linear_dng.py | Checks linear dng behavior and regression contracts. | 26 | 0.7191 | 0.6058 | needs_native_helper; needs_test_photos; Conditional skip: compression in {'jpegxl', 'jpegxl_lossy'}; Conditional skip: not imagecodecs.JPEGXL.available; Conditional skip: not root.exists(); pytest.skip("Shared HDR Test Images corpus is not present."); pytest.skip('JPEG XL decoder unavailable') |
 | tests/test_linked_sdr_tail_probe.py | Checks linked sdr tail probe behavior and regression contracts. | 8 | 0.0122 | 0.0053 |  |
 | tests/test_linux_launcher.py | Checks linux launcher behavior and regression contracts. | 1 | 0.0003 | 0.0003 | posix_only; pytest.mark.skipif(os.name == "nt", reason="POSIX parent-process behavior") |
 | tests/test_loader_fixtures.py | Checks loader fixtures behavior and regression contracts. | 61 | 0.8659 | 0.2575 | needs_test_photos |

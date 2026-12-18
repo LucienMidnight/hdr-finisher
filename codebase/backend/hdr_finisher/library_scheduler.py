@@ -56,6 +56,7 @@ class Job:
     gpu_unified: bool = False
     payload_bound: int = 0
     native_transfer: bool = False
+    host_reserve: int = 0
     decoder_bytes: int = 0
     bypassed: bool = False
     reclaimed: bool = False
@@ -352,7 +353,7 @@ class Scheduler:
                 if self.clock()-seen > seconds:
                     self.disconnect(owner)
 
-    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0, native_transfer=False):
+    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0, native_transfer=False, host_reserve=0):
         if cls not in CLASSES:
             raise ValueError("Unknown Library priority")
         with self.lock:
@@ -368,6 +369,7 @@ class Scheduler:
             job.gpu_bytes = max(0, int(gpu_bytes))
             job.gpu_unified = bool(gpu_unified)
             job.decoder_bytes = amount
+            job.host_reserve = host_reserve
             if job.gpu_unified and job.gpu_bytes and payload_bound and kind == "source":
                 # The stream holds the grant through the last backend chunk.
                 # GPU allocation waits for that hold to drain. Cover both
@@ -601,7 +603,7 @@ class Scheduler:
         running = [j for j in self.jobs.values() if j.granted is not None]
         room = self.ceiling-STARTING-self.caches-self.grade_bytes
         total_without_grade = None if self.total is None else max(0, self.total-self.grade_bytes)
-        reserve = max(2_000_000_000, (self.ram or 0)//10)
+        reserve = max(2_000_000_000, (self.ram or 0)//10, *(j.host_reserve for j in running))
         # Charge every new grant against this snapshot's free-memory headroom.
         # Running estimates are not added to measured process memory.
         headroom = None if self.available is None else max(0, self.available-reserve-
@@ -662,7 +664,10 @@ class Scheduler:
                     reason = "waiting for Library release"
             elif job.estimate > self.ceiling:
                 reason = "needs more memory"
-            elif headroom is not None and job.estimate > headroom:
+            elif job.host_reserve and headroom is not None and self.sample_started < job.asked:
+                # A pre-navigation census may still describe the last photo.
+                reason = "system reserve"
+            elif headroom is not None and job.estimate + max(0, job.host_reserve - reserve) > headroom:
                 reason = "system reserve"
             elif job.kind == "upkeep" and (self.grade_bytes or any(CLASSES[j.cls] < CLASSES[job.cls] for j in running)
                     or any(j.granted is None and not j.blocked and CLASSES[j.cls] < CLASSES[job.cls]
@@ -791,7 +796,8 @@ class Scheduler:
             job.baseline = self.total
             running.append(job)
             if headroom is not None:
-                headroom -= job.estimate
+                headroom -= job.estimate + max(0, job.host_reserve - reserve)
+                reserve = max(reserve, job.host_reserve)
             self._log(job, "granted")
             job.ready.set()
             if job.notify:

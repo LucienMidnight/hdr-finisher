@@ -1,3 +1,22 @@
+## December 18, 2026 — Native DNG on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `d81068ac` with
+working changes for V1-100. All three photos started uncached.
+
+- Neo [decoder grant](../../codebase/output/v1-099/cold/run.log).
+  All three displayed. Media analysis was active during the run.
+  Exclude the timings. The host fell to 1.459 GB during HEIC and
+  1.415 GB during DNG. Keep the failed reserve readings.
+- Neo [compact reference](../../codebase/output/v1-099/compact/run.log).
+  HEIC detail disappeared between the wait and dimension check. The
+  [unchanged repeat](../../codebase/output/v1-099/compact2/run.log)
+  displayed all three. Host low 1.814 GB during DNG import.
+- Neo [release dead uploads before admission](../../codebase/output/v1-099/collected/run.log).
+  All three visible at 100%, 4284 × 5712, 5320 × 7968 and 5304 × 7954.
+  CPU grant wait 771 ms. [Minimum available](../../codebase/output/v1-099/collected/sample.jsonl)
+  3.436 GB. Largest observed app charge 3.191 GB. Process sampling gaps
+  prevent whole-run peak certification. Preserve the earlier failures.
+
 ## December 18, 2026 — Native HEIC on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `4fae0cbd` and

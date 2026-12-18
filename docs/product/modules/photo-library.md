@@ -1,3 +1,11 @@
+### December 18, 2026 — Opening a DNG at full detail
+
+[V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+Release dead upload storage before starting native CPU DNG work and
+wait for enough memory for import. A temporary shortage before the
+worker starts no longer turns into a remembered picture error.
+The decoder can still refuse if resources change after admission.
+
 ### December 18, 2026 — Uncached HEIC detail
 
 [V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).

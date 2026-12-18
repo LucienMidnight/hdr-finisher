@@ -811,3 +811,17 @@ test('selected HEIC publishes released screen memory before asking for full deta
  assert.equal((await scenes.load(path,100000,undefined,0)).key,'native');
  assert.deepEqual(events,[[path,'saved'],['report',0],['grant']]);
 });
+
+test('leaving a native CPU DNG during collection cancels admission',async()=>{
+ const path='photo.DNG',started=gate(),release=gate();
+ const {context,scenes}=setup({[path]:{bytes:1e6,revision:'1',cpu_route:'unsupported-gpu'}});
+ const controller=new AbortController();
+ let grants=0;
+ context.window.HDRLibraryCollectWaiting=async()=>{started.resolve();await release.promise;};
+ context.HDRLibraryGrants.acquire=async()=>{grants++;return {id:'test'};};
+ const pending=scenes.load(path,100000,controller.signal,0);
+ await started.promise;
+ controller.abort();release.resolve();
+ await assert.rejects(pending,{name:'AbortError'});
+ await tick();assert.equal(grants,0);
+});

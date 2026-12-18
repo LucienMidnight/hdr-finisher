@@ -83,6 +83,12 @@ window.HDRLibraryScenes = (() => {
           } finally {job.onDemand=null;}
         }
       }
+      // The prior GPU photo can still have detached uploads charged to
+      // the window. Collect those before the DNG's fresh admission sample.
+      if(job.edge===100000 && /\.dng$/i.test(job.path)){
+        await window.HDRLibraryCollectWaiting?.().catch(()=>{});
+        signal.throwIfAborted();
+      }
       job.grant=await acquire("cpu",job.edge);
       return true;
     },

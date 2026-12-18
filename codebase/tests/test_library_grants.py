@@ -301,3 +301,39 @@ def test_native_heic_waits_for_reserve_and_last_source_chunk(tmp_path, monkeypat
         assert client.post(url, json=payload).json()["granted"]
         client.delete(url)
         assert job.decode_holds == 0
+
+
+def test_native_dng_waits_for_fresh_import_headroom_without_charging_reserve_to_app(monkeypatch):
+    from types import SimpleNamespace
+    from hdr_finisher import linear_dng
+    from hdr_finisher.resource_preflight import ResourceSnapshot, estimate_resources
+
+    ram = 8 * 1024**3
+    estimate = estimate_resources(width=7954, height=5304, samples=3, bytes_per_sample=2,
+        resources=ResourceSnapshot(ram, 3_500_000_000, "test"), full_float_intermediates=3)
+    peak = estimate.conservative_import_peak_bytes
+    reserve = estimate.safety_reserve_bytes
+    assert reserve == 2 * 1024**3 and peak > estimate.safely_available_bytes
+    inspection = SimpleNamespace(resource_estimate=estimate, rejection=SimpleNamespace(code="unsafe_resources"))
+    monkeypatch.setattr(linear_dng, "inspect_dng", lambda path: inspection)
+    normal = 7954 * 5304 * 25
+    monkeypatch.setattr(library_grants, "estimate_details", lambda *args: (normal, ""))
+    s = Scheduler()
+    def plan(edge=100000, kind="cpu"):
+        return library_grants.grant_estimate("photo.DNG", kind, s.ceiling, edge)
+    assert plan() == (peak, "", reserve)
+    assert plan(kind="edge-cpu") == plan()
+    assert plan(2560) == plan(kind="source") == (normal, "", 0)
+    s.update(available=ram, ram=ram)
+    job = s.ask("native", "window", "photo.DNG", "cpu", peak, host_reserve=reserve)
+    assert job.granted is None  # the apparently ample reading predates navigation
+    s.update(available=peak + reserve - 1, ram=ram)
+    assert job.granted is None and job.reason == "system reserve"
+    s.update(available=peak + reserve, ram=ram)
+    assert job.granted is not None and job.estimate == peak
+    other = s.ask("other", "window", "photo.jpg", "quick", 64_000_000)
+    assert other.granted is None and other.reason == "system reserve"
+    s.finish("native")
+    assert other.granted is not None
+    inspection.rejection.code = "invalid_linearization_table"
+    assert plan() == (normal, "", 0)
