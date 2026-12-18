@@ -4,6 +4,37 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Public grade compatibility
+
+**V1-040.** Steve set the [1.x preservation rule](../../product/modules/grade.md#december-18--preserve-the-look-of-public-1x-grades).
+The October 28 warning and backup system protects newer saves.
+The current saved-grade reader replaces app and section version stamps
+with the current values after checking them. Library grade equality
+ignores those stamps. They cannot, on their own, select an earlier
+rendering after a resave. No new file field or legacy renderer is
+required to establish the first baseline. Before a later change can
+alter a saved look, keep its rendering choice through saving, preview
+regeneration, Proof and export. Block the change in 1.x if this is
+impossible. A v2 upgrade remains a proposal.
+
+[Neo rehearsal](../../../codebase/output/v1-040/compare.log), `b888f8f3`,
+writer and reader 0.9.4. Reused the [synthetic fixtures](#v1-040--reopening-sample-edits).
+Project, sidecar and Save As returned identical CPU pixels for each
+of HDR and SDR. A half-stop control changed both. A simulated newer
+save required a choice and wrote nothing. The original four hashes
+held. [26 preset and project checks](../../../codebase/output/v1-040/presets.log)
+and [58 grade and project checks](../../../codebase/output/v1-040/grades.log)
+passed. [Local CPU references](../../../codebase/output/v1-040/rehearsal-cpu.npz)
+exercise this comparison only. They do not qualify a future release.
+
+When the 1.0 writer is named, freeze redistributable originals, grades,
+preset, expected edits and rendered HDR and SDR references from that
+build. Cover a preset applied to a known input, relinking, Save As and
+reopening. Check appearance under the existing perceptual limits and
+preserve exact edit, source, history and overwrite protections. Include
+a fixture for each later affected module before changing it. Test a
+declined upgrade, a copy, and an unrelated edit when an upgrade exists.
+
 ## December 18 · Whole Match refusal
 
 **V1-025.** The October 11 fault is still unidentified. Steve no
@@ -2015,7 +2046,7 @@ to the affected behaviour overnight.
 - V1-031 and 033. Judge the initial Amount response at
   100% (748 ms before the detail correction) and the Sony export wait. Retouch, Film
   Grain, Bloom and the remaining visual reviews are still open.
-- V1-040. Confirm the first public save promise before freezing examples.
+- V1-040. [December 18 policy](#december-18--public-grade-compatibility) recorded. Freeze examples from the actual public 1.0 writer.
 
 **Qualification remains open.** The Library showed all nine eligible
 pictures in view. System indexing returned at launch, so exclude the

@@ -151,7 +151,10 @@ may not contradict these.
    judged first by Steve using it.
 10. **Pre-1.0: no compatibility code.** There is no migration code for old
     projects or preferences. When a feature changes, the affected projects
-    are named, and work carries on.
+    are named, and work carries on. From the first public 1.0, later
+    1.x releases must preserve the look of saved 1.x grades. Warn before
+    an edit would change how the existing grade renders. Hold breaking
+    changes for v2. See [Grade](modules/grade.md#december-18--preserve-the-look-of-public-1x-grades).
 11. **Assume slow storage** (Steve, November 1, 2026). Serious
     photographers keep large RAW libraries on spinning disks in a NAS or DAS,
     because SSDs are too small. Design for that; a faster drive is a bonus.

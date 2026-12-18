@@ -1,3 +1,35 @@
+## December 18 — Preserve the look of public 1.x grades
+
+**Steve’s decision, 2026.** Later 1.x releases must reopen valid grades
+saved by earlier public 1.x releases with their original appearance.
+This applies to projects and Library sidecars with the same original
+photo, including virtual copies. Preserve the meaning of settings in
+portable grading presets when applied to the same inputs. The original
+photo remains necessary. Earlier apps must protect saves they cannot
+fully understand. Pre-1.0 files stay outside the promise.
+
+Opening, browsing, regenerating a preview, Proof and export must agree
+about the saved look. Neither opening nor autosave opts a photo into
+a different rendering. If a meaningful change could affect an existing
+grade, explain which adjustment is affected and warn before continuing
+with an edit that would change its look. Keep unrelated edits safe.
+Hold changes that cannot preserve existing work until v2. The damaged
+file recovery rules below still apply to damaged files.
+
+**Proposed approach.** Treat the initial 1.0 rendering as the baseline.
+When two interpretations become necessary, remember which one the
+grade uses independently of the last app that saved it. Preserve that
+choice across Save As, history and copies. Include it in preview and
+render cache identity. Offer a comparison and an upgraded copy before
+switching. A change that alters no saved look needs no upgrade prompt.
+
+**V2 direction for review.** An optional library upgrade could convert
+grades and suggest corrections for changed tools. Keep originals
+recoverable, identify uncertain conversions for review and let the
+user decline. No automatic corrections or library migration approved
+for 1.x. See [V1-040](../../technical/briefs/v1-stabilization.md#december-18--public-grade-compatibility)
+for the remaining release checks.
+
 ## December 16 — Windows whole-picture SDR Match
 
 The [headless CPU check](../../technical/briefs/v1-stabilization.md#v1-019--whole-match-through-the-cpu-session)
@@ -2115,9 +2147,9 @@ between versions and handle them gracefully. **Required for v1:**
    user agreeing; the original is kept.
 5. **Say when a look will change.** When an update removes or reworks a
    setting that a photo uses (as with Lift/Gamma/Gain on October 27), the
-   photo says so in plain words rather than changing silently. Before 1.0,
-   values are dropped (AGENTS.md); from 1.0, each such change ships a small
-   converter that carries old values across where it can, plus the notice.
+   photo says so in plain words. Pre-1.0 values may be dropped. The
+   [December 18 decision](#december-18--preserve-the-look-of-public-1x-grades)
+   supersedes the automatic conversion plan for public 1.x grades.
 
 Applies everywhere saved grades are read: projects, Library settings files,
 virtual copies, history, presets, stored Library pictures, batch export and
