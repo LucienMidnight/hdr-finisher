@@ -8,21 +8,19 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 20 · P2 4 · P3 0. 19 blocked across all phases.
+**Outstanding** — P0 0 · P1 18 · P2 4 · P3 0. 18 blocked across all phases.
 
-**Next · V1-098** — Recheck the HEIC to Sony RAW transition on the Neo with the updated Stage C test. Trace the prior scene release, memory sample, working set and admission decision.
+**Next · V1-099** — Trace the 3.101 GB HEIC source request on a quiet Neo with a fresh Stage C profile. Separate decoder, GPU and actual host demand before proposing a change.
 
-**Finish when** — Keep the 5.4 GB target and 6 GB ceiling on the Windows reference. Preserve real memory refusals. Verify correct native selection when there is room and clear feedback when there is not.
+**Finish when** — Verify visible 4284 × 5712 detail from the uncached HEIC. Keep the 2 GB reserve, 4 GB ceiling and existing estimates.
 
-Neo coordinator at 024332c4. Steve approved one fresh memory check after 500 ms before refusing full detail. Keep every existing limit. [Windows handoff](../briefs/v1-stabilization.md#december-18--windows-handoff-to-the-neo). Windows refused a 1.012 GB request with 4.495–4.573 GB resident. A later sample dropped to 3.504 GB without automatically loading detail. A fresh tracked run passed all three formats. No verified manual workaround.
+[Neo checks](../performance-table.md#december-18-2026--neo-zoomed-library-selection). Keep the full three-photo Stage C test. A prepared HEIC is a separate control.
 
 ## Current work
 
 - **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — Steve’s original photo and error message are missing. This is separate from highlight appearance.
 - **V1-024 · Finish Retouch acceptance** (P1, Neo, blocked) — Steve’s hands-on Retouch acceptance remains open. Neo Inpaint, Heal, Clone, Library and delivery checks passed. See V1-024 in the release brief.
 - **V1-077 · Keep the untagged Vignette failure separate from the tagged control** (P2, Neo, blocked) — Original untagged comparison remains red. Steve approved only a separate tagged control, which passed. See [V1-064](../briefs/v1-stabilization.md#december-14--v1-064-navigate-after-import).
-- **V1-097 · Load detail on a zoomed filmstrip selection** (P1, Neo, blocked) — Panned filmstrip click passed. Verify cold DNG detail after V1-098.
-- **V1-098 · Investigate intermittent full-size detail refusal after HEIC** (P1, Neo, active)
 - **V1-099 · Open cold HEIC detail within the Neo reserve** (P1, Neo, open)
 - **V1-100 · Check cold DNG memory after Sony detail** (P1, Neo, open)
 - **V1-101 · Check memory for drawing stored DNG detail** (P1, Neo, open)
@@ -31,8 +29,8 @@ Neo coordinator at 024332c4. Steve approved one fresh memory check after 500 ms 
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-092 · 74a0dd5a · Windows RTX 4070 Ti. [Two real-app runs](../briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media) passed. Worst ratio 0.88, repeat 0 of 4,500,000 RGB values outside the allowance. Signed and halfway rounding, 921,041 packed pixels, HDR and SDR zoom, blend and recalculation passed. V1-093 covers the separate Windows delivery failure.
-- V1-093 · 13c5af52 · Windows. [Delivery checks](../briefs/v1-stabilization.md#december-16--windows-delivery-reply) passed 9 focused cases and 240/240 repeats. All three deliberate real-app rejections produced the exact CPU file. Valid GPU files before and after matched each other. Local suites passed 7,721 with 113 skipped.
 - V1-094 · a92bb36b · Windows. [Overwrite checks](../briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection) passed 19 per volume with two POSIX skips each. NTFS and exFAT both preserved the edited bytes on Cancel, asked again after a replacement during GPU rendering and validated CPU and GPU AVIFs. Full suites passed 7,724 with 113 skips.
 - V1-095 · f004ae49 · [Windows directory junction](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage). Nine focused cases passed. The unchanged live ISO AVIF driver found all eight cached products, passed all eight colour checks and verified native reuse. Windows suites passed 7,727 with 113 skips.
 - V1-096 · 84219c32 · Windows. [Retired delivery checks](../briefs/v1-stabilization.md#v1-096--retired-windows-delivery) passed on the sustained 14-job session and both worker runs. The spools were empty after release with zero HTTP 5xx, queue errors or WinError 2. The locked-request and preemption regressions passed in the isolated 118-case broker suite and grouped Python suite. Final coverage was 7,736 passes and 113 skips across the grouped suites and five fixture rechecks.
+- V1-097 · e7037889 · Neo. [Single at 100%](../briefs/v1-stabilization.md#december-18--neo-zoomed-navigation) reproduced the missing detail request. After panning, arrows and filmstrip clicks kept the position. Both selected and displayed the uncached 5320 × 7968 Sony from a prepared HEIC in separate checks. V1-100 and V1-101 cover DNG memory failures.
+- V1-098 · e7037889 · Neo. [Admission and warning](../performance-table.md#december-18-2026--neo-zoomed-library-selection) passed with prepared HEIC and cold Sony. Controlled shortage and recovery passed in Electron. Windows readings replayed, physical Windows recheck pending. Full Stage C remains red under V1-099 through V1-101.
