@@ -8,29 +8,22 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 18 · P2 4 · P3 0. 18 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 4 · P3 0. 18 blocked across all phases.
 
-**Next · V1-099** — Trace the 3.101 GB HEIC source request on a quiet Neo with a fresh Stage C profile. Separate decoder, GPU and actual host demand before proposing a change.
-
-**Finish when** — Verify visible 4284 × 5712 detail from the uncached HEIC. Keep the 2 GB reserve, 4 GB ceiling and existing estimates.
-
-[Neo checks](../performance-table.md#december-18-2026--neo-zoomed-library-selection). Keep the full three-photo Stage C test. A prepared HEIC is a separate control.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
-- **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — Steve’s original photo and error message are missing. This is separate from highlight appearance.
+- **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — The October 11 report in Grade section 5 has no filename or error. Steve no longer has them. Check the original conversation if available.
 - **V1-024 · Finish Retouch acceptance** (P1, Neo, blocked) — Steve’s hands-on Retouch acceptance remains open. Neo Inpaint, Heal, Clone, Library and delivery checks passed. See V1-024 in the release brief.
 - **V1-077 · Keep the untagged Vignette failure separate from the tagged control** (P2, Neo, blocked) — Original untagged comparison remains red. Steve approved only a separate tagged control, which passed. See [V1-064](../briefs/v1-stabilization.md#december-14--v1-064-navigate-after-import).
-- **V1-099 · Open cold HEIC detail within the Neo reserve** (P1, Neo, open)
-- **V1-100 · Check cold DNG memory after Sony detail** (P1, Neo, open)
-- **V1-101 · Check memory for drawing stored DNG detail** (P1, Neo, open)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-094 · a92bb36b · Windows. [Overwrite checks](../briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection) passed 19 per volume with two POSIX skips each. NTFS and exFAT both preserved the edited bytes on Cancel, asked again after a replacement during GPU rendering and validated CPU and GPU AVIFs. Full suites passed 7,724 with 113 skips.
-- V1-095 · f004ae49 · [Windows directory junction](../briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage). Nine focused cases passed. The unchanged live ISO AVIF driver found all eight cached products, passed all eight colour checks and verified native reuse. Windows suites passed 7,727 with 113 skips.
-- V1-096 · 84219c32 · Windows. [Retired delivery checks](../briefs/v1-stabilization.md#v1-096--retired-windows-delivery) passed on the sustained 14-job session and both worker runs. The spools were empty after release with zero HTTP 5xx, queue errors or WinError 2. The locked-request and preemption regressions passed in the isolated 118-case broker suite and grouped Python suite. Final coverage was 7,736 passes and 113 skips across the grouped suites and five fixture rechecks.
-- V1-097 · e7037889 · Neo. [Single at 100%](../briefs/v1-stabilization.md#december-18--neo-zoomed-navigation) reproduced the missing detail request. After panning, arrows and filmstrip clicks kept the position. Both selected and displayed the uncached 5320 × 7968 Sony from a prepared HEIC in separate checks. V1-100 and V1-101 cover DNG memory failures.
-- V1-098 · e7037889 · Neo. [Admission and warning](../performance-table.md#december-18-2026--neo-zoomed-library-selection) passed with prepared HEIC and cold Sony. Controlled shortage and recovery passed in Electron. Windows readings replayed, physical Windows recheck pending. Full Stage C remains red under V1-099 through V1-101.
+- V1-099 · d81068ac · Neo. [Cold HEIC](../performance-table.md#december-18-2026--native-heic-on-the-neo) displayed 4284 × 5712. The first upload and one later save breached reserve. After split upload and collection, the control kept at least 3.178 GB through HEIC development and save. Sony displayed too.
+- V1-100 · 5ca041cd · Neo. [Cold DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) waited for the decoder’s required headroom and displayed 5304 × 7954. Final run kept at least 3.436 GB available. The one-byte refusal and cancellation checks passed.
+- V1-101 · ac0526a5 · Neo. [Stored DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) displayed 5304 × 7954 with at least 3.092 GB available across the run. Both reading orders matched the saved pixels and the late refusal check kept its warning.
+- V1-102 · f3cbf585 · Neo. [Forced Fit eviction](../performance-table.md#december-18-2026--fit-eviction-on-the-neo) first cleared the HEIC detail with selection, zoom and centre unchanged. After the fix it kept the visible crop. All three screenshot checks and the grade-change guard passed. The first spontaneous trigger was not logged.
+- V1-103 · b888f8f3 · Neo. [Cold navigation and forced Fit eviction](../performance-table.md#december-18-2026--releasing-sony-detail-on-the-neo) both showed HEIC, ARW and DNG at 100% with at least 3.436 GB available. GPU charge at DNG start fell to 687–689 MB. Earlier reserve failures retained. Grouped checks passed with 118 skips.

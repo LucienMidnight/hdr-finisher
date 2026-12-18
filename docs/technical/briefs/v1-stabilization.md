@@ -4,6 +4,24 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Whole Match refusal
+
+**V1-025.** The October 11 fault is still unidentified. Steve no
+longer has the original photo or error. The missing evidence is the
+source and saved grade, action sequence, observed colours and exact
+message. Ask the original conversation to distinguish observations
+from guesses.
+
+[Neo control](../../../codebase/output/v1-025/refusal.log) at `b888f8f3`.
+Use the synthetic Match TIFF in an isolated session with SDR exposure
++0.25, one prior Undo and one Redo available. Supply saturated green
+CPU candidates as in the [Windows control](#v1-019--whole-match-through-the-cpu-session).
+The real whole-picture safety check refused them. The full edit
+document, revision, dirty state and both history stacks stayed identical.
+Redo and Undo worked. Normal candidates then returned `needs_review`
+and one Undo restored the previous grade. The source hash held.
+This checks preservation only. Do not attribute this message to October.
+
 ## December 18 · Native GPU buffer release
 
 **V1-103.** The release event for the Sony accounted for 508,677,120
