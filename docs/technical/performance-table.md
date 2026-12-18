@@ -1,3 +1,13 @@
+## December 18, 2026 — Packaged Match on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794, mounted Apple silicon build `588c8532`.
+[Locked correctness check](../../codebase/output/v1-mac-manual/match.log)
+on the synthetic Match TIFF with local edits and Grain. Click to whole
+Match response took 1.19 s with Denoise on the CPU proxy and 1.52 s with
+Denoise off and 175 GPU trials certified by the CPU. One final run per
+recipe. These readings end before the settled preview. The separate
+high-headroom TIFF triggered the expected safety refusal.
+
 ## December 18, 2026 — Inpaint texture on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794, `1054bcaf` plus V1-024. Locked correctness

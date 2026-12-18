@@ -4,7 +4,7 @@
 
 ## December 18 · Private Mac testing
 
-Steve is starting ordinary editing on Apple silicon. The last app change
+Steve’s Apple silicon build is `588c8532`. The last app change
 was the [Inpaint repair](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint)
 at `c967d2ae`. Steve accepted the result and controls. The internal
 version remains 0.9.4. Use the build commit to identify the candidate.
@@ -23,6 +23,34 @@ installer only. Run the focused release checks for public qualification.
 - Public qualification, package checks across platforms and final owner
   review stay open under V1-050 through V1-052. Keep local testing separate
   from permission to merge, push, tag or publish.
+
+### Mac installer verification
+
+`HDR-Finisher-v1-candidate-588c8532-macOS-arm64.dmg` in Downloads.
+SHA-256 `b5fc4380ff626d28fba039ad315aea4222a208417508d0c32bc21e7c2f94fa78`.
+Locally signed for private testing. No Apple notarisation or publication.
+
+On the 8 GB Neo, [editor](../../../codebase/output/v1-mac-manual/node.log),
+[desktop](../../../codebase/output/v1-mac-manual/desktop.log) and
+[Python](../../../codebase/output/v1-mac-manual/python.log) suites passed
+7,765 tests with 118 skips. The [editor rerun](../../../codebase/output/v1-mac-manual/node-final.log)
+passed after the Match test update. [Native build](../../../codebase/output/v1-mac-manual/build.log)
+passed 14 AVIF checks and one Ultra HDR check. [Image verification](../../../codebase/output/v1-mac-manual/verify.log)
+covered hashes, signature, architecture, embedded revision and engine health.
+The [mounted app](../../../codebase/output/v1-mac-manual/smoke.log) passed
+open, edit, save, export, overwrite and cancellation. The screen could
+not accommodate three layouts at 900 or 1080 points high.
+
+The [first Match run](../../../codebase/output/v1-mac-manual/original-match.log)
+expected success on the high-headroom TIFF. Its grade exceeded both safety
+limits. On [recheck](../../../codebase/output/v1-mac-manual/match.log)
+the error was visible, the document, revision and available history were
+unchanged and Match was available again. On the second TIFF the denoised
+CPU input and the GPU search with Denoise off both produced editable
+results flagged for review. Both passed module isolation, rendered pixel,
+Undo, Redo and Reset checks. Only test coverage changed after packaging.
+See [request timings](../performance-table.md#december-18-2026--packaged-match-on-the-neo).
+The original October cause remains unknown.
 
 ## How to operate the queue
 

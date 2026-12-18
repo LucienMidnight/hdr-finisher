@@ -4377,11 +4377,11 @@ Automatic editing peak and preview replacement. Runs assertions and captures in 
 
 #### `tests/sdr-match-gpu-interaction.js`
 
-Fits a graded TIFF with a local and verifies GPU candidate rendering, CPU certification, editable pixels and exact Undo/Redo. The four SDR module Match buttons must change only their settings and undo in one step.
+Checks that the high-headroom TIFF is refused safely with edits intact. Fits the Match scene with a local using both a denoised CPU proxy and CPU-certified GPU candidates. Verifies editable pixels and exact Undo/Redo. The four SDR module Match buttons must change only their settings and undo in one step.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Read-only tests/fixtures/hdr_headroom.tiff and tests/fixtures/hdr_match_scene.tiff. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/transport-pool-exhaustion.js`

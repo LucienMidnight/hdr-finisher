@@ -13,8 +13,26 @@ function sameBuffer(left, right) {
   const browser = await chromium.launch({ headless: true, channel: "msedge" });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on("dialog", (dialog) => dialog.accept());
+  try {
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => state.gpuPreview?.available === true);
+    // A denoised source uses the same CPU-filtered proxy for every trial.
+    // Keep the difficult headroom scene as a real refusal check, then
+    // exercise the complete editing workflow on both supported routes.
+    await checkMatch(page, "hdr_headroom.tiff", { denoise: true, expectRefusal: true });
+    await checkMatch(page, "hdr_match_scene.tiff", { denoise: true });
+    await checkMatch(page, "hdr_match_scene.tiff", { denoise: false });
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+
+async function checkMatch(page, fixture, { denoise, expectRefusal = false }) {
   const interactionRequests = { tracking: false, cpuSdrPreviews: 0, sdrProxies: 0, sdrProxyUrls: [] };
-  page.on("request", (request) => {
+  const observeRequest = (request) => {
     if (!interactionRequests.tracking) return;
     const pathname = new URL(request.url()).pathname;
     if (request.method() === "POST" && /\/preview\/sdr$/.test(pathname)) interactionRequests.cpuSdrPreviews += 1;
@@ -22,11 +40,10 @@ function sameBuffer(left, right) {
       interactionRequests.sdrProxies += 1;
       interactionRequests.sdrProxyUrls.push(request.url());
     }
-  });
+  };
+  page.on("request", observeRequest);
   try {
-    await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.waitForFunction(() => state.gpuPreview?.available === true);
-    const fixturePath = path.join(__dirname, "fixtures", "hdr_headroom.tiff");
+    const fixturePath = path.join(__dirname, "fixtures", fixture);
     const sessionResponse = await page.request.post(`${baseUrl}/api/session`, {
       multipart: { file: { name: path.basename(fixturePath), mimeType: "image/tiff", buffer: fs.readFileSync(fixturePath) } },
     });
@@ -34,7 +51,7 @@ function sameBuffer(left, right) {
     const { session } = await sessionResponse.json();
     await page.evaluate((loadedSession) => activateDesktopSession(loadedSession, ""), session);
 
-    const authored = await page.evaluate(async () => {
+    const authored = await page.evaluate(async (denoise) => {
       state.adjustments.hdr.exposure = 0.35;
       state.adjustments.hdr.contrast = 0.18;
       state.adjustments.hdr.film_look.grain_amount = 12;
@@ -51,28 +68,57 @@ function sameBuffer(left, right) {
       local.hdr_grade.highlights = 0.65;
       local.hdr_grade.saturation = 0.12;
       if (!await queueEditCommand("create_local", { local })) throw new Error("Could not save HDR Match fixture local: " + status.get("edit")?.message);
-      state.denoise.enabled = true;
+      state.denoise.enabled = denoise;
       state.denoise.controls.amount = 0.72;
       state.denoise.controls.luminance = 0.81;
       if (!await persistDenoiseSettings()) throw new Error("Could not save HDR Match fixture Denoise: " + status.get("edit")?.message);
       return {
         revision: state.editRevision,
         beforeSdr: JSON.stringify(state.adjustments.sdr),
+        denoise: structuredClone(state.denoise),
       };
-    });
+    }, denoise);
 
     await page.locator("#view-sdr").click();
+    const editState = async () => {
+      const response = await page.request.get(`${baseUrl}/api/session/${session.session_id}/edit-state`);
+      assert.ok(response.ok());
+      return response.json();
+    };
+    const before = expectRefusal ? await editState() : null;
     const matchStartedAt = Date.now();
     const matchResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "POST" && /\/sdr-match$/.test(new URL(response.url()).pathname)
     ), { timeout: 120000 });
     await page.locator("#sdr-match-entire").click();
     const matchResponse = await matchResponsePromise;
+    if (expectRefusal) {
+      assert.equal(matchResponse.status(), 400);
+      const { detail } = await matchResponse.json();
+      const errors = /P95 luma ([\d.]+), OKLab ([\d.]+)\)/.exec(detail);
+      assert.ok(errors && (Number(errors[1]) > 0.06 || Number(errors[2]) > 0.05), detail);
+      await page.waitForFunction(() => !state.sdrMatchInFlight && !els.sdrMatchEntire.disabled);
+      assert.deepEqual(await editState(), before, "refusal must preserve edits and history");
+      const editor = await page.evaluate(() => ({
+        revision: state.editRevision, sdr: JSON.stringify(state.adjustments.sdr),
+        severity: status.get("match")?.severity,
+      }));
+      assert.equal(editor.revision, authored.revision);
+      assert.equal(editor.sdr, authored.beforeSdr);
+      assert.equal(editor.severity, "error");
+      console.log("Unsafe Match refused with edits intact:", detail);
+      return;
+    }
     if (!matchResponse.ok()) {
       throw new Error(`HDR Match failed with HTTP ${matchResponse.status()}: ${await matchResponse.text()}`);
     }
     const timing = JSON.parse(await matchResponse.headerValue("x-sdr-match-timing"));
-    if (timing?.candidate_renderer !== "gpu" || !timing.gpu_candidates || !timing.cpu_certified_quality) {
+    if (denoise) {
+      assert.equal(timing.candidate_renderer, "cpu");
+      assert.equal(timing.denoise_input, "bounded_cpu_proxy");
+      assert.equal(timing.gpu_candidates, 0);
+      assert.ok(timing.cpu_creative_passes > 0);
+    } else if (timing?.candidate_renderer !== "gpu" || !timing.gpu_candidates || !timing.cpu_certified_quality) {
       throw new Error(`Fixture did not use GPU candidates with exact certification: ${JSON.stringify(timing)}`);
     }
     console.log(`HDR Match response: ${Date.now() - matchStartedAt} ms; ${timing.gpu_candidates} GPU candidates`);
@@ -84,6 +130,7 @@ function sameBuffer(left, right) {
       && state.acceptedPresentation.exact && !state.gpuDraftInFlight
       && viewerState().status === "ready", null, { timeout: 30000 });
 
+    assert.deepEqual(await page.evaluate(() => state.denoise), authored.denoise, "Match preserves shared Denoise");
     const matched = await page.evaluate(async () => {
       const match = state.editDocument.sdr_match;
       const local = state.editDocument.local_adjustments[0];
@@ -123,7 +170,6 @@ function sameBuffer(left, right) {
         localTonalMaterialized: ["exposure", "highlights", "midtones", "shadows", "blacks", "contrast"]
           .some((name) => Math.abs(Number(local.sdr_grade[name]) || 0) > 0.000001),
         localMaskPreserved: local.mask.leaf.type === "linear_gradient" && local.name === "Masked lamp control",
-        denoiseCopied: JSON.stringify(state.denoise) === JSON.stringify(state.denoise),
         grainCopied: state.adjustments.sdr.film_look.grain_amount === state.adjustments.hdr.film_look.grain_amount
           && state.adjustments.sdr.film_look.grain_size === state.adjustments.hdr.film_look.grain_size,
         gpuEligible: gpuPreviewEligible("sdr"),
@@ -144,7 +190,7 @@ function sameBuffer(left, right) {
       || !["soft_ceiling", "peak_fit"].includes(matched.highlightMode) || matched.lumaPoints !== 5
       || !matched.lumaNeutral || !matched.globalCurvesCopied || !matched.fiveBands || !matched.zonesNeutral || matched.localPoints !== 5
       || !matched.localCurvesNeutral || !matched.localTonalMaterialized || !matched.localMaskPreserved
-      || !matched.denoiseCopied || !matched.grainCopied
+      || !matched.grainCopied
       || !matched.gpuEligible || !matched.gpuRendered || matched.acceptedLane !== "sdr"
       || matched.acceptedGeneration !== matched.generation || matched.acceptedTransport !== "WebGPU"
       || !matched.helperEligibilityCorrect) {
@@ -348,9 +394,6 @@ function sameBuffer(left, right) {
       resetRemovedEffect: !sameBuffer(firstBytes, resetBytes),
     }));
   } finally {
-    await browser.close();
+    page.off("request", observeRequest);
   }
-})().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+}

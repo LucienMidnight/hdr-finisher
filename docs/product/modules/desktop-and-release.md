@@ -3,7 +3,8 @@
 Steve approved the fast suites and packaged app checks for this private
 Apple silicon installer. Keep the focused release run for public qualification.
 The candidate shares version 0.9.4 with the last tag. Identify it by the
-build commit in the disk image filename and the app’s build information.
+build commit in the disk image filename and the session log. The mounted
+app at `588c8532` passed the [package checks](../../technical/briefs/v1-stabilization.md#mac-installer-verification).
 See the [candidate handoff](../../technical/briefs/v1-stabilization.md).
 
 ## December 13, 2026 — Preparing v1
