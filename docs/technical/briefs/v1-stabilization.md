@@ -4,6 +4,73 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Windows handoff to the Neo
+
+**Next on MacBook Neo.** Pull `stabilization/v1` and verify the revision.
+Start with V1-097 and V1-098. Steve prefers long portable work on the
+Neo. Keep the sustained queue, performance and eventual frozen-build
+runs there. Windows packaging and physical checks for V1-051 still need
+an approved candidate. No installer, main merge or release was made.
+
+**V1-014.** Steve approved using the available RTX 4070 Ti for v1 without
+waiting for another card. The [timings and file comparisons](../performance-table.md#december-18-2026--windows-delivery-and-library-rechecks)
+cover DSC08360 and IMG_0114 at full resolution, then DSC00264 and IMG_3129
+in the separate clipped-highlight driver. Six pair comparisons per
+full-size camera had no recorded difference at source, finished pixels,
+codec input or file. Both clipped Proofs matched their JPEG exports in
+each run. All 16 Grade and Library comparisons passed on each run.
+No synthetic rejection was injected.
+
+The Sony Library safety check caught one invalid pixel on the first
+run and five on the second. CPU recovery passed both times. Live Export
+tiles recovered four invalid SDR anchors including warmup and one HDR
+rejection involving 121 pixels. These are real rejections even at low
+sampled VRAM. Keep the December 5–6 undetected Sony failure visible.
+A separate known-good card remains useful for independent diagnosis
+after v1. No assumption that the current hardware is reliable.
+
+**V1-021 and V1-066.** The encoded JPEG and AVIF watermark test decoded
+both lanes, checked the badge and verified full-size Proof identity.
+Steve saw the brighter HDR tile on the physical Windows display using
+the [JPEG](../../../codebase/output/pc-v1-18/test-badge/test.jpg).
+The December 16 manifest result stands for the required set only.
+Steve approved leaving all 17 additional files in place.
+
+**V1-067.** Tests on product `d346c88b`, harness `fa533717`.
+[Local evidence](../../../codebase/output/pc-v1-18/) includes run logs
+and two-second GPU samples. Local files do not travel with Git.
+
+- The full Library clipboard, status, multi-target and Undo driver passed
+  with clipboard access available. Earlier access denial remains recorded.
+- The initial Local Adjustments trace failed on three aborted activity
+  reports. Steve approved checking explicit cancellation plus successful
+  replacement. The tracked run verified all three against matching
+  request bodies, aborted signals and later success by the same client.
+- The Windows runner avoids large inspector copies. The live Export test
+  passed timing, renderer, output and redraw checks. December 17 repeated
+  delivery passed both budgets. The 6.056 GB first Edge Colour reading
+  remains above the limit. Only the bounded capture repeat passed.
+- Stage C now uses a persistent three-file cache, sorted selection and
+  visible native canvas checks. The final tracked run passed 4284 × 5712
+  HEIC, 5320 × 7968 ARW and 5304 × 7954 DNG. Keep both issues below.
+- Python passed 5,708 with 107 skips. Desktop passed 68 with five skips. Editor initially failed only the stale catalogue row for 118 broker cases. Regeneration and full editor retry passed 1,960 with one skip. Total 7,736 passes and 113 skips.
+
+**V1-097.** December 17 `test-named-stage-c` clicked DNG from a zoomed
+RAW. Selection changed but native detail stayed false for 90 seconds.
+The old canvas path alone does not prove stale pixels were visible.
+Arrow handling updates `detailRequested` before selection. Check the
+click path on the Neo. Steve requested the fix be handled there.
+
+**V1-098.** Separate arrow navigation issue. Three Windows runs refused
+Sony detail shortly after releasing the HEIC scene. At 4.495–4.573 GB
+resident plus 1.012 GB requested, the 5.4 GB target correctly prevented
+admission. Bounding debug responses and capturing the displayed canvas
+did not reliably avoid it. In one run resident memory later fell to
+3.504 GB, but no detail appeared within 90 seconds. The diagnostic
+designed to try Z twice never encountered a refusal. The next tracked
+run also passed. Investigate release timing and memory sampling before
+considering a bounded retry. Preserve the original guard.
+
 ## December 17 · Windows pause
 
 **V1-019.** On the RTX 4070 Ti at `fedfb656` (documentation only since
@@ -2083,7 +2150,7 @@ Record fixes against it. A release candidate still needs separate qualification.
 | Match | Main tones approved November 27 at 0.985 reference white with a shoulder from 0.75. Three of nine Windows examples refused safely. Separate the PC check (V1-019), missing fault report (V1-025) and highlight appearance (V1-055). |
 | Library and original files | V1-020–023 cover interruptions, platform safety, workspace and minimum memory. V1-027 covers preview building and batch metadata. V1-029 checks unedited HDR sources in SDR. V1-060 covers exposure review. Exclusive publication landed in `f1f394c0`. |
 | Film before main | V1-053 uses [December Grain](../../../codebase/output/film-grain-fast/review/index.html) for Sony and Canon at Fit and 100% (`307861a5`). The [November page](../../../codebase/output/review/film-fast-look/index.html) includes the old Grain and retired Pro-Mist. Lens Filters were removed in `319e380f`. Review standalone [Bloom](../../../codebase/output/bloom-parity/review/index.html) separately in V1-054. All 36 Grain and 12 Bloom image links resolved locally. These pages illustrate earlier changes. Recheck current Looks and any changed recipe before acceptance. |
-| Cross-platform | Use the [machine list](../pc-followups.md) and V1-013–017, 019, 021 and 051. Preserve the original Windows verdict, known-good GPU requirement, physical HDR check and Steve’s PC Phase 6 approval. |
+| Cross-platform | Use the [machine list](../pc-followups.md) and V1-013–017, 019, 021 and 051. Preserve the original Windows verdict, December 18 hardware decision, physical HDR check and Steve’s PC Phase 6 approval. |
 
 Keep linked and portable projects, Library Looks, new sharpening methods,
 dedicated Defringe, X-Trans GPU work and MCP outside this pass. Nested tags

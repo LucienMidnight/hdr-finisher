@@ -7,12 +7,16 @@ The [handover rule](../../AGENTS.md#waiting-on-the-other-machine) is in AGENTS.m
 Checked November 14 on the PC; setup and the 50 test photos, lock, file commands, drawing gap, Library
 GPU recovery, HDR ceiling and film/lens parity passed and are removed.
 Do not rebuild `library-mixed-v1` or switch its defaults until the Library
-speed comparison is finished. Still open:
+speed comparison is finished.
 
-1. Edge colour with real RAWs on the PC GPU: `edge-colour-raw.js` fails twice
-   with 55 and 54 invalid GPU pixels in Library development; the safety check
-   rejects them and uses the CPU. Matches Steve's November 13 decision 7 (PC
-   card suspected); keep until he decides.
+**December 18, Windows.** [Current handoff](briefs/v1-stabilization.md#december-18--windows-handoff-to-the-neo).
+Steve approved the available RTX 4070 Ti for v1 checks. Keep independent
+hardware diagnosis for later. Sony and Canon delivered exact repeats.
+The original 55 and 54 invalid Library pixels and the December 5–6 Sony
+mismatch remain evidence of risk. New safety rejections recovered on CPU.
+Steve confirmed the physical HDR badge and accepted verification of the
+required media subset. The Neo takes V1-097 and V1-098. Return to Windows
+for the approved package and frozen-candidate checks when ready.
 
 **December 16, Windows.** [V1-013, V1-065 and V1-066](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
 Detail and both exFAT picker grades passed. The four offline Clean
@@ -27,17 +31,14 @@ an identical folder. No new GPU delivery or release qualification.
 same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../known-limitations.md),
 “Focused 0.9.3 release check on the minimum Mac”. Do not loosen guards.
 
-3–5. [December 17 Windows results](briefs/v1-stabilization.md#december-17--windows-pause).
-   Repeat live Export tiles and Stage C with reliable recording. Investigate
-   filmstrip selection at 100%. Retain Mac evidence separately.
+Items 3–5 and 7–8 are accounted for in V1-067. Retain the separate
+Mac ISO and footprint evidence. Local Adjustments and native paste passed.
+
 6. November 26 PC follow-up: the noise-free EXR requirement and lab case are
    retired at Steve's request. DSC00950 review drivers explicitly relink their
    disposable session to the curated RAW (matching source hash), without
    rewriting the protected project. The PC has the separate
    `saved-grades/DSC07060.ARW.hdrf`. No current driver requires that edit.
-7–8. Windows DNG, JPEG XL and ISO checks passed. Keep the Mac ISO miss
-   and Mac physical sampling separate. Recheck native clipboard paste
-   and the Local Adjustments activity abort, then run grouped suites.
 
 **Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC:**
 9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) remains a historical record. Targeted rechecks closed the Tone, HSL and Local gaps at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
@@ -54,7 +55,7 @@ removed that control and the corresponding test. V1-065 verified the
 current Sharpen Radius and zero-analysis drag checks on December 16.
 [Neo evidence](briefs/v1-stabilization.md#v1-017--current-detail-and-hsl-checks). The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
-The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW still fails
+The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW failed
 the Sony Proof/Export encoded identity check in Round B. Three fresh
 December 6 ordinary GPU replays matched independently at every recorded
 boundary. The Sony mismatch recurred in the separate run with injected
@@ -62,7 +63,7 @@ Library CPU recovery, traced to the pre-encode HDR GPU result. Physical
 cause is unproven and there was no delivery safety recovery. The Grade
 plane-transfer change brought the stressed Sony/Canon peaks to 5.526/5.992
 GB, with exact Grade proxies and an unchanged 6.0 GB cap. Canon's stress
-margin is only 7.6 MB. Keep the original release failure open. See the
+margin is only 7.6 MB. Retain that failed release result alongside the December 18 checks. See the
 [round B evidence and next steps](audits/2026-12-05-pc-phase6-triage.md#round-b-exactness-and-working-room).
 
 Item 10 is complete. Mist was removed, and both [Windows Film delivery
@@ -77,8 +78,7 @@ and SDR values and implausible SDR Peak Fit anchors, discards the GPU
 pair, and renders on CPU without a GPU retry. Generated SDR shares the
 original GPU source's byte charge and lifetime. No valid output pixels
 or limits changed. The card's intermittent corruption is not fixed and
-in-range corruption is not ruled out. Recheck GPU delivery and Proof on a
-known-good Windows card before qualifying the platform. On this PC,
+in-range corruption is not ruled out. Independent hardware diagnosis can follow v1. On this PC,
 **Force CPU for export, Proof and stored Library previews** remains the
 way to bypass suspect GPU rendering entirely, with a speed trade-off. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
@@ -92,10 +92,8 @@ isolated retained upload memory in Electron. [Repeated transfers](briefs/v1-stab
 lowered the peak by 1.877 GB at a cost of 14.11 s across 14 actions.
 [December 17 qualification](performance-table.md#december-17-2026--windows-canon-direct-row-qualification)
 passed memory and recovery. Steve accepted the documented JPEG CPU/GPU
-difference for v1. Keep independent hardware qualification open.
-Steve approved the December 5 Windows Phase 6 run. Its
-verified CPU recoveries do not close item 1, which still needs a known-good
-GPU to qualify that route.
+difference for v1. Steve approved the December 5 Windows Phase 6 run.
+The December 18 decision supersedes the replacement-card prerequisite.
 
 The Windows fast Node suite passed (1,839 passed, one skipped). In the
 Python suite on unchanged product code, six exactness assertions failed
@@ -154,4 +152,4 @@ parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
 10. [Windows file checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
     passed R4-8 thumbnail recovery on NTFS and exFAT and R1-7 owned
     process shutdown. R1-1/R6-1 passed both live AVIF overwrite checks
-    after V1-094. View a rendition-test export (W-1 badge) on the PC's HDR display.
+    after V1-094. Steve confirmed the W-1 badge on the physical HDR display on December 18.
