@@ -32,7 +32,15 @@
       if(releaseInput)await device.queue.onSubmittedWorkDone();
       if(offset+band<count&&performance.now()-slice>=4){await yieldToWindow();slice=performance.now();}
     }
-    if(releaseInput)bytes.buffer.transfer(0);
+    if(releaseInput){
+      bytes.buffer.transfer(0);
+      // V8 can keep detached upload storage charged until its next major
+      // collection. Retire it before the native scene's save starts.
+      if(typeof root.gc==="function"){
+        try { await root.gc({type:"major",execution:"async",flavor:"last-resort"}); }
+        catch { /* The renderer may not expose explicit collection. */ }
+      }
+    }
   }
 
   const COMMON = /* wgsl */ `

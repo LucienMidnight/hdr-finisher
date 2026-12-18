@@ -23,6 +23,13 @@ is diagnostic only. No comparison across machines or claim of a fixed wait.
   had at least 3.092 GB available. App peak 2.804 GB. Stage C displayed
   all three native photos. During the subsequent stored DNG draw, host
   memory dropped to 1.239 GB. Keep that failure under V1-101.
+- Neo, `0dcc31ce`. The [stored DNG repeat](../../codebase/output/v1-099/stored-reclaim/sample.jsonl)
+  caught a second HEIC low of 1.410 GB during the save. A detached
+  source could stay charged until collection. With explicit collection
+  after upload the [next control](../../codebase/output/v1-099/stored-gc/sample.jsonl)
+  kept at least 3.178 GB available during HEIC development and save.
+  Spotlight was busy at fixture setup. Exclude from speed comparisons.
+  Both stored DNG draws refused 0.28 GiB with no room above reserve.
 
 ## December 18, 2026 — Neo zoomed Library selection
 

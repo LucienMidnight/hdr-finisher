@@ -9,7 +9,7 @@ one copy plus the full GPU estimate are separate stages. Keep both
 transport allowances, the GPU reservation throughout and the 2 GB
 system reserve. The source stream must close before GPU allocation.
 A screen grant cannot be used for detail or vice versa. Discard native
-inputs after upload. A yielded job must obtain complete samples again.
+inputs after upload and request collection before the preview save. A yielded job must obtain complete samples again.
 Other native formats and unknown sizes keep their previous admission.
 
 ## December 18 — Full detail after switching photos
