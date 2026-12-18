@@ -72,7 +72,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.8471 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.005 |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.2046 | 0.1909 |  |
-| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 22 | 0.5699 | 1.0714 |  |
+| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 23 | 0.5699 | 0.9482 |  |
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0018 | 0.0012 |  |
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0104 | 0.0018 |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0063 | 0.0027 |  |
@@ -5555,7 +5555,7 @@ The Technical scope type is a short, plain-language readout that fits the scopes
 
 #### `tests/view-tools-interaction.js`
 
-The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. A crowded status bar must show the error alone and count all other activities.
+The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. Measure the untagged TIFF without the centre handle and compare the displayed GPU frame with the CPU. A crowded status bar must show the error alone and count all other activities.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5629,7 +5629,7 @@ DSC04375 labelled GPU/CPU native and Fit repair crops with informational finishe
 
 #### `tests/view-tools-tagged-grey.js`
 
-Independent viewer diagnostic with a generated 2400 × 1600 sRGB grey PNG. Check the same SDR falloff, scale, outline, Before and After, Navigate, Local controls and status dock. Keep the full-tier untagged TIFF result separate.
+Independent viewer diagnostic with a generated 2400 × 1600 sRGB grey PNG. Check unobstructed SDR falloff, GPU agreement with the CPU, scale, outline, Before and After, Navigate, Local controls and status dock. Keep the full-tier untagged TIFF result separate.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

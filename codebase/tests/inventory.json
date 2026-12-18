@@ -620,10 +620,10 @@
       "suite": "node",
       "area": "exact",
       "purpose": "Exact peak reuses only the same SDR source and Clean Grain preparation",
-      "test_count": 22,
+      "test_count": 23,
       "seconds": {
         "windows": 0.5699,
-        "mac": 1.0714
+        "mac": 0.9482
       },
       "markers": [],
       "requirements": [],

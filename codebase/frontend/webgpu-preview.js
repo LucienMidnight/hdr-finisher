@@ -1821,13 +1821,24 @@
       return bytes;
     }
 
-    selectEditingPeakPatches(evidence, values, anchorOnly, hdr, handling) {
+    selectEditingPeakPatches(evidence, values, anchorOnly, params) {
+      const hdr = params[GPU_PARAMS.HDR_LANE] > .5 && params[GPU_PARAMS.LINKED_SDR] < .5;
+      const handling = params[GPU_PARAMS.HIGHLIGHT_COLOR_HANDLING];
       const signal = window.HDRWebGPUShaders.editingPeakCandidateSignal;
       const ranked = evidence.samples.map((sample, i) => ({
         x: Math.floor(sample[0]), y: Math.floor(sample[1]),
         score: signal(halfToFloat(values[i*4]), halfToFloat(values[i*4+1]), halfToFloat(values[i*4+2]),
           anchorOnly, hdr, handling),
       })).sort((left, right) => right.score - left.score);
+      // On flat sources, tied candidates can all sit in darkened corners.
+      // Keep the strongest candidate first and count the Vignette centre
+      // within the same deduplicated patch and halo budgets.
+      if (anchorOnly && params[GPU_PARAMS.VIGNETTE_ENABLED] > .5 && params[GPU_PARAMS.VIGNETTE_AMOUNT] < 0) {
+        ranked.splice(1, 0, {
+          x: Math.round(params[GPU_PARAMS.VIGNETTE_CENTER_X] * (evidence.width - 1)),
+          y: Math.round(params[GPU_PARAMS.VIGNETTE_CENTER_Y] * (evidence.height - 1)),
+        });
+      }
       const seen = new Set(), patches = [];
       for (const item of ranked) {
         const x = Math.floor(item.x / 128) * 128, y = Math.floor(item.y / 128) * 128;
@@ -1944,9 +1955,7 @@
         // proxy as percentile measurement when that guide is active.
         await read.mapAsync(GPUMapMode.READ);
         const values = new Uint16Array(read.getMappedRange());
-        const patches = this.selectEditingPeakPatches(evidence, values, anchorOnly,
-          params[GPU_PARAMS.HDR_LANE] > .5 && params[GPU_PARAMS.LINKED_SDR] < .5,
-          params[GPU_PARAMS.HIGHLIGHT_COLOR_HANDLING]);
+        const patches = this.selectEditingPeakPatches(evidence, values, anchorOnly, params);
         read.unmap();
         return { ...evidence, samples: undefined, patches, anchor, reuseKey };
       } finally {

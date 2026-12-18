@@ -1,3 +1,13 @@
+## December 18, 2026 — Peak Fit under a darkening Vignette
+
+On a flat photo, equally bright source samples can all come from edges
+that the Vignette darkens. Maximum Peak Fit now measures the Vignette
+centre just after the strongest source candidate. It uses the rendered
+grade's centre, including a moved centre or linked SDR. Both count
+toward the same 16 distinct native patches and existing margin budget.
+This affects the preview only. Scope selection, robust and manual peaks,
+source colour, Proof and export are unchanged.
+
 ## December 16, 2026 — CPU-prepared Clean Grain preview
 
 For [CPU-prepared Clean Grain](denoise.md#december-16--windows-cpu-clean-grain-reference)

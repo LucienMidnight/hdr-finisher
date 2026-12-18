@@ -4,6 +4,35 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Vignette preview
+
+**V1-077.** On the Neo the [original TIFF](../../../codebase/output/v1-064/dock.log)
+had two problems. The centre handle covered the reading, and
+[even with it hidden](../../../codebase/output/v1-077/peak.log) the GPU read
+255 where the CPU read 240. Flat source candidates tied along the edges.
+The darkened samples gave Maximum Peak Fit 0.3433, a quarter of the peak.
+Steve approved including the Vignette centre within the existing budget
+and checking the unobstructed photo. The new flat-source test failed
+before the fix. [43 focused checks](../../../codebase/output/v1-077/peak-unit.log)
+passed after it.
+
+The [unchanged untagged TIFF](../../../codebase/output/v1-077/fixed.log)
+still requested a colour choice. The new measurement was 1.3730. Both
+routes read 240 at 65% across. Centre, near and far read 255, 240 and 175
+on screen. Doubling horizontal scale brought the far sample to 240 and
+kept the vertical sample at 174. The separate [tagged sRGB control](../../../codebase/output/v1-077/tagged.log)
+read 128, 112 and 73. Across the actual displayed frames, mean and p99.9
+ΔE 2000 were 0.015 and 0.598 for TIFF, 0.006 and 0.973 for sRGB. Both
+passed the existing 1 and 2 limits. Both restored the controls, passed
+the remaining viewer checks and kept Perspective on the GPU. No source
+interpretation, output setting or limit changed.
+
+Grouped checks including V1-025 and V1-104 passed on the Neo.
+[Python](../../../codebase/output/v1-077/python.log) passed 5,706 with
+117 skips and the Starlette test client deprecation warning.
+[JavaScript](../../../codebase/output/v1-077/node.log) passed 1,976 with
+one skip. [Desktop](../../../codebase/output/v1-077/desktop.log) passed 73.
+
 ## December 18 · Match history
 
 **V1-025.** The [original note](../../product/archive/Photo_Library_PRD_2026-10-09.md#8-build-order)

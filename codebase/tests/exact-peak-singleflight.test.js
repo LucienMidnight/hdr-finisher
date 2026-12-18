@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
+const { indices } = require('../frontend/gpu-param-layout.js').HDRGpuParamLayout;
 const { test } = require('node:test');
 const { declarations, frontendSource } = require('./frontend-source.js');
 function fixture() {
@@ -359,6 +360,33 @@ test('Overlapping peak measurements release only their own patch textures', asyn
   assert.equal(renderer.proxies.size, 0);
 });
 
+test('Maximum Peak Fit includes the darkening Vignette centre within the native patch budget', () => {
+  const renderer = peakRenderer();
+  const samples = Array.from({ length: 17 }, (_, i) => [i * 128, 0]);
+  const evidence = { samples, width: 2130, height: 1510 };
+  const values = new Uint16Array(samples.length * 4).fill(0x3c00);
+  const select = (x, y, amount = -2, enabled = 1, anchor = true) =>
+    renderer.selectEditingPeakPatches(evidence, values, anchor, {
+      [indices.HDR_LANE]: 0, [indices.HIGHLIGHT_COLOR_HANDLING]: 0,
+      [indices.VIGNETTE_ENABLED]: enabled, [indices.VIGNETTE_AMOUNT]: amount,
+      [indices.VIGNETTE_CENTER_X]: x, [indices.VIGNETTE_CENTER_Y]: y,
+    });
+  const flat = select(.5, .5);
+  assert.equal(flat.length, 16);
+  assert.ok(flat.some(p => p.x === 1024 && p.y === 640));
+  // Preserve a unique brightest source even when halo budgeting trims the tail.
+  values.set([0x4000, 0x4000, 0x4000], 16 * 4);
+  const edge = select(1, 1);
+  assert.equal(edge.length, 16);
+  assert.equal(edge[0].x, 2048);
+  assert.deepEqual({ ...edge[1] }, { x: 2048, y: 1408, width: 82, height: 102 });
+  const duplicate = select(1, 0);
+  assert.equal(new Set(duplicate.map(p => p.x)).size, 16);
+  for (const patches of [select(1, 1, 0), select(1, 1, 2), select(1, 1, -2, 0), select(1, 1, -2, 1, false)]) {
+    assert.deepEqual(patches, duplicate);
+  }
+});
+
 test('Maximum Peak Fit preserves saturated highlights that do not rank by luma', () => {
   const renderer = peakRenderer();
   const otherPatches = 16, blueX = otherPatches * 128;
@@ -367,7 +395,9 @@ test('Maximum Peak Fit preserves saturated highlights that do not rank by luma',
   const values = new Uint16Array(samples.length * 4);
   for (let i = 0; i < otherPatches; i++) values.set([0x3600, 0x3600, 0x3600, 0x3c00], i * 4); // .375
   values.set([0, 0, 0x4000, 0x3c00], otherPatches * 4); // blue 2.0
-  const selected = (anchor, handling) => renderer.selectEditingPeakPatches(evidence, values, anchor, true, handling);
+  const selected = (anchor, handling) => renderer.selectEditingPeakPatches(evidence, values, anchor, {
+    [indices.HDR_LANE]: 1, [indices.LINKED_SDR]: 0, [indices.HIGHLIGHT_COLOR_HANDLING]: handling,
+  });
   assert.equal(selected(true, 0).length, 16);
   assert.ok(!selected(true, 0).some(patch => patch.x === blueX));
   assert.ok(!selected(false, 2).some(patch => patch.x === blueX));

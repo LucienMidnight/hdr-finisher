@@ -13011,7 +13011,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. A crowded status bar must show the error alone and count all other activities.",
+      "brief": "The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. Measure the untagged TIFF without the centre handle and compare the displayed GPU frame with the CPU. A crowded status bar must show the error alone and count all other activities.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -13046,7 +13046,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Independent viewer diagnostic with a generated 2400 × 1600 sRGB grey PNG. Check the same SDR falloff, scale, outline, Before and After, Navigate, Local controls and status dock. Keep the full-tier untagged TIFF result separate.",
+      "brief": "Independent viewer diagnostic with a generated 2400 × 1600 sRGB grey PNG. Check unobstructed SDR falloff, GPU agreement with the CPU, scale, outline, Before and After, Navigate, Local controls and status dock. Keep the full-tier untagged TIFF result separate.",
       "expectedMinutes": {
         "win": null,
         "mac": null

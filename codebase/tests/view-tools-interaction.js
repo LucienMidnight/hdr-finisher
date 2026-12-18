@@ -97,6 +97,44 @@ async function levelAt(page, u, v) {
   }, png.toString("base64"));
 }
 
+// Compare the displayed frame without forcing a fresh render or a colour override.
+async function compareVignette(page) {
+  const frame = await page.evaluate(async () => {
+    const preview = activePreviewElement();
+    if (preview !== els.previewCanvas) throw new Error("Expected the GPU Vignette preview.");
+    const image = new Image();
+    image.src = preview.toDataURL("image/png");
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const gpu = ctx.getImageData(0, 0, image.width, image.height).data;
+    const response = await fetch(`/api/session/${state.session.session_id}/preview-raw/sdr`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adjustments: state.adjustments, local_adjustments: [], long_edge: image.width, hdr_display: false }),
+    });
+    if (!response.ok) throw new Error(`Vignette CPU reference failed (${response.status}).`);
+    const cpu = new Uint8Array(await response.arrayBuffer());
+    const encode = bytes => {
+      let data = "";
+      for (let i = 0; i < bytes.length; i += 32768) data += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(data);
+    };
+    const near = (Math.floor(image.height / 2) * image.width + Math.floor(image.width * .65)) * 4 + 1;
+    return { size: [image.width, image.height, Number(response.headers.get("X-Image-Width")), Number(response.headers.get("X-Image-Height"))],
+      near: { gpu: gpu[near], cpu: cpu[near] }, anchor: state.gpuPreview.lastHighlightMeasurement.sdr?.value,
+      captured: { gpu: encode(gpu), cpu: encode(cpu) } };
+  });
+  const comparator = require("./helpers/parity-colour.cjs").createColourComparator();
+  try {
+    return { near: frame.near, anchor: frame.anchor, deltaE: await comparator.compare(frame) };
+  } finally {
+    comparator.close();
+  }
+}
+
 async function setSlider(page, dataPath, value) {
   await page.evaluate(([target, next]) => {
     const control = document.querySelector(`input[data-path="${target}"]`);
@@ -134,6 +172,7 @@ async function setSlider(page, dataPath, value) {
     await load(page, tagged ? taggedGrey() : flatSource(2400, 1600));
     if (tagged) assert(await page.evaluate(() => !state.session.analysis.needs_color_override
       && /srgb/i.test(state.session.source.transfer_function)), "Tagged grey did not open as sRGB.");
+    else assert(await page.evaluate(() => state.session.analysis.needs_color_override), "The flat TIFF must stay untagged.");
     await waitForNavigator(page, true);
     await command(page, "navigation-window", { mode: "auto" });
     await waitForNavigator(page, false);
@@ -223,21 +262,26 @@ async function setSlider(page, dataPath, value) {
     await setSlider(page, "current.vignette.midpoint", 0);
     await setSlider(page, "current.vignette.feather", 100);
     await setSlider(page, "current.vignette.amount", -100);
-    // In the independent grey check, close the panel while measuring to
-    // sample the photo underneath the on-screen centre control.
-    const toggleVignette = () => page.locator(".vignette-group .group-toggle").click();
-    if (tagged) {
-      await toggleVignette();
-      await page.locator("#vignette-center-handle").waitFor({ state: "hidden" });
-    }
+    // Keep the handle out of the screen samples on both sources.
+    const toggleVignette = async (visible) => {
+      await page.locator(".vignette-group .group-toggle").click();
+      await page.locator("#vignette-center-handle").waitFor({ state: visible ? "visible" : "hidden" });
+    };
+    await toggleVignette(false);
     // The frame is 2400 x 1600, so 0.65 and 0.80 across are 0.45 and 0.90
     // vignette radii from the center. 0.05 down is 0.90 radii above it.
     const plain = { center: await levelAt(page, 0.5, 0.5), near: await levelAt(page, 0.65, 0.5),
       far: await levelAt(page, 0.8, 0.5), up: await levelAt(page, 0.5, 0.05) };
-    if (tagged) await toggleVignette();
+    const comparison = await page.evaluate(() => state.gpuPreview?.available && state.renderingMode !== "cpu")
+      ? await compareVignette(page) : null;
+    await toggleVignette(true);
     await setSlider(page, "current.vignette.scale_x", 200);
+    await toggleVignette(false);
     const wide = { far: await levelAt(page, 0.8, 0.5), up: await levelAt(page, 0.5, 0.05) };
-    report.vignette = { tagged, ungraded, plain, wide };
+    await toggleVignette(true);
+    report.vignette = { tagged, ungraded, plain, wide, comparison };
+    if (comparison) assert(comparison.deltaE.mean <= 1 && comparison.deltaE.p999 <= 2,
+      "The Vignette preview differs from the CPU reference.");
     assert(Math.abs(wide.far - plain.near) <= 3, "Horizontal Scale 200% did not move the falloff to twice the distance.");
     assert(Math.abs(wide.up - plain.up) <= 2, "Horizontal Scale changed the vertical falloff.");
     await page.locator("#vignette-show-overlay").click();
