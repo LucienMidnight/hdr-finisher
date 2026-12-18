@@ -120,27 +120,42 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
   await library.locator("#picker-cancel").click();
   const samples = [require('./helpers/photos-root.cjs').photosPath("D:/Photos/HDR Test Images/DSC00264.ARW"), require('./helpers/photos-root.cjs').photosPath("D:/Photos/HDR Test Images/DSC04375_DxO-optical-corr-only.dng"), require('./helpers/photos-root.cjs').photosPath("D:/Photos/HDR Test Images/iphone_16_pro_IMG_3324.HEIC")].map(file => photosPath(file));
   if (samples.every(source => fs.existsSync(source))) {
-   const copied = path.join(root,"output","test-photos","stage-c");
-   const reusable = copied;
-   fs.mkdirSync(reusable,{recursive:true});
-   samples.forEach(source => {
-    const photo = path.join(reusable,path.basename(source));
-    if(!fs.existsSync(photo))fs.copyFileSync(source,photo);
-   });
+   // Keep a reusable directory for this fixture set. Older Stage C caches
+   // can contain a fourth RAW, which changes navigation and memory use.
+   const copied = path.join(root, "output", "test-photos", "stage-c-native");
+   fs.mkdirSync(copied, { recursive: true });
+   for (const source of samples) {
+     const photo = path.join(copied, path.basename(source));
+     if (!fs.existsSync(photo)) fs.copyFileSync(source, photo, fs.constants.COPYFILE_EXCL);
+   }
    // Library stage events, printed only if a native format never arrives.
    await library.evaluate(() => { const inherited = window.HDRLibraryStopwatch; window.stageCLog = []; window.HDRLibraryStopwatch = (stage, fields = {}) => { window.stageCLog.push([stage, (fields.path || "").split(/[\/]/).pop(), fields.route || fields.reason || fields.picture_source || ""].join(" ")); return inherited(stage, fields); }; });
    await library.evaluate(folder => HDRLibrary.browse(folder), copied);
    await library.waitForFunction(() => document.querySelectorAll("#grid-space canvas[data-picture-key]").length === 3);
-   await library.locator("#grid-space .library-cell").first().click(); await library.locator("#single-view").click();
+   // Grid cells can move without changing DOM order. Start at the first sorted photo.
+   const paths = await library.evaluate(() => HDRLibrary.getSnapshot().paths);
+   assert.deepEqual(paths.map(file => path.basename(file)).sort(), samples.map(file => path.basename(file)).sort());
+   await library.locator("#grid-space .library-cell").filter({ hasText: path.basename(paths[0]) }).click();
+   await library.locator("#single-view").click();
    await library.waitForFunction(() => document.getElementById("single-picture").dataset.picturePath === HDRLibrary.getSnapshot().selected);
    if (!await library.evaluate(() => HDRLibrary.getSnapshot().zoom)) await page.keyboard.press("z");
-   for (let i = 0; i < 3; i++) {
-    await library.waitForFunction(() => HDRLibrary.getSnapshot().native && !HDRLibrary.getSnapshot().nativeLoading && document.getElementById("native-picture").dataset.picturePath === HDRLibrary.getSnapshot().selected, null, { timeout: 90000 })
+   for (const [i, expected] of paths.entries()) {
+    await library.waitForFunction(expected => {
+      const snap = HDRLibrary.getSnapshot();
+      return snap.selected === expected && snap.native && !snap.nativeLoading
+        && document.getElementById("native-picture").dataset.picturePath === expected;
+    }, expected, { timeout: 90000 })
      .catch(async error => { throw new Error(error.message + " " + JSON.stringify(await library.evaluate(() => { const s = HDRLibrary.getSnapshot(); return { selected: s.selected, zoom: s.zoom, native: !!s.native, nativeLoading: s.nativeLoading, status: document.querySelector("#library-status")?.textContent, shown: document.getElementById("native-picture").dataset.picturePath, stages: window.stageCLog.filter(line => !/^picture_(window|trace)/.test(line)).slice(-40) }; }))); });
     const snap = await library.evaluate(() => HDRLibrary.getSnapshot());
+    assert.equal(snap.selected, expected);
     assert.ok(snap.native.width > 2560 || snap.native.height > 2560, "Native source retains original dimensions");
+    // Verify the displayed canvas for each format before navigating away.
+    const canvas = library.locator("#native-picture");
+    assert.ok(await canvas.isVisible(), "Native detail must be visible");
+    await page.screenshot({ path: path.join(output, "native-" + i + ".png") });
+    assert.equal(await canvas.getAttribute("data-picture-path"), expected);
     console.log("Native format passed:", path.extname(snap.selected), snap.native.width, snap.native.height);
-    if (i < 2) await page.keyboard.press("ArrowRight");
+    if (i + 1 < paths.length) await page.keyboard.press("ArrowRight");
    }
   }
   for (let i = 0; i < 12; i++) assert.deepEqual(fs.readFileSync(path.join(folder, `photo-${String(i).padStart(2, "0")}.png`)), fs.readFileSync(fixture));

@@ -128,6 +128,9 @@ test('Grade memory profiling bounds inspector copies and leaves actual transfers
   const socket = new Socket();
   const enable = JSON.stringify({id: 4, method: 'Network.enable', params: {maxTotalBufferSize: 5000}});
   assert.deepEqual(JSON.parse(socket.send(enable)).params, {maxTotalBufferSize: 5000, maxPostDataSize: 1});
+  profiler.limitResponseCopies(1024 * 1024);
+  assert.deepEqual(JSON.parse(socket.send(enable)).params, {
+    maxPostDataSize: 1, maxTotalBufferSize: 1048576, maxResourceBufferSize: 1048576});
   profiler.omitResponseCopies();
   assert.deepEqual(JSON.parse(socket.send(enable)), {id: 4, method: 'Network.enable',
     params: {maxPostDataSize: 1, maxTotalBufferSize: 1, maxResourceBufferSize: 1}});

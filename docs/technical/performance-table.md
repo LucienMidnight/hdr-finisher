@@ -1,3 +1,36 @@
+## December 18, 2026 — Windows delivery and Library rechecks
+
+RTX 4070 Ti, Windows, 2560 × 1440, one session at a time under the shared
+lock. Product at `d346c88b`, test instrumentation changes in this commit.
+All file pairs used independent rendering. The VRAM column is the highest
+whole-card observation from two-second samples, which can miss short peaks.
+It is separate from the process memory charged to the app.
+
+| Machine and photo | Format | Two saves (s) | Full Proof (s) | Session VRAM (MiB) |
+|---|---|---:|---:|---:|
+| Windows [DSC08360](../../codebase/output/open-export-baseline/sony-1797556653904-11436.json) | AVIF gain map | 45.41 / 45.18 | 59.39 | 3040 |
+| Windows DSC08360 | Ultra HDR JPEG | 12.15 / 13.02 | 13.88 | 3040 |
+| Windows [IMG_0114](../../codebase/output/open-export-baseline/canon-1797556895490-8840.json) | AVIF gain map | 58.98 / 59.88 | 69.52 | 2775 |
+| Windows IMG_0114 | Ultra HDR JPEG | 12.11 / 12.14 | 13.49 | 2775 |
+
+All twelve actions used GPU. No differing recorded boundaries and all
+within-format pairs byte-identical. No cross-renderer claim.
+
+Windows [live Export tiles](../../codebase/output/pc-v1-18/test-library-export-live-tiles/run.log)
+averaged 27.659 s closed and 26.331 s open across the same three Sony
+photos, within 5%. Both large photos needed verified CPU recovery in
+each condition. DSC00512 stayed on GPU. Sampled VRAM reached 4635 MiB.
+Do not compare these times to an all-GPU run.
+
+Windows Edge Colour RAW Library development, separate app processes.
+[First run](../../codebase/output/edge-colour-raw/1797557199417/results.json)
+Sony 19.03 s / 6.056 GB (failed 6 GB), Canon 2.71 s / 5.040 GB.
+[Bounded debugger capture](../../codebase/output/edge-colour-raw/1797557377709/results.json)
+Sony 22.65 s / 5.953 GB, Canon 2.84 s / 4.967 GB. Sampled VRAM reached
+3860 and 3993 MiB respectively. Both runs recovered Sony Library on CPU.
+Keep the initial failure. A single repeat cannot isolate the cause of
+the difference. No product memory or timing allowance changed.
+
 ## December 17, 2026 — Windows Library checks
 
 Windows RTX 4070 Ti, 2560 × 1440, shared lock, `fedfb656`.

@@ -51,10 +51,34 @@ async function canvasVariationCount(locator) {
   const pageErrors = [];
   const requestFailures = [];
   const supersededSourceCancellations = [];
+  const cancelledActivity = [];
+  // Observe the app's own AbortSignal. Network cancellation alone cannot
+  // establish that a superseded draw deliberately released its claim.
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    const reports = window.activityReports = [];
+    window.fetch = function (url, options) {
+      const promise = original.apply(this, arguments);
+      if (url === "/api/delivery/gpu/activity" && options?.method === "POST") {
+        const report = { body: options.body, id: JSON.parse(options.body).id };
+        reports.push(report);
+        promise.then(response => { report.ok = response.ok; }, error => {
+          if (error.name === "AbortError" && options.signal?.aborted)
+            report.cancelledAt = reports.length;
+        });
+      }
+      return promise;
+    };
+  });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("requestfailed", (request) => {
     const failure = request.failure()?.errorText || "unknown failure";
     if (failure === "net::ERR_ABORTED" && /\/(preview|scopes)(\/|\?)/.test(request.url())) return;
+    if (failure === "net::ERR_ABORTED" && request.method() === "POST"
+        && request.url() === new URL("/api/delivery/gpu/activity", baseUrl).href) {
+      cancelledActivity.push(request.postData());
+      return;
+    }
     // Source requests may be superseded by a newer state or a different
     // draw of the same pixels (for example, viewport tiles replaced by Fit).
     // Keep aborts pending until we can verify state or replacement coverage.
@@ -554,6 +578,17 @@ async function canvasVariationCount(locator) {
           if (!complete) requestFailures.push('GET '+cancelled.url+': net::ERR_ABORTED without a complete current picture');
         }
       }
+    }
+    if (cancelledActivity.length) {
+      const reports = await page.evaluate(() => window.activityReports);
+      const recovered = reports.filter(report => report.id && report.cancelledAt
+        && reports.slice(report.cancelledAt).some(next => next.id === report.id && next.ok));
+      for (const body of cancelledActivity) {
+        const index = recovered.findIndex(report => report.body === body);
+        if (index < 0) requestFailures.push("GPU activity aborted without explicit cancellation and a later successful report from the same client");
+        else recovered.splice(index, 1);
+      }
+      console.log("GPU activity cancellations checked:", cancelledActivity.length);
     }
     if (requestFailures.length) throw new Error(`Request failures: ${requestFailures.join(" | ")}`);
     console.log(JSON.stringify({ locals: expectedTools.length, localRailShot, globalRailShot }));

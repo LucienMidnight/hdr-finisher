@@ -478,8 +478,17 @@ identity separately from perceptual agreement and decodes non-identical
 files to measure the difference. It does not replay an export or modify
 the production renderer. The
 [Windows boundary results](../../technical/performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc)
-do not qualify this PC's GPU. Recheck on a known-good GPU before closing
-the [Windows follow-up](../../technical/pc-followups.md).
+did not establish reliability on this PC.
+
+**December 18, Steve's v1 decision.** Use the available RTX 4070 Ti for
+the Windows delivery checks. A replacement GPU is no longer a prerequisite
+for v1. Keep exact identity, colour, memory and fallback rules unchanged.
+[Independent Sony and Canon runs](../../technical/performance-table.md#december-18-2026--windows-delivery-and-library-rechecks)
+passed on this card. Low VRAM use does not guarantee reliable pixels.
+The Library and batch checks still triggered GPU safety rejections.
+Keep the earlier undetected Sony mismatch as a residual risk and use
+Force CPU for export, Proof and stored Library previews when bypassing
+this GPU is necessary. A separate card remains useful after v1.
 
 December 6: three fresh Edge Colour RAW sessions matched independent GPU
 Proof and Export at the source, finished HDR/SDR, JPEG staging and final

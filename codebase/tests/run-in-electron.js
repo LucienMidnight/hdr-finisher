@@ -74,8 +74,16 @@ let startupTimer;
   // Native RAW uploads are hundreds of MB. DevTools' default request metadata
   // copies that binary body into JSON and can kill the renderer before Python
   // receives it. This driver checks pixels from disk, not debug request bodies.
-  if (["grain-native-readback.js", "library-grade-delivery.js", "library-gpu-raw-single.js", "library-temporary-recovery.js", "library-precision-source.js", "library-precision-rendition.js", "library-rgb-source.js", "library-codec-source.js", "library-iso-source.js"].some(name=>testPath.replaceAll("\\", "/").endsWith(name))) {
+  if (["grain-native-readback.js", "library-grade-delivery.js", "library-gpu-raw-single.js", "library-temporary-recovery.js", "library-precision-source.js", "library-precision-rendition.js", "library-rgb-source.js", "library-codec-source.js", "library-iso-source.js", "edge-colour-raw.js", "photo-library-stage-c.js", "library-export-live-tiles.js"].some(name=>testPath.replaceAll("\\", "/").endsWith(name))) {
     const recorder = require("../tools/profile_cold_picture_network.cjs");
+    // Keep small live-plan JSON diagnostics for Stage C without retaining
+    // the full native image responses alongside the app's working set.
+    if (path.basename(testPath) === "photo-library-stage-c.js" && process.platform === "win32")
+      recorder.limitResponseCopies(1024 * 1024);
+    // Edge Colour streams originals directly through the harness. Inspector
+    // copies inflate the Windows process census without testing any pixels.
+    if (path.basename(testPath) === "edge-colour-raw.js" && process.platform === "win32")
+      recorder.omitResponseCopies();
     // The Grade journey reads the published file from disk. Keeping
     // duplicate source pixels in both DevTools targets distorts its census.
     if (path.basename(testPath) === "library-grade-delivery.js" && rest.includes("--full-size-jxl")
@@ -643,7 +651,9 @@ let startupTimer;
   };
 
   clearTimeout(startupTimer);
-  if (path.basename(testPath) === "open-export-baseline.js" && process.platform === "win32") {
+  if (process.platform === "win32" && [
+    "open-export-baseline.js", "gpu-delivery-repeat.js", "library-export-live-tiles.js",
+  ].includes(path.basename(testPath))) {
     // Playwright can duplicate binary transfers in the DevTools connection.
     // A 288 MB lane exceeds its buffer. Stop only the hidden target's Network
     // subscription. A new CDP session cannot turn off the existing recorder.

@@ -72,6 +72,7 @@ function removeExports(){for(const file of exported)fs.rmSync(file,{force:true})
  for(const photo of photos)await run(photo,true,'open');
  const average=label=>measurements.filter(r=>r.page===label).reduce((n,r)=>n+r.seconds,0)/3;
  const closed=average('closed'),open=average('open'),changePercent=(open/closed-1)*100;
+ assert.deepEqual(global.HDRFinisherElectronTestHarness?.deliveryErrors || [], [], "No delivery HTTP 5xx responses");
  assert.deepEqual(errors,[]);
  const report={measurements,closedSecondsPerPhoto:closed,openSecondsPerPhoto:open,changePercent,withinAllowance:open<=closed*1.05};
  fs.writeFileSync(path.join(folder,'result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));

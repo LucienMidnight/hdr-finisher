@@ -88,6 +88,7 @@ const harness=global.HDRFinisherElectronTestHarness;
     // CPU agreement is reported with its unchanged limits; the accepted v1
     // JPEG encoding gap must not be mistaken for a repeatability regression.
 
+    assert.deepEqual(harness.deliveryErrors || [], [], "No delivery HTTP 5xx responses");
     assert.ok(results.every(result=>result.byteIdentical),"Full-size Proof is the delivered file");
   }finally{
     clearInterval(pressure);
