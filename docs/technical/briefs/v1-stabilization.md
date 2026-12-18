@@ -4,6 +4,22 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Perspective after typed edits
+
+**V1-104.** The [untagged viewer check](../../../codebase/output/v1-077/plain.log)
+on the Neo at `526ebe0b` requested revision 7 while revision 8
+was already committed. The same GPU-to-CPU fallback occurred at
+revisions 9 and 10 in the December 14 dock check. A sequence of typed
+values can leave a save in flight before Perspective opens. Wait for
+the edit queue to finish and recheck the draft owner before requesting
+the base. The waiting and cancellation tests first failed in five cases.
+[77 focused checks](../../../codebase/output/v1-077/wait-focus.log)
+then passed. The [Perspective journey](../../../codebase/output/v1-077/perspective.log)
+passed, including deliberately forced failure handling. The [tagged
+viewer control](../../../codebase/output/v1-077/typed.log) now requires
+the typed draft to stay on the available GPU. It passed. Neither test
+settles the untagged gradient under V1-077.
+
 ## December 18 · Public grade compatibility
 
 **V1-040.** Steve set the [1.x preservation rule](../../product/modules/grade.md#december-18--preserve-the-look-of-public-1x-grades).

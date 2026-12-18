@@ -48,3 +48,57 @@ test("perspective draft transport failure is visible in its status", async () =>
 
   assert.equal(perspectiveStatus.textContent, "Backend disconnected.");
 });
+
+test("a new Perspective draft uses the last edit acknowledged while opening", async () => {
+  const { context } = contextFor(() => assert.fail("Unexpected CPU preview"));
+  const { state } = context, revisions = [];
+  state.gpuPreview = { available: true };
+  state.perspectiveDraftGeometry = {};
+  context.renderPerspectiveGpuDraft = async () => { revisions.push(state.editRevision); return true; };
+  let first, second;
+  state.editCommandQueue = new Promise(resolve => { first = resolve; });
+  const request = context.renderPerspectiveDraftPreview();
+  assert.deepEqual(revisions, []);
+  state.editCommandQueue = new Promise(resolve => { second = resolve; });
+  state.editRevision++;
+  first(true);
+  await Promise.resolve();
+  assert.deepEqual(revisions, []);
+  state.editRevision++;
+  second(true);
+  await request;
+  assert.deepEqual(revisions, [9]);
+});
+
+for (const change of ["close", "reopen", "session", "lane"]) {
+  test("a waiting Perspective draft is discarded on " + change, async () => {
+    const { context } = contextFor(() => assert.fail("Unexpected CPU preview"));
+    const { state } = context;
+    state.gpuPreview = { available: true };
+    state.perspectiveDraftGeometry = {};
+    context.renderPerspectiveGpuDraft = async () => assert.fail("Obsolete draft started");
+    let release;
+    state.editCommandQueue = new Promise(resolve => { release = resolve; });
+    const request = context.renderPerspectiveDraftPreview();
+    if (change === "close") state.perspectiveMode = false;
+    if (change === "reopen") state.perspectiveDraftGeometry = {};
+    if (change === "session") state.session = { session_id: "other" };
+    if (change === "lane") state.currentView = "sdr";
+    release(true);
+    await request;
+  });
+}
+
+test("a warm Perspective drag can draw while a command is pending", async () => {
+  const { context } = contextFor(() => assert.fail("Unexpected CPU preview"));
+  const { state } = context;
+  state.gpuPreview = { available: true };
+  state.perspectiveGpuDraft = {};
+  let drawn = false, release;
+  context.renderPerspectiveGpuDraft = async () => { drawn = true; return true; };
+  state.editCommandQueue = new Promise(resolve => { release = resolve; });
+  const request = context.renderPerspectiveDraftPreview();
+  assert.ok(drawn);
+  release(true);
+  await request;
+});

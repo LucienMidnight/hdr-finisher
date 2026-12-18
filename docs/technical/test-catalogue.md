@@ -178,7 +178,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 10 | 1.25 | 1.5462 |  |
 | tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 12 | 0.5456 | 1.8956 |  |
 | tests/parity-bytes.test.js | byte histogram preserves the former sorted full-frame parity calculation exactly | 2 | 2.9456 | 2.3655 |  |
-| tests/perspective-draft-preview.test.js | perspective draft cancellation leaves the current status alone | 2 | 0.1207 | 0.0704 |  |
+| tests/perspective-draft-preview.test.js | perspective draft cancellation leaves the current status alone | 8 | 0.1207 | 0.1423 |  |
 | tests/photo-framing.test.js | viewer framing keeps photo pixels and independent per-side layers | 4 | 0.0164 | 0.0074 |  |
 | tests/photo-transition.test.js | clean transitions and synchronous system exit avoid prompting | 5 | 0.0038 | 0.0025 |  |
 | tests/photos-root.test.js | non-photo arguments and explicit roots need no machine discovery | 2 | 0.0048 | 0.0027 |  |

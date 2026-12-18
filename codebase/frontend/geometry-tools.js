@@ -721,6 +721,18 @@ async function renderPerspectiveGpuDraft() {
 
 async function renderPerspectiveDraftPreview() {
   if (!state.session || !state.perspectiveMode) return;
+  // A just-typed adjustment may already be committed on the backend.
+  // Wait for its revision before requesting a base, never on warm drags.
+  if (!state.perspectiveGpuDraft && state.editCommandQueue) {
+    const sessionId = state.session.session_id, lane = state.currentView, draft = state.perspectiveDraftGeometry;
+    let pending;
+    do {
+      pending = state.editCommandQueue;
+      await pending;
+      if (!state.perspectiveMode || state.perspectiveDraftGeometry !== draft ||
+          state.session?.session_id !== sessionId || state.currentView !== lane) return;
+    } while (state.editCommandQueue !== pending);
+  }
   if (state.gpuPreview?.available && state.renderingMode !== "cpu" && !state.perspectiveGpuDraftFailed) {
     if (await renderPerspectiveGpuDraft() || !state.perspectiveMode) return;
   }

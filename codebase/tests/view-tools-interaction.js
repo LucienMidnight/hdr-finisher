@@ -324,6 +324,12 @@ async function setSlider(page, dataPath, value) {
     assert(typed.stored.exposure === 5, "Exposure cannot be typed beyond its slider.");
     assert(Math.abs(typed.stored.overlayOpacity - 0.37) < 1e-9, "A percentage readout was not typed as a percentage.");
     assert(typed.stored.perspective === 12.5, "The Perspective readout does not accept a typed value.");
+    // Start from the rapid edits above, with no extra wait before Perspective.
+    if (await page.evaluate(() => state.gpuPreview?.available && state.renderingMode !== "cpu")) {
+      await page.waitForFunction(() => state.perspectiveGpuDraftFailed || state.perspectiveDraftFrame, null, { timeout: 30000 });
+      assert(await page.evaluate(() => !!state.perspectiveGpuDraft && !state.perspectiveGpuDraftFailed),
+        "Typed edits forced the Perspective draft off the GPU.");
+    }
     await page.locator("#perspective-cancel").click();
     await page.evaluate(() => {
       for (const [target, value] of [["sdr.detail.sharpen_amount", 0], ["sdr.red_purity", 0], ["sdr.exposure", 0], ["sdr.vignette.amount", -100]]) setValueByPath(state.adjustments, target, value);

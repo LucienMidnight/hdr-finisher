@@ -2104,10 +2104,10 @@
       "suite": "node",
       "area": "perspective",
       "purpose": "perspective draft cancellation leaves the current status alone",
-      "test_count": 2,
+      "test_count": 8,
       "seconds": {
         "windows": 0.1207,
-        "mac": 0.0704
+        "mac": 0.1423
       },
       "markers": [],
       "requirements": [],

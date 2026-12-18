@@ -1,3 +1,11 @@
+## December 18 — Opening Perspective after typed edits
+
+[V1-104](../../technical/briefs/v1-stabilization.md#december-18--perspective-after-typed-edits).
+When a grade change is still saving, wait for its acknowledged revision
+before preparing a new Perspective base. Discard requests from a closed
+draft, changed photo or different lane. An existing GPU base can still
+draw immediately during a drag.
+
 ## December 18 — Preserve the look of public 1.x grades
 
 **Steve’s decision, 2026.** Later 1.x releases must reopen valid grades
