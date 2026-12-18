@@ -236,7 +236,7 @@ were HDR mean / P99.9 0.4483 / 2.1172 and SDR 0.0217 / 0.1739.
 [JPEG capped values](../../codebase/output/v1-pc-dec17/in-flight-capped-decoded-differences.json)
 were 2.1910 / 24.8647 HDR and 0.2398 / 3.7894 SDR. Every accepted capped
 file decoded to 999.84 nits after the existing correction passes.
-[Qualification notes](briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+[Qualification notes](archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-production-transfers).
 
 ## December 16, 2026 — Windows direct row candidate
 
@@ -269,7 +269,7 @@ readings. Preserve the 6.810 GB failure.
   corrections gave 999.84 nits in 43.44 s. No change to final decoding
   or the existing 1% post-encode allowance.
 
-[Paused qualification](briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+[Paused qualification](archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-production-transfers).
 
 ## December 16, 2026 — Windows delivery cleanup
 
@@ -277,7 +277,7 @@ V1-096, `b4f5e362` plus the Windows transfer change, same settings and
 machine as the reliability run. The [first integrated session](../../codebase/output/open-export-baseline/canon-win-01.json)
 peaked at 4.058 GB. Its 14 actions took 245.12 s and matched all
 original hashes. Count it as a failure because an old GPU job was
-claimed again. [Reproduction](briefs/v1-stabilization.md#v1-096--retired-windows-delivery)
+claimed again. [Reproduction](archive/briefs/v1-stabilization-2026-12-18.md#v1-096--retired-windows-delivery)
 with a locked request failed under the earlier cleanup. The corrected
 focused suite passed 15 checks in 1.38 s.
 
@@ -325,7 +325,7 @@ Each recovery session ran the workers in sequence, then the original
 six actions without restarting. Across the six completed sessions,
 the highest final two-second reading was
 3.772 GB and available memory stayed at or above 32.52 GB.
-[Failures and scope](briefs/v1-stabilization.md#v1-015--windows-transfer-reliability).
+[Failures and scope](archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-transfer-reliability).
 Windows suites passed 7,727 with 113 skips. [Python](../../codebase/output/v1-pc-dec16/canon-rel-python.log)
 took 289.76 s, [editor](../../codebase/output/v1-pc-dec16/canon-rel-editor.log)
 27.92 s and [desktop](../../codebase/output/v1-pc-dec16/canon-rel-desktop.log) 0.92 s.
@@ -333,7 +333,7 @@ took 289.76 s, [editor](../../codebase/output/v1-pc-dec16/canon-rel-editor.log)
 ## December 16, 2026 — Windows Library previews through a junction
 
 `d500e726` plus V1-095, RTX 4070 Ti, 2560 × 1440, disposable profile,
-shared lock. [Live checks](briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage).
+shared lock. [Live checks](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-library-colour-and-preview-storage).
 The original ISO AVIF driver failed looking for the reference preview.
 After resolving the publication path, concurrent 640 and 2560 preparation
 took 1.015 s for the reference, 1.231 s for urbanscape, 1.768 s for the
@@ -344,7 +344,7 @@ XL check passed 14/14. The grouped Windows suites passed 7,727 with
 
 ## December 16, 2026 — Windows Canon Proof memory
 
-`ed530168` plus the [V1-015 test instrumentation](briefs/v1-stabilization.md#v1-015--windows-memory-accounting-control).
+`ed530168` plus the [V1-015 test instrumentation](archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-memory-accounting-control).
 Quiet Ryzen 5 7600, RTX 4070 Ti, 64 GB, Electron 43.4, 2560 × 1440,
 fresh profiles, shared lock. IMG_0114.CR2 at 3464 × 5202 with curated
 sidecar and Denoise off. The loader warned about old Film Look settings.
@@ -378,7 +378,7 @@ all three mixed runs. Keep the ordinary path while investigating recovery.
 
 ## December 16, 2026 — Windows overwrite verification
 
-`0a298e8d` plus V1-094. [Live AVIF overwrite checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
+`0a298e8d` plus V1-094. [Live AVIF overwrite checks](archive/briefs/v1-stabilization-2026-12-18.md#v1-021-and-v1-094--windows-file-protection)
 passed on both volumes at 2560 × 1440. Existing destinations add a
 streamed read per check. New names need no fingerprint. Focused file
 tests took 0.71 s on NTFS and 7.03 s on exFAT. Windows regression suites
@@ -387,7 +387,7 @@ passed 7,724 with 113 skips (Python 291.76 s, editor 28.05 s, desktop
 
 ## December 16, 2026 — Background Windows correctness checks
 
-[Headless checks](briefs/v1-stabilization.md#december-16--windows-headless-pc-checks)
+[Headless checks](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-headless-pc-checks)
 on `02786092`, CPU sessions, idle priority, three logical processors,
 concurrent game. Whole SDR Match body mean ΔE2000 0.000003–0.847332
 across nine loaded grades. Both deliberate refusal controls preserved
@@ -401,7 +401,7 @@ These are deliberate waits during staging, not export speeds.
 
 V1-093, `74a0dd5a` plus Windows result read fix. The six rejection
 cases failed twice in 124 attempts with diagnostic logging. After
-the change the [six cases repeated 40 times](briefs/v1-stabilization.md#december-16--windows-delivery-reply)
+the change the [six cases repeated 40 times](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-delivery-reply)
 passed in 25.91 s. Separate local suites took 284.00 s Python,
 27.57 s editor and 0.94 s desktop. Functional checks on the RTX 4070 Ti.
 No full-size export benchmark.
@@ -409,7 +409,7 @@ No full-size export benchmark.
 ## December 16, 2026 — Windows Clean Grain preview rounding
 
 V1-092, `a00df17b` with final preview rounding, RTX 4070 Ti. Two
-[locked Electron checks](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+[locked Electron checks](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-clean-grain-and-media)
 at 2560 × 1440, disposable profiles, 1500 × 1000 photo. CPU preparation
 with GPU blend. Preparation and readback took 5.030–5.138 s with colour
 cleaning, 1.900–2.009 s without. Live blend and readback took
@@ -422,7 +422,7 @@ Python failure in the separate delivery handoff after rejection.
 ## December 16, 2026 — Windows CPU Clean Grain and preview
 
 Windows PC, RTX 4070 Ti, `c96b12a7` plus local reference fix. The
-[Windows checks](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+[Windows checks](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-clean-grain-and-media)
 ran separately from Electron under the normal suite policy. Python
 305.29 s including serial, editor 28.75 s, desktop 0.94 s. Functional
 results only. No export speed comparison. Disposable 2560 × 1440 app
@@ -2521,7 +2521,7 @@ controlled before/after speed comparison.
   appeared at 0.5, 1.1 and 58.7 s. No drawing gap reached the 50 ms
   recording threshold. Longest main-thread block 63 ms. Peak 2.67 GB,
   minimum available 3.87 GB. The two JPEG XL CPU recoveries also
-  disqualify the run. See [the seven misses](briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo).
+  disqualify the run. See [the seven misses](archive/briefs/v1-stabilization-2026-12-18.md#v1-023--mixed-folder-on-the-neo).
 
 **V1-074 · Cancelled DNG work.** One more [cold Single run](../../codebase/output/quick-library-check/v1-074-single/report.json)
 on the 8 GB Neo at `ede88b03` with V1-074 (committed as `00e852dd`),
@@ -2641,7 +2641,7 @@ Correctness runs on this Neo. [Bounded DSC00264](../../codebase/output/v1-004/ce
 GPU / CPU export in seconds for Ultra HDR 1.62 / 1.34, AVIF 5.79 / 5.79
 and JPEG XL 8.03 / 8.09. Full-size IMG_0114 neutral, wide Feather
 and standalone SDR peaked at 2.94 GB. Indexing was active at the end,
-so exclude Canon speed comparisons. See the [check details](briefs/v1-stabilization.md#v1-009--colour-and-brightness).
+so exclude Canon speed comparisons. See the [check details](archive/briefs/v1-stabilization-2026-12-18.md#v1-009--colour-and-brightness).
 
 ## December 13, 2026 — V1-004 default on the MacBook Neo
 

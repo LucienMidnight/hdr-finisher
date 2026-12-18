@@ -91,7 +91,7 @@ a lookup location for tests; `P0` is
 
 The manifest contains 61 files including sidecars and the project, about 2.7 GiB (2.90 GB) with DSC00636 added in `76f1cf12`.
 All 61 entries, including the ten November 18 RAWs, matched by size and
-SHA-256 on Windows on December 16. The [PC inventory](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+SHA-256 on Windows on December 16. The [PC inventory](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-clean-grain-and-media)
 also found 17 unexpected files. Keep the extra-file check and originals intact.
 No extra iPhone samples were added. The source column records provenance, not
 paths a test may read.

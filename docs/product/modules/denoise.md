@@ -15,7 +15,7 @@ preview RGB to the nearest half-precision value after Evenness on
 December 16. Halfway values use the even neighbour. Only CPU-prepared
 Clean Grain records take this step. Keep the earlier colour mix,
 GPU-prepared layers, Proof and export unchanged. In two
-[Windows checks](../../technical/briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media)
+[Windows checks](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-clean-grain-and-media)
 the worst difference at 100% stayed within 0.88 times the existing
 allowance. Keep the signed and halfway cases across a tile boundary
 alongside the independent photo comparison.
@@ -98,7 +98,7 @@ brightness and colour guided lift. Keep the original tap order, float32
 rounding, edge handling and three-tile scheduling. Unsupported layouts,
 offset lookups and older libraries still use NumPy. The delivery scope
 ends on tile return or error. Grade previews and Deep Clean keep their
-existing implementations. See [verification](../../technical/briefs/v1-stabilization.md#december-14--v1-081-integration).
+existing implementations. See [verification](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-081-integration).
 
 ## December 14 — Normal RAW export investigation
 
@@ -189,7 +189,7 @@ lost some warmth, even with edge protection. The effect on DSC05293
 was smaller but the chair also became less warm. Use Luminance and
 Color Noise for the main balance. Back off Splotches to recover colour
 in small features. See the [five-photo review](../../../codebase/output/v1-008/index.html)
-and [approved revision and checks](../../technical/briefs/v1-stabilization.md#december-14--v1-008-hybrid-trial).
+and [approved revision and checks](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-008-hybrid-trial).
 
 ## December 14 — Denoise comparisons stay offline
 
@@ -197,7 +197,7 @@ V1-043. Launching with either old QUAL-1 variable now gives the standard
 colour protection, RAW cleanup and cache keys. Only the offline crop
 review can substitute the trial thresholds. Its comparison has a separate
 RAW cache identity and restores the default even after an interruption.
-The [three fresh dark RAW comparisons](../../technical/briefs/v1-stabilization.md#v1-043--isolate-denoise-research)
+The [three fresh dark RAW comparisons](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-043--isolate-denoise-research)
 matched the normal Proofs and exported files exactly.
 
 ## December 13 — Clean Grain for v1
@@ -208,7 +208,7 @@ an existing Clean Grain project or applying a preset can change both the
 preview and the exported picture. Denoise stays off on new photos.
 The shared measurement, Deep Clean and the separate delivery route
 policy stay in place. No migration or per-project renderer choice.
-The [December 14 dark RAW checks](../../technical/briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws)
+The [December 14 dark RAW checks](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-016--full-size-clean-grain-on-dark-raws)
 confirmed full-size CPU Proof and Export agreement. Compression remains
 a separate visual review consideration.
 
@@ -236,7 +236,7 @@ scale alone was insufficient. Store the fully corrected reference, carry
 the rounding and choose the best of five adjacent scales at preparation.
 Keep 16 bytes per pixel and the same live controls. Test the shader’s
 brightness before half-float storage and the finished picture after it.
-See [tests and shadow review](../../technical/briefs/v1-stabilization.md#v1-009--colour-and-brightness).
+See [tests and shadow review](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-009--colour-and-brightness).
 
 ## December 13 — V1-004 renderer comparison
 
@@ -319,7 +319,7 @@ current foreground reduction at the same Fit size on an unchanged Mac
 screen. The renderer rechecks the surface before presentation. Ignore
 duplicates while Library is active. Changed display capabilities and
 window sizes still redraw. Keep the same pixels, zoom levels and limits.
-[Neo replay](../../technical/briefs/v1-stabilization.md#december-14--v1-076-duplicate-display-reports).
+[Neo replay](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-076-duplicate-display-reports).
 
 ## December 13 — Leaving Grade with Denoise enabled
 

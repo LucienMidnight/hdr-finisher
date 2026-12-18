@@ -1,6 +1,6 @@
 ## December 18, 2026 — Standard Inpaint on texture
 
-[V1-024](../../technical/briefs/v1-stabilization.md#december-18--content-aware-inpaint).
+[V1-024](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint).
 Steve rejected the blurred circle on the petal above the insect in DSC04375
 and accepted the revised spot at 100%. Steve also accepted placing and
 moving repairs, Heal and Clone source selection and undo for v1.
@@ -20,7 +20,7 @@ is a possible v2 direction. It is outside v1.
 
 ## December 18 — Opening Perspective after typed edits
 
-[V1-104](../../technical/briefs/v1-stabilization.md#december-18--perspective-after-typed-edits).
+[V1-104](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--perspective-after-typed-edits).
 When a grade change is still saving, wait for its acknowledged revision
 before preparing a new Perspective base. Discard requests from a closed
 draft, changed photo or different lane. An existing GPU base can still
@@ -55,12 +55,12 @@ switching. A change that alters no saved look needs no upgrade prompt.
 grades and suggest corrections for changed tools. Keep originals
 recoverable, identify uncertain conversions for review and let the
 user decline. No automatic corrections or library migration approved
-for 1.x. See [V1-040](../../technical/briefs/v1-stabilization.md#december-18--public-grade-compatibility)
+for 1.x. See [V1-040](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--public-grade-compatibility)
 for the remaining release checks.
 
 ## December 16 — Windows whole-picture SDR Match
 
-The [headless CPU check](../../technical/briefs/v1-stabilization.md#v1-019--whole-match-through-the-cpu-session)
+The [headless CPU check](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-019--whole-match-through-the-cpu-session)
 matched all nine current loads. Worst body mean ΔE2000 was 0.8474
 rounded up, below 2. One Undo restored each document. Two deliberately
 unsafe fits left prior edits and history intact. Preserve November’s
@@ -326,9 +326,8 @@ delivery ceiling is still applied after Bloom.
 The [investigation plan](../../technical/archive/briefs/next-version-investigation-sprint-2026-11-13.md)
 finished with 12 research reports and a [proposal](../../technical/briefs/proposal-next-version-2026-11-13.md)
 whose first three phases Steve approved. That closed the investigation, not
-the implementation. Proposal decision 9 still needs Steve's list of remaining
-Retouch changes and an example photo/grade that reproduces the Match fault.
-Those are separate from the Retouch and Match fixes already documented below.
+the implementation. Steve accepted Retouch on December 18 and moved the historical
+Match report to [candidate testing](../PRD.md#v1-manual-testing).
 
 ## December 2: Phase 3 multiscale Detail
 
@@ -2914,7 +2913,7 @@ every edit must be undoable.
 - Local adjustments and masks (brush, gradients, luminance, colour,
   combined masks). V1 must add a healing brush in the local adjustment
   module (one Retouch brush with Inpaint, Heal and Clone modes) and hue
-  selection as a local-adjustment mask. Hue selection is built October 27; the complete Retouch feature remains open.
+  selection as a local-adjustment mask. Hue selection is built. Steve accepted Retouch on December 18.
 - Match entire HDR grade (SDR Match).
 - Group presets, history and undo, saving (autosave and explicit save),
   projects.
@@ -2935,7 +2934,7 @@ that draws the preview belongs to [preview-and-gpu](preview-and-gpu.md).
 | ~~HDR Lift/Gamma/Gain is deprecated now that Exposure Bands exists.~~ Superseded: Lift/Gamma/Gain in both lanes becomes Tone's Shadows/Midtones/Highlights with Center and Width, plus Blacks; see the October 27 tone note at the top. | 2026-08; replaced by Steve 2026-10-27 |
 | Naming rule: "Exposure" is always an equal change in stops; tone names (Blacks, Shadows, Midtones, Highlights) are curves on that part of the range, measured in stops from middle grey. | Steve, 2026-10-27 |
 | COLOR-DESAT-01 is built in both Color lanes, after Saturation/Vibrance and before HSL; zero amounts are exactly neutral. Starts and fade widths await by-eye review. | Steve’s October 26 brief; built 2026-10-27 |
-| A healing brush in the local adjustment module and hue selection as a local-adjustment mask are required for v1. Hue selection is built October 27; the complete Retouch feature remains open. | Steve, 2026-10-21 |
+| A healing brush in the local adjustment module and hue selection as a local-adjustment mask are required for v1. Hue selection is built. Steve accepted Retouch on December 18. | Steve, 2026-10-21 |
 | Retouch starts on the CPU, preserving a fallback for later GPU work. Inpaint is the default, targeting PatchMatch with Krita as the main reference; Heal follows darktable/GIMP and Clone shares the brush infrastructure. See the [development plan](../../technical/local-adjustments.md#retouch-brush-development-plan-october-21-2026). Quality/performance are not yet validated. | Steve, 2026-10-21 |
 | Retouch (all Inpaint methods, Clone and Heal) moves to GPU execution, replacing the October 21 CPU-first decision. CPU fallback must use the same parallel search, iteration order, seeds and candidate rules; route fallback must be visible and logged per photo. No new saved fields. Outside repair footprints existing finished-image tolerances remain; inside, Steve judges labelled crops, with mean and p99.9 differences reported as information. | Steve, 2026-10-28 |
 | Warm CPU fallback targets: three seconds native, two seconds Fit on 24 MP. Keep shared CPU preview unchanged; GPU target remains one second native and Fit. Retain the reported Clone timing misses as usable. | Steve, 2026-10-28 |
@@ -3156,7 +3155,7 @@ and lens corrections, Denoise, Black & White, SDR Match, group presets
 - **Presets window management** (PRESETS-01), built October 27 (see section 5): rename, confirmed Update, import and
   selected export are built; Steve’s app check is pending.
 - **Match entire HDR grade fault** reported October 11. The
-  [first record](../../technical/briefs/v1-stabilization.md#december-18--match-history)
+  [first record](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--match-history)
   separates an earlier colour mismatch after success from a later
   failure. Neither source nor the exact message is known. The whole
   Match refusal test protects the previous grade, both history stacks
@@ -3263,7 +3262,8 @@ Sharpen review below are v1. Item 2 waits on Steve's recorded photo. Item 4
 
 1. **Built October 27:** Highlight and Shadow Desaturation in Color
    (COLOR-DESAT-01), awaiting Steve’s by-eye review; see section 4.
-2. Follow V1-025 for the October Match incident. Preserve source, grade, result and error together if it recurs.
+2. Steve will [try Match while editing the candidate](../PRD.md#v1-manual-testing) (V1-025).
+
 October 27 layout follow-up: the preset search has its own 32px input row
 above the independently scrolling list, with the existing text-field styling.
 This corrects the collapsed search row reported in Steve’s screenshot.
@@ -3301,7 +3301,7 @@ No GPU processing check applies to this HTML/CSS layout correction.
 7. Remove unused legacy shader inputs, if confirmed unused.
 8. **Required for v1 (Steve, October 21, 2026):** healing brush in the
    local adjustment module, and hue selection as a local-adjustment mask.
-   Hue selection is built October 27 (section 4). Complete Retouch remains open.
+   Hue selection is built (section 4). Retouch was accepted December 18.
 9. Claude's design pass on the integrated global/local HSL panel, then
    Steve's real-photo HDR review. The required hue-selection mask remains
    built separately October 27 in item 8.

@@ -1,6 +1,6 @@
 ### December 18, 2026 — Refresh Standard Inpaint previews
 
-[V1-024](../../technical/briefs/v1-stabilization.md#december-18--content-aware-inpaint).
+[V1-024](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint).
 Scenes, screen previews and both finished thumbnail renditions distinguish
 the revised fill for enabled Standard Inpaint. The saved recipe can omit
 the default method and mode. No other repair or disabled stroke requires
@@ -8,21 +8,21 @@ a rebuild. The stored photo and grade stay unchanged.
 
 ### December 18, 2026 — Keep detail visible while Fit rebuilds
 
-[V1-102](../../technical/briefs/v1-stabilization.md#december-18--rebuilding-fit).
+[V1-102](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--rebuilding-fit).
 Releasing the fitted canvas may start another Fit draw. Keep the
 finished 100% crop on screen for the identical selection only.
 A different photo, grade, file revision or display still clears it.
 
 ### December 18, 2026 — Stored DNG detail
 
-[V1-101](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+[V1-101](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--dng-detail).
 Read HDR and authored SDR from the same saved DNG scene as needed.
 If the host cannot draw a full preview, keep the warning visible
 through a folder refresh. A new explicit zoom can try again.
 
 ### December 18, 2026 — Opening a DNG at full detail
 
-[V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+[V1-100](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--dng-detail).
 Release dead upload storage before starting native CPU DNG work and
 wait for enough memory for import. A temporary shortage before the
 worker starts no longer turns into a remembered picture error.
@@ -30,7 +30,7 @@ The decoder can still refuse if resources change after admission.
 
 ### December 18, 2026 — Uncached HEIC detail
 
-[V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).
+[V1-099](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--native-heic).
 At 100% the selected HEIC can release its saved screen textures before
 requesting the larger GPU reservation. Keep the displayed preview in
 place. Transfer native RGB and its optional SDR reference separately
@@ -39,7 +39,7 @@ the two colour paths and the memory limits are unchanged.
 
 ### December 18, 2026 — Full detail when memory is tight
 
-[V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+[V1-098](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--neo-zoomed-navigation).
 On the selected photo, recheck a potentially temporary shortage once
 after half a second, before starting development. Moving to another
 photo cancels the wait. If the new reading still leaves too little
@@ -52,11 +52,11 @@ Steve confirmed that a filmstrip click in Single keeps the same zoom and
 position as arrow navigation. Ask for full detail on the selected photo.
 While it loads, show that photo's enlarged preview. Keep the existing
 edge clamping, selected-photo-only development and memory limits.
-[V1-097](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+[V1-097](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--neo-zoomed-navigation).
 
 ### December 16, 2026 — Save previews through linked folders
 
-[V1-095](../../technical/briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage).
+[V1-095](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-library-colour-and-preview-storage).
 Keep the path shown by Library and its virtual copy identity. Match a
 deferred preview to the same physical source used when building it.
 Check the source key behind a different path before publishing. Retain
@@ -131,7 +131,7 @@ when its Fit bitmap has none. A developed Fit still supplies its own look.
 Queue native crops with saved previews on their shared renderer so a new
 session cannot replace the original while its pixels are loading. Edited
 photos continue to enlarge the saved screen preview with a note to use
-Grade for detail. [Neo verification](../../technical/briefs/v1-stabilization.md#december-14--v1-063-compare).
+Grade for detail. [Neo verification](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-063-compare).
 
 ### December 14, 2026 — Cancel abandoned DNG reads in Library
 
@@ -141,7 +141,7 @@ its viewer has moved on. Hold its full memory reservation until the reader
 exits. An observed interruption follows the Library cancellation path.
 An unrelated decoding error still reaches the ordinary error handler.
 No change to active photo processing, Grade, saved previews or budgets.
-See [V1-074](../../technical/briefs/v1-stabilization.md#v1-074--cancelled-dng-preparation).
+See [V1-074](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-074--cancelled-dng-preparation).
 
 ### December 14, 2026 — Neo mixed-folder acceptance remains open
 
@@ -149,7 +149,7 @@ The Single check verifies the expected neighbour in folder order and the
 displayed screen preview through the next animation frame. The quick check
 reports GPU source fallbacks and fails on macOS even if a CPU thumbnail
 appears. Explicit CPU selection before a GPU attempt stays separate.
-Ten Single steps passed. The [whole-folder check](../../technical/briefs/v1-stabilization.md#v1-023--mixed-folder-on-the-neo)
+Ten Single steps passed. The [whole-folder check](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-023--mixed-folder-on-the-neo)
 showed 43 of 50 photos. Keep the first-screen cancellations, two large
 memory requests and unresolved JPEG XL colour open in V1-070–072.
 No change to the app, cache sizes, quality or timing requirements.
@@ -280,7 +280,7 @@ sources download into one buffer, released after the last tier unless
 explicitly retained for a retry. A DNG tile reuses its upload scratch and
 reads directly from the mapped GPU result. Large original-file profiles
 and JPEG XL previews process bounded rows on the shared CPU pool.
-At `f3e0e913`, the [mixed-folder survey](../../technical/briefs/v1-stabilization.md#december-14--whole-folder-checkpoint)
+At `f3e0e913`, the [mixed-folder survey](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--whole-folder-checkpoint)
 showed 50/50 once with the display locked. The unlocked repeat exposed
 a separate cancelled development holding the repaired source on the helper.
 The last consumer now releases the failure traceback as well as the prepared

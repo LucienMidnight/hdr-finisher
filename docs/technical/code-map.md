@@ -46,7 +46,7 @@ upload and a replacement during a shared read as well as the existing
 `source-transport.test.js` cases. On the Neo those tests passed expiration,
 bounds, mid-pair cancellation, stale readback, scale reuse and pinning.
 The real workspace switch and reopen check is in
-[V1-022](briefs/v1-stabilization.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
+[V1-022](archive/briefs/v1-stabilization-2026-12-18.md#v1-022--interrupted-raw-workflow-and-desktop-lifecycle).
 
 ## Tooltip editing catalogue (November 16, 2026)
 

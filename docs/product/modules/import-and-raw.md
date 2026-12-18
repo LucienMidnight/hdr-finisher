@@ -413,7 +413,7 @@ XYZ throughout and D50 to D65 adaptation. Profile names never select
 colour. Unknown or failed interpretations stay manual. Explicit choices
 use the encoded samples. Affected Mac source and Library caches rebuild.
 Keep the Windows helper and its separate oracle unchanged. Linux still
-needs the helper. See [V1-072](../../technical/briefs/v1-stabilization.md#v1-072--jpeg-xl-source-colour-on-the-neo).
+needs the helper. See [V1-072](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-072--jpeg-xl-source-colour-on-the-neo).
 
 ### November 13: bounded JPEG XL metadata helper (P1-D)
 

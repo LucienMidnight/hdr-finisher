@@ -4,17 +4,24 @@
 
 [Release brief](../briefs/v1-stabilization.md) · [Performance](scorecard.md) · [Thread prompts](threads.md) · [Register](issues.jsonl)
 
-**Phase 2 · Stability** — release pending.
+**Phase 3 · Performance** — release pending.
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
 **Outstanding** — P0 0 · P1 14 · P2 3 · P3 0. 16 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
+
+**Finish when** — Keep at least 2 GB available and stay inside the app budget. Verify original-size Q100 16-bit HDR JPEG XL with default DSC00636.ARW, exact delivery and Proof identity, full validation and the approved Neo selection with unchanged admission limits. Include sustained queue evidence before closing.
+
+The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo) and both Proof comparisons passed. The earlier 1.089 GB reading remains unexplained. Capture both memory readings if it recurs. [Investigation history](../archive/briefs/v1-stabilization-2026-12-18.md#v1-083--sony-memory-history).
 
 ## Current work
 
-- **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — The [October 11 source note](../briefs/v1-stabilization.md#december-18--match-history) explicitly lacks both photos and the error. Mac project history starts November 14. Earlier PC history or a recurrence is needed.
+- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, blocked) — Neo. The [Single checks](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo) still show long cold DJI RAW development after V1-074. Keep the first-screen workload in V1-070 distinct. Other workflows need a quiet candidate.
+- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — Steve to try the first Amount drag at 100% before further timing. It took 410 ms before the hybrid and 748 ms on its first version. The corrected hybrid on 2d56994d passed the Fit retest at 28.6–29.5 fps. Other zooms and the light grade still need a quiet Neo.
+- **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
+- **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 
 ## Evidence and handoff
 
@@ -23,5 +30,5 @@ Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision 
 - V1-101 · ac0526a5 · Neo. [Stored DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) displayed 5304 × 7954 with at least 3.092 GB available across the run. Both reading orders matched the saved pixels and the late refusal check kept its warning.
 - V1-102 · f3cbf585 · Neo. [Forced Fit eviction](../performance-table.md#december-18-2026--fit-eviction-on-the-neo) first cleared the HEIC detail with selection, zoom and centre unchanged. After the fix it kept the visible crop. All three screenshot checks and the grade-change guard passed. The first spontaneous trigger was not logged.
 - V1-103 · b888f8f3 · Neo. [Cold navigation and forced Fit eviction](../performance-table.md#december-18-2026--releasing-sony-detail-on-the-neo) both showed HEIC, ARW and DNG at 100% with at least 3.436 GB available. GPU charge at DNG start fell to 687–689 MB. Earlier reserve failures retained. Grouped checks passed with 118 skips.
-- V1-104 · 8b1d5d07 · Neo. [Perspective after typed edits](../briefs/v1-stabilization.md#december-18--perspective-after-typed-edits) passed GPU draft reuse, cancellation, edits in flight, Reset and intentional recovery. The tagged viewer required a GPU draft after rapid typing. All 77 focused checks passed.
-- V1-024 · c967d2ae · Neo. Steve accepted the [revised Sony spot and brush controls](../briefs/v1-stabilization.md#december-18--content-aware-inpaint). Nine GPU cases, saved RAW Library and Proof, ten delivery cases and grouped checks passed. Clone and Heal images stayed identical.
+- V1-104 · 8b1d5d07 · Neo. [Perspective after typed edits](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--perspective-after-typed-edits) passed GPU draft reuse, cancellation, edits in flight, Reset and intentional recovery. The tagged viewer required a GPU draft after rapid typing. All 77 focused checks passed.
+- V1-024 · c967d2ae · Neo. Steve accepted the [revised Sony spot and brush controls](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint). Nine GPU cases, saved RAW Library and Proof, ten delivery cases and grouped checks passed. Clone and Heal images stayed identical.

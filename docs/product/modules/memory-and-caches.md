@@ -1,6 +1,6 @@
 ## December 18 — Releasing native Library buffers
 
-[V1-103](../../technical/briefs/v1-stabilization.md#december-18--native-gpu-buffer-release).
+[V1-103](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--native-gpu-buffer-release).
 After destroying the previous photo’s native planes, submit an empty
 batch on their GPU queue and request completion. This lets the GPU
 release their memory even while the next photo is decoding on the CPU.
@@ -13,11 +13,11 @@ scene, expand only the requested rendition. Cache accounting observes
 the arrays already loaded. It must never load a second one. A second
 rendition or a peak search can still request the other pixels. Drop
 the previous short hold before building a different native frame.
-Keep active draws alive. See [V1-101](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+Keep active draws alive. See [V1-101](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--dng-detail).
 
 ## December 18 — DNG full detail admission
 
-[V1-100](../../technical/briefs/v1-stabilization.md#december-18--dng-detail).
+[V1-100](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--dng-detail).
 Steve approved waiting for native CPU DNG import to fit. Read the
 decoder’s header estimate before admission. Keep the larger of the
 CPU estimate and import peak. Apply the stricter host reserve separately
@@ -29,7 +29,7 @@ compact on its way to full-size Library storage.
 
 ## December 18 — Native HEIC on unified memory
 
-[V1-099](../../technical/briefs/v1-stabilization.md#december-18--native-heic).
+[V1-099](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--native-heic).
 Steve approved applying the December 14 transfer calculation to full
 detail for .heic files with known dimensions and the full 52 bytes per
 pixel decoder estimate. Allow for RGB and an equally sized SDR reference
@@ -43,7 +43,7 @@ Other native formats and unknown sizes keep their previous admission.
 
 ## December 18 — Full detail after switching photos
 
-[V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+[V1-098](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--neo-zoomed-navigation).
 Steve approved one fresh check after 500 ms if the last memory reading
 would block selected detail before source work. Keep the 24 bytes per
 pixel plus 65,536 bytes estimate. Never subtract the previous photo's
@@ -57,11 +57,11 @@ V1-015. [Canon controls](../../technical/performance-table.md#december-16-2026--
 show that the main process can hold several full image uploads while
 the next job runs. Count these bytes and the GPU process's private commit.
 Keep both readings, the original 6.810 GB failure and the existing limits.
-[Consecutive saves and recovery](../../technical/briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
+[Consecutive saves and recovery](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-transfer-reliability)
 on the same Canon lowered the sampled peak from 5.984 to 4.107 GB in
 the 32-row trial. The extra wait was 14.11 s over 12 exports and two
 Proofs. Steve approved integration. Two SDR socket connections then failed.
-The [direct HTTP candidate](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers)
+The [direct HTTP candidate](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-production-transfers)
 reached 4.014 GB over six actions. Qualification is paused. Keep both clocks
 for any shipping check, including the memory held by each process while
 its successor works. No change to renderer choice, pixels or fallback.
@@ -182,7 +182,7 @@ The GPU reservation stays in place throughout. Check payload length and
 wait for the backend stream to close before allocating GPU buffers.
 For gain-map AVIF, transport integer codes only if every decoder sample
 round-trips bit for bit. Keep float32 otherwise. No allowance, rate or
-physical reserve changes. The [foreground survey](../../technical/briefs/v1-stabilization.md#december-14--foreground-library)
+physical reserve changes. The [foreground survey](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--foreground-library)
 also checks the saved repair path. Release the failed preparation's traceback
 when its last consumer leaves. Keep the decoder hold until all active RAW
 workers have stopped, including on cancellation.

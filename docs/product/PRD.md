@@ -4,8 +4,9 @@
 - **Status:** Living document. Created October 18, 2026, replacing
   `HDR_Finisher_PRD_v1.2.md` and the sprint PRDs. Those are kept, unchanged,
   in [archive](archive/README.md).
-- **Last status check:** October 18, 2026, against the code on
-  `film-look-rebuild`. A read-only audit compared every PRD with the code.
+- **December 18, 2026** · Private Mac candidate for [manual testing](#v1-manual-testing).
+  The [stabilisation archive](../technical/archive/briefs/v1-stabilization-2026-12-18.md)
+  records the work through Retouch acceptance.
 - **Library batch, October 26:** Steve tests HDR and SDR in the app; Claude
   traces backend.log with summarize_library_log.py. Logs record routes and
   stage durations; the screen wins when they disagree. Five local parts, one
@@ -41,6 +42,12 @@ know photo editing; they are not programmers.
 
 **Where it stands:** before 1.0, with no outside users. Version 0.9.4 is
 the current tagged release. Steve is the only tester.
+
+### V1 manual testing
+
+Steve, try **Match entire HDR grade** on a few photos as you edit. Compare
+SDR colours with the HDR grade. If colours look wrong or Match fails,
+keep the photo, grade and any error message together (V1-025).
 
 ## 2. Philosophy
 
@@ -170,12 +177,11 @@ may not contradict these.
 Denoise, Film Look, Black & White, preview and scopes, Proof, export and
 batch export, the photo Library, desktop packaging for three platforms.
 
-**V1 additions (Steve, October 21, 2026):** a healing brush in the local
-adjustment module (Retouch: Inpaint, Heal and Clone; CPU first), and hue
-selection as a local-adjustment mask. Both are required for v1. Hue selection is built. Inpaint, Heal and Clone
-are implemented on the GPU with CPU fallback; Retouch acceptance remains open. Details belong to the [Grade PRD](modules/grade.md).
+**V1 additions.** Hue selection and Retouch are built. Inpaint, Heal and
+Clone run on the GPU with CPU fallback. Steve accepted the revised Inpaint
+texture and brush controls on December 18. See the [Grade PRD](modules/grade.md).
 
-The [v1 checklist](../technical/briefs/v1-stabilization.md#december-14--v1-checklist)
+The [v1 checklist](../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-checklist)
 connects these requirements to the issue register. On December 14 Steve
 approved the hybrid Clean Grain appearance for v1. Keep Color Splotches
 adjustable at 100% by default. The coloured patches around the camera’s blue S
@@ -229,11 +235,8 @@ in v1; the deferred Looks feature is the Library browser and workflow.
 above for current assignments and the [module decisions](#7-waiting-on-steve)
 for remaining reviews.
 
-- Retouch brush (Inpaint, Heal, Clone), October 21 requirement. **On the GPU
-  since October 28**, but Steve's November 2 review found the tool still needs
-  work; the specific problems are still to be captured with Steve. This is the
-  only unfinished v1 feature. Hue-selection local mask **built October 27**,
-  awaiting Steve’s by-eye review.
+- Steve accepted Retouch for v1 on December 18. The local hue mask
+  still needs a visual review alongside HSL.
 - Highlight and Shadow Desaturation in Color (COLOR-DESAT-01): **built
   October 27**, awaiting Steve’s by-eye review.
 - Presets window: rename, edit, import, export (PRESETS-01). Moved up to v1
@@ -259,8 +262,8 @@ for remaining reviews.
   grades written by newer versions, and say when an update changes a look.
   See the Grade PRD. **Built October 28.**
 - Steve's by-eye reviews (RAW exposure sheet, Film Grain, Looks, separate Bloom,
-  HSL, exposure-warning wording, Black & White sliders) and the Match fault
-  (the October source and message are still unknown, see V1-025).
+  HSL, exposure-warning wording, Black & White sliders) and the
+  [Match check](#v1-manual-testing).
 - Library loose ends (November 6): virtual-copy creation/indexing and the remaining
   mezzanine decode/stand-in work are fixed. Windows 4d memory/retained-owner
   acceptance was already completed November 5. Batch 5b true cold/heavy-grade
@@ -270,11 +273,6 @@ for remaining reviews.
   Unedited RAWs stay in SDR. An HDR file follows the Library switch. On
   December 14, V1-029 confirmed that both Grade and Library used the
   embedded SDR picture of the same unedited gain-map AVIF in SDR mode.
-
-**Status, November 6, 2026.** Every v1 feature except Retouch is built.
-What remains: Retouch, the Match fault, the Library loose ends above and
-Steve's by-eye reviews; then the release-check repair, polish pass,
-installer and bug hunt.
 
 **December 14, 2026 · Normal RAW export speed.** Steve counts 50 MP as
 normal. Aim for about a minute from Export to a usable file on the Neo.
@@ -333,10 +331,10 @@ Working rules for coding agents, including how much to test:
 
 ## 5. Module map
 
-| Module | Covers | Main code | PRD | State, October 18 |
+| Module | Covers | Main code | PRD | State |
 | --- | --- | --- | --- | --- |
 | Import and RAW | Input formats, camera RAW and DNG development, source interpretation, starting look | `loader.py`, `raw_import.py`, `linear_dng.py`, `gainmap_decoders.py`, `sessions.py` | [import-and-raw](modules/import-and-raw.md) | Built. **RAW Exposure zero implemented; Library picture agreement and final review open.** |
-| Grade | HDR and SDR controls, curves, Detail, local adjustments and masks, Denoise, Black & White, SDR Match, presets | `adjustments.py`, `local_adjustments.py`, `denoise_adaptive.py`, `sdr_match.py`, `frontend/*` panels | [grade](modules/grade.md) | Built, including hue-selection masks, Color desaturation and preset management. Complete v1 Retouch and the Match fault remain open. |
+| Grade | HDR and SDR controls, curves, Detail, local adjustments and masks, Denoise, Black & White, SDR Match, presets | `adjustments.py`, `local_adjustments.py`, `denoise_adaptive.py`, `sdr_match.py`, `frontend/*` panels | [grade](modules/grade.md) | Built, including hue-selection masks, Color desaturation and preset management. Retouch accepted. Match is part of manual testing. |
 | Film Look | Stocks, papers, grain, halation, Looks | `film_stock.py`, `film_grain.py`, `film_stocks/`, shaders | [film-look](modules/film-look.md) | Rebuild phases 1 to 6 built. Grain data mostly estimates. |
 | Bloom | Frame-wide highlight glow after Film Look and before Vignette | `bloom.py`, WebGPU shaders | [Grade](modules/grade.md) | Amount, Threshold, Radius and bypass |
 | Preview and GPU | WebGPU preview, viewport-bounded rendering, zoom, scopes, GPU memory, CPU/GPU parity | `webgpu-*.js`, `gpu-*.js`, `render_cache.py`, `scopes.py` | [preview-and-gpu](modules/preview-and-gpu.md) | Built. Several performance follow-ups open. |
@@ -347,11 +345,10 @@ Working rules for coding agents, including how much to test:
 
 ## 6. Priorities (Steve, October 18, 2026)
 
-**December 13, 2026.** Prepare v1 for stability and performance on the
-MacBook Neo first. Use the [release handoff](../technical/v1/status.md)
-to choose work and the [brief](../technical/briefs/v1-stabilization.md)
-to reconcile older checklists with the module decisions and current code.
-Windows and Linux qualification remain in scope.
+**December 18, 2026.** Edit real photos on the private Mac build.
+Use the [handoff](../technical/briefs/v1-stabilization.md) for remaining
+performance, visual and release checks. Windows and Linux qualification
+remain in scope.
 
 **Superseded October 26, 2026:** GPU delivery, Library responsiveness and
 the RAW Exposure zero start are built (pending Steve's reviews where noted
@@ -378,7 +375,7 @@ section 3; the October 18 list below is kept as history.
    deferred to v2 (Steve, October 21, 2026). See
    [photo-library](modules/photo-library.md).
 5. **V1 local adjustments** (Steve, October 21, 2026): add a healing brush
-   and a hue-selection mask. Hue selection is built October 27; complete Retouch remains open. See
+   and a hue-selection mask. Both are built. Steve accepted Retouch on December 18. See
    [grade](modules/grade.md).
 
 ### Next performance round: heavy Film looks with Denoise (Steve, November 14, 2026)
@@ -419,15 +416,15 @@ Found during the November 8 release check. Each needs a brief before work starts
 | V2 portable projects: one-file packing; project index file ending | Deferred decision | Photo Library |
 | V2 Library Looks: one menu or two | Deferred decision | Photo Library |
 | Nested tags | Unapproved idea outside the stabilisation checklist | Photo Library |
-| Retouch and the original Match fault | V1-024 and V1-025 | Grade |
-| Deep Clean row correction | V1-028 | Denoise |
+| [Match during editing](#v1-manual-testing) | V1-025 | Grade |
+| First Clean Grain drag at 100%, zoom flicker and export waits | V1-030, V1-031 and V1-033 | Grade and Export |
 | Fast Film Look, Grain, Looks and separate Bloom | V1-053 and V1-054 before main | Film Look and Grade |
 | Match SDR highlights and stronger headroom | V1-055, separate from PC fit safety in V1-019 | Grade |
 | Desaturation, Tone, Black & White, HSL and local hue | V1-056 through V1-059 | Grade |
 | Exposure warnings, shadow threshold and RAW starting exposure | V1-060 | Photo Library |
 
-Before v1 remove Denoise research adapters and QUAL switches from normal launches
-(V1-043). See the [live register](../technical/v1/issues.jsonl) for acceptance
+Denoise research switches are isolated from normal launches (V1-043).
+See the [live register](../technical/v1/issues.jsonl) for acceptance
 steps and the [machine list](../technical/pc-followups.md) before handover.
 
 <a id="export-exclusive-rename-follow-up"></a>

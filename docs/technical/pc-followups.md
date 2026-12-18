@@ -9,19 +9,19 @@ GPU recovery, HDR ceiling and film/lens parity passed and are removed.
 Do not rebuild `library-mixed-v1` or switch its defaults until the Library
 speed comparison is finished.
 
-**December 18, Windows.** [Current handoff](briefs/v1-stabilization.md#december-18--windows-handoff-to-the-neo).
+**December 18, Windows.** [Current handoff](archive/briefs/v1-stabilization-2026-12-18.md#december-18--windows-handoff-to-the-neo).
 Steve approved the available RTX 4070 Ti for v1 checks. Keep independent
 hardware diagnosis for later. Sony and Canon delivered exact repeats.
 The original 55 and 54 invalid Library pixels and the December 5–6 Sony
 mismatch remain evidence of risk. New safety rejections recovered on CPU.
 Steve confirmed the physical HDR badge and accepted verification of the
-required media subset. Recheck [zoomed navigation](briefs/v1-stabilization.md#december-18--neo-zoomed-navigation)
+required media subset. Recheck [zoomed navigation](archive/briefs/v1-stabilization-2026-12-18.md#december-18--neo-zoomed-navigation)
 on Windows with the real HEIC, Sony and DNG. Check the one fresh reading
 if detail is refused, the 5.4 GB target and 6 GB ceiling. The Neo replay
 of Windows memory values cannot confirm actual Windows release timing.
 Return to Windows for the approved package and frozen-candidate checks when ready.
 
-**December 16, Windows.** [V1-013, V1-065 and V1-066](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
+**December 16, Windows.** [V1-013, V1-065 and V1-066](archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-clean-grain-and-media).
 Detail and both exFAT picker grades passed. The four offline Clean
 Grain comparisons now agree exactly. Two V1-092 preview checks passed
 after the final rounding change. All required media matched. Keep the 17 additional files separate from any claim of
@@ -56,7 +56,7 @@ Direct Parity matched the rendered bytes but took 60 analysis passes
 against 24 for Clarity Radius. The fixed-size replacement in `a7f4950e`
 removed that control and the corresponding test. V1-065 verified the
 current Sharpen Radius and zero-analysis drag checks on December 16.
-[Neo evidence](briefs/v1-stabilization.md#v1-017--current-detail-and-hsl-checks). The focused
+[Neo evidence](archive/briefs/v1-stabilization-2026-12-18.md#v1-017--current-detail-and-hsl-checks). The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
 The Micro Grain cold Fit follow-up was retired with that method on December 11. Edge Colour RAW failed
 the Sony Proof/Export encoded identity check in Round B. Three fresh
@@ -91,7 +91,7 @@ matched both exports and full-size Proof for all four photo/format pairs.
 The independent process-tree sample of 6.810 GB on instrumented Canon
 AVIF Proof exceeded the 6.6 GB allowance even though the app census on
 that action was 6.521 GB. [December 16 paired controls](performance-table.md#december-16-2026--windows-canon-proof-memory)
-isolated retained upload memory in Electron. [Repeated transfers](briefs/v1-stabilization.md#v1-015--windows-transfer-reliability)
+isolated retained upload memory in Electron. [Repeated transfers](archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-transfer-reliability)
 lowered the peak by 1.877 GB at a cost of 14.11 s across 14 actions.
 [December 17 qualification](performance-table.md#december-17-2026--windows-canon-direct-row-qualification)
 passed memory and recovery. Steve accepted the documented JPEG CPU/GPU
@@ -152,7 +152,7 @@ parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
 
 **December 6 Mac bug audit fixes ([audit](audits/2026-12-06-mac/README.md)):**
 
-10. [Windows file checks](briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection)
+10. [Windows file checks](archive/briefs/v1-stabilization-2026-12-18.md#v1-021-and-v1-094--windows-file-protection)
     passed R4-8 thumbnail recovery on NTFS and exFAT and R1-7 owned
     process shutdown. R1-1/R6-1 passed both live AVIF overwrite checks
     after V1-094. Steve confirmed the W-1 badge on the physical HDR display on December 18.

@@ -8,11 +8,11 @@ mean absolute RGB differences by 97.9% in both renditions. The decoded
 JPEG pair still exceeded the colour limits. Record that result as an
 accepted exception for this comparison, never as a numerical pass.
 Independent GPU repeats, Proof/export agreement, safety checks and
-all other colour limits still apply. [V1-015 evidence](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+all other colour limits still apply. [V1-015 evidence](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-production-transfers).
 
 ## December 16 — Overwrite approval follows file contents
 
-[V1-094](../../technical/briefs/v1-stabilization.md#v1-021-and-v1-094--windows-file-protection).
+[V1-094](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-021-and-v1-094--windows-file-protection).
 A different file identity requires a fresh approval on both Windows
 volumes. An in-place edit can retain the size, file ID and modification
 time. On exFAT the old approval allowed publication over changed bytes
@@ -36,7 +36,7 @@ eligibility, priority, retry, rejection and file validation rules remain
 unchanged. The threshold comes from the 3464 × 5202 Canon workload.
 The socket version twice failed to connect during SDR transfer. The
 HTTP version is awaiting repeat and fault tests. Keep the mixed-renderer
-JPEG colour failure open. [Verification](../../technical/briefs/v1-stabilization.md#v1-015--windows-production-transfers).
+JPEG colour failure open. [Verification](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-015--windows-production-transfers).
 
 ## December 16 — Retiring Windows GPU requests
 
@@ -46,7 +46,7 @@ being emptied. Withdraw the request before removing the claim and
 cancellation markers. If removal is blocked, keep the markers and
 let the existing sweep clean up later. A cancelled request must not
 keep the GPU busy. This leaves live preemption and retry rules intact.
-[Reproduction and checks](../../technical/briefs/v1-stabilization.md#v1-096--retired-windows-delivery).
+[Reproduction and checks](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-096--retired-windows-delivery).
 
 ## December 16 — Windows GPU delivery reply
 
@@ -57,7 +57,7 @@ once more. A persistent error still reaches the normal failure path.
 Keep the whole-job CPU fallback for invalid pixels and the rejection
 reason for both lanes. Do not resubmit that GPU job. An independent
 delivery gets its own attempt under the existing rules.
-[Windows evidence](../../technical/briefs/v1-stabilization.md#december-16--windows-delivery-reply).
+[Windows evidence](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-16--windows-delivery-reply).
 
 ## December 15 — Approved v1 Clean Grain delivery
 
@@ -202,7 +202,7 @@ Keep the existing original-size 50 MP Clean Grain and 16-bit JPEG XL HDR
 case. Separate a normal default grade from this recipe and report each
 format and number of output versions. Preserve all colour, pixel, peak,
 Proof, fallback and memory checks. A smaller output, different codec or
-less noise removal cannot qualify the same case. Track [V1-081](../../technical/briefs/v1-stabilization.md#december-14--v1-081-normal-raw-export-time).
+less noise removal cannot qualify the same case. Track [V1-081](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-081-normal-raw-export-time).
 
 ## December 14 — Build Proof during highlight measurement
 
@@ -221,7 +221,7 @@ files on IMG_0790 (Maximum Fidelity AVIF), DSC08360 and IMG_0114 (Q100
 Ultra HDR). Sony used bounded CPU under the existing admission check.
 No GPU job was submitted. All ceilings held. The compressed HDR files
 exceeded the advisory own-source targets, as did Sony’s SDR tail.
-[Measurements and settings](../../technical/briefs/v1-stabilization.md#v1-016--full-size-clean-grain-on-dark-raws).
+[Measurements and settings](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-016--full-size-clean-grain-on-dark-raws).
 Keep the experimental GPU route excluded. V1-043 restricts the Clean Grain
 and extended streamed GPU delivery overrides to explicit test mode.
 Normal launches retain the existing bounded streaming rules and CPU
@@ -240,7 +240,7 @@ grade, compression, renderer policy, pre-encode or decoded ceiling.
 
 The saved Sony and curves tests delivered identical bytes across the two
 transports on the Neo. Full-size Proof matched export on both renderers.
-Review the cost of the extra waits under V1-033. See [delivery checks](../../technical/briefs/v1-stabilization.md#v1-011--large-raw-delivery).
+Review the cost of the extra waits under V1-033. See [delivery checks](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#v1-011--large-raw-delivery).
 
 ## December 13 — Saved Clean Grain colour repair
 

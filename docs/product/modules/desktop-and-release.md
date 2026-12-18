@@ -1,3 +1,11 @@
+## December 18, 2026 · Private Mac candidate
+
+Steve approved the fast suites and packaged app checks for this private
+Apple silicon installer. Keep the focused release run for public qualification.
+The candidate shares version 0.9.4 with the last tag. Identify it by the
+build commit in the disk image filename and the app’s build information.
+See the [candidate handoff](../../technical/briefs/v1-stabilization.md).
+
 ## December 13, 2026 — Preparing v1
 
 Use the [v1 handoff](../../technical/v1/status.md) for active release work
