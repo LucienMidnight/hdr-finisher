@@ -4,10 +4,70 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Content-aware Inpaint
+
+**V1-024.** Neo at `1054bcaf` plus this fix. Steve rejected the soft
+circle above the insect and accepted the revised [60 px spot at 100%](../../../codebase/output/retouch-review/index.html).
+Same DSC04375 grade, first repair, seed, radius and 75% hardness. The
+[earlier fill](../../../codebase/output/retouch-review/earlier-native.png)
+exceeded the 33 px single-donor range. Averaging unrelated patches lost
+the diagonal texture. Matching overlapping neighbourhoods from the
+boundary inward supplied a better starting image and donor positions.
+Seeding the image alone still blurred fine detail. Seeding positions
+too continued a known stripe pattern. On smooth curves the first trial
+introduced false structure. Preserve the quadratic fit where neighbouring
+slopes change gradually.
+
+The [100 and 300 px tests](../../../codebase/output/v1-024/red.log)
+still lost fine grain during enlargement. Sample the difference between
+the winning native block and its enlarged low-resolution image at the
+same pixel offset. Keep the original blend. The [Retouch set](../../../codebase/output/v1-024/focus.log)
+passed 126 cases, with no serial cases selected. [Nine GPU cases](../../../codebase/output/v1-024/gpu-kernels.log)
+replayed exactly from bounded and full inputs, including the larger
+brush. All donor positions agreed. [Six PNG pairs](../../../codebase/output/v1-024/texture-comparison.log)
+matched at native size and Fit. All eight Clone and Heal PNG hashes
+matched the previous run. No change outside the spot in any native crop.
+Source and sidecar hashes held. [The full review](../../../codebase/output/v1-024/texture-review.log)
+uses a CPU RAW setup before creating the repair GPU.
+
+[Inpaint gestures](../../../codebase/output/v1-024/final-interaction.log)
+and [Clone and Heal controls](../../../codebase/output/v1-024/final-transfer-interaction.log)
+passed. The [ten delivery cases](../../../codebase/output/v1-024/final-delivery.log)
+covered Standard Inpaint, original texture, Clone and Heal, both normal
+and forced CPU. Batch routes, disclosure and full Proof byte equality
+passed. The [seven-repair Sony](../../../codebase/output/v1-024/saved-sony.log)
+passed the same Proof equality on both routes and decoded below 1000 nits.
+[Timing context](../performance-table.md#december-18-2026--inpaint-texture-on-the-neo).
+
+Two tiny-fixture launches reached the first edit before the hidden
+worker's initial poll. The [first failure](../../../codebase/output/v1-024/delivery-http.log)
+and [explicit reason](../../../codebase/output/v1-024/delivery-trace.log)
+show why the GPU-only test now waits for the existing worker readiness
+signal. No app startup or retry change. The [response trace](../../../codebase/output/v1-024/worker-delivery.log)
+also shows Grade taking priority at reservation and late progress reports
+on those expired jobs. The GPU resumed successfully. The [original run](../../../codebase/output/v1-024/delivery.log)
+retains the initial messages.
+
+The [old Library identity](../../../codebase/output/v1-024/library-red.log)
+could return a blurred preview even after updating the repair algorithm.
+Version only enabled Standard Inpaint in scene identities and indexed
+thumbnails. Both screen lanes follow the scene. All [27 cache checks](../../../codebase/output/v1-024/library.log)
+passed. The [Sony Library replay](../../../codebase/output/v1-024/final-library.log)
+accepted all nine uploads and reused the same picture on the second draw.
+
+Steve accepted the brush controls for v1, including placement, moving
+repairs, choosing a source and undo. Clone and Heal looked OK. No new
+controls or model download. Grouped checks passed after the Library fix.
+[Python](../../../codebase/output/v1-024/python-final.log) passed 5,716
+with 117 skips and the Starlette test client deprecation warning.
+[JavaScript](../../../codebase/output/v1-024/node-final.log) passed 1,976
+with one skip. [Desktop](../../../codebase/output/v1-024/desktop-final.log)
+passed 73.
+
 ## December 18 · Retouch close-ups
 
-**V1-024.** Neo at `ff8f8f09`. The [local comparison](../../../codebase/output/retouch-review/index.html)
-shows the unretouched centre, then the first saved DSC04375 spot alone.
+**V1-024.** Neo at `ff8f8f09`. The [original comparison](../../../codebase/output/retouch-review/earlier-native.png)
+used the first saved DSC04375 spot alone. The updated page above retains this crop.
 The other six repairs were omitted. Standard Inpaint used the saved 30 px
 radius and 75% hardness. Clone and Heal used a source 2% of the photo
 width to the left. [All three GPU repairs](../../../codebase/output/v1-024/review.log)
@@ -19,7 +79,7 @@ is created. No GPU repair was refused.
 none of the three methods changed a pixel outside the 2,832-pixel
 footprint in the native crop. All six GPU and CPU PNG pairs matched
 exactly at native size and Fit. The original RAW and sidecar still match
-the manifest. The [differences before rounding](../../../codebase/output/retouch-review/difference.json)
+the manifest. The [differences before rounding](../../../codebase/output/v1-024/earlier-difference.json)
 inside the spot are informational.
 
 The dark line above the insect disappears under the saved repair, with
@@ -27,10 +87,9 @@ a softer area on the petal. [Three CPU comparisons](../../../codebase/output/v1-
 keep the location, radius and seed. Standard with 10% hardness leaves
 some of the mark. Preserve original texture retains a thin line. Replace
 texture from donors fills it with more visible texture on this example.
-Both texture methods used 71% feather and 100% texture. The comparison
-adds these crops and the original to the generated page locally. No
-default or saved recipe changed. Steve still needs to judge the result
-and the [brush workflow](#v1-024--retouch-checks-before-owner-review).
+Both texture methods used 71% feather and 100% texture. The initial comparison included these crops and the original. No
+default or saved recipe changed. The [revised result and acceptance](#december-18--content-aware-inpaint)
+above supersede the initial review.
 
 ## December 18 · Vignette preview
 
@@ -2407,7 +2466,7 @@ Record fixes against it. A release candidate still needs separate qualification.
 | Requirement | Evidence or remaining work |
 | --- | --- |
 | Grade and Denoise | Prepared Clean Grain with the shared estimate and brightness fix. V1-008 locks the approved hybrid appearance. V1-016 covers delivery. Keep Deep Clean experimental with its existing exclusions. V1-028 covers Sony row correction. QUAL colour and RAW levels are offline only. Delivery overrides and the upgrade trial are test-only. See V1-043. |
-| Retouch, hue selection and Grade | Inpaint, Heal, Clone and hue selection exist. V1-024 covers the unresolved Retouch experience. V1-026 covers presets. V1-056–059 cover Desaturation, Tone, Black & White and HSL. Sharpen was accepted at 100%. |
+| Retouch, hue selection and Grade | Inpaint, Heal, Clone and hue selection exist. Steve accepted the revised Inpaint spot and brush controls under V1-024. V1-026 covers presets. V1-056–059 cover Desaturation, Tone, Black & White and HSL. Sharpen was accepted at 100%. |
 | Match | Main tones approved November 27 at 0.985 reference white with a shoulder from 0.75. Three of nine Windows examples refused safely. Separate the PC check (V1-019), missing fault report (V1-025) and highlight appearance (V1-055). |
 | Library and original files | V1-020–023 cover interruptions, platform safety, workspace and minimum memory. V1-027 covers preview building and batch metadata. V1-029 checks unedited HDR sources in SDR. V1-060 covers exposure review. Exclusive publication landed in `f1f394c0`. |
 | Film before main | V1-053 uses [December Grain](../../../codebase/output/film-grain-fast/review/index.html) for Sony and Canon at Fit and 100% (`307861a5`). The [November page](../../../codebase/output/review/film-fast-look/index.html) includes the old Grain and retired Pro-Mist. Lens Filters were removed in `319e380f`. Review standalone [Bloom](../../../codebase/output/bloom-parity/review/index.html) separately in V1-054. All 36 Grain and 12 Bloom image links resolved locally. These pages illustrate earlier changes. Recheck current Looks and any changed recipe before acceptance. |

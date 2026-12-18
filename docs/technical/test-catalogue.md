@@ -360,7 +360,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.8442 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0731 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.0095 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 22 | 1.8558 | 0.8869 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 27 | 1.8558 | 0.9359 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 3.5736 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0121 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4827 |  |
@@ -447,7 +447,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 37 | 20.7767 | 7.8212 | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 1.0761 | 0.4878 |  |
 | tests/test_retouch_parallel.py | Parallel score lanes preserve the serial candidate scores and donor ordering. | 3 | 0.0086 | 0.0052 |  |
-| tests/test_retouch_recipe.py | Checks retouch recipe behavior and regression contracts. | 22 | 2.9501 | 1.5453 |  |
+| tests/test_retouch_recipe.py | Checks retouch recipe behavior and regression contracts. | 27 | 2.9501 | 3.1699 |  |
 | tests/test_retouch_routes.py | Finished patch reuse and route disclosure across preview and delivery. | 13 | 2.7898 | 0.9661 |  |
 | tests/test_retouch_transfer.py | Native clone/heal behavior, independent of UI wording or code structure. | 8 | 0.1083 | 0.0443 |  |
 | tests/test_retouch.py | Checks retouch behavior and regression contracts. | 27 | 4.4045 | 2.1699 | Conditional skip: logical_cpus() < 2; pytest.skip("needs two logical CPUs") |
@@ -1059,7 +1059,7 @@ Real-app open-and-export baseline in isolated Electron. Optional --check-deliver
 
 #### `tests/retouch-delivery.js`
 
-Checks delivered Retouch output against the finished preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Checks full Proof and export byte equality, saved batch routing and fallback disclosure for Standard Inpaint at two sizes, original texture, Clone and Heal. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3952,7 +3952,7 @@ Deterministic bounded and whole-photo input fixtures for the hardware repair che
 
 #### `tests/retouch-gpu-kernels.js`
 
-Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior, including 60 and 100 px Standard Inpaint brushes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.235; Mac 0.098.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5036,7 +5036,7 @@ Profile repeated Fit <-> magnified zoom cycles and pans on a project, with. Runs
 
 #### `tests/retouch-delivery.js`
 
-Checks delivered Retouch output against the finished preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Checks full Proof and export byte equality, saved batch routing and fallback disclosure for Standard Inpaint at two sizes, original texture, Clone and Heal. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5310,7 +5310,7 @@ Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored chec
 
 #### `tests/retouch-gpu-kernels.js`
 
-Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior, including 60 and 100 px Standard Inpaint brushes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.235; Mac 0.098.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

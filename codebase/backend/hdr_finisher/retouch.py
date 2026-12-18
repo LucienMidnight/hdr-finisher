@@ -49,6 +49,7 @@ class RepairInput:
     mask: np.ndarray
     origin: tuple[int, int] = (0, 0)
     excluded: np.ndarray | None = None
+    standard: bool = True
 
     region_edge = MAX_REGION_EDGE
     defect_pixels = MAX_DEFECT_PIXELS
@@ -73,7 +74,7 @@ class RepairInput:
             if self.excluded.shape != m.shape or self.excluded.dtype != np.bool_:
                 raise ValueError("Additional exclusion must be a boolean ROI mask")
             e = e | self.excluded
-        return type(self)(p.copy(), m.astype(np.float32, copy=True), self.origin, e.copy())
+        return type(self)(p.copy(), m.astype(np.float32, copy=True), self.origin, e.copy(), self.standard)
 
 
 class NativeRepairInput(RepairInput):
@@ -292,10 +293,12 @@ class CpuInpaint:
         tx = np.clip(targets[:, 1, None] + offsets[:, 1], 0, w - 1)
         lookup = np.full((h, w), -1, dtype=np.int32)
         lookup[targets[:, 0], targets[:, 1]] = np.arange(len(targets))
-        from .retouch_search import proposals
+        from .retouch_search import proposals, seed_texture
         field, phases = proposals(settings, (h, w), sources, len(targets))
         known = ~excluded
         work, align_tone = _tone_guide(image, defect, excluded, r)
+        if request.standard:
+            seed_texture(work, defect, excluded, settings, field, lookup, checkpoint)
         guide_mean = _patch_mean(work, r)[targets[:, 0], targets[:, 1]]
         # Common scalar avoids overflow without changing RGB SSD ordering.
         scale = max(float(np.max(np.abs(image[known]))), 1e-12)
@@ -398,15 +401,36 @@ class CpuInpaint:
             blocks(np.pad(np.where(clean, image[..., c], 0), ((0, ph), (0, pw)))).sum(axis=(1, 3), dtype=np.float64)
             / np.maximum(count, 1) for c in range(3)], axis=-1).astype(np.float32)
         other = blocks(np.pad(excluded, ((0, ph), (0, pw)))).any(axis=(1, 3))
-        low = self.solve(RepairInput(coarse, defect.astype(np.float32), excluded=other), settings, checkpoint)
+        low = self.solve(RepairInput(coarse, defect.astype(np.float32), excluded=other, standard=request.standard),
+                         settings, checkpoint)
         x, y = low.origin
         lh, lw = low.pixels.shape[:2]
         coarse[y:y+lh, x:x+lw] = low.pixels
         checkpoint()
         ys, xs = np.nonzero(alpha)
         x0, x1, y0, y1 = int(xs.min()), int(xs.max())+1, int(ys.min()), int(ys.max())+1
-        filled = np.stack([np.asarray(Image.fromarray(coarse[..., c]).resize(
-            (w + pw, h + ph), Image.Resampling.BILINEAR))[y0:y1, x0:x1] for c in range(3)], axis=-1)
+        # Restore native detail at the same pixel phase in each winning
+        # source block. The search radius keeps the full bilinear footprint
+        # clean. Work one channel and at most 64 native rows at a time.
+        if request.standard:
+            offsets = np.zeros((*defect.shape, 2), dtype=np.int32)
+            offsets[tuple(low.target_centres.T)] = (low.source_centres - low.target_centres) * scale
+        filled = np.empty((y1 - y0, x1 - x0, 3), dtype=np.float32)
+        for c in range(3):
+            checkpoint()
+            up = np.asarray(Image.fromarray(coarse[..., c]).resize(
+                (w + pw, h + ph), Image.Resampling.BILINEAR))
+            filled[..., c] = up[y0:y1, x0:x1]
+            if request.standard:
+                for top in range(y0, y1, 64):
+                    checkpoint()
+                    yy, xx = np.nonzero(alpha[top:min(top + 64, y1), x0:x1])
+                    yy += top
+                    xx += x0
+                    dy, dx = offsets[yy // scale, xx // scale].T
+                    sy, sx = yy + dy, xx + dx
+                    filled[yy - y0, xx - x0, c] += image[sy, sx, c] - up[sy, sx]
+            del up
         result = image[y0:y1, x0:x1].copy()
         a = alpha[y0:y1, x0:x1, None]
         result = (filled * a + result * (1 - a)).astype(np.float32)

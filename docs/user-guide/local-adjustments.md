@@ -192,8 +192,12 @@ are shared by HDR and SDR; their grading controls remain separate.
 HSL **Pick**, **Add** and **Subtract** also show the pipette over the photo.
 They remain ready for more samples until **Stop picking** or **Escape**.
 
-Retouch has Inpaint, Heal and Clone. Heal and Clone use two clicks: pick
-the source, then the destination; drag the second click to paint a stroke.
+Use **Inpaint** to remove a spot without choosing a source. Paint over
+the entire mark and leave clean texture around it. Standard Inpaint
+matches nearby patches automatically. Check the result at 100%. If the
+fill repeats a shape, use **Retry** to try a different match.
+
+For **Heal** and **Clone**, click the source and then the destination.
+Drag on the second click to paint a stroke.
 Shift keeps the source for the next repair. Selected repairs show labelled
-Source and Destination circles which can be moved. Retouch quality review
-remains open; see the Grade PRD.
+Source and Destination circles. Drag either circle to move it.

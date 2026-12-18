@@ -32,7 +32,7 @@ class RepairCompletion:
 
 def repair_key(request, settings, source):
     digest = hashlib.sha256()
-    digest.update(json.dumps([source, request.origin, request.pixels.shape, asdict(settings)],
+    digest.update(json.dumps([source, request.origin, request.pixels.shape, request.standard, asdict(settings)],
                              sort_keys=True, separators=(",", ":")).encode())
     for array in (request.pixels, request.mask, request.excluded):
         digest.update(array.tobytes(order="C"))

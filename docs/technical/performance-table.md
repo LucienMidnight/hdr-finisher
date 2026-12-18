@@ -1,3 +1,21 @@
+## December 18, 2026 — Inpaint texture on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794, `1054bcaf` plus V1-024. Locked correctness
+checks, one run each, ordinary background services. The [GPU test](../../codebase/output/v1-024/gpu-kernels.log)
+took 285 ms for a 60 px brush and 619 ms for 100 px, each including
+three executions, readback and comparison. These are not gesture timings.
+The [saved Sony](../../codebase/output/v1-024/saved-sony.log) with seven
+repairs at 4000 px took 27.84 s on GPU and 22.49 s on forced CPU for
+Ultra HDR export, full Proof and both decoded peak checks together.
+Keep the separate V1-033 decision about the export wait open.
+
+[Library](../../codebase/output/v1-024/texture-library.log) and the
+[final cache check](../../codebase/output/v1-024/final-library.log)
+reported 3.94–4.23 s cold and 0.35–1.28 s warm. Each run accepted
+every upload. Setup RAW development took 4.00 s for the first crop and
+4.58 s for the [full comparison](../../codebase/output/v1-024/texture-review.log).
+No speed claim or change to existing limits.
+
 ## December 18, 2026 — Retouch review setup on the Neo
 
 MacBook Neo, 8 GB, `ff8f8f09`. The [DSC04375 review](../../codebase/output/v1-024/review.log)

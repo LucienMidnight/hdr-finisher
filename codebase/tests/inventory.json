@@ -5117,10 +5117,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 22,
+      "test_count": 27,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.8869
+        "mac": 0.9359
       },
       "markers": [
         "parametrize"
@@ -6624,10 +6624,10 @@
       "suite": "python",
       "area": "retouch",
       "purpose": "Checks retouch recipe behavior and regression contracts.",
-      "test_count": 22,
+      "test_count": 27,
       "seconds": {
         "windows": 2.9501,
-        "mac": 1.5453
+        "mac": 3.1699
       },
       "markers": [
         "parametrize"

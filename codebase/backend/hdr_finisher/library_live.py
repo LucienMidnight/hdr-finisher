@@ -25,6 +25,7 @@ from .render_cache import INITIAL_SOURCE_EPOCH, SessionRenderCache, encode_rgba_
 
 _LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"
 _LENS_NOISE_MEASUREMENT_VERSION = "pre-tca-v1"
+_INPAINT_TEXTURE_VERSION = ":inpaint-texture-v1"
 _UNSET = object()
 _registry = OrderedDict()
 _registry_lock = RLock()
@@ -98,12 +99,27 @@ def finished_clean_grain_suffix(document):
     return ":clean-grain-prepared-v3"
 
 
+def inpaint_texture_suffix(document):
+    """Both indexed sidecars and canonical scene inputs can omit defaults."""
+    repairs = _saved_setting(document, "repairs")
+    if isinstance(repairs, list):
+        for record in repairs:
+            recipe = _saved_setting(record, "recipe")
+            if (isinstance(recipe, dict) and record.get("enabled", True)
+                    and recipe.get("mode", "inpaint") == "inpaint"
+                    and recipe.get("method", "standard") == "standard"):
+                return _INPAINT_TEXTURE_VERSION
+    return ""
+
+
 def _quality(inputs, *, bayer_cleanup=False, raw_document=False):
     from .loader import SOURCE_COLOR_TRANSFORM_VERSION, source_decoder_version
     from .library_rgb import VERSION as rgb_adapter_version
     specks_enabled = inputs["raw_import_settings"].get("pixel_cleanup", {}).get("even_out_specks", False)
     identity = {"recipe": inputs, "decoder": source_decoder_version(specks_enabled, bayer_cleanup=bayer_cleanup),
                 "colour": SOURCE_COLOR_TRANSFORM_VERSION, "rgb_adapter": rgb_adapter_version}
+    if texture_version := inpaint_texture_suffix(inputs):
+        identity["inpaint"] = texture_version
     # A stored bilinear scene cannot satisfy the same recipe after a kernel
     # change. Leave lens-off and vignetting-only recipes on their existing keys.
     lens = inputs["raw_import_settings"]["lens"]

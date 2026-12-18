@@ -92,6 +92,15 @@ fn native(p:vec2i)->vec3f{return rgb(${a('native')}+ix(p,${m.nw}i,${m.nh}i)*3u);
  let i=id.x;if(i<N){let p=link(i,param.v.y)*${m.factor}i;output[${m.pw*m.ph*3}u+i*2u]=f32(p.y);output[${m.pw*m.ph*3+1}u+i*2u]=f32(p.x);}
  if(i>=${m.pw*m.ph}u){return;}let p=pos(i,${m.pw}i);let np=p+vec2i(${m.x}i,${m.y}i);
  var value=load3(${s('base')}+i*3u);
+ ${m.method==='standard' && m.factor>1?`
+ // Match CPU native reconstruction. The selected block and its neighbours
+ // are clean, so the upsampled donor contains no part of the defect.
+ let coverage=input[${a('solve_alpha')}+ix(np,${m.nw}i,${m.nh}i)];
+ if(coverage>0.0){
+  let cell=np/${m.factor}i;
+  let donor=np+(link(u32(index(cell)),param.v.y)-cell)*${m.factor}i;
+  value+=coverage*(native(donor)-filled(donor));
+ }`:''}
  ${m.method==='standard'?'':`
  let alpha=input[${a('alpha')}+ix(np,${m.nw}i,${m.nh}i)];
  ${['original-detail','donor-detail'].includes(m.method)&&m.amount?`

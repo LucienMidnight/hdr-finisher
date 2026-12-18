@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from hdr_finisher.retouch import InpaintSettings, RepairPatch
+from hdr_finisher.retouch import CpuInpaint, InpaintSettings, RepairPatch
 from hdr_finisher.retouch_jobs import RepairRevision, RepairWorker
 from hdr_finisher.retouch_recipe import (InpaintRecipe, compose_repairs,
                                          prepare_repair, stroke_mask)
@@ -197,3 +197,55 @@ def test_frozen_donor_footprints_are_excluded_and_can_cross_roi_edges():
     assert not request.excluded[10,10]
     assert request.mask[30,30]>0
     assert recipe.hardness == .1
+
+
+@pytest.mark.parametrize("diameter", [60, 100, 300])
+def test_standard_inpaint_keeps_clean_texture_through_the_core(diameter):
+    # The 60px spot has the same tight context as the saved petal repair.
+    # Larger spots also exercise reduced search and native reconstruction.
+    edge = 96 if diameter == 60 else 2 * diameter
+    record = recipe(source_size=(edge, edge), search_rect=(0, 0, edge, edge),
+                    radius_px=diameter / 2, hardness=.75)
+    yy, xx = np.mgrid[:edge, :edge]
+    core = np.hypot(xx - edge / 2, yy - edge / 2) < diameter / 3
+    mask = stroke_mask(record)
+    noise = np.random.default_rng(33).normal(0, .01, (edge, edge, 1))
+    clean = (np.array([-.2, .3, 2.]) + noise).astype(np.float32)
+    dirty = clean.copy()
+    dirty[mask > 0] = -5
+    dirty[:5] = 1000  # Other marked defects can never supply texture.
+    excluded = yy < 5
+    request = prepare_repair(record, lambda *args: dirty, read_excluded=lambda *args: excluded)
+    patch = CpuInpaint().solve(request, record.settings)
+    repaired = compose_repairs(dirty, (0, 0), [patch])
+    np.testing.assert_array_equal(repaired[mask == 0], dirty[mask == 0])
+    np.testing.assert_allclose(repaired[core].mean(axis=0), clean[core].mean(axis=0), atol=.005)
+    # Same 0.5–1.5 detail range as the small-spot noise check.
+    for original, result in zip(clean[core].T, repaired[core].T):
+        assert .5 * original.std() <= result.std() <= 1.5 * original.std()
+
+
+def test_standard_inpaint_continues_diagonal_stripes_across_a_large_spot():
+    record = recipe(source_size=(96, 96), search_rect=(0, 0, 96, 96), radius_px=30, hardness=1)
+    yy, xx = np.mgrid[:96, :96]
+    pattern = .02 * np.sin((2 * xx + 3 * yy) * np.pi / 13)
+    clean = (np.array([.12, .33, .65]) + pattern[..., None]).astype(np.float32)
+    dirty = clean.copy()
+    dirty[stroke_mask(record) > 0] = 0
+    request = prepare_repair(record, lambda *args: dirty)
+    patch = CpuInpaint().solve(request, record.settings)
+    repaired = compose_repairs(dirty, (0, 0), [patch])
+    np.testing.assert_allclose(repaired, clean, atol=5e-7, rtol=0)
+
+
+def test_standard_inpaint_leaves_smooth_curvature_to_the_tone_fit():
+    record = recipe(source_size=(96, 96), search_rect=(0, 0, 96, 96), radius_px=30, hardness=1)
+    yy, xx = np.mgrid[:96, :96]
+    curve = np.exp(-((xx - 48)**2 + (yy - 48)**2) / 3400)
+    pixels = (np.array([.12, .33, .65]) + curve[..., None]).astype(np.float32)
+    pixels[stroke_mask(record) > 0] = 0
+    # The hard feather control uses the same solver without texture seeding.
+    control = record.model_copy(update=dict(method="edge-feather", edge_feather=0))
+    def solve(r):
+        return CpuInpaint().solve(prepare_repair(r, lambda *args: pixels), r.settings).pixels
+    np.testing.assert_array_equal(solve(record), solve(control))

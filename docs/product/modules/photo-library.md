@@ -1,3 +1,11 @@
+### December 18, 2026 — Refresh Standard Inpaint previews
+
+[V1-024](../../technical/briefs/v1-stabilization.md#december-18--content-aware-inpaint).
+Scenes, screen previews and both finished thumbnail renditions distinguish
+the revised fill for enabled Standard Inpaint. The saved recipe can omit
+the default method and mode. No other repair or disabled stroke requires
+a rebuild. The stored photo and grade stay unchanged.
+
 ### December 18, 2026 — Keep detail visible while Fit rebuilds
 
 [V1-102](../../technical/briefs/v1-stabilization.md#december-18--rebuilding-fit).

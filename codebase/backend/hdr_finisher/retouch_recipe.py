@@ -148,7 +148,7 @@ def prepare_repair(recipe: InpaintRecipe, read_region, *, read_excluded=None,
     # Prototypes reconstruct the whole interior first. Edge blending and
     # texture finishing are separate, allowing a fair same-seed comparison.
     solve_mask = mask if recipe.method == "standard" else (mask > 0).astype(np.float32)
-    return kind(pixels, solve_mask, (left, top), excluded).owned()
+    return kind(pixels, solve_mask, (left, top), excluded, standard=recipe.method == "standard").owned()
 
 
 def compose_repairs(pixels: np.ndarray, origin: tuple[int, int], patches) -> np.ndarray:

@@ -22,12 +22,16 @@ def cases():
     rows=[]
     specs=[('inpaint',method,False) for method in ('standard','edge-feather','original-detail','donor-detail')]
     specs += [('clone','standard',False),('heal','standard',False),('inpaint','original-detail',True)]
-    for mode,method,native in specs:
+    # The 60px repair cannot fit one clean donor. The 100px repair must
+    # recover native detail after matching at a reduced resolution.
+    specs = [(mode, method, native, 12 if native else 6) for mode, method, native in specs]
+    specs += [('inpaint', 'standard', False, 30), ('inpaint', 'standard', True, 50)]
+    for mode,method,native,radius in specs:
         base=np.repeat(np.repeat(image,3,axis=0),3,axis=1) if native else image
         h,w=base.shape[:2]
         recipe=InpaintRecipe(source_size=(w,h),search_rect=(w//8,h//12,w-w//8,h-h//12),mode=mode,method=method,
             points=(RepairPoint(x=.5,y=.5),),source_point=RepairPoint(x=.253,y=.247) if mode!='inpaint' else None,
-            radius_px=12 if native else 6,edge_feather=.71,
+            radius_px=radius,edge_feather=.71,
             donor_exclusions=(DonorExclusion(points=(RepairPoint(x=.65,y=.6),),radius_px=4,hardness=1),))
         # Exercise the production bounded-source reader used by Library.
         # Prepare two packets independently from the same untouched photo.
@@ -40,7 +44,7 @@ def cases():
             cpu=finish_repair(recipe,request,CpuInpaint().solve(request,recipe.settings),stroke_mask(recipe))
         else:
             cpu,_=transfer_repair(recipe,base)
-        rows.append(dict(reference=reference,whole=base64.b64encode(full.tobytes()).decode(),name=f'{mode}-{method}'+('-native' if native else ''),meta=meta,
+        rows.append(dict(reference=reference,whole=base64.b64encode(full.tobytes()).decode(),name=f'{mode}-{method}-{radius*2}px'+('-native' if native else ''),meta=meta,
             body=base64.b64encode(data.tobytes()).decode(),cpu=base64.b64encode(cpu.pixels.tobytes()).decode(),
             donors=cpu.source_centres.tolist()))
     return rows

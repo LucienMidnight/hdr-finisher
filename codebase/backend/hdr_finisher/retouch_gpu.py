@@ -13,7 +13,7 @@ import time
 import numpy as np
 from .retouch import NativeRepairInput, RepairPatch, _box_sum, _patch_mean, _tone_guide, MAX_TEXTURE_EDGE, MAX_TEXTURE_CANDIDATES
 from .retouch_recipe import prepare_repair, stroke_mask
-from .retouch_search import proposals
+from .retouch_search import proposals, seed_texture
 
 
 class Packet:
@@ -129,6 +129,8 @@ def inpaint_packet(recipe, base, checkpoint):
     source = np.where(excluded[...,None],0,image).astype(np.float64)/scale
     mean = _patch_mean(source,r)
     initial, turns = proposals(recipe.settings,(h,w),sources,len(targets))
+    if request.standard:
+        seed_texture(guide, defect, excluded, recipe.settings, initial, lookup, checkpoint)
     ys,xs = np.nonzero(request.mask)
     x0,x1,y0,y1 = int(xs.min()),int(xs.max())+1,int(ys.min()),int(ys.max())+1
     packet = Packet()

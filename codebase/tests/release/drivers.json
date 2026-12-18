@@ -1806,11 +1806,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior.",
+      "protects": "Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior, including 60 and 100 px Standard Inpaint brushes.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Retouch GPU kernel results, donor correspondence and native finishing against CPU behavior, including 60 and 100 px Standard Inpaint brushes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -1846,7 +1846,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Checks delivered Retouch output against the finished preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "Checks full Proof and export byte equality, saved batch routing and fallback disclosure for Standard Inpaint at two sizes, original texture, Clone and Heal. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
       "expectedMinutes": {
         "win": null,
         "mac": null

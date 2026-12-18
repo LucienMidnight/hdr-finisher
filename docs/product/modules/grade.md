@@ -1,3 +1,23 @@
+## December 18, 2026 — Standard Inpaint on texture
+
+[V1-024](../../technical/briefs/v1-stabilization.md#december-18--content-aware-inpaint).
+Steve rejected the blurred circle on the petal above the insect in DSC04375
+and accepted the revised spot at 100%. Steve also accepted placing and
+moving repairs, Heal and Clone source selection and undo for v1.
+
+Standard Inpaint chooses its own source. For a textured hole too large for the single donor pass, start
+at the best supported boundary and match overlapping clean patches by
+structure and colour. Feed their positions and pixels to the existing
+seeded CPU and GPU search. Keep the smooth surface fit on gradual slopes.
+When the search works at reduced size, restore the fine detail of the
+matching full-size source block before the final brush blend.
+
+Use the same saved bounds, other repair exclusions, hardness and seed.
+Replaying a pre-release Standard Inpaint repair can change its appearance
+in Grade, Library, Proof and export. No saved fields changed. Other Inpaint
+methods, Clone and Heal keep their previous treatment. AI-assisted filling
+is a possible v2 direction. It is outside v1.
+
 ## December 18 — Opening Perspective after typed edits
 
 [V1-104](../../technical/briefs/v1-stabilization.md#december-18--perspective-after-typed-edits).
@@ -3211,14 +3231,6 @@ groups U1 to U3), not here.
   development and the hot-pixel checkbox in one Steve-approved slow validation.
   Keep SDR ΔE2000 / HDR ΔE ITP mean <1, p99 <3 and the exact finished HDR ceiling.
   Fast checks exercise the GPU path's host fit/selection only, not GPU dispatch.
-
-- **Retouch tool needs further work (Steve, November 2, 2026).**
-  Steve's manual review finds that the tool itself still needs work. Keep this
-  open separately from the Batch 2 Library loading/lease fix; passing loading
-  checks does not establish that the Retouch tool is satisfactory. Specific
-  problems and desired improvements still need to be captured with Steve.
-  November 8: the interaction round above (two clicks, labelled circles,
-  moving repairs, keys) is built and awaits Steve's review.
 
 - **HSL performance follow-up, October 28:** the non-default 24 frames/s
   target at 100% remains unmet (Global 18-19, Local 9-12 on true 24 MP).
