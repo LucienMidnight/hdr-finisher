@@ -1,9 +1,12 @@
 """Match commits one editable recipe, shared by persistence and rendering."""
+from copy import deepcopy
 from pathlib import Path
 import numpy as np
+import pytest
 from hdr_finisher.adjustments import apply_adjustments
 from hdr_finisher.models import EditCommand, PreviewKind
-from hdr_finisher.sessions import SessionStore
+from hdr_finisher.sessions import EditCommandError, SessionStore
+from hdr_finisher.sdr_match import SDRMatchMaterializationError
 from hdr_finisher.library_marks import LibraryMarks
 from hdr_finisher.library_grades import LibraryGrades
 from hdr_finisher.library_paste import LibraryPaste
@@ -17,6 +20,48 @@ def session(tmp_path):
     s.adjustments.hdr.exposure = .2
     s.adjustments.hdr.contrast = .12
     return photo, store, s
+
+
+def test_unsafe_whole_match_preserves_edits_history_and_retry(tmp_path, monkeypatch):
+    _, store, s = session(tmp_path)
+
+    def command(kind, **payload):
+        return store.apply_edit_commands(s.session_id, [EditCommand(
+            expected_revision=s.edit_revision, command_type=kind, payload=payload)])
+
+    def snapshot():
+        return deepcopy((s.edit_state(), s.undo_history, s.redo_history))
+
+    # Keep the target, safety check and command path real. Only the candidate
+    # renderer misbehaves, returning a saturated green picture for every fit.
+    def unsafe_renderer(source, *args, **kwargs):
+        green = np.zeros_like(source)
+        green[..., 1] = 1
+        return lambda: green
+
+    try:
+        for exposure in (.25, .75):
+            grade = s.adjustments.model_copy(deep=True)
+            grade.sdr.exposure = exposure
+            command("set_global_adjustments", adjustments=grade.model_dump(mode="json"))
+        command("undo")
+        before = snapshot()
+        assert before[0].can_undo and before[0].can_redo
+        with monkeypatch.context() as patch:
+            patch.setattr("hdr_finisher.sdr_match.cpu_match_candidate_renderer", unsafe_renderer)
+            with pytest.raises(EditCommandError) as refused:
+                store.apply_sdr_match_action(s.session_id, expected_revision=s.edit_revision)
+        assert isinstance(refused.value.__cause__, SDRMatchMaterializationError)
+        assert snapshot() == before
+        command("redo")
+        assert s.adjustments.sdr.exposure == .75
+        command("undo")
+        assert s.edit_document() == before[0].document
+        result = store.apply_sdr_match_action(s.session_id, expected_revision=s.edit_revision)
+        assert result.document != before[0].document
+        assert command("undo").document == before[0].document
+    finally:
+        store.clear()
 
 
 def test_match_tweak_history_sidecar_and_paste_keep_the_visible_recipe(tmp_path):

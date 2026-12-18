@@ -260,7 +260,7 @@ for remaining reviews.
   See the Grade PRD. **Built October 28.**
 - Steve's by-eye reviews (RAW exposure sheet, Film Grain, Looks, separate Bloom,
   HSL, exposure-warning wording, Black & White sliders) and the Match fault
-  (waiting on Steve's recorded photo and message).
+  (the October source and message are still unknown, see V1-025).
 - Library loose ends (November 6): virtual-copy creation/indexing and the remaining
   mezzanine decode/stand-in work are fixed. Windows 4d memory/retained-owner
   acceptance was already completed November 5. Batch 5b true cold/heavy-grade

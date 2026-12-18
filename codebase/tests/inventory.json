@@ -6770,10 +6770,10 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Match commits one editable recipe, shared by persistence and rendering.",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 3.0405,
-        "mac": 1.5635
+        "mac": 1.994
       },
       "markers": [],
       "requirements": [],

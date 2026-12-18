@@ -4,6 +4,32 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Match history
+
+**V1-025.** The [original note](../../product/archive/Photo_Library_PRD_2026-10-09.md#8-build-order)
+first appeared in `4f078fcb` on October 11 at 21:46 WIB. The first
+symptom, wrong colours after a successful Match, was a few days
+earlier. On October 11 automatic Match failed. The note explicitly
+says no photos or error were recorded. Do not assume one source, a
+particular error or a Library cause. That revision could return a
+safety refusal with P95 luma and OKLab values, a revision conflict
+or a different failure. The text in the code is not a record of the
+message displayed to Steve.
+
+The accessible Mac project history begins November 14. It describes
+a later shift in blue jeans with Film Look and a separate manual
+comparison of print warmth and preflash. [The November investigation](sprint-0-9-3-feedback-2026-11-15.md)
+and the [December Windows cases](#december-17--windows-pause) cover
+related risks. They do not identify the October files.
+
+The [Neo refusal control](#december-18--whole-match-refusal) now runs in
+`test_sdr_match_editable.py`. The target, command and quality check are
+real. Only candidate pixels are deliberately wrong. The check requires
+the original document, revision, dirty state, Undo and Redo contents,
+successful recovery and one-step restoration. [Four focused tests](../../../codebase/output/v1-025/guard.log)
+passed at `8b1d5d07` plus the test. No Match output or limits changed.
+Keep the two historical symptoms open pending primary evidence.
+
 ## December 18 · Perspective after typed edits
 
 **V1-104.** The [untagged viewer check](../../../codebase/output/v1-077/plain.log)
@@ -56,8 +82,7 @@ declined upgrade, a copy, and an unrelated edit when an upgrade exists.
 **V1-025.** The October 11 fault is still unidentified. Steve no
 longer has the original photo or error. The missing evidence is the
 source and saved grade, action sequence, observed colours and exact
-message. Ask the original conversation to distinguish observations
-from guesses.
+message. See the [history search](#december-18--match-history).
 
 [Neo control](../../../codebase/output/v1-025/refusal.log) at `b888f8f3`.
 Use the synthetic Match TIFF in an isolated session with SDR exposure

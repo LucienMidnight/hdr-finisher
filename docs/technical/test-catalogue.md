@@ -457,7 +457,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_gamut.py | Checks sdr gamut behavior and regression contracts. | 34 | 0.0556 | 0.023 |  |
 | tests/test_sdr_link.py | Checks sdr link behavior and regression contracts. | 14 | 1.7091 | 0.6263 |  |
 | tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 17 | 3.9658 | 1.9308 |  |
-| tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 3 | 3.0405 | 1.5635 |  |
+| tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 4 | 3.0405 | 1.994 |  |
 | tests/test_sdr_match_inputs.py | Checks sdr match inputs behavior and regression contracts. | 10 | 0.2418 | 0.1058 |  |
 | tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 10 | 11.5699 | 8.3141 |  |
 | tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 9 | 17.8412 | 10.8634 |  |

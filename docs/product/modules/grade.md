@@ -3135,9 +3135,12 @@ and lens corrections, Denoise, Black & White, SDR Match, group presets
 
 - **Presets window management** (PRESETS-01), built October 27 (see section 5): rename, confirmed Update, import and
   selected export are built; Steve’s app check is pending.
-- **Match entire HDR grade fault** reported October 11: a match reported
-  success with wrong colours, and later the automatic match failed. Not
-  investigated; Steve's photos and message are not recorded yet.
+- **Match entire HDR grade fault** reported October 11. The
+  [first record](../../technical/briefs/v1-stabilization.md#december-18--match-history)
+  separates an earlier colour mismatch after success from a later
+  failure. Neither source nor the exact message is known. The whole
+  Match refusal test protects the previous grade, both history stacks
+  and a subsequent retry. The original incident remains unverified.
 - **Local Clarity** (brush or mask) uses a wider per-tile reach on the native
   fallback route. Phase 3 uses a shared whole-frame map for eligible radii
   and keeps the narrow-radius fallback (CLARITY-01).
@@ -3248,7 +3251,7 @@ Sharpen review below are v1. Item 2 waits on Steve's recorded photo. Item 4
 
 1. **Built October 27:** Highlight and Shadow Desaturation in Color
    (COLOR-DESAT-01), awaiting Steve’s by-eye review; see section 4.
-2. Investigate the Match fault once Steve has recorded a photo and message.
+2. Follow V1-025 for the October Match incident. Preserve source, grade, result and error together if it recurs.
 October 27 layout follow-up: the preset search has its own 32px input row
 above the independently scrolling list, with the existing text-field styling.
 This corrects the collapsed search row reported in Steve’s screenshot.
