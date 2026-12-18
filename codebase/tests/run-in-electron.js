@@ -78,7 +78,7 @@ let startupTimer;
     const recorder = require("../tools/profile_cold_picture_network.cjs");
     // Keep small live-plan JSON diagnostics for Stage C without retaining
     // the full native image responses alongside the app's working set.
-    if (path.basename(testPath) === "photo-library-stage-c.js" && process.platform === "win32")
+    if (path.basename(testPath) === "photo-library-stage-c.js")
       recorder.limitResponseCopies(1024 * 1024);
     // Edge Colour streams originals directly through the harness. Inspector
     // copies inflate the Windows process census without testing any pixels.

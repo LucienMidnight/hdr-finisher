@@ -54,7 +54,7 @@ Pop the Library out into its own window with **Pop out Library** (the arrow icon
 
 ### Zoom in
 
-Choose **100%** (Z) in Single view to see the photo at full detail. Move the picture around to inspect any area. Press Z again to return to fit.
+Choose **100%** (Z) in Single view to see the photo at full detail. Move the picture around to inspect any area. Click another photo in the filmstrip or use the arrow keys to check the same area at 100%. You may see an enlarged preview while full detail loads. Press Z again to return to fit.
 
 ### Preview in HDR
 

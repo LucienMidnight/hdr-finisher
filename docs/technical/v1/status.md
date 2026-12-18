@@ -10,18 +10,18 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 0 · P1 17 · P2 4 · P3 0. 18 blocked across all phases.
 
-**Next · V1-097** — On the MacBook Neo, reproduce clicking a different filmstrip photo at 100% and compare it with arrow navigation. Check the selected path and visible canvas. Confirm intended behaviour with Steve before changing it.
+**Next · V1-097** — Reproduce zoomed filmstrip selection on the Neo. Keep 100% and the same position as arrow navigation, then verify the visible canvas.
 
 **Finish when** — A click must show the selected photo at the agreed scale and position. Exercise both click and arrow navigation, including a cold RAW or DNG.
 
-[Windows handoff](../briefs/v1-stabilization.md#december-18--windows-handoff-to-the-neo). Steve deferred this fix to the Mac on December 18. Check detailRequested in photo-library.js. The Windows probe selected DNG from zoomed ARW without loading native detail.
+Neo coordinator at e3a2f9f8, December 18. Steve confirmed that a filmstrip click should keep 100% and the same position as the arrows. [Windows handoff](../briefs/v1-stabilization.md#december-18--windows-handoff-to-the-neo). Steve deferred this fix to the Mac on December 18. Check detailRequested in photo-library.js. The Windows probe selected DNG from zoomed ARW without loading native detail.
 
 ## Current work
 
 - **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — Steve’s original photo and error message are missing. This is separate from highlight appearance.
 - **V1-024 · Finish Retouch acceptance** (P1, Neo, blocked) — Steve’s hands-on Retouch acceptance remains open. Neo Inpaint, Heal, Clone, Library and delivery checks passed. See V1-024 in the release brief.
 - **V1-077 · Keep the untagged Vignette failure separate from the tagged control** (P2, Neo, blocked) — Original untagged comparison remains red. Steve approved only a separate tagged control, which passed. See [V1-064](../briefs/v1-stabilization.md#december-14--v1-064-navigate-after-import).
-- **V1-097 · Load detail on a zoomed filmstrip selection** (P1, Neo, open)
+- **V1-097 · Load detail on a zoomed filmstrip selection** (P1, Neo, active)
 - **V1-098 · Investigate intermittent full-size detail refusal after HEIC** (P1, Neo, open)
 
 ## Evidence and handoff

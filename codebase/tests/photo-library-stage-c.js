@@ -19,6 +19,7 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
   page.on("response", async response => {
    if (response.url().endsWith("/api/library/live-plan")) {
     const plan = await response.json().catch(() => null);
+    if (plan?.detail_memory && plan.detail_memory.available) console.log("Detail admission:", JSON.stringify(plan.detail_memory));
     if (plan?.detail_memory && !plan.detail_memory.available) {
      const memory = await page.request.get(new URL("/api/library/memory", response.url()).href).then(r=>r.json());
      console.log("Detail refusal accounting:", JSON.stringify({plan:plan.detail_memory,memory}));
@@ -99,6 +100,17 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
   await library.waitForFunction(previous => document.getElementById("native-picture").dataset.picturePath !== previous && HDRLibrary.getSnapshot().native, previous);
   assert.equal(await library.evaluate(() => HDRLibrary.getSnapshot().zoom), true);
   assert.deepEqual(await library.evaluate(() => HDRLibrary.getSnapshot().zoomCenter), movedCenter);
+  // Click a third photo after the pan. Both actions must move the native
+  // canvas, even if an enlarged preview has already appeared underneath.
+  const clicked = await library.evaluate(() => HDRLibrary.getSnapshot().paths[2]);
+  await library.locator("#filmstrip .library-cell").filter({ hasText: path.basename(clicked) }).click();
+  await library.waitForFunction(expected => {
+    const snap = HDRLibrary.getSnapshot(), canvas = document.getElementById("native-picture");
+    return snap.selected === expected && snap.native && !snap.nativeLoading && !canvas.hidden && canvas.dataset.picturePath === expected;
+  }, clicked);
+  const afterClick = await library.evaluate(() => HDRLibrary.getSnapshot());
+  assert.equal(afterClick.zoomScale, 1);
+  assert.deepEqual(afterClick.zoomCenter, movedCenter);
   await page.keyboard.press("z");
   assert.equal(await library.locator("#native-picture").isVisible(), false);
   await library.locator("#single-stage").click({ position: { x: stage.width * .65, y: stage.height * .5 } });
@@ -139,15 +151,19 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
    await library.locator("#single-view").click();
    await library.waitForFunction(() => document.getElementById("single-picture").dataset.picturePath === HDRLibrary.getSnapshot().selected);
    if (!await library.evaluate(() => HDRLibrary.getSnapshot().zoom)) await page.keyboard.press("z");
+   const center = await library.evaluate(() => HDRLibrary.getSnapshot().zoomCenter);
    for (const [i, expected] of paths.entries()) {
     await library.waitForFunction(expected => {
       const snap = HDRLibrary.getSnapshot();
       return snap.selected === expected && snap.native && !snap.nativeLoading
         && document.getElementById("native-picture").dataset.picturePath === expected;
     }, expected, { timeout: 90000 })
-     .catch(async error => { throw new Error(error.message + " " + JSON.stringify(await library.evaluate(() => { const s = HDRLibrary.getSnapshot(); return { selected: s.selected, zoom: s.zoom, native: !!s.native, nativeLoading: s.nativeLoading, status: document.querySelector("#library-status")?.textContent, shown: document.getElementById("native-picture").dataset.picturePath, stages: window.stageCLog.filter(line => !/^picture_(window|trace)/.test(line)).slice(-40) }; }))); });
+     .catch(async error => { throw new Error(error.message + " " + JSON.stringify(await library.evaluate(() => { const s = HDRLibrary.getSnapshot(); return { selected: s.selected, zoom: s.zoom, native: !!s.native, nativeLoading: s.nativeLoading, status: document.querySelector("#library-status")?.textContent, shown: [...document.querySelectorAll("#single-stage canvas[data-picture-path]")].filter(c => !c.hidden).map(c => [c.id,c.dataset.picturePath]), stages: window.stageCLog.filter(line => !/^picture_(window|trace)/.test(line)).slice(-40) }; }))); });
     const snap = await library.evaluate(() => HDRLibrary.getSnapshot());
     assert.equal(snap.selected, expected);
+    assert.ok(snap.zoom);
+    assert.equal(snap.zoomScale, 1);
+    assert.deepEqual(snap.zoomCenter, center);
     assert.ok(snap.native.width > 2560 || snap.native.height > 2560, "Native source retains original dimensions");
     // Verify the displayed canvas for each format before navigating away.
     const canvas = library.locator("#native-picture");
@@ -155,7 +171,12 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
     await page.screenshot({ path: path.join(output, "native-" + i + ".png") });
     assert.equal(await canvas.getAttribute("data-picture-path"), expected);
     console.log("Native format passed:", path.extname(snap.selected), snap.native.width, snap.native.height);
-    if (i + 1 < paths.length) await page.keyboard.press("ArrowRight");
+    if (i + 1 < paths.length) {
+      const target = path.basename(paths[i + 1]);
+      if (/\.dng$/i.test(target)) {
+        await library.locator("#filmstrip .library-cell").filter({ hasText: target }).click();
+      } else await page.keyboard.press("ArrowRight");
+    }
    }
   }
   for (let i = 0; i < 12; i++) assert.deepEqual(fs.readFileSync(path.join(folder, `photo-${String(i).padStart(2, "0")}.png`)), fs.readFileSync(fixture));

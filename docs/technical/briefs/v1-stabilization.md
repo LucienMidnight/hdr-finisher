@@ -4,6 +4,16 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Neo zoomed navigation
+
+**V1-097.** On `e3a2f9f8` the filmstrip click selected the DNG at 100%
+with centre (0.692, 0.5). The DNG screen preview was current. Sony's
+old native canvas was hidden. No detail was loading. Steve confirmed
+the click should keep the zoom and position, like the arrow keys.
+Both actions now request detail at selection. Stage C checks the
+visible canvas after panning and clicking, then checks the three
+curated photos. Keep inspector copies bounded during the test.
+
 ## December 18 · Windows handoff to the Neo
 
 **Next on MacBook Neo.** Pull `stabilization/v1` and verify the revision.

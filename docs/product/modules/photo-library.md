@@ -1,3 +1,11 @@
+### December 18, 2026 — Filmstrip selection at 100%
+
+Steve confirmed that a filmstrip click in Single keeps the same zoom and
+position as arrow navigation. Ask for full detail on the selected photo.
+While it loads, show that photo's enlarged preview. Keep the existing
+edge clamping, selected-photo-only development and memory limits.
+[V1-097](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+
 ### December 16, 2026 — Save previews through linked folders
 
 [V1-095](../../technical/briefs/v1-stabilization.md#december-16--windows-library-colour-and-preview-storage).

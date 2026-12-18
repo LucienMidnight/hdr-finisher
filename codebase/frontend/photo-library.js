@@ -1275,6 +1275,8 @@
     if (compare.enabled() && state.view === "single") mode = "single";
     const next = HDRLibrarySelection.choose(state.photos.map(photo => photo.path), state.selection, state.anchor, index, mode);
     state.index = next.index; state.selection = next.selected; state.anchor = next.anchor;
+    // Filmstrip and arrow navigation keep the same zoom and focus point.
+    if (state.view === "single" && state.zoom && !compare.enabled()) state.detailRequested = selected().path;
     if (deferPaint) {
       // Keep all selection bookkeeping immediate, but let the menu paint before Details.
       requestAnimationFrame(() => setTimeout(() => select(state.index, false, "preserve"), 0));
@@ -2707,9 +2709,6 @@
       const target = state.photos[Math.max(0,Math.min(state.photos.length-1,state.index+steps[key]))];
       if (state.view === "single" && target)
         navigationTrace = HDRLibraryTrace.begin(state.review ? "fullscreen" : "single",target.path);
-      // Arrowing while zoomed opens the next photo at the same zoom and place
-      // (Steve, November 4), so it asks for that photo's detail too.
-      if (state.view === "single" && state.zoom && target) state.detailRequested = target.path;
       event.preventDefault(); select(state.index + steps[key], true, event.shiftKey ? "range" : "single");
     }
     else if (key === "enter") { event.preventDefault(); openGrade(); }
