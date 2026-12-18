@@ -226,6 +226,7 @@ class PictureRequest(BaseModel):
 
 
 class LiveSceneRequest(BaseModel):
+    refresh_detail: bool = False
     grant: str | None = Field(default=None, max_length=96)
     path: str
     source_job: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -641,7 +642,7 @@ def create_library_router(worker, browser, store=None):
         snapshot["stamp"] = fresh
         return True
 
-    def detail_memory(path):
+    def detail_memory(path, *, refresh=False):
         from . import app_memory
         from .library_estimates import dimensions
         width, height = dimensions(path)
@@ -650,7 +651,7 @@ def create_library_router(worker, browser, store=None):
         # WORKING is headroom left by caches, not a per-photo maximum.
         # Source/GPU work still goes through the scheduler's own admission.
         released = live.release_other_frame(path)
-        memory = app_memory.snapshot(refresh=bool(released), cached_only=True)
+        memory = app_memory.snapshot(refresh=refresh or bool(released), cached_only=True)
         total = memory["totalBytes"]
         if released:
             log("library_detail_frame_released", path=str(path), previous=released,
@@ -724,7 +725,7 @@ def create_library_router(worker, browser, store=None):
                 "edited": is_edited(command.path),
                 "cpu_route": cpu_route,
                 "gpu_meta": gpu_meta,
-                "detail_memory": detail_memory(path) if command.edge == 100000 and not cached else None,
+                "detail_memory": detail_memory(path, refresh=command.refresh_detail) if command.edge == 100000 and not cached else None,
                 "cached": live.describe(command.path, cached) if cached else None,
                 "bytes": stat.st_size, "revision": f"{stat.st_mtime_ns}:{stat.st_size}",
                 "source_identity": picture_key(path, 0, live_quality(document)),

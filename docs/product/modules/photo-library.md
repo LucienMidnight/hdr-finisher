@@ -1,3 +1,12 @@
+### December 18, 2026 — Full detail when memory is tight
+
+[V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+On the selected photo, recheck a potentially temporary shortage once
+after half a second, before starting development. Moving to another
+photo cancels the wait. If the new reading still leaves too little
+room, keep the enlarged preview and the memory warning. Do not repeat
+GPU work or let a routine folder count replace the warning.
+
 ### December 18, 2026 — Filmstrip selection at 100%
 
 Steve confirmed that a filmstrip click in Single keeps the same zoom and

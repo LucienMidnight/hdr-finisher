@@ -608,6 +608,32 @@ test('detail admission refuses before any development or retry',async()=>{
  assert.equal(reads,0);assert.equal(events.filter(e=>e.stage==='picture_preparation_retry').length,0);
 });
 
+for (const freed of [true, false]) test(`selected detail rechecks memory once before decoding (freed: ${freed})`, async () => {
+ const plan={bytes:506e6,detail_memory:{available:false,bytes:1012e6,limit:5400e6}};
+ let reads=0;
+ const {scenes,requests,context}=setup({raw:plan},async(path,edge)=>{reads++;return {edge,key:path};});
+ const fetch=context.fetch;
+ context.fetch=async (url,options)=>{
+  if(JSON.parse(options.body).refresh_detail) plan.detail_memory.available=freed;
+  return fetch(url,options);
+ };
+ const result=scenes.load('raw',100000,undefined,0);
+ if(freed)assert.equal((await result).key,'raw');
+ else await assert.rejects(result,e=>e.needsMemory && e.estimate===1012e6);
+ assert.deepEqual(requests.map(r=>[r.path,r.edge,!!r.refresh_detail]),[['raw',100000,false],['raw',100000,true]]);
+ assert.equal(reads,freed ? 1 : 0);
+});
+
+test('leaving a refused photo cancels the pending memory check', async () => {
+ const {scenes,requests}=setup({raw:{detail_memory:{available:false,bytes:1012e6,limit:3400e6}}},()=>assert.fail('Obsolete detail decoded'));
+ const controller=new AbortController();
+ const pending=scenes.load('raw',100000,controller.signal,0);
+ await tick();
+ controller.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(requests.length,1);
+});
+
 test('a late detail memory refusal never repeats GPU development',async()=>{
  let reads=0;const {scenes,events}=setup({large:{bytes:506e6}},async()=>{reads++;throw Error('Not enough memory for full-size detail.');});
  await assert.rejects(scenes.load('large',100000),e=>e.needsMemory);

@@ -10,9 +10,39 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 with centre (0.692, 0.5). The DNG screen preview was current. Sony's
 old native canvas was hidden. No detail was loading. Steve confirmed
 the click should keep the zoom and position, like the arrow keys.
+An initial test probe tried to read request bodies omitted by the
+debugger. It now reads the small admission response instead.
 Both actions now request detail at selection. Stage C checks the
 visible canvas after panning and clicking, then checks the three
 curated photos. Keep inspector copies bounded during the test.
+
+**V1-098.** With the HEIC prepared in a disposable profile, releasing
+its backend frame forced a fresh memory reading. A direct GPU photo
+uses a different path. Library released the Sony buffers, then checked
+the DNG against a recent sample. No backend frame was left to trigger
+a refresh. A refusal stayed attached to the selection even after memory
+fell. This demonstrates the failure mechanism on the Neo. The Windows
+cause has not been confirmed.
+
+Steve approved one recheck after 500 ms. A selected, uncached detail
+request that could fit waits without holding a source slot. It checks
+the cache and a fresh process reading before development. Moving away
+cancels the wait. A persistent shortage keeps the preview and warning.
+A later rejection during development does not repeat GPU work. A plan
+can also report insufficient room for new work when a direct GPU scene
+is already available. The observed Sony draw reused that scene correctly.
+
+[Neo results and remaining limits](../performance-table.md#december-18-2026--neo-zoomed-library-selection).
+The PNG checks inject two denials, then one followed by a real check.
+The first leaves a visible preview and warning. The second shows the
+correct full detail. The Windows readings were replayed in the API test.
+Recheck Windows with real photos before qualification. Local logs are
+under [v1-097](../../../codebase/output/v1-097/). The stored HEIC was
+prepared with `library_live.develop_cpu` for edges 640, 2560 and 100000
+in the test profile before launch. Sony was uncached. The separate
+two-photo click check used the same test with the first transition
+by filmstrip and stopped after Sony. The tracked test still requires
+all three native pictures, including the last DNG.
 
 ## December 18 · Windows handoff to the Neo
 

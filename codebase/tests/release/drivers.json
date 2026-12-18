@@ -11898,7 +11898,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Disposable sources only. Stage C sort/filter/HDR and loading regression. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Check sorting, filtering, HDR, pan and 100% selection by arrow and filmstrip. Exercise memory refusal and recovery on disposable PNGs. Check visible native HEIC, Sony RAW and DNG canvases. Inspect the first failed assertion and the detail admission and grant logs.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -11911,7 +11911,7 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings.",
-        "Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW."
+        "Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW, DSC04375_DxO-optical-corr-only.dng and iphone_16_pro_IMG_3324.HEIC in the same folder."
       ],
       "platforms": {
         "os": [

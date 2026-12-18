@@ -1,3 +1,30 @@
+## December 18, 2026 — Neo zoomed Library selection
+
+MacBook Neo, 8 GB, 1408 × 794, shared lock. Stage C on `e3a2f9f8`
+and `024332c4` plus the V1-098 changes. These are navigation and
+memory checks. Host pressure varied and Spotlight was active. Do not
+use these runs for speed comparisons.
+
+- Neo, [before the recheck](../../codebase/output/v1-097/stored.log).
+  The Sony GPU scene released 508,677,120 bytes. The following DNG plan
+  saw 2.615 GB charged and a 1.310 GB working set. The request needed
+  1.013 GB against a 3.4 GB target. A separate reading dropped to
+  1.181 GB charged, but detail did not arrive within 90 seconds.
+- Neo, [arrow](../../codebase/output/v1-097/both.log) and
+  [filmstrip](../../codebase/output/v1-097/sony.log). Each released a
+  587,284,992-byte prepared HEIC frame before checking the cold Sony
+  RAW. The first readings were 1.308 and 1.560 GB, leaving room for
+  1.012 GB. Both showed 5320 × 7968 native detail. The controlled PNG
+  refusal and recovery each made one recheck after 500 ms.
+- Neo, full cold Stage C remains red. [HEIC](../../codebase/output/v1-097/repro.log)
+  waited 90 seconds for a 3.101 GB source grant plus the 2 GB system
+  reserve. With HEIC prepared, the [cold DNG](../../codebase/output/v1-097/recheck.log)
+  passed initial admission but its decoder needed 1.93 GiB with only
+  1.68 GiB safely available. A separate [stored DNG](../../codebase/output/v1-097/both.log)
+  reached drawing and needed 0.28 GiB with no safe room left. A pause
+  on Sony also encountered system reserve pressure. Keep the 4 GB
+  ceiling, 2 GB reserve and all estimates unchanged.
+
 ## December 18, 2026 — Windows delivery and Library rechecks
 
 RTX 4070 Ti, Windows, 2560 × 1440, one session at a time under the shared

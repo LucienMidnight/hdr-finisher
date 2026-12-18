@@ -1782,10 +1782,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "quick stored-scene misses never start a source; a stopped request may prepare it",
-      "test_count": 64,
+      "test_count": 67,
       "seconds": {
         "windows": 2.7552,
-        "mac": 2.1321
+        "mac": 3.153
       },
       "markers": [],
       "requirements": [],
@@ -5308,10 +5308,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 46,
+      "test_count": 48,
       "seconds": {
         "windows": 21.2979,
-        "mac": 6.9139
+        "mac": 6.2208
       },
       "markers": [
         "parametrize",

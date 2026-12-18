@@ -111,10 +111,46 @@ fs.mkdirSync(path.join(folder, "z-subfolder"));
   const afterClick = await library.evaluate(() => HDRLibrary.getSnapshot());
   assert.equal(afterClick.zoomScale, 1);
   assert.deepEqual(afterClick.zoomCenter, movedCenter);
+  // Simulate sustained pressure before decoding a new photo. Keep the
+  // selected preview visible and tell the user why it isn't full detail.
+  const refused = afterClick.paths[3];
+  await library.evaluate(path => {
+    const original = window.fetch;
+    // On the next explicit zoom, deny only the initial check. The
+    // recheck must go through the real backend before any development.
+    window.detailChecks = [];
+    window.fetch = (url, options) => {
+      if (url === "/api/library/live-plan") {
+        const request = JSON.parse(options.body);
+        if (request.path === path && request.edge === 100000) {
+          window.detailChecks.push(!!request.refresh_detail);
+          if (window.detailChecks.length === 4) {
+            window.fetch = original;
+            return original(url, options);
+          }
+          return Promise.resolve(Response.json({detail_memory:{available:false,bytes:129665536,limit:3400000000}}));
+        }
+      }
+      return original(url, options);
+    };
+  }, refused);
+  await page.keyboard.press("ArrowRight");
+  await library.waitForFunction(expected => {
+    const snap = HDRLibrary.getSnapshot();
+    return snap.selected === expected && !snap.nativeLoading && !snap.native
+      && /memory/i.test(document.getElementById("library-status").textContent);
+  }, refused);
+  assert.deepEqual(await library.evaluate(() => window.detailChecks), [false,true]);
+  assert.ok(await library.locator("#library-status").isVisible());
+  assert.ok(await library.locator("#single-picture").isVisible());
+  assert.equal(await library.locator("#single-picture").getAttribute("data-picture-path"), refused);
+  assert.ok(!await library.locator("#native-picture").isVisible());
   await page.keyboard.press("z");
   assert.equal(await library.locator("#native-picture").isVisible(), false);
   await library.locator("#single-stage").click({ position: { x: stage.width * .65, y: stage.height * .5 } });
   await library.waitForFunction(() => HDRLibrary.getSnapshot().native && !HDRLibrary.getSnapshot().nativeLoading && HDRLibrary.getSnapshot().zoom);
+  assert.deepEqual(await library.evaluate(() => window.detailChecks), [false,true,false,true]);
+  assert.equal(await library.locator("#native-picture").getAttribute("data-picture-path"), refused);
   await page.screenshot({ path: path.join(output, "native-zoom.png") });
   await page.keyboard.press("f"); await page.keyboard.press("h");
   await library.waitForFunction(() => HDRLibrary.getSnapshot().hdr);

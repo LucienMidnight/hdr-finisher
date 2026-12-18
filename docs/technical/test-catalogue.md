@@ -155,7 +155,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-rgb-layout.test.js | RGB clamp flag occupies lensc.z without aliasing DNG tile dimensions | 1 | 0.0014 | 0.0017 |  |
 | tests/library-rules.test.js | Offered values come from the photos on screen, with counts and honest gaps | 7 | 0.0214 | 0.0141 |  |
 | tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 25 | 0.1737 | 0.1281 |  |
-| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 64 | 2.7552 | 2.1321 |  |
+| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 67 | 2.7552 | 3.153 |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.0032 | 0.0044 |  |
 | tests/library-single-ready.test.js | releasing the last ready picture still reports pooled thumbnail bytes | 11 | 0.1155 | 0.0483 |  |
 | tests/library-smart-rules.test.js | every filter field is available to the smart album and handles is not | 5 | 0.0935 | 0.0354 |  |
@@ -371,7 +371,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 46 | 21.2979 | 6.9139 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 48 | 21.2979 | 6.2208 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 55.783 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.2053 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.3376 |  |
@@ -1840,11 +1840,11 @@ Stage B exercises only disposable copies, never the owner's photo folders. Runs 
 
 #### `tests/photo-library-stage-c.js`
 
-Disposable sources only. Stage C sort/filter/HDR and loading regression. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Check sorting, filtering, HDR, pan and 100% selection by arrow and filmstrip. Exercise memory refusal and recovery on disposable PNGs. Check visible native HEIC, Sony RAW and DNG canvases. Inspect the first failed assertion and the detail admission and grant logs.
 
 - Expected minutes: Windows 0.891; Mac 0.675.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW, DSC04375_DxO-optical-corr-only.dng and iphone_16_pro_IMG_3324.HEIC in the same folder.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/raw-pixel-cleanup-delivery.js`

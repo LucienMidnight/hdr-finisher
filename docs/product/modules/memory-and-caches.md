@@ -1,3 +1,13 @@
+## December 18 — Full detail after switching photos
+
+[V1-098](../../technical/briefs/v1-stabilization.md#december-18--neo-zoomed-navigation).
+Steve approved one fresh check after 500 ms if the last memory reading
+would block selected detail before source work. Keep the 24 bytes per
+pixel plus 65,536 bytes estimate. Never subtract the previous photo's
+reported allocation from measured use. The released memory may still
+be charged to the process. Keep the 3.4 GB target and 4 GB ceiling on the
+Neo, 5.4 GB and 6 GB on default Windows, plus all source and system guards.
+
 ## December 16 — Windows Proof memory investigation
 
 V1-015. [Canon controls](../../technical/performance-table.md#december-16-2026--windows-canon-proof-memory)

@@ -839,6 +839,30 @@ def test_detail_handoff_admission_precedes_source_work(tmp_path, monkeypatch, ed
                 assert result.status_code == 409 and result.json()['needs_memory']
 
 
+@pytest.mark.parametrize("fresh_total", [3_504_000_000, 4_495_000_000])
+def test_detail_recheck_uses_fresh_census_and_same_target(tmp_path, monkeypatch, fresh_total):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from hdr_finisher import library_api, library_estimates, app_memory
+    from hdr_finisher.media_browser import MediaBrowserStore
+    path = photo(tmp_path)
+    monkeypatch.setattr(library_estimates, "dimensions", lambda _: (7952, 5304))
+    monkeypatch.setattr(app_memory, "TARGET", 5_400_000_000)
+    monkeypatch.setattr(app_memory, "snapshot", lambda refresh=False, **_:
+                        {"totalBytes": fresh_total if refresh else 4_573_000_000})
+    app = FastAPI()
+    app.include_router(library_api.create_library_router(object(), MediaBrowserStore(tmp_path/'profile')))
+    with TestClient(app) as api:
+        data = {"path": str(path), "edge": 100000}
+        first = api.post('/api/library/live-plan', json=data).json()['detail_memory']
+        assert not first['available']
+        second = api.post('/api/library/live-plan', json={**data, "refresh_detail": True}).json()['detail_memory']
+        assert second['residentBytes'] == fresh_total
+        assert second['limit'] == first['limit'] == 5_400_000_000
+        assert second['bytes'] == first['bytes'] == 7952*5304*24+65536
+        assert second['available'] is (fresh_total == 3_504_000_000)
+
+
 def test_next_photo_detail_releases_previous_frame_without_breaking_active_draw(tmp_path, monkeypatch):
     import gc, weakref
     from hdr_finisher import library_live

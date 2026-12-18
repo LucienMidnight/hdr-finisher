@@ -15,8 +15,11 @@ hardware diagnosis for later. Sony and Canon delivered exact repeats.
 The original 55 and 54 invalid Library pixels and the December 5–6 Sony
 mismatch remain evidence of risk. New safety rejections recovered on CPU.
 Steve confirmed the physical HDR badge and accepted verification of the
-required media subset. The Neo takes V1-097 and V1-098. Return to Windows
-for the approved package and frozen-candidate checks when ready.
+required media subset. Recheck [zoomed navigation](briefs/v1-stabilization.md#december-18--neo-zoomed-navigation)
+on Windows with the real HEIC, Sony and DNG. Check the one fresh reading
+if detail is refused, the 5.4 GB target and 6 GB ceiling. The Neo replay
+of Windows memory values cannot confirm actual Windows release timing.
+Return to Windows for the approved package and frozen-candidate checks when ready.
 
 **December 16, Windows.** [V1-013, V1-065 and V1-066](briefs/v1-stabilization.md#december-16--windows-clean-grain-and-media).
 Detail and both exFAT picker grades passed. The four offline Clean

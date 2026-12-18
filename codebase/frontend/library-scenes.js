@@ -107,9 +107,10 @@ window.HDRLibraryScenes = (() => {
     try {
     const checked = performance.now();
     const generation=generations.get(path)||0;
-    const plan = await probes.submit(path+"|"+edge+"|"+generation, async shared => {
+    const refresh = options.refreshDetail;
+    const plan = await probes.submit(path+"|"+edge+"|"+generation+(refresh ? "|fresh" : ""), async shared => {
       const response = await fetch("/api/library/live-plan", {method:"POST",signal:shared,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({path,edge})});
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({path,edge,refresh_detail:refresh})});
       const result = await response.json();
       if (!response.ok) throw failure(result);
       return result;
@@ -156,6 +157,14 @@ window.HDRLibraryScenes = (() => {
     if (plan.development_error) throw failure({detail:plan.development_error.reason,library_error:plan.development_error});
     if (options.cachedOnly) return null;
     if (edge === 100000 && plan.detail_memory && !plan.detail_memory.available) {
+      // The previous photo's GPU buffers can still be in the last census.
+      // Recheck before taking a source slot. Never repeat development.
+      if (urgency === 0 && !refresh && plan.detail_memory.bytes <= plan.detail_memory.limit) {
+        window.HDRLibraryStopwatch?.("picture_detail_recheck",{path,estimate:plan.detail_memory.bytes});
+        await wait(500, signal);
+        if (generation !== (generations.get(path)||0)) throw new DOMException("Invalidated", "AbortError");
+        return prepared(path, edge, signal, priority, identity, trace, {...options,refreshDetail:true}, refusedSource);
+      }
       const error = Error("Not enough memory for full-size detail. Open this photo in Grade.");
       error.needsMemory = true; error.estimate = plan.detail_memory.bytes;
       throw error;

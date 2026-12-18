@@ -1326,7 +1326,7 @@
     state.singleIdentity = identity;
     const fullIdentity = photo ? `${photo.path}|${photo.bytes}|${photo.mtime_ns}` : "";
     if (state.fullIdentity !== fullIdentity || state.nativeSource?.signal.aborted) {
-      state.nativeSource?.abort(); state.fullDetail = null; state.fullSceneQuality = null;
+      state.nativeSource?.abort(); state.fullDetail = null; state.detailRefused = false; state.fullSceneQuality = null;
       state.fullIdentity = fullIdentity; state.nativeSource = new AbortController();
     }
     state.single?.abort(); state.native?.abort(); state.nativeMeta = null; state.nativeLoading = false; state.fitMeta = null; $("native-picture").hidden = true;
@@ -1505,7 +1505,7 @@
       if(full.directScene?.native)HDRLibraryScenes.save(full,true);
       status(`${percent} · ${state.index + 1} of ${state.photos.length.toLocaleString()} · ${photo.name}`);
     } catch (error) {
-      if (error.needsMemory) state.detailRefused = true;
+      if (error.needsMemory && current()) state.detailRefused = true;
       if (error.libraryYield && current()) { setTimeout(()=>{ if (current()) void showNative(); },100); }
       else if (!aborted(error) && current()) status(`${percent} unavailable · ${error.message}`);
     }
@@ -1958,7 +1958,9 @@
     if (!selected() && state.view === "single") setView("grid");
     updateDetails(); if(paint){paintGrid();paintFilm();}
     if (state.view === "single" && (selected()?.path !== lead || (paint && compare.enabled()))) showSingle();
-    if (!state.reading && !state.folderOpen?.loading) status(`${state.photos.length.toLocaleString()} of ${state.allPhotos.length.toLocaleString()} photos${state.hiddenFiles ? ` · ${state.hiddenFiles} unreadable files hidden` : ""}${state.collection?.kind === "smart" && state.smartIndexing ? " · Indexing is still running, so more may turn up." : ""}`);
+    // Background folder refreshes must not erase a selected detail warning.
+    const detailWarning = state.view === "single" && state.zoom && state.detailRefused && state.detailRequested === selected()?.path;
+    if (!detailWarning && !state.reading && !state.folderOpen?.loading) status(`${state.photos.length.toLocaleString()} of ${state.allPhotos.length.toLocaleString()} photos${state.hiddenFiles ? ` · ${state.hiddenFiles} unreadable files hidden` : ""}${state.collection?.kind === "smart" && state.smartIndexing ? " · Indexing is still running, so more may turn up." : ""}`);
   }
   let factsQueryTimer;
   async function readVisibleFacts(photos, controller, demand="visible") {
