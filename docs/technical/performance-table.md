@@ -1,3 +1,26 @@
+## December 18, 2026 — Releasing Sony detail on the Neo
+
+MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `f3cbf585` plus
+V1-103. Quiet after indexing. Cold HEIC, ARW and DNG. In five earlier
+controls the GPU process still held 1.14–1.21 GB near DNG admission
+after releasing the 509 MB Sony planes. The earlier [forced eviction](#december-18-2026--fit-eviction-on-the-neo)
+fell below reserve. With an empty submission after buffer destruction,
+all three original dimensions, crop positions and screenshots passed.
+
+- Neo [ordinary selection](../../codebase/output/v1-099/flush/run.log).
+  DNG grant wait 283 ms. GPU process 689 MB at DNG start.
+  [Host minimum](../../codebase/output/v1-099/flush/sample.jsonl)
+  3.436 GB, highest observed app charge 2.952 GB.
+- Neo [forced Fit eviction](../../codebase/output/v1-099/evictflush/run.log).
+  HEIC retained its crop with Fit released. DNG grant wait 294 ms.
+  GPU process 687 MB at DNG start.
+  [Host minimum](../../codebase/output/v1-099/evictflush/sample.jsonl)
+  3.436 GB, highest observed app charge 2.942 GB.
+
+Both process censuses had gaps. Do not certify a whole-run peak from
+the observed charges. The host readings cover both runs. No change to
+limits or to the expected CPU path for this DNG.
+
 ## December 18, 2026 — Fit eviction on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794. Locked cold Stage C at `ac0526a5`.

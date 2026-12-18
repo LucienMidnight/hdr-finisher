@@ -4,6 +4,28 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Native GPU buffer release
+
+**V1-103.** The release event for the Sony accounted for 508,677,120
+bytes. The GPU process stayed near 1.18 GB until well into the next
+CPU import. The old draw was finished and its buffers destroyed.
+Submitting an empty batch and requesting a completion notification
+lets the queue retire those resources before another draw. The CPU
+grant still waits for measured headroom. No new cache allowance,
+extra draw or change to pixel values. The [two Neo checks](../performance-table.md#december-18-2026--releasing-sony-detail-on-the-neo)
+cover ordinary navigation and a forced Fit eviction. The original
+DNG pressure readings remain recorded separately from batch V1-083.
+
+**V1-099 through V1-103.** Grouped verification on the 8 GB Neo at
+`f3cbf585` plus V1-103. [Editor](../../../codebase/output/v1-099/node.log)
+1,969 passed, one skipped. [Python](../../../codebase/output/v1-099/python.log)
+5,705 passed, 117 skipped, with a Starlette test-client deprecation
+warning in each phase. [Desktop](../../../codebase/output/v1-099/desktop.log)
+73 passed. Total 7,747 passed, 118 skipped. No physical Windows or
+package qualification. Local Stage C evidence under
+`codebase/output/v1-099/` includes the observer, logs and failed
+profiles. The forced poll exception was a temporary diagnostic.
+
 ## December 18 · Rebuilding Fit
 
 **V1-102.** A failed ready-memory poll evicts the Fit canvas and

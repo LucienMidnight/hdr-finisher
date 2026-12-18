@@ -395,7 +395,9 @@ test('disposing native detail removes a reservation even if its pending heartbea
  const url='/api/delivery/gpu/raw-budget/test', directScenes=new Map();
  let beat,allowPost,destroyed=0,reserved=true,posts=0,deletes=0;
  const late=new Promise(resolve=>allowPost=resolve);
- const picture={planes:[{byteLength:16,gpuBuffer:{destroy:()=>destroyed++}}]}, value={direct_supported:true,render_identity:'grade'};
+ let retired=0;
+ const queue={submit:()=>{retired=destroyed;},onSubmittedWorkDone:async()=>{}};
+ const picture={planes:[{byteLength:16,device:{queue},gpuBuffer:{destroy:()=>destroyed++}}]}, value={direct_supported:true,render_identity:'grade'};
  const context={nativeDirect:true,entries:[{picture}],meta:{rgb:true},sceneIdentity:'grade',path:'photo',sourceJob:'source',sourceRenewal:0,
   retainedSource:false,sharedJob:null,selectedResult:null,grant:null,READBACK_BAND:64,root:{},directScenes,AbortController,
   send:async()=>value,releaseNative(){},developed:{retain:async()=>({url})},gpuDone(){},
@@ -408,7 +410,7 @@ test('disposing native detail removes a reservation even if its pending heartbea
  await vm.runInNewContext('(async()=>{'+native+'})()',context);
  const pending=beat();await beat();assert.equal(posts,1);
  directScenes.get('photo|grade').dispose();
- assert.equal(destroyed,1);assert.equal(value.directScene.usable(),false);assert.equal(reserved,false);
+ assert.equal(destroyed,1);assert.equal(retired,1);assert.equal(value.directScene.usable(),false);assert.equal(reserved,false);
  allowPost();await pending;
  assert.equal(reserved,false);assert.equal(deletes,2);
 });

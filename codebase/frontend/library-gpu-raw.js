@@ -1647,8 +1647,13 @@
         const dispose=()=>{
           if(disposed)return;disposed=true;clearInterval(heartbeat);clearInterval(sourceRenewal);
           upload.abort();
+          const queue=picture.planes[0].device.queue;
           for(const plane of picture.planes)plane.gpuBuffer.destroy();
           picture.planes=[];
+          // Retire the destroyed planes even if the next photo spends
+          // several seconds in a CPU decoder before submitting GPU work.
+          queue.submit([]);
+          void queue.onSubmittedWorkDone().catch(()=>{});
           void releaseReservation();
           // A renewal still on its way to the broker can recreate the lease.
           if(renewing)void renewing.then(releaseReservation,releaseReservation);

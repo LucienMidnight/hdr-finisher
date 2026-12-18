@@ -1,3 +1,11 @@
+## December 18 — Releasing native Library buffers
+
+[V1-103](../../technical/briefs/v1-stabilization.md#december-18--native-gpu-buffer-release).
+After destroying the previous photo’s native planes, submit an empty
+batch on their GPU queue and request completion. This lets the GPU
+release their memory even while the next photo is decoding on the CPU.
+Continue to charge measured memory and apply all admission checks.
+
 ## December 18 — Drawing stored DNG detail
 
 For a full-size DNG with a separate SDR reference in the on-disk
