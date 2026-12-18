@@ -4,6 +4,34 @@ Started 13 December 2026 · MacBook Neo · local integration base `9703b209`
 
 [Current work](../v1/status.md) · [Issue register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Thread prompts](../v1/threads.md)
 
+## December 18 · Retouch close-ups
+
+**V1-024.** Neo at `ff8f8f09`. The [local comparison](../../../codebase/output/retouch-review/index.html)
+shows the unretouched centre, then the first saved DSC04375 spot alone.
+The other six repairs were omitted. Standard Inpaint used the saved 30 px
+radius and 75% hardness. Clone and Heal used a source 2% of the photo
+width to the left. [All three GPU repairs](../../../codebase/output/v1-024/review.log)
+completed. The RAW setup measurement before Lensfun always logs “CPU
+fallback” in the standalone Python loader. It runs before the repair GPU
+is created. No GPU repair was refused.
+
+[Compared with repairs off](../../../codebase/output/v1-024/before.log),
+none of the three methods changed a pixel outside the 2,832-pixel
+footprint in the native crop. All six GPU and CPU PNG pairs matched
+exactly at native size and Fit. The original RAW and sidecar still match
+the manifest. The [differences before rounding](../../../codebase/output/retouch-review/difference.json)
+inside the spot are informational.
+
+The dark line above the insect disappears under the saved repair, with
+a softer area on the petal. [Three CPU comparisons](../../../codebase/output/v1-024/methods.log)
+keep the location, radius and seed. Standard with 10% hardness leaves
+some of the mark. Preserve original texture retains a thin line. Replace
+texture from donors fills it with more visible texture on this example.
+Both texture methods used 71% feather and 100% texture. The comparison
+adds these crops and the original to the generated page locally. No
+default or saved recipe changed. Steve still needs to judge the result
+and the [brush workflow](#v1-024--retouch-checks-before-owner-review).
+
 ## December 18 · Vignette preview
 
 **V1-077.** On the Neo the [original TIFF](../../../codebase/output/v1-064/dock.log)

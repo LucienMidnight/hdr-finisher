@@ -1,3 +1,12 @@
+## December 18, 2026 — Retouch review setup on the Neo
+
+MacBook Neo, 8 GB, `ff8f8f09`. The [DSC04375 review](../../codebase/output/v1-024/review.log)
+used a standalone CPU RAW development of 4.483 s before preparing the
+three GPU repairs. The [unrepaired reference](../../codebase/output/v1-024/before.log)
+used 3.835 s. The [method comparison](../../codebase/output/v1-024/methods.log)
+used 3.653 s with Spotlight active. These are setup observations for
+picture checks only. They do not measure a brush action or qualify speed.
+
 ## December 18, 2026 — Releasing Sony detail on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794. Locked Stage C at `f3cbf585` plus

@@ -8,18 +8,14 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 3 · P3 0. 16 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 3 · P3 0. 17 blocked across all phases.
 
-**Next · V1-024** — Recheck Inpaint, Heal and Clone, moving and deleting repairs, save and reopen, Library rendering and delivery. Capture Steve’s specific concerns one at a time.
-
-**Finish when** — Steve accepts the workflow and regressions are covered.
-
-Neo coordinator af993749. The curated Sony and sidecar match the manifest. Prepare native and Fit pictures of the first saved spot for Steve. His hands-on workflow review remains open.
+Resolve the dependencies below before advancing.
 
 ## Current work
 
 - **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — The [October 11 source note](../briefs/v1-stabilization.md#december-18--match-history) explicitly lacks both photos and the error. Mac project history starts November 14. Earlier PC history or a recurrence is needed.
-- **V1-024 · Finish Retouch acceptance** (P1, Neo, active)
+- **V1-024 · Finish Retouch acceptance** (P1, Neo, blocked) — Steve to judge the [Sony close-ups](../../../codebase/output/retouch-review/index.html) and the brush workflow. Saved Inpaint softens the petal above the insect. The page also shows three other Inpaint settings.
 
 ## Evidence and handoff
 
