@@ -8,22 +8,25 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 4 · P3 0. 18 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 3 · P3 0. 16 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-024** — Recheck Inpaint, Heal and Clone, moving and deleting repairs, save and reopen, Library rendering and delivery. Capture Steve’s specific concerns one at a time.
+
+**Finish when** — Steve accepts the workflow and regressions are covered.
+
+Neo coordinator af993749. The curated Sony and sidecar match the manifest. Prepare native and Fit pictures of the first saved spot for Steve. His hands-on workflow review remains open.
 
 ## Current work
 
-- **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — The October 11 report in Grade section 5 has no filename or error. Steve no longer has them. Check the original conversation if available.
-- **V1-024 · Finish Retouch acceptance** (P1, Neo, blocked) — Steve’s hands-on Retouch acceptance remains open. Neo Inpaint, Heal, Clone, Library and delivery checks passed. See V1-024 in the release brief.
-- **V1-077 · Keep the untagged Vignette failure separate from the tagged control** (P2, Neo, blocked) — Original untagged comparison remains red. Steve approved only a separate tagged control, which passed. See [V1-064](../briefs/v1-stabilization.md#december-14--v1-064-navigate-after-import).
+- **V1-025 · Reproduce the reported Match error** (P1, Neo, blocked) — The [October 11 source note](../briefs/v1-stabilization.md#december-18--match-history) explicitly lacks both photos and the error. Mac project history starts November 14. Earlier PC history or a recurrence is needed.
+- **V1-024 · Finish Retouch acceptance** (P1, Neo, active)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-099 · d81068ac · Neo. [Cold HEIC](../performance-table.md#december-18-2026--native-heic-on-the-neo) displayed 4284 × 5712. The first upload and one later save breached reserve. After split upload and collection, the control kept at least 3.178 GB through HEIC development and save. Sony displayed too.
 - V1-100 · 5ca041cd · Neo. [Cold DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) waited for the decoder’s required headroom and displayed 5304 × 7954. Final run kept at least 3.436 GB available. The one-byte refusal and cancellation checks passed.
 - V1-101 · ac0526a5 · Neo. [Stored DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) displayed 5304 × 7954 with at least 3.092 GB available across the run. Both reading orders matched the saved pixels and the late refusal check kept its warning.
 - V1-102 · f3cbf585 · Neo. [Forced Fit eviction](../performance-table.md#december-18-2026--fit-eviction-on-the-neo) first cleared the HEIC detail with selection, zoom and centre unchanged. After the fix it kept the visible crop. All three screenshot checks and the grade-change guard passed. The first spontaneous trigger was not logged.
 - V1-103 · b888f8f3 · Neo. [Cold navigation and forced Fit eviction](../performance-table.md#december-18-2026--releasing-sony-detail-on-the-neo) both showed HEIC, ARW and DNG at 100% with at least 3.436 GB available. GPU charge at DNG start fell to 687–689 MB. Earlier reserve failures retained. Grouped checks passed with 118 skips.
+- V1-104 · 8b1d5d07 · Neo. [Perspective after typed edits](../briefs/v1-stabilization.md#december-18--perspective-after-typed-edits) passed GPU draft reuse, cancellation, edits in flight, Reset and intentional recovery. The tagged viewer required a GPU draft after rapid typing. All 77 focused checks passed.
