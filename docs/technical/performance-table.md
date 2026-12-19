@@ -53,10 +53,16 @@ had zero missing samples in 2,671, including 560 during the forced
 The [trace](../../codebase/output/v1-031-neo-zoom/corrected/trace.json)
 shows four unchanged display reports, no automatic surface resets and
 no visible canvas configuration during measurement. The separate
-[`high-iso-zoom-coverage.js --cold-zoom` check](../../codebase/output/v1-031-neo-zoom/check/replay.json)
+[`high-iso-zoom-coverage.js --cold-zoom` check](../../codebase/output/v1-031-neo-zoom/source-check/replay.json)
 confirmed a finite peak and a settled GPU picture, with zero missing
-samples in 2,040 at the default panel size. The December 13 SDR report
-remains separate.
+samples in 2,040 at the default panel size.
+
+The separate, locally signed Mac app from `45dbe9e1` matched all 181
+frontend files. The first launch sent no calibration frames and was
+excluded. On relaunch the [packaged replay](../../codebase/output/v1-031-neo-zoom/check/replay.json)
+detected both injected faults and passed 1,987 samples, including 714
+during measurement and zoom-out to a settled 2,271 px GPU preview.
+The December 13 SDR report remains separate.
 
 ## December 18, 2026 — Packaged Match on the Neo
 
