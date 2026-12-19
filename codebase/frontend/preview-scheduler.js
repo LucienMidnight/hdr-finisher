@@ -34,6 +34,7 @@
       this.settleTimer = null;
       this.settleStarted = null;
       this.settleTask = null;
+      this.settleWaiter = null;
       this.refinementTimer = null;
       this.idleHandle = null;
       this.idleKind = null;
@@ -95,6 +96,7 @@
       if (wasInteracting && this.frameInFlight) this.callbacks.onRelease?.(this.current);
       if (localCommit) {
         if (this.settleStarted === this.current) {
+          this.finishSettleWait(this.current);
           this.current = {
             ...this.current,
             imageGeneration: ++this.generations.image,
@@ -122,6 +124,7 @@
         refinementGeneration: ++this.generations.refinement,
         inputAt,
       };
+      this.finishSettleWait(this.current);
       this.current = task;
       this.settleAfterFrame = null;
       this.settleStarted = null;
@@ -178,6 +181,7 @@
       this.interactionScope?.abort();
       this.interacting = keepInteraction && this.interacting;
       this.interactionScope = this.interacting ? new AbortController() : null;
+      this.finishSettleWait(this.current);
       this.current = null;
       this.settleStarted = null;
       this.generations.image += 1;
@@ -288,6 +292,26 @@
       return this.settleTask !== null && this.settleTask === this.current;
     }
 
+    // A consumer of the settled picture must not submit a competing draw
+    // while the release is queued. Replacement and cancellation also unblock
+    // the consumer, which checks its own source and edit before publishing.
+    waitForSettle() {
+      const task = this.current;
+      if (!task || !(this.settleTimer !== null || this.settleAfterFrame === task || this.settleTask === task)) return;
+      if (!this.settleWaiter) {
+        let finish;
+        const done = new Promise(resolve => { finish = resolve; });
+        this.settleWaiter = { task, done, finish };
+      }
+      return this.settleWaiter.done;
+    }
+
+    finishSettleWait(task) {
+      if (this.settleWaiter?.task !== task) return;
+      this.settleWaiter.finish();
+      this.settleWaiter = null;
+    }
+
     armSettle(task, delay = this.timings.settleMs) {
       window.clearTimeout(this.settleTimer);
       this.settleTimer = window.setTimeout(async () => {
@@ -309,6 +333,7 @@
           this.recordMetric("settleMs", performance.now() - started);
           this.armRefinement(task);
         } finally {
+          this.finishSettleWait(task);
           if (this.settleTask === task) this.settleTask = null;
         }
       }, delay);

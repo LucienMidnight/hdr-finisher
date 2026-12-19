@@ -20,6 +20,13 @@ at 100%. A zoom during release could start an unnecessary CPU sample.
 Let the pending viewport supply its own mask. Check heavier grades and
 zoomed cadence with Steve before sign-off.
 
+A packaged replay then exposed a separate race between an acknowledged
+edit and Show selection. The scheduler task described the work but
+awaiting it did not wait for the queued frame. The overlay now waits
+on explicit completion or supersession before deciding whether it needs
+a draw. It does not wait between pointer inputs. The fast source replay
+delivered 52 updates in 120 frames with unchanged release masks.
+
 ## December 14 — Hybrid shadow repair
 
 V1-008 on the Neo, `a54b97ae` with working edits. Run the wider colour

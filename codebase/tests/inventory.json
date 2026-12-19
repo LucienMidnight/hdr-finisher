@@ -2243,11 +2243,11 @@
       "file": "tests/preview-scheduler-settle.test.js",
       "suite": "node",
       "area": "preview",
-      "purpose": "release after a completed drag frame settles without the 110 ms wait",
-      "test_count": 10,
+      "purpose": "selection waits through a queued settle and is released on replacement or cancellation",
+      "test_count": 11,
       "seconds": {
-        "windows": 0.0995,
-        "mac": 0.0581
+        "windows": null,
+        "mac": 0.0364
       },
       "markers": [],
       "requirements": [],

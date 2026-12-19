@@ -40,6 +40,13 @@ now gave 24.7 updates/s, median gap 33.4 ms, with all 120 samples
 covered. The 7,968 px source at 100% also held identical alpha on
 release at 16. The fast replay includes immediate zoom on release.
 
+Follow-up from 8d874dc2 on the same Neo. The packaged run requested
+a CPU mask between edits and timed out waiting for the next GPU
+selection. After waiting for the scheduled picture the [fast replay](../../codebase/output/v1-manual-dec19/settle-rapid.log)
+reached 26.1 updates/s, 33.3 ms median gap and no CPU requests.
+The [paced replay](../../codebase/output/v1-manual-dec19/settle-paced.log)
+also passed. Both held the selection on release at Fit and 100%.
+
 ## December 19, 2026 — Clean Grain colour support on the Neo
 
 MacBook Neo, 8 GB, e84ac073 with the December 19 support correction.

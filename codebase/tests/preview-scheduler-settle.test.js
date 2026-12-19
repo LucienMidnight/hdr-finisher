@@ -50,6 +50,29 @@ function harness() {
   return { scheduler, events, settledGenerations, finish: () => finishFrame?.() };
 }
 
+test("selection waits through a queued settle and is released on replacement or cancellation", async () => {
+  const { scheduler } = harness();
+  scheduler.schedule("hdr", 1);
+  const first = scheduler.waitForSettle();
+  scheduler.schedule("hdr", 2);
+  await first;
+  let finished = false, finish;
+  scheduler.callbacks.onSettle = () => new Promise(resolve => { finish = resolve; });
+  const ready = scheduler.waitForSettle().then(() => { finished = true; });
+  const settling = settleTimers().at(-1).callback();
+  await flush();
+  assert.equal(finished, false);
+  finish();
+  await settling;
+  await ready;
+  assert.equal(finished, true);
+  scheduler.schedule("hdr", 3);
+  const last = scheduler.waitForSettle();
+  scheduler.cancel();
+  await last;
+  assert.equal(scheduler.waitForSettle(), undefined);
+});
+
 test("release after a completed drag frame settles without the 110 ms wait", async () => {
   const { scheduler, events, finish } = harness();
   scheduler.beginInteraction();

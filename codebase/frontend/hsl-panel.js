@@ -490,8 +490,8 @@ async function hslSettleGpuSelection(request){
   const {ui,revision}=request,lane=state.currentView,renderer=state.gpuPreview;
   const current=()=>revision===hslUI.overlayRevision&&lane===state.currentView&&!ui.gesture;
   try{
-    await state.gpuDraftInFlight;
-    await state.previewScheduler?.settleTask;
+    await state.previewScheduler?.waitForSettle?.();
+    if(!current())return;
     await state.gpuDraftInFlight;
     await renderer.hslOverlayReadback?.done;
     if(!current())return;

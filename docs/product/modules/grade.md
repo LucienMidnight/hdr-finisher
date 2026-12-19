@@ -17,7 +17,9 @@ CPU Global masks use the same 1,600 px limit while held and settled.
 
 The one outstanding readback may finish within its gesture when more
 input arrives for the same channel. Reject stale source changes and
-require the latest selection on release. Check the actual mask and
+require the latest selection on release. If a new grade is scheduled,
+wait for settlement before asking for a standalone overlay draw.
+Replacement or cancellation releases that wait. Check the actual mask and
 the rate of visible updates separately. See the December 19 drag ledger.
 Tone response remains under review in V1-057. The November interval
 bounds account for signed inputs and the white gate at every zone
