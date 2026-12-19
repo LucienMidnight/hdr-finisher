@@ -640,8 +640,12 @@ function refreshPictureForViewerSize() {
     || state.comparePeekActive || state.beforePeekWanted) return;
   const region = els.previewCanvas.hdrFrameRegion;
   if (state.zoomMode === "custom" && region) {
-    if (sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
+    if (pendingCustomZoom()) return;
+    // A viewer that shrinks back into the sharp picture can show it again
+    // immediately, even while the larger viewport is still rendering.
     syncSharpPatchVisibility(state.currentView);
+    if (sharpPatchCoversViewport(region)
+      && (!region.processingEdge || region.processingEdge === requiredProcessingLongEdge())) return;
     scheduleZoomRefinement({ continuous: true });
   } else if (state.acceptedPresentation?.exact && state.acceptedPresentation.lane === state.currentView
     && state.acceptedPresentation.processedLongEdge !== requiredProcessingLongEdge()) {

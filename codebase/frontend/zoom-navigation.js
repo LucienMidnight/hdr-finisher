@@ -137,28 +137,20 @@ function noteHeldZoomMotion(task, at = performance.now()) {
   }
 }
 
-function shouldHoldZoomForWholePicture(lane, { aboveFit = false, returningToFit = false } = {}) {
+function shouldHoldZoomForWholePicture(lane) {
+  if (!state.session?.session_id || !zoomNeedsWholePicture(lane)) return false;
   const canvas = els.previewCanvas;
-
-
-  if (!state.session?.session_id || ((!zoomNeedsWholePicture(lane)))) return false;
-  if (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(canvas, lane)) return false;
-  // A slider makes Fit stale. Use the complete mounted picture to move out
-  // above Fit and let the original exact display route draw the destination.
-
-  // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
-  // When a covering Fit canvas is already mounted, move immediately and let
-  // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
-  const hasCoveringBase = Boolean(canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
-    && canvas.style.display !== "none");
-  return !(hasCoveringBase && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge()));
+  if (highIsoZoomActive(lane)) return !hasColdHighIsoZoomCover(canvas, lane);
+  // During a cold Clean Grain rebuild the previous grade can cover motion
+  // only if the entire photo is still mounted in the same view and geometry.
+  return !(hasMountedWholeBase(canvas, lane)
+    && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge()));
 }
 
 function holdZoomForWholePicture(intent) {
   const lane = state.currentView;
   const sessionId = state.session?.session_id;
-  const returningToFit = intent.mode === "fit" || intent.percent <= state.fitZoomPercent + 0.001;
-  if (!intent.viewport && !shouldHoldZoomForWholePicture(lane, { returningToFit })) return false;
+  if (!intent.viewport && !shouldHoldZoomForWholePicture(lane)) return false;
   const existing = pendingCustomZoom();
   if (existing) {
     if (existing.viewportRunning && existing.intent.viewport !== intent.viewport) {
@@ -911,7 +903,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
   const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
     && !hasColdHighIsoZoomCover(canvas, lane)
-    : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane, { aboveFit: nextPercent > previousFit + 0.001 }));
+    : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()

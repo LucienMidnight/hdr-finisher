@@ -1,3 +1,18 @@
+## December 19, 2026 — Keep the whole picture during zoom-out
+
+Tiled Grade work checks the display format on a private one-pixel canvas.
+Only the final copy may configure the viewer. This protects the mounted
+photo when a peak measurement follows a display change or a new render
+stops before it can present.
+
+For a cold Clean Grain or Deep Clean zoom, an earlier grade can cover
+motion only when all its tiles are present for the same photo, HDR or SDR
+view and geometry. It cannot satisfy the new grade's sharp preview.
+In automatic single-view zoom on Mac, the viewer resize observer handles
+changes to the visible region. Repeated reports of an unchanged display
+leave that work running. A real display or output change still refreshes
+the picture. [Neo replay](../../technical/performance-table.md#december-19-2026--deep-clean-zoom-out-in-hdr-on-the-neo).
+
 ## December 18, 2026 — Peak Fit under a darkening Vignette
 
 On a flat photo, equally bright source samples can all come from edges

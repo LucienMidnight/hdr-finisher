@@ -553,7 +553,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 2.5244,
-        "mac": 5.7437
+        "mac": 6.819
       },
       "markers": [],
       "requirements": [],
@@ -760,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 38,
+      "test_count": 44,
       "seconds": {
         "windows": 9.1337,
-        "mac": 14.4126
+        "mac": 23.2396
       },
       "markers": [],
       "requirements": [],
@@ -7162,10 +7162,10 @@
       "suite": "node",
       "area": "tiled",
       "purpose": "direct renderTiledTo calls retain resources until their async lifetime ends",
-      "test_count": 5,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0631,
-        "mac": 0.034
+        "mac": 0.0577
       },
       "markers": [],
       "requirements": [],

@@ -242,6 +242,21 @@ test("a duplicate Mac display report keeps the current Clean Grain Fit draw, act
   draw.token.isCurrent = () => true;
   state.gpuPreview.denoiseGrainReductionFlights.clear();
   redraw();
+  Object.assign(state, { zoomMode: "custom", previewResolutionOverride: false, compareLayout: "single" });
+  state.denoise.controls.method = "high_iso";
+  c.els.previewCanvas = { hdrFrameRegion: { processingEdge: 3855 } };
+  for (const height of [881, 794]) {
+    c.window.innerHeight = height;
+    update();
+    update();
+    assert.deepEqual(calls, [], "same-screen fullscreen reports leave viewport work to the resize observer");
+  }
+  redraw({ id: "external" });
+  redraw({ scaleFactor: 2 });
+  gamut = "p3";
+  redraw();
+  state.compareLayout = "side-horizontal";
+  redraw();
   state.activeWorkflow = "import";
   update();
   assert.deepEqual(calls, []);

@@ -26,20 +26,29 @@ async function initializeDesktopBridge() {
     }
     const probe = buildDisplayProbe(environment);
     const size = windowSize();
-    const unchanged = previous && current && size === lastWindowSize
+    const sameMacDisplay = environment.platform === "darwin" && previous && current
       && JSON.stringify(previous) === JSON.stringify(current)
       && Object.keys(probe).every(key => state.displayInfo?.[key] === probe[key]);
+    const unchanged = sameMacDisplay && size === lastWindowSize;
     lastWindowSize = size;
     state.displayInfo = probe;
     state.displayInfo.gpu = state.gpuPreview?.detail || "Backend fallback";
-    const sameMacDisplay = unchanged && environment.platform === "darwin";
+    // macOS reports the same display repeatedly when entering/leaving
+    // fullscreen. The viewer resize observer owns zoom coverage and scale.
+    // Restarting the grade here would discard a usable in-flight viewport.
+    if (sameMacDisplay && state.activeWorkflow === "grade" && state.zoomMode === "custom"
+      && state.previewResolutionOverride === false && state.compareLayout === "single"
+      && !state.comparePeekActive && !state.beforePeekWanted && els.previewCanvas.hdrFrameRegion) {
+      renderReadouts();
+      return;
+    }
     // While Library is visible, a redundant Grade draw would replace the
     // retained GPU preparation with work intended for a non-Grade view.
-    if (sameMacDisplay && state.activeWorkflow === "import") return;
+    if (unchanged && state.activeWorkflow === "import") return;
     // A duplicate Mac display report can arrive halfway through a large
     // reduction. That frame rechecks the surface before presentation. Keep
     // its strips and zoom levels instead of cancelling and allocating twice.
-    if (sameMacDisplay && state.activeWorkflow === "grade"
+    if (unchanged && state.activeWorkflow === "grade"
       && state.zoomMode === "fit" && state.denoise?.enabled && state.denoise.controls.method === "clean_grain"
       && state.gpuPreview?.denoiseGrainReductionFlights?.size) {
       const draw = state.renderCoordinator?.inFlight(state.currentView);

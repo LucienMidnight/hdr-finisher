@@ -1,3 +1,63 @@
+## December 19, 2026 — Deep Clean zoom-out in HDR on the Neo
+
+V1-031. MacBook Neo, 8 GB, installed build `588c8532`. Steve reported
+black frames. One manual session on DSC00786.ARW in HDR Grade, local
+time. After switching from Clean Grain to Deep Clean at 170.6%, the
+first zoom-out reached 33.1% before a jump to 100% and a pan superseded
+the pending draws. The next zoom-out went from 100% to 48.4%.
+
+At 18:59:42.062 the last burst began at 58.1%. The renderer counted
+361 animation callbacks with the older 1,492 px whole picture selected
+and no sharp coverage. The 3,855 px request was superseded after 5.34 s.
+The gesture ended without a sharp picture at 18:59:48.633. A subsequent
+Deep Clean draw reported GPU presentation at 18:59:56.167, 14.1 s after
+the burst began. No GPU loss, CPU fallback or pressure trim was logged
+during that burst. The app reported 2.83 GB at presentation.
+
+The Mac window log shows HDR Finisher entering a full-screen Space at
+18:59:33 and leaving at 18:59:48. Both transitions coincided with redraws.
+In the installed build a [display notification](../../codebase/frontend/desktop-commands.js#L19)
+invalidated the current Deep Clean draw and asked for another. The first
+zoom-out preceded both transitions. The log cannot establish the colour
+of displayed pixels or the duration of black frames.
+
+Locked 1408 × 794 packaged replays on the same Neo, disposable profiles,
+curated Sony RAW with Lens Auto and default edits. The [December 9 check](#december-9-2026--high-iso-picture-coverage-step-36d-macbook-neo)
+waited for the prepared middle level. This variation zoomed out before
+Deep Clean Fit was ready. Two setup runs used a 1,285 px base. The
+[matched zoom and pan](../../codebase/output/v1-031-neo-zoom/replay.json)
+used the logged 1,492 px base and 3,855 px destination. It reproduced
+the interrupted native draw, two uncovered pan moves and the missing
+sharp result. The older Clean Grain picture remained visible during
+the [pan](../../codebase/output/v1-031-neo-zoom/pan.png) and the
+[48.4% wait](../../codebase/output/v1-031-neo-zoom/waiting48.png).
+The calibrated probe found no black centre or exposed background in
+2,473 samples, including a viewer resize. Synthetic pauses and capture
+overhead preclude a speed comparison.
+
+Adding real Mac fullscreen transitions produced four display reports
+and four invalidations. All 2,032 samples still showed the photo. Then
+the test explicitly invalidated display surfaces, requested a peak
+measurement at 48.4% and zoomed to 28.5%. The [installed trace](../../codebase/output/v1-031-neo-zoom/installed/trace.json)
+shows the measurement reconfiguring the visible 1,492 px canvas without
+a replacement draw. The [background marker](../../codebase/output/v1-031-neo-zoom/installed/afterPeak.png)
+showed through in [643 of 661 samples](../../codebase/output/v1-031-neo-zoom/installed/replay.json)
+during that step. This proves a way to lose the picture. The manual
+session did not log canvas configuration.
+
+V1-031 changes based on `e07d38e2`, same Neo and photo from source.
+One attempt received no calibration frames and stopped before the test.
+After bringing the test window forward the [same fullscreen sequence](../../codebase/output/v1-031-neo-zoom/corrected/replay.json)
+had zero missing samples in 2,671, including 560 during the forced
+[measurement and zoom](../../codebase/output/v1-031-neo-zoom/corrected/afterPeak.png).
+The [trace](../../codebase/output/v1-031-neo-zoom/corrected/trace.json)
+shows four unchanged display reports, no automatic surface resets and
+no visible canvas configuration during measurement. The separate
+[`high-iso-zoom-coverage.js --cold-zoom` check](../../codebase/output/v1-031-neo-zoom/check/replay.json)
+confirmed a finite peak and a settled GPU picture, with zero missing
+samples in 2,040 at the default panel size. The December 13 SDR report
+remains separate.
+
 ## December 18, 2026 — Packaged Match on the Neo
 
 MacBook Neo, 8 GB, 1408 × 794, mounted Apple silicon build `588c8532`.

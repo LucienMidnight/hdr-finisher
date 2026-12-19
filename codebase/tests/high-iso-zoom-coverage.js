@@ -8,12 +8,14 @@ const { PNG } = require("playwright-core/lib/utilsBundle");
 const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 
-const output = path.resolve(__dirname, ("../output/review/high-iso-denoise/step36d"));
+const coldZoom = process.argv.includes("--cold-zoom");
+const output = path.resolve(__dirname, coldZoom
+  ? "../output/v1-031-neo-zoom/check" : "../output/review/high-iso-denoise/step36d");
 const baseline = process.argv.includes("--baseline");
 
 
 const wait = { timeout: 120_000 };
-const names = (["DSC05293.ARW", "DSC05622.ARW"]);
+const names = coldZoom ? ["DSC00786.ARW"] : ["DSC05293.ARW", "DSC05622.ARW"];
 
 async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, "Use run-in-electron and the GPU lock");
@@ -117,7 +119,7 @@ async function main() {
   async function open(name) {
     const file = reusePhoto(name,path.resolve(__dirname,"../output/gpu-raw",name));
     let settings = {lens:{mode:"auto"}};
-    const saved = (process.env.HDR_FINISHER_STEP36D_GRADES);
+    const saved = !coldZoom && process.env.HDR_FINISHER_STEP36D_GRADES;
     if (saved) {
       // Optional replay of the saved Grade setup on disposable copies of
       // the curated RAWs. Never write the originals or their sidecars.
@@ -137,16 +139,21 @@ async function main() {
     },[file,settings]);
     await ready(null,null);
   }
-  async function wheel(to, method = "high_iso") {
+  async function wheel(to, method = "high_iso", captureHandoff = false) {
     const {x,y,percent} = await page.evaluate(() => {
       const r = els.dropzone.getBoundingClientRect();
       return {x:r.left + r.width * 0.25,y:r.top + r.height * 0.35,percent:requestedZoomPercent()};
     });
     const delta = Math.log(percent/to)/0.0022;
     const steps = Math.max(5,Math.ceil(Math.abs(delta)/22));
-    await page.mouse.move(x,y);
+    await page.mouse.move(captureHandoff ? center.x : x, captureHandoff ? center.y : y);
     for (let i = 0; i < steps; i++) await page.mouse.wheel(0,delta/steps);
     const lastInput = performance.now();
+    if (captureHandoff) {
+      // Capture the uncovered detail before waiting for the replacement.
+      check(await cdp.send("Page.captureScreenshot", { format: "png",
+        clip: { x: 0, y: 0, width: windowWidth, height: windowHeight, scale: 1/3 } }));
+    }
     await ready(method, to);
     return Math.round(performance.now() - lastInput);
   }
@@ -163,6 +170,7 @@ async function main() {
       return { x:r.left + r.width/2, y:r.top + r.height/2 };
     });
     probe = {frames:0,missing:0,calibrating:true,sawUncovered:false,sawBlack:false};
+    await page.bringToFront();
     await cdp.send("Page.startScreencast", {format:"png", maxWidth:Math.round(windowWidth / 3), maxHeight:Math.round(windowHeight / 3), everyNthFrame:1});
     // A fixed test marker through a cleared canvas (or a hidden photo on
     // source change) stays within the center of the photo, not its margins.
@@ -198,6 +206,31 @@ async function main() {
       if (await header.getAttribute("aria-expanded") === "false") await header.click();
 
       const method = page.locator("#denoise-method");
+      if (coldZoom) {
+        await measure("Clean Grain at Fit", async () => {
+          await method.selectOption("clean_grain");
+          await page.locator("#denoise-bypass").click();
+          await ready("clean_grain", null);
+        });
+        await measure("zoom in with Clean Grain", () => wheel(170.6, "clean_grain"));
+        await measure("switch to Deep Clean while zoomed", async () => {
+          await method.selectOption("high_iso");
+          await ready("high_iso", 170.6);
+        });
+        const cold = await measure("zoom out before Deep Clean Fit is prepared", () => wheel(48.4));
+        assert.equal(cold.before.fitResident, false);
+        assert.equal(cold.after.whole, "clean_grain", "Exercise the retained whole picture under a new sharp region");
+        const handoff = await measure("measure after a display reset and zoom out again", async () => {
+          const measurement = await page.evaluate(async () => {
+            state.gpuPreview.invalidateSurfaces();
+            return measureExactScopePeak({ force: true });
+          });
+          assert.ok(Number.isFinite(measurement?.peak), JSON.stringify(measurement));
+          await wheel(28.5, "high_iso", true);
+        });
+        assert.ok(handoff.frames > 1, "No compositor stream during the handoff");
+        continue;
+      }
       await measure(name + " enable High ISO", async () => {
         await method.selectOption("high_iso");
         await page.locator("#denoise-bypass").click();

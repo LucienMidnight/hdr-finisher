@@ -3544,17 +3544,15 @@
 
       const context = canvas.getContext("webgpu");
       if (!context) return { rendered: false, refusals: ["no webgpu canvas context"] };
-      // A measurement pass never presents, so it must not resize the canvas
-      // the viewer is looking at, and it needs no presentation surface at its
-      // own resolution -- which is the whole reason a native measurement is
-      // affordable when a native *presentation* would not be. It borrows the
-      // surface format only, to pick the same pipelines.
+      // configure() discards the current picture even without a resize.
+      // After a display change, resolve the format on the private probe.
+      // Only encodeTiledGeneration may configure the viewer, immediately
+      // before the final copy. Measurements never reach that copy.
       const measureOnly = Boolean(sourceOptions?.measureOnly);
-      // The canvas is resized and configured only at presentation time, inside
-      // `encodeTiledGeneration`, once masks and the tile graph are ready. The
-      // accepted frame stays on screen until its replacement can actually be
-      // encoded, and a superseded generation never clears it.
-      const surface = this.configureSurface(canvas, context, lane === "hdr");
+      const probe = this.surfaceProbeCanvas();
+      const probeContext = probe.getContext("webgpu");
+      if (!probeContext) return { rendered: false, refusals: ["no webgpu canvas context"] };
+      const surface = this.configureSurface(probe, probeContext, lane === "hdr");
       // A magnified ROI fetches only the source region it will
       // process, from the mip this pass needs, instead of the whole frame at
       // that scale. `roiRegionFor` returns null unless the retained frame
@@ -3562,7 +3560,7 @@
       // every other case.
       const previousFrame = this.lastPresentedFrame;
       const region = sourceOptions?.analysisRegion || this.roiRegionFor(
-        canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
+        probe, probeContext, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
       );
       this.prefetchZoomMasks(canvas, sessionId, activeLocals, editRevision, geometrySignature, sourceOptions, serial, longEdge);
       const requestSignal = sourceOptions?.signal

@@ -354,15 +354,27 @@ test("cold High ISO zoom can use the same photo's complete old Fit without accep
   assert.equal(c.hasValidWholeBase(canvas, "hdr"), false, "the old recipe is still not an exact Fit");
 });
 
-for (const incomplete of ["other photo", "missing tiles"]) {
-  test(`cold High ISO zoom cannot uncover a base from ${incomplete}`, () => {
-    const { c, state, canvas } = mountHighIsoZoom(true);
-    if (incomplete === "other photo") canvas.hdrWholeFrame.sessionId = "other-photo";
-    else canvas.hdrMissingPreviewTiles = { missing: [{x:0,y:0,width:100,height:100}] };
-    c.setCustomZoom(80, null, { continuous: true });
-    assert.equal(state.zoomPercent, 150);
-    assert.equal(c.pendingCustomZoom().intent.percent, 80);
-  });
+for (const method of ["high_iso", "clean_grain"]) {
+  for (const incomplete of ["other photo", "missing tiles", "other lane", "old geometry"]) {
+    test(`cold ${method} zoom cannot uncover a base from ${incomplete}`, () => {
+      for (const fit of [false, true]) {
+        const { c, state, canvas, els } = mountHighIsoZoom(true);
+        state.denoise.controls.method = method;
+        canvas.hdrWholeFrame.presentation.grainRoute.method = method;
+        state.gpuPreview = { needsColdCleanGrainReduction: () => method === "clean_grain" };
+        if (incomplete === "other photo") canvas.hdrWholeFrame.sessionId = "other-photo";
+        if (incomplete === "other lane") canvas.hdrWholeFrame.lane = "sdr";
+        if (incomplete === "old geometry") canvas.hdrWholeFrame.geometrySignature = "old crop";
+        if (incomplete === "missing tiles") canvas.hdrMissingPreviewTiles = { missing: [{x:0,y:0,width:100,height:100}] };
+        if (fit) c.setZoomMode("fit");
+        else c.setCustomZoom(80, null, { continuous: true });
+        assert.equal(state.zoomPercent, 150);
+        assert.equal(els.previewDenoiseDetail.hidden, false);
+        assert.equal(c.pendingCustomZoom().intent.mode, fit ? "fit" : "custom");
+        if (!fit) assert.equal(c.pendingCustomZoom().intent.percent, 80);
+      }
+    });
+  }
 }
 
 test("High ISO builds cold Fit only when the wheel settles at Fit", async () => {
@@ -893,17 +905,26 @@ test("a viewer that grows past the sharp picture requests a new viewport", () =>
   c.scheduleZoomRefinement = () => { refinements++; };
   c.refreshPictureForViewerSize();
   assert.equal(c.pendingCustomZoom(), null, "a covered view needs nothing");
+  const originalBounds = els.dropzone.getBoundingClientRect;
   els.dropzone.clientWidth = 1600;
   els.dropzone.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 600, right: 1600, bottom: 600 });
   assert.equal(c.sharpPatchCoversViewport(region), false);
   c.refreshPictureForViewerSize();
+  assert.equal(els.previewDenoiseDetail.hidden, true);
+  els.dropzone.clientWidth = 800;
+  els.dropzone.getBoundingClientRect = originalBounds;
+  c.refreshPictureForViewerSize();
+  assert.equal(els.previewDenoiseDetail.hidden, false, "shrinking restores covered detail immediately");
   assert.equal(c.pendingCustomZoom(), null);
   assert.equal(refinements, 1);
+  region.processingEdge = 2048;
+  c.refreshPictureForViewerSize();
+  assert.equal(refinements, 2, "coverage alone cannot satisfy a new processing scale");
   c.resetZoomNavigation();
   state.zoomMode = "fit";
   state.acceptedPresentation.processedLongEdge = 1200;
   c.refreshPictureForViewerSize();
-  assert.equal(refinements, 2, "Fit redraws at the size this display needs");
+  assert.equal(refinements, 3, "Fit redraws at the size this display needs");
 });
 
 test("after device loss nothing mounted counts as the current picture", () => {

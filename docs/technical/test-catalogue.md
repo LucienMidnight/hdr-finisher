@@ -67,7 +67,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0009 |  |
 | tests/diagnostics.test.js | concurrent actions carry separate ids and preserve request headers | 4 | 0.0307 | 0.0194 |  |
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0742 | 0.0225 |  |
-| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 12 | 2.5244 | 5.7437 |  |
+| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 12 | 2.5244 | 6.819 |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0101 | 0.0021 |  |
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.8471 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.005 |  |
@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 38 | 9.1337 | 14.4126 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 44 | 9.1337 | 23.2396 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
@@ -482,7 +482,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.273 | 0.1278 |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.1973 |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.1993 | 0.1285 |  |
-| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 5 | 0.0631 | 0.034 |  |
+| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 7 | 0.0631 | 0.0577 |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0582 |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges | 2 | 3.4948 | 1.2075 |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9033 |  |
@@ -3368,11 +3368,11 @@ Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW, or DSC00786.ARW for --cold-zoom, at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/library-denoise-reuse.js`
@@ -4505,11 +4505,11 @@ Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the de
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW, or DSC00786.ARW for --cold-zoom, at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/performance/control-inventory.js`

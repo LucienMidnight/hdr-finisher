@@ -17,6 +17,10 @@ function loadPreview() {
     // The renderer inspects the surface before it requests a source, because
     // a retained frame's format decides whether a region fetch is safe.
     navigator: { gpu: { getPreferredCanvasFormat: () => "bgra8unorm" } },
+    OffscreenCanvas: class {
+      constructor(width, height) { Object.assign(this, { width, height }); }
+      getContext() { return { configure() {} }; }
+    },
     performance: { now: () => Date.now() },
     console,
     fetch: async () => { throw new Error("unexpected fetch"); },
@@ -56,6 +60,29 @@ test("direct renderTiledTo calls retain resources until their async lifetime end
   assert.equal(destroyed, true);
   assert.equal(preview.deferredDestroy.length, 0);
 });
+
+for (const lane of ["hdr", "sdr"]) {
+  test(`a peak measurement after display invalidation cannot clear the mounted ${lane} picture`, async () => {
+    let visible = "photo";
+    const context = { configure() { visible = "cleared"; } };
+    const canvas = { width: 1492, height: 996, getContext: () => context };
+    const preview = new (loadPreview())(canvas);
+    preview.available = true;
+    preview.device = {};
+    const adjustments = { shared: { geometry: {} }, hdr: {}, sdr: { linked_to_hdr: true } };
+    for (const measureOnly of [true, false]) {
+      preview.invalidateSurfaces();
+      preview.loadProxy = async () => {
+        assert.equal(visible, "photo", "the existing picture must survive while the source loads");
+        return null;
+      };
+      const result = await preview.renderTiledTo(canvas, "session", lane, adjustments,
+        null, 7968, [], 0, null, 203, { width: 7968, height: 5320 }, { measureOnly });
+      assert.equal(result.rendered, false);
+      assert.equal(visible, "photo", "refusing an unfinished frame leaves the photo untouched");
+    }
+  });
+}
 
 test("pressure eviction retains referenced mask and detail textures until renders and scopes drain", () => {
   const preview = new (loadPreview())(null);
