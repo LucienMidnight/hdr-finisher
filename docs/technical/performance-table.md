@@ -1,3 +1,30 @@
+## December 19, 2026 — First Deep Clean Fit after a zoomed switch on the Neo
+
+V1-030. MacBook Neo, 8 GB, local app `45dbe9e1`, Steve's DSC00786.ARW
+in HDR Grade. Clean Grain supplied the 2,054 px whole photo. Steve chose
+Deep Clean at 462.2% and zoomed to 140.3%. Both draws needed only a
+portion of the sensor. The next 22 wheel steps reached 25.4% and needed
+the whole image. From the first step at about 20:02:11.874 WIB to GPU
+presentation at 20:02:33.637 took **21.76 s**. The gesture log timed out
+after 15.37 s while the draw continued. The old picture remained selected.
+The log cannot verify individual displayed frames.
+
+The 20.46 s render started at 20:02:13.183. From Fit allocation to the
+first native tile took **12.89 s**, consistent with [whole-sensor filtering](../../codebase/frontend/high-iso-grade.js#L880)
+and [earlier instrumented timings](#december-1011-2026--high-iso-grade-speed-round-macbook-neo).
+The log does not separate those preparation stages or show how far idle
+work progressed. The 216 native tiles with lens correction and final draw
+took another 7.56 s. Two December 13 Neo zooms on different Sony RAWs
+(DSC05622 and DSC05293) reached the first tile within 10 ms of Fit
+allocation and completed in 7.08 and 6.66 s. These were different starting
+conditions. No CPU fallback, GPU loss or memory refusal appeared in this
+Fit request. The next same-size GPU draw took 68 ms at 20:02:53.
+
+The exact 2,054 × 1,371 slider data occupies 214.85 MiB, above the
+[96 MiB per-picture disk limit](../product/modules/memory-and-caches.md#december-8-exact-high-iso-bayer-reuse-in-grade).
+The app can reuse it in memory. Check how much whole-sensor work survives
+a method switch followed by immediate zooms before changing scheduling.
+
 ## December 19, 2026 — Deep Clean zoom-out in HDR on the Neo
 
 V1-031. MacBook Neo, 8 GB, installed build `588c8532`. Steve reported
