@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 14 · P2 3 · P3 0. 16 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 3 · P3 0. 17 blocked across all phases.
 
 **Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
 
@@ -18,7 +18,7 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 
 ## Current work
 
-- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, blocked) — Neo. The [Single checks](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo) still show long cold DJI RAW development after V1-074. Keep the first-screen workload in V1-070 distinct. The [first Deep Clean Fit after switching while zoomed](../performance-table.md#december-19-2026--first-deep-clean-fit-after-a-zoomed-switch-on-the-neo) took 21.76 s on 45dbe9e1. Separate background preparation from the 12.89 s before the first tile. Other workflows need a quiet candidate.
+- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, blocked) — Neo. The [Single checks](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo) still show long cold DJI RAW development after V1-074. Keep the first-screen workload in V1-070 distinct. The [first Deep Clean Fit after switching while zoomed](../performance-table.md#december-19-2026--first-deep-clean-fit-after-a-zoomed-switch-on-the-neo) took 21.76 s on 45dbe9e1. The December 19 replay isolated about 13 s of cold sensor filtering. V1-108 removes a separate repeated resize when Fit is already underway. Keep the cold wait open. Other workflows need a quiet candidate.
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — The [December 19 HDR zoom-out](../performance-table.md#december-19-2026--deep-clean-zoom-out-in-hdr-on-the-neo) passed in the separate Neo app at `45dbe9e1` with all 1,987 samples covered. The earlier SDR flicker remains unconfirmed. Steve to try the first Amount drag at 100% before further timing. It took 410 ms before the hybrid and 748 ms on its first version. The corrected hybrid on 2d56994d passed the Fit retest at 28.6–29.5 fps. Other zooms and the light grade still need a quiet Neo.
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
@@ -27,8 +27,8 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-101 · ac0526a5 · Neo. [Stored DNG](../performance-table.md#december-18-2026--native-dng-on-the-neo) displayed 5304 × 7954 with at least 3.092 GB available across the run. Both reading orders matched the saved pixels and the late refusal check kept its warning.
-- V1-102 · f3cbf585 · Neo. [Forced Fit eviction](../performance-table.md#december-18-2026--fit-eviction-on-the-neo) first cleared the HEIC detail with selection, zoom and centre unchanged. After the fix it kept the visible crop. All three screenshot checks and the grade-change guard passed. The first spontaneous trigger was not logged.
-- V1-103 · b888f8f3 · Neo. [Cold navigation and forced Fit eviction](../performance-table.md#december-18-2026--releasing-sony-detail-on-the-neo) both showed HEIC, ARW and DNG at 100% with at least 3.436 GB available. GPU charge at DNG start fell to 687–689 MB. Earlier reserve failures retained. Grouped checks passed with 118 skips.
 - V1-104 · 8b1d5d07 · Neo. [Perspective after typed edits](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--perspective-after-typed-edits) passed GPU draft reuse, cancellation, edits in flight, Reset and intentional recovery. The tagged viewer required a GPU draft after rapid typing. All 77 focused checks passed.
 - V1-024 · c967d2ae · Neo. Steve accepted the [revised Sony spot and brush controls](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint). Nine GPU cases, saved RAW Library and Proof, ten delivery cases and grouped checks passed. Clone and Heal images stayed identical.
+- V1-106 · 5fdeb872 · Neo [Curves](../../../codebase/output/v1-manual-dec19/curve.log) and [fine adjustment](../../../codebase/output/v1-manual-dec19/fine.log) passed in Electron. A 12 px drag moved 3 px in both lanes.
+- V1-107 · 84ed0180 · Neo [panel](../../../codebase/output/v1-manual-dec19/control-panel-polish.log), [HSL integration](../../../codebase/output/v1-manual-dec19/hsl-integration.log) and [SDR Match](../../../codebase/output/v1-manual-dec19/sdr-match-gpu-interaction.log) passed. Solo defaults off and lasts one session.
+- V1-108 · fc7804c5 · Neo [DSC00786 Fit and continuous zoom](../performance-table.md#december-19-2026--deep-clean-fit-adoption-on-the-neo) adopted the background reduction. The cold display reset replay sampled 1,971 frames with none missing. Separate cold cost in V1-030.

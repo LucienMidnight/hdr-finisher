@@ -19,7 +19,11 @@ The one outstanding readback may finish within its gesture when more
 input arrives for the same channel. Reject stale source changes and
 require the latest selection on release. Check the actual mask and
 the rate of visible updates separately. See the December 19 drag ledger.
-Tone response remains under review in V1-057.
+Tone response remains under review in V1-057. The November interval
+bounds account for signed inputs and the white gate at every zone
+centre. At default widths the middle three reach about 0.28 EV each
+at full travel on their own. The October strengths are superseded.
+Changing the ranges affects existing grades, local fits and delivery.
 
 ## December 19, 2026 — Curves precision
 
@@ -493,8 +497,8 @@ Slider values, defaults, resets, undo and Match are unchanged.
 Steve approved the same settings across both renditions and gentler tonal
 changes. All four global and local curves use the same scene-relative ACEScg
 scale. A 5% change in graph height is about 0.55 stop at middle grey and about
-half a stop near reference white and above. The point follows the pointer
-directly. HDR labels use the project reference white. SDR marks its white and
+half a stop near reference white and above. December 19 supersedes the
+original direct pointer movement for small drags. HDR labels use the project reference white. SDR marks its white and
 leaves the shaded headroom editable. Curves do not clip that headroom.
 
 Whole-photo Match, local Match and Match HDR curves copy the HDR points
