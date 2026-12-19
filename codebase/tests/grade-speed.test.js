@@ -46,13 +46,13 @@ test('Global HSL and Local hue reuse only the same upstream picture', () => {
     preview.hueContextIdentity({ lane: 'hdr', params }, source),
   ];
   const original = keys();
-  for (const field of ['WHITES', 'TONE_LIMITER', 'TONE_GREY', 'TONE_PEAK', 'TONE_KNEE', 'EXPOSURE',
+  for (const field of ['WHITES', 'TONE_LIMITER', 'TONE_GREY', 'TONE_KNEE', 'EXPOSURE',
     'BLACK_AND_WHITE_MAGENTAS', 'PRIMARIES_MATRIX_22', 'TONE_EQUALIZER_ADJUSTMENT_EV_15']) {
     params[indices[field]] = 0.5;
     keys().forEach((key, i) => assert.notEqual(key, original[i], field));
     params[indices[field]] = 0;
   }
-  for (const field of ['CURVES_ENABLED', 'HIGHLIGHT_ANCHOR', 'FILM_LOOK_ENABLED', 'COLOR_GRADING_ENABLED', 'HSL_CHANNEL_COUNT']) {
+  for (const field of ['CURVES_ENABLED', 'HIGHLIGHT_ANCHOR', 'HIGHLIGHT_TARGET', 'FILM_LOOK_ENABLED', 'COLOR_GRADING_ENABLED', 'HSL_CHANNEL_COUNT']) {
     params[indices[field]] = 1;
     assert.deepEqual(keys(), original, field);
     params[indices[field]] = 0;

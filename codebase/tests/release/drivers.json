@@ -2123,11 +2123,11 @@
         "export-proof"
       ],
       "tier": "area",
-      "protects": "Frozen five-control Tone and nonzero SDR exposure comp after Film Look: GPU finished output equals CPU within perceptual limits, Proof equals export, HDR ceiling.",
+      "protects": "Photographic Tone and SDR exposure comp after Film Look. Check GPU and CPU agreement, reduced and full Proof against export, the exact finished HDR ceiling and decoded peak.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Frozen five-control Tone and nonzero SDR exposure comp after Film Look: GPU finished output equals CPU within perceptual limits, Proof equals export, HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Photographic Tone and SDR exposure comp after Film Look. Check GPU and CPU agreement, reduced and full Proof against export, the exact finished HDR ceiling and decoded peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -7386,7 +7386,7 @@
         "masks"
       ],
       "tier": "full",
-      "protects": "Global and local HDR/SDR curve parity including signed shadows and extrapolation, plus local colour wheels and opacity.",
+      "protects": "Global and local HDR/SDR curve parity including signed shadows and extrapolation, local Tone across delivery targets, colour wheels and opacity.",
       "launch": {
         "method": "electron",
         "args": [
@@ -7394,7 +7394,7 @@
           "{output}/local-grade-reference.js.json"
         ]
       },
-      "brief": "Global and local HDR/SDR curve parity including signed shadows and extrapolation, plus local colour wheels and opacity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Global and local HDR/SDR curve parity including signed shadows and extrapolation, local Tone across delivery targets, colour wheels and opacity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

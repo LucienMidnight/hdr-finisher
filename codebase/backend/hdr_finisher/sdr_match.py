@@ -302,7 +302,7 @@ def _materialize_sdr_match_impl(
         if section == "whole":
             result_adjustments.sdr = _semantic_sdr_translation(adjustments, settled_hdr)
             result_locals = _materialize_local_grades(
-                source, settled_hdr, adjustments, local_adjustments, reference_white_nits
+                source, settled_hdr, adjustments, local_adjustments
             )
         else:
             result_locals = local_adjustments
@@ -355,7 +355,6 @@ def _materialize_sdr_match_impl(
             result_adjustments.sdr, trial = fit.fit(
                 result_adjustments.sdr, adjustments.hdr,
                 tone=section != "highlight", shoulder=section != "tone",
-                reference_white_nits=reference_white_nits,
                 map_modes=_parallel_cpu_match_modes if parallel else None,
                 make_render=make_render if parallel else None,
             )
@@ -542,7 +541,6 @@ def _materialize_local_grades(
     settled_hdr: np.ndarray,
     adjustments: AdjustmentState,
     local_adjustments: list[LocalAdjustment],
-    reference_white_nits: float = 203.0,
 ) -> list[LocalAdjustment]:
     if not local_adjustments:
         return []
@@ -559,18 +557,12 @@ def _materialize_local_grades(
                 factor = float(np.sum(weights * derivative) / np.sum(weights))
         except (ValueError, FloatingPointError):
             factor = 1.0
-        translated = _translate_local_grade(
-            local.hdr_grade, factor, reference_white_nits=reference_white_nits,
-            target_peak_nits=adjustments.hdr.highlight_compression_target_nits,
-        )
+        translated = _translate_local_grade(local.hdr_grade, factor)
         materialized.append(local.model_copy(update={"sdr_grade": translated}, deep=True))
     return materialized
 
 
-def _translate_local_grade(
-    hdr_grade: LocalGrade, highlight_factor: float, *,
-    reference_white_nits: float = 203.0, target_peak_nits: float = 1000.0,
-) -> LocalGrade:
+def _translate_local_grade(hdr_grade: LocalGrade, highlight_factor: float) -> LocalGrade:
     sdr_grade = LocalGrade(enabled=hdr_grade.enabled, highlights_center=1.75, highlights_width=3.5)
     tonal = hdr_grade.model_copy(deep=True)
     _copy_curves(sdr_grade, tonal)  # Fit only the local tone, not the copied curves.
@@ -595,10 +587,7 @@ def _translate_local_grade(
     tonal.color_grading.shadows.saturation = 0.0
     tonal.color_grading.midtones.saturation = 0.0
     tonal.color_grading.highlights.saturation = 0.0
-    output = _apply_local_grade(
-        ramp, tonal, PreviewKind.HDR, reference_white_nits=reference_white_nits,
-        target_peak_nits=target_peak_nits,
-    )
+    output = _apply_local_grade(ramp, tonal, PreviewKind.HDR)
     input_sdr = automatic_sdr_match_luma(scene_values)
     output_sdr = automatic_sdr_match_luma(np.maximum(_acescg_luma(output)[0], 0.0))
     # Above the shoulder many distinct HDR samples collapse to the same

@@ -36,7 +36,7 @@
     const local = selected.local ? selectedLocal() : null;
     if (selected.local && !local) return null;
     const global = state.adjustments[selected.lane];
-    const branch = selected.local ? { ...local[`${selected.lane}_grade`], highlight_compression_target_nits: global.highlight_compression_target_nits } : global;
+    const branch = selected.local ? local[`${selected.lane}_grade`] : global;
     const bypassed = selected.local && (local.enabled === false || local[`${selected.lane}_grade`]?.enabled === false || localsBypassed());
     return { ...selected, branch: bypassed ? { ...branch, tone_section_enabled: false } : branch, localId: local?.id, opacity: selected.local ? local.opacity ?? 1 : 1 };
   }
@@ -58,8 +58,8 @@
     els.previewPrimaryPane.append(overlay);
   }
 
-  function range(selected, luminance, maximum = luminance) {
-    const result = model.influence(selected.branch, selected.lane === "hdr", selected.zone, luminance, maximum, projectReferenceWhiteNits());
+  function range(selected, luminance) {
+    const result = model.influence(selected.branch, selected.lane === "hdr", selected.zone, luminance);
     return { ...result, weight: result.weight * selected.opacity };
   }
 
@@ -226,7 +226,7 @@
       const gesture = ["blacks", "whites"].includes(selected.zone) && selected.dimension === "amount"
         ? ` ${window.HDRShortcuts.isMac() ? "Option" : "Alt"}-drag to inspect finished clipping. Whites: black background, white where all channels clip. Blacks: white background, black where all channels crush. RGB and mixed colours show which channels reach the endpoint.`
         : "";
-      label.dataset.tooltip = `${label.dataset.tooltip || ""} Hover or drag to see the effective, endpoint-protected range on the histogram.${gesture}`.trim();
+      label.dataset.tooltip = `${label.dataset.tooltip || ""} Hover or drag to see the affected brightness range on the histogram.${gesture}`.trim();
       label.classList.add("tooltip-trigger");
     }
   }

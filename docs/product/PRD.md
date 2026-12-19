@@ -252,11 +252,11 @@ for remaining reviews.
   accepted large-folder speed (now the regression baseline); Build previews
   and metadata await his try. Slight JPEG export differences are accepted for
   v1 and Ultra HDR JPEG stays the HDR export format.
-- Tone sliders (Steve, October 27, 2026): Blacks, Shadows, Midtones and
-  Highlights with Center and Width replace Lift/Gamma/Gain and Shadow / Black
-  in both lanes, under one app-wide naming rule ("Exposure" is an equal
-  change in stops; tone names are curves). See the Grade PRD. **Built
-  October 27**, awaiting Steve's by-eye review.
+- Tone sliders (Steve, December 20, 2026). Blacks, Shadows, Midtones,
+  Highlights and Whites share a photographic brightness scale in both lanes.
+  Exposure applies an equal change in stops. Tone shapes overlapping ranges
+  relative to middle grey. Highlight Compression owns the delivery peak.
+  See the Grade PRD and V1-057 for the by-eye check.
 - Graceful old, damaged and newer grades (Steve, October 28, 2026): no
   blank pictures, keep the readable sections, let the user choose, protect
   grades written by newer versions, and say when an update changes a look.

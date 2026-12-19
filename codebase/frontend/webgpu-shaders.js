@@ -45,15 +45,12 @@
   function toneZonesWgsl(indices, name) {
     return `    fn ${name}(input: vec3f, y: f32) -> vec3f {
       if (p[${indices.BLACKS}] == 0.0 && p[${indices.WHITES}] == 0.0 && p[${indices.SHADOWS}] == 0.0 && p[${indices.MIDTONES}] == 0.0 && p[${indices.HIGHLIGHTS}] == 0.0) { return input; }
-      let delivery = select(input, acescgToBt2020(input), p[${indices.HDR_LANE}] > 0.5);
-      let brightest = max(max(delivery.r, max(delivery.g, delivery.b)), 0.0);
       let stops = log2(max(y, 1e-30) / p[${indices.TONE_GREY}]);
-      let whitePosition = clamp(log2(max(brightest, 1e-30) / (p[${indices.TONE_PEAK}] * 0.5)), 0.0, 1.0);
-      let gate = smoothstep(0.0, 1.0, log2(max(y, 1e-30) / (p[${indices.TONE_KNEE}] * 0.5))) * (1.0 - smoothstep(0.0, 1.0, 2.0 * whitePosition));
-      let whiteAmount = p[${indices.WHITES}] * select(log2(1.0 / 0.775), 1.0, p[${indices.WHITES}] >= 0.0);
-      let delta = gate * (p[${indices.SHADOWS}] * toneZoneWeight(stops, p[${indices.SHADOWS_CENTER}], p[${indices.SHADOWS_WIDTH}])
+      let delta = 1.2 * p[${indices.BLACKS}] * (1.0 - smoothstep(-4.5, -1.0, stops))
+        + p[${indices.WHITES}] * (smoothstep(1.0, 3.25, stops) - 0.5 * smoothstep(3.25, 8.25, stops))
+        + p[${indices.SHADOWS}] * toneZoneWeight(stops, p[${indices.SHADOWS_CENTER}], p[${indices.SHADOWS_WIDTH}])
         + p[${indices.MIDTONES}] * toneZoneWeight(stops, p[${indices.MIDTONES_CENTER}], p[${indices.MIDTONES_WIDTH}])
-        + p[${indices.HIGHLIGHTS}] * toneZoneWeight(stops, p[${indices.HIGHLIGHTS_CENTER}], p[${indices.HIGHLIGHTS_WIDTH}])) + whiteAmount * whitePosition * whitePosition;
+        + p[${indices.HIGHLIGHTS}] * toneZoneWeight(stops, p[${indices.HIGHLIGHTS_CENTER}], p[${indices.HIGHLIGHTS_WIDTH}]);
       let blackWeight = max(1.0 - y / p[${indices.TONE_KNEE}], 0.0);
       let floor = 0.45 * p[${indices.BLACKS}] * p[${indices.TONE_KNEE}] * blackWeight * blackWeight;
       let candidate = input * exp2(delta) + vec3f(floor);

@@ -25,6 +25,7 @@ from .render_cache import INITIAL_SOURCE_EPOCH, SessionRenderCache, encode_rgba_
 
 _LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"
 _LENS_NOISE_MEASUREMENT_VERSION = "pre-tca-v1"
+_TONE_VERSION = ":photographic-tone-v1"
 _INPAINT_TEXTURE_VERSION = ":inpaint-texture-v1"
 _UNSET = object()
 _registry = OrderedDict()
@@ -97,6 +98,28 @@ def finished_clean_grain_suffix(document):
             or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
         return ""
     return ":clean-grain-prepared-v4"
+
+
+def finished_tone_suffix(document, lane):
+    """Refresh only finished pictures that use the revised Tone curve."""
+    def active(grade):
+        return isinstance(grade, dict) and any(grade.get(field) for field in
+            ("blacks", "shadows", "midtones", "highlights", "whites"))
+
+    # Linked SDR renders the HDR creative stack, including its local grades.
+    if lane == "sdr" and _saved_setting(document, "global_adjustments", "sdr", "linked_to_hdr"):
+        lane = "hdr"
+    branch = _saved_setting(document, "global_adjustments", lane)
+    if active(branch) and branch.get("tone_section_enabled", True):
+        return _TONE_VERSION
+    if _saved_setting(document, "global_adjustments", "shared", "local_adjustments_enabled") is False:
+        return ""
+    for layer in _saved_setting(document, "local_adjustments") or ():
+        grade = _saved_setting(layer, lane + "_grade")
+        if (active(grade) and grade.get("enabled", True) and layer.get("enabled", True)
+                and layer.get("opacity", 1)):
+            return _TONE_VERSION
+    return ""
 
 
 def inpaint_texture_suffix(document):

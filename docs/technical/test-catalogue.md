@@ -89,8 +89,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0196 | 0.0131 |  |
 | tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 11 | 0.787 | 0.3021 |  |
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 3 | 4.1722 | 3.7014 |  |
-| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.3078 | 0.2074 |  |
-| tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.2027 | 0.1793 |  |
+| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.3078 | 0.2398 |  |
+| tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.2027 | 0.1888 |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0096 | 0.0044 |  |
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2107 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0287 |  |
@@ -101,12 +101,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0321 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 5.8965 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 2 | 0.0014 | 0.0021 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 30 | 0.2854 | 0.18 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 30 | 0.2854 | 0.2176 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0688 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0138 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 36 | 0.6387 | 0.5181 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0108 |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 29 | 0.1427 | 0.0954 |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 29 | 0.1427 | 0.0936 |  |
 | tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0475 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0161 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0035 |  |
@@ -360,7 +360,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.8442 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0731 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.0095 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 27 | 1.8558 | 0.858 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 31 | 1.8558 | 1.1231 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 3.5736 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0121 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4827 |  |
@@ -459,7 +459,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 18 | 3.9658 | 1.9653 |  |
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 4 | 3.0405 | 1.994 |  |
 | tests/test_sdr_match_inputs.py | Checks sdr match inputs behavior and regression contracts. | 10 | 0.2418 | 0.1058 |  |
-| tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 10 | 11.5699 | 8.3141 |  |
+| tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 10 | 11.5699 | 7.2946 |  |
 | tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 9 | 17.8412 | 10.8634 |  |
 | tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 15 | 1.6216 | 0.8259 |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0253 | 0.0076 |  |
@@ -472,7 +472,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_test_inventory.py | The everyday inventory must cover every collected source file. | 1 | 0.0553 | 0.0157 |  |
 | tests/test_test_photos.py | Corpus validation uses tiny disposable files, never the private photos. | 5 | 0.0576 | 0.0129 |  |
 | tests/test_tiff_interpretation.py | Generated oriented / custom-gamma TIFF fixtures, before loader changes. | 23 | 0.2783 | 0.1488 |  |
-| tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 33 | 0.4265 | 0.2155 |  |
+| tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 37 | 0.4265 | 0.1845 |  |
 | tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 58 | 9.479 | 1.9702 | needs_native_helper; Conditional skip: any((binaries.resolve_binary(name) is None for name in ('avifgainmaputil', 'avifdec'))); Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("AVIF gain-map tools are not installed."); pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
 | tests/test_vignette_midpoint.py | Checks vignette midpoint behavior and regression contracts. | 20 | 0.0504 | 0.0232 |  |
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 26 | 26.9277 | 1.7208 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
@@ -483,8 +483,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.1973 |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.1993 | 0.1285 |  |
 | tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 7 | 0.0631 | 0.0577 |  |
-| tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0582 |  |
-| tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges | 2 | 3.4948 | 1.2075 |  |
+| tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0111 |  |
+| tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, endpoints and extreme ranges | 3 | 3.4948 | 0.6363 |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9033 |  |
 | tests/tooltips.test.js | Escape cancels pending help but still reaches the dialog | 5 | 0.0075 | 0.0066 |  |
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0046 | 0.004 |  |
@@ -884,7 +884,7 @@ Signed Bayer AHD on all four CFA phases and orientations, finite negative scene 
 
 #### `tests/tone-zones-delivery.js`
 
-Frozen five-control Tone and nonzero SDR exposure comp after Film Look: GPU finished output equals CPU within perceptual limits, Proof equals export, HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Photographic Tone and SDR exposure comp after Film Look. Check GPU and CPU agreement, reduced and full Proof against export, the exact finished HDR ceiling and decoded peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.567; Mac 0.115.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2766,7 +2766,7 @@ local design qa. Runs assertions and captures in an isolated Electron app. A fai
 
 #### `tests/local-grade-reference.js`
 
-Global and local HDR/SDR curve parity including signed shadows and extrapolation, plus local colour wheels and opacity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Global and local HDR/SDR curve parity including signed shadows and extrapolation, local Tone across delivery targets, colour wheels and opacity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4015,7 +4015,7 @@ Solid HDR/SDR endpoint-channel pixels, global/local Option/Alt gestures, current
 
 #### `tests/tone-zones-delivery.js`
 
-Frozen five-control Tone and nonzero SDR exposure comp after Film Look: GPU finished output equals CPU within perceptual limits, Proof equals export, HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Photographic Tone and SDR exposure comp after Film Look. Check GPU and CPU agreement, reduced and full Proof against export, the exact finished HDR ceiling and decoded peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.567; Mac 0.115.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

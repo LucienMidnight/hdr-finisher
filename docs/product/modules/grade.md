@@ -1,3 +1,46 @@
+## December 20, 2026 — Photographic Tone (V1-057)
+
+Steve approved keeping five controls and separating white surfaces from the
+delivery peak. Use a single luminance reading per input pixel in stops from
+18% of the lane’s reference white. Keep Tone after Exposure Bands and before
+creative controls, with the same curve after local Exposure and Contrast.
+Each of the five contributions uses the original brightness. Changing Target
+Peak, cropping, zooming or adding a bright object cannot move a range.
+Leave Highlight Compression, clipping diagnostics and output limits intact.
+
+- Blacks gives up to ±1.2 stops in deep shadows and fades smoothly from
+  −4.5 to −1 stop. Retain the small neutral offset below ⅛ grey for black
+  lift and intentional clipping.
+- Shadows, Midtones and Highlights keep their existing centres and widths.
+  Full positive travel gives 1.3, 1.2 and 1.2 stops at the HDR centres.
+  Cap each at 0.3 times its full width in stops to keep narrow ranges safe.
+  This gives 1.05 stops for the narrower default SDR Highlights.
+- Whites starts at +1 stop, reaches ±1 stop at +3.25 and eases to half
+  strength by +8.25. A 203-nit neutral at Whites +50 reaches about 261 nits
+  before finishing. The taper limits the extra pressure on Peak Fit.
+- Keep a linear slope of at least 0.1 before deliberate black crush.
+  Bound the combined gain and derivative over intervals in one dimension.
+  Blend toward identity only when needed. Use the same limiter for the
+  histogram and waveform. All-zero Tone is an exact bypass.
+
+Preview, CPU and GPU delivery, Proof, local fits and Match use this response.
+Existing nonzero edits and presets can render differently without rewriting
+the photo or recipe. Neither protected DSC00264 project uses nonzero Tone.
+Check by eye on the Neo before closing V1-057.
+
+On a neutral ramp with Peak Fit starting at 800 nits, a 1,000-nit target
+and a 2,000-nit input peak, Whites from 0 to +100 previously darkened a
+600-nit patch. Require the 203, 600 and 1,400-nit samples to brighten
+through each quarter of positive travel for input peaks of 2,000, 3,200,
+5,000 and 10,000 nits. Test the exact ceiling in delivery nits.
+
+Five reduced Sony and Canon RAW samples included DSC05622, where the
+brightest luminance was below reference white and Whites +50 still lifted
+the bright areas. Peak Fit is picture dependent. The taper reduced the
+largest observed drop on DSC01287 at +100 from 7 to 3 nits. About 0.0007%
+of the sampled pixels darkened by more than one nit on that photo. Use
+Fixed cap when a peak measured elsewhere in the picture must have no effect.
+
 ## December 19, 2026 — Grade panel and HSL selection
 
 Solo starts off, lasts for the session and closes other disclosures when
@@ -21,11 +64,6 @@ require the latest selection on release. If a new grade is scheduled,
 wait for settlement before asking for a standalone overlay draw.
 Replacement or cancellation releases that wait. Check the actual mask and
 the rate of visible updates separately. See the December 19 drag ledger.
-Tone response remains under review in V1-057. The November interval
-bounds account for signed inputs and the white gate at every zone
-centre. At default widths the middle three reach about 0.28 EV each
-at full travel on their own. The October strengths are superseded.
-Changing the ranges affects existing grades, local fits and delivery.
 
 ## December 19, 2026 — Curves precision
 
@@ -1145,7 +1183,7 @@ Local Tone now uses the global five-control curves in CPU and GPU: local
 Exposure/Contrast → frozen layer guide → Blacks/Shadows/Midtones/Highlights/
 Whites → colour/HSL/curves/wheels/detail → mask × opacity. Strengths are
 −100…+100; existing Center/Width components, lane defaults and reset behaviour
-match global Tone. Parent HDR reference/target supplies D/G/P. The real Local
+match global Tone. The December 20 revision removes the target dependency. The real Local
 panel fits HDR and SDR at 1408×794 and 1100×720 using existing tokens.
 
 Match's local translator now calls the real local renderer in a bounded fit,
@@ -1171,10 +1209,9 @@ assume equal Film input/highlight colour is solved.
 
 Hover or drag Blacks, Shadows, Midtones, Highlights, Whites, Center or Width
 to see a neutral-ray range trace on the histogram/waveform. It
-uses the photographic-grey anchor, actual endpoint gates and combined limiter;
-local traces include layer opacity but are explicitly **before spatial mask**.
-This is pre-look qualification, not a selection map on the finished photo:
-saturated pixels also depend on their brightest delivery-space channel.
+uses photographic grey, the current zone weights and the combined limiter.
+Local traces include layer opacity **before the spatial mask**.
+The trace shows the range before Film Look. The clipping view uses the finished delivery channels.
 
 Alt/Option-drag global/local Blacks or Whites replaces the active image with
 a **finished, post-look/post-cap** clipping diagnostic. Following Steve's
@@ -1217,7 +1254,8 @@ or repeat run. See `codebase/output/quick-library-check/clipping-view/report.jso
 
 ## November 16: N2 global Tone and C4 wheel ranges
 
-Built the five-control global Tone block in HDR, generated SDR and authored SDR:
+The December 20 decision supersedes the endpoint gates and strengths below.
+The original five-control block covered HDR, generated SDR and authored SDR.
 Blacks, Shadows, Midtones, Highlights, Whites. It reads one frozen input guide
 (Y and brightest delivery-channel M), after foundation/Exposure Bands and before
 HSL, curves, wheels, locals and Film Look. No early Blacks or duplicate global

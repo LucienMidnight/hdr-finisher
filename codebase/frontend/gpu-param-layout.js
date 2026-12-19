@@ -101,7 +101,7 @@
     Object.freeze({ name: "BLOOM_THRESHOLD", index: 93 }),
     Object.freeze({ name: "TONE_GREY", index: 94 }),
     Object.freeze({ name: "BLOOM_RADIUS", index: 95 }),
-    Object.freeze({ name: "TONE_PEAK", index: 96 }),
+    Object.freeze({ name: "RESERVED_96", index: 96, reserved: true }),
     Object.freeze({ name: "RESERVED_97", index: 97, reserved: true }),
     Object.freeze({ name: "RESERVED_98", index: 98, reserved: true }),
     Object.freeze({ name: "RESERVED_99", index: 99, reserved: true }),
@@ -262,7 +262,7 @@
       { name: "TONE_LIMITER", index: 30 },
       { name: "TONE_KNEE", index: 31 },
       { name: "TONE_GREY", index: 32 },
-      { name: "TONE_PEAK", index: 33 }
+      { name: "RESERVED_33", index: 33, reserved: true }
     ]),
     GRADIENT: define([
       { name: "START_X", index: 0 },

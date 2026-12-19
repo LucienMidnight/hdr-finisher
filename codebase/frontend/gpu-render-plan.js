@@ -390,7 +390,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     "SHADOW_DESATURATION", "SHADOW_DESATURATION_START",
     "BLACKS", "WHITES", "SHADOWS", "MIDTONES", "HIGHLIGHTS",
     "SHADOWS_CENTER", "SHADOWS_WIDTH", "MIDTONES_CENTER", "MIDTONES_WIDTH", "HIGHLIGHTS_CENTER", "HIGHLIGHTS_WIDTH",
-    "TONE_LIMITER", "TONE_KNEE", "TONE_GREY", "TONE_PEAK",
+    "TONE_LIMITER", "TONE_KNEE", "TONE_GREY",
   ].map(name => GPU_PARAMS[name]);
   function gradeParamRange(first, last) {
     return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);

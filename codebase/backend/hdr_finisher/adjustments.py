@@ -409,7 +409,7 @@ def _apply_hdr_adjustments(
     if hdr.tone_equalizer_section_enabled:
         result = _apply_hdr_tone_equalizer(result, hdr)
     if hdr.tone_section_enabled:
-        result = apply_tone(result, hdr, True, color_context.hdr_reference_white_nits)
+        result = apply_tone(result, hdr, True)
     from .hsl_sampling import tap
     tap(result, PreviewKind.HDR)
     hue_stage = _local_hue_stage(result, local_adjustments, PreviewKind.HDR, source_pixel_scale)
@@ -438,8 +438,6 @@ def _apply_hdr_adjustments(
                 adjustments.shared.geometry,
                 compiled_masks=compiled_local_masks,
                 source_pixel_scale=source_pixel_scale,
-                reference_white_nits=color_context.hdr_reference_white_nits,
-                target_peak_nits=hdr.highlight_compression_target_nits,
             )
     if hdr.film_look_section_enabled:
         result = _apply_film_look(result, adjustments, PreviewKind.HDR, include_grain=include_grain, frame_window=frame_window, source_pixel_scale=source_pixel_scale)

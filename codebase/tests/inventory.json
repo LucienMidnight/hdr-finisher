@@ -861,7 +861,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.3078,
-        "mac": 0.2074
+        "mac": 0.2398
       },
       "markers": [],
       "requirements": [],
@@ -875,7 +875,7 @@
       "test_count": 7,
       "seconds": {
         "windows": 0.2027,
-        "mac": 0.1793
+        "mac": 0.1888
       },
       "markers": [],
       "requirements": [],
@@ -1029,7 +1029,7 @@
       "test_count": 30,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.18
+        "mac": 0.2176
       },
       "markers": [],
       "requirements": [],
@@ -1099,7 +1099,7 @@
       "test_count": 29,
       "seconds": {
         "windows": 0.1427,
-        "mac": 0.0954
+        "mac": 0.0936
       },
       "markers": [],
       "requirements": [],
@@ -5117,10 +5117,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 27,
+      "test_count": 31,
       "seconds": {
         "windows": 1.8558,
-        "mac": 0.858
+        "mac": 1.1231
       },
       "markers": [
         "parametrize"
@@ -6803,7 +6803,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 11.5699,
-        "mac": 8.3141
+        "mac": 7.2946
       },
       "markers": [],
       "requirements": [],
@@ -7005,10 +7005,10 @@
       "suite": "python",
       "area": "tone",
       "purpose": "Checks tone zones behavior and regression contracts.",
-      "test_count": 33,
+      "test_count": 37,
       "seconds": {
         "windows": 0.4265,
-        "mac": 0.2155
+        "mac": 0.1845
       },
       "markers": [
         "parametrize"
@@ -7179,7 +7179,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1543,
-        "mac": 0.0582
+        "mac": 0.0111
       },
       "markers": [],
       "requirements": [],
@@ -7189,11 +7189,11 @@
       "file": "tests/tone-zones.test.js",
       "suite": "node",
       "area": "tone",
-      "purpose": "CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges",
-      "test_count": 2,
+      "purpose": "CPU and GPU parameter-only interval bounds agree across lanes, endpoints and extreme ranges",
+      "test_count": 3,
       "seconds": {
         "windows": 3.4948,
-        "mac": 1.2075
+        "mac": 0.6363
       },
       "markers": [],
       "requirements": [],

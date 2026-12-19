@@ -90,7 +90,6 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
           source.lane = lane;
           source.params[indices.HDR_LANE] = Number(lane === "hdr");
           source.params[indices.HIGHLIGHT_TARGET] = peak;
-          source.params[indices.TONE_PEAK] = peak;
           const pixels = new Float32Array(64 * 24 * 4);
           for (let vertical = 0; vertical < 24; vertical++) for (let horizontal = 0; horizontal < 64; horizontal++) {
             const mask = Math.floor(horizontal / 8);

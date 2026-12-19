@@ -16,7 +16,7 @@ for kind in [PreviewKind.HDR,PreviewKind.SDR]:
   grade=LocalGrade(**recipe)
   for reference,peak in ([(203,1000),(100,400),(203,400)] if name=="five-tone" else [(203,1000)]):
    for opacity in [1,.4]:
-    candidate=_apply_local_grade(pixels,grade,kind,reference_white_nits=reference,target_peak_nits=peak)
+    candidate=_apply_local_grade(pixels,grade,kind)
     expected=pixels+(candidate-pixels)*np.float32(opacity)
     cases.append(dict(lane=kind.value,name=name,reference=reference,peak=peak,opacity=opacity,grade=grade.model_dump(),source=pixels.reshape(-1).tolist(),expected=expected.reshape(-1).tolist()))
 # Exercise both entry points with signed shadows, a black floor, and scene

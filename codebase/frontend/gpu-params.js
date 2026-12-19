@@ -259,11 +259,10 @@
     params[GPU_PARAMS.HIGHLIGHT_SOFTNESS] = highlightEnabled ? branch.highlight_compression_softness || 0 : 0;
     params[GPU_PARAMS.BLACKS] = toneEnabled ? (branch.blacks || 0) / 100 : 0;
     params[GPU_PARAMS.WHITES] = toneEnabled ? (branch.whites || 0) / 100 : 0;
-    const tone = (globalThis.HDRTone || require("./tone-engine.js")).parameters(branch, lane === "hdr", projectReferenceWhite);
+    const tone = (globalThis.HDRTone || require("./tone-engine.js")).parameters(branch, lane === "hdr");
     params[GPU_PARAMS.TONE_LIMITER] = tone[3];
     params[GPU_PARAMS.TONE_KNEE] = tone[4];
     params[GPU_PARAMS.TONE_GREY] = 0.18 * (lane === "hdr" ? 0.18 : 100 / 203);
-    params[GPU_PARAMS.TONE_PEAK] = lane === "hdr" ? (branch.highlight_compression_target_nits ?? 1000) * 0.18 / projectReferenceWhite : 1;
     const zoneAmounts = toneEnabled ? tone.slice(0, 3) : [0, 0, 0];
     params[GPU_PARAMS.SHADOWS] = zoneAmounts[0];
     params[GPU_PARAMS.MIDTONES] = zoneAmounts[1];
@@ -520,9 +519,7 @@
     values[MASK_PARAMS.LOCAL.OPACITY] = Number(local.opacity) || 0;
     values[MASK_PARAMS.LOCAL.EXPOSURE] = Number(grade.exposure) || 0;
     const hdr = lane === "hdr";
-    const peak = globalParams?.[GPU_PARAMS.TONE_PEAK] || (hdr ? 1000 * 0.18 / 203 : 1);
-    const toneGrade = { ...grade, highlight_compression_target_nits: peak * 203 / 0.18 };
-    const tone = (globalThis.HDRTone || require("./tone-engine.js")).parameters(toneGrade, hdr);
+    const tone = (globalThis.HDRTone || require("./tone-engine.js")).parameters(grade, hdr);
     values[MASK_PARAMS.LOCAL.BLACKS] = (grade.blacks || 0) / 100;
     values[MASK_PARAMS.LOCAL.WHITES] = (grade.whites || 0) / 100;
     values[MASK_PARAMS.LOCAL.SHADOWS] = tone[0];
@@ -531,7 +528,6 @@
     values[MASK_PARAMS.LOCAL.TONE_LIMITER] = tone[3];
     values[MASK_PARAMS.LOCAL.TONE_KNEE] = tone[4];
     values[MASK_PARAMS.LOCAL.TONE_GREY] = 0.18 * (hdr ? 0.18 : 100 / 203);
-    values[MASK_PARAMS.LOCAL.TONE_PEAK] = peak;
     values[MASK_PARAMS.LOCAL.SHADOWS_CENTER] = grade.shadows_center ?? -1.5;
     values[MASK_PARAMS.LOCAL.SHADOWS_WIDTH] = grade.shadows_width ?? 5;
     values[MASK_PARAMS.LOCAL.MIDTONES_CENTER] = grade.midtones_center ?? 0;

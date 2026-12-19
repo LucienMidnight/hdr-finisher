@@ -15,13 +15,14 @@ test('the global parameter list pins Tone endpoint allocations without moving ex
  assert.equal(layout.count,207+13*140);
  assert.equal(new Set(layout.fields.map(f=>f.name)).size,207);
  assert.deepEqual(layout.fields.map(f=>f.index),[...Array.from({length:200},(_,i)=>i),2020,2021,2022,2023,2024,2025,2026]);
- assert.equal(crypto.createHash('sha256').update(JSON.stringify(layout.fields.slice(0,198).map(({name,index})=>[name,index]))).digest('hex'),'39d4aed77dce1e1aad73d5b23370de61b6ada20493b51c54d9e6c6a53a0c5b45');
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(layout.fields.slice(0,198).map(({name,index})=>[name,index]))).digest('hex'),'a045e4a13925e9a6b93bf0945d10845a0836753ef5aa9acdb101953f34b723de');
  // Positions 4-7 and 54-59 renamed, not moved (Oct 27 2026): Shadow/Lift/Gamma/Gain and their
  // pivots/ranges became BLACKS, SHADOWS, MIDTONES, HIGHLIGHTS and the zones' CENTER/WIDTH.
  // Position 60 became HIGHLIGHT_ATTENUATION (AgX-style Attenuate prototype, Oct 2026).
  // Positions 92, 93 and 95 now belong to Bloom.
+ // Position 96 retired when Tone stopped reading the delivery peak.
  // Position 199 became HSL_SHARED_SELECTION (shared colour selection, Oct 27 2026).
- assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14,97,98,99,151,...Array.from({length:8},(_,i)=>167+i),2025,2026]);
+ assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14,96,97,98,99,151,...Array.from({length:8},(_,i)=>167+i),2025,2026]);
  assert.deepEqual(layout.fields.filter(f=>f.hostOnly).map(f=>f.name),['DETAIL_ENABLED']);
  assert.ok(Object.isFrozen(layout)&&Object.isFrozen(layout.indices)&&Object.isFrozen(layout.fields));
  assert.ok(layout.fields.every(Object.isFrozen));

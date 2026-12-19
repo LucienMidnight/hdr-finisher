@@ -38,8 +38,6 @@ def apply_local_stack(
     tile_size: int = 512,
     compiled_masks: dict[str, np.ndarray] | None = None,
     source_pixel_scale: float = 1.0,
-    reference_white_nits: float = 203.0,
-    target_peak_nits: float = 1000.0,
 ) -> np.ndarray:
     """Apply ordered local corrections without allocating per-layer frames or masks."""
     active = [item for item in local_adjustments if item.enabled and item.opacity > 0.0]
@@ -102,8 +100,6 @@ def apply_local_stack(
                     kind,
                     source_pixel_scale=source_pixel_scale,
                     hsl_stage_id=local.id,
-                    reference_white_nits=reference_white_nits,
-                    target_peak_nits=target_peak_nits,
                 )
                 tile[...] = tile + (candidate - tile) * influence[..., None]
         tick(bottom, height)
@@ -125,8 +121,7 @@ def _mask_needs_full_frame_evaluation(expression: MaskExpression) -> bool:
 
 
 def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments, kind, geometry, *,
-                               compiled_masks, hue_source=None, rows=128, source_pixel_scale=1.0,
-                               reference_white_nits=203.0, target_peak_nits=1000.0):
+                               compiled_masks, hue_source=None, rows=128, source_pixel_scale=1.0):
     from contextlib import ExitStack
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -140,8 +135,6 @@ def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments,
         return source
     height, width = source.shape[:2]
     needs_detail = any(not detail_is_neutral(grade.detail) for _, grade in active)
-    grade_options = dict(source_pixel_scale=source_pixel_scale, reference_white_nits=reference_white_nits,
-                         target_peak_nits=target_peak_nits)
 
     def influence(mask, local):
         result = mask.astype(np.float32) / np.float32(255.0)
@@ -173,7 +166,7 @@ def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments,
                             if recipe.enabled:
                                 amount = influence(masks[local.id][region], local)
                                 if np.any(amount > 1e-6):
-                                    candidate = _apply_local_grade(tile, recipe, kind, **grade_options)
+                                    candidate = _apply_local_grade(tile, recipe, kind, source_pixel_scale=source_pixel_scale)
                                     tile[...] = tile + (candidate - tile) * amount[..., None]
                         output[region] = tile
                     tick(bottom, height)
@@ -191,7 +184,7 @@ def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments,
                 if detail_is_neutral(recipe.detail):
                     def render(part, top):
                         amount = influence(mask[top:top + len(part)], local)
-                        graded = _apply_local_grade(part, recipe, kind, **grade_options)
+                        graded = _apply_local_grade(part, recipe, kind, source_pixel_scale=source_pixel_scale)
                         return part + (graded - part) * amount[..., None]
 
                     transform_bands(source, scratch, render, rows=rows)
@@ -200,7 +193,7 @@ def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments,
                     # including every earlier local's mask mix. Pool that whole
                     # staged candidate before mixing this local into the frame.
                     transform_bands(source, candidate, lambda part, top: _apply_local_grade(
-                        part, recipe, kind, **grade_options, include_detail=False), rows=rows)
+                        part, recipe, kind, source_pixel_scale=source_pixel_scale, include_detail=False), rows=rows)
                     with source.map("r") as original:
                         def blend(graded, top):
                             region = slice(top, top + len(graded))
@@ -1926,8 +1919,6 @@ def _apply_local_grade(
     *,
     source_pixel_scale: float = 1.0,
     hsl_stage_id: str | None = None,
-    reference_white_nits: float = 203.0,
-    target_peak_nits: float = 1000.0,
     include_detail: bool = True,
 ) -> np.ndarray:
     from .adjustments import (
@@ -1947,7 +1938,7 @@ def _apply_local_grade(
     gain = target_luma / luma if grade.contrast != 0.0 else np.full_like(luma, np.float32(2.0 ** grade.exposure))
     result *= gain[..., None]
     from .tone import apply_tone
-    result = apply_tone(result, grade, kind == PreviewKind.HDR, reference_white_nits, target_peak_nits)
+    result = apply_tone(result, grade, kind == PreviewKind.HDR)
 
     if kind == PreviewKind.SDR:
         acescg = linear_srgb_to_acescg(result)

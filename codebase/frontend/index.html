@@ -1097,7 +1097,7 @@
               </div>
             </div>
             <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.blacks">
-              <div class="control-heading"><label class="tooltip-trigger" for="hdr-blacks" data-tooltip="Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls.">Blacks</label><output data-value-path="hdr.blacks">0</output></div>
+              <div class="control-heading"><label class="tooltip-trigger" for="hdr-blacks" data-tooltip="Deepens or lifts the darkest tones. Move left to bring deep shadows to black, or right to lift black.">Blacks</label><output data-value-path="hdr.blacks">0</output></div>
               <input id="hdr-blacks" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.blacks">
             </div>
             <div class="tone-zone" data-zone-hover="shadows" tabindex="-1">
@@ -1110,12 +1110,12 @@
               </button>
               <div id="hdr-shadows-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.shadows_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="hdr.shadows_center">-1.50 EV</output></div><input id="hdr-shadows-center" type="range" min="-8" max="8" step="0.25" value="-1.5" data-path="hdr.shadows_center"></div>
-                <div class="control-row compact-subrail" data-control-path="hdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="hdr.shadows_width">5.00 EV</output></div><input id="hdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="hdr.shadows_width"></div>
+                <div class="control-row compact-subrail" data-control-path="hdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="hdr.shadows_width">5.00 EV</output></div><input id="hdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="hdr.shadows_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="midtones" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.midtones">
-                <div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones" data-tooltip="Brightens or darkens the middle tones. Black and the brightest tones stay where they are.">Midtones</label><output data-value-path="hdr.midtones">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones" data-tooltip="Brightens or darkens the middle tones. Use Center and Width to choose the range.">Midtones</label><output data-value-path="hdr.midtones">0</output></div>
                 <input id="hdr-midtones" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.midtones">
               </div>
               <button class="tone-range-heading" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="hdr-midtones-range" aria-describedby="hdr-midtones-range-summary">
@@ -1123,12 +1123,12 @@
               </button>
               <div id="hdr-midtones-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.midtones_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="hdr.midtones_center">0.00 EV</output></div><input id="hdr-midtones-center" type="range" min="-8" max="8" step="0.25" value="0" data-path="hdr.midtones_center"></div>
-                <div class="control-row compact-subrail" data-control-path="hdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="hdr.midtones_width">4.00 EV</output></div><input id="hdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="hdr.midtones_width"></div>
+                <div class="control-row compact-subrail" data-control-path="hdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="hdr.midtones_width">4.00 EV</output></div><input id="hdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="hdr.midtones_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="highlights" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.highlights">
-                <div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights" data-tooltip="Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those.">Highlights</label><output data-value-path="hdr.highlights">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights" data-tooltip="Adjusts bright detail such as clouds and sunlit skin. The effect fades above and below the selected range.">Highlights</label><output data-value-path="hdr.highlights">0</output></div>
                 <input id="hdr-highlights" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.highlights">
               </div>
               <button class="tone-range-heading" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="hdr-highlights-range" aria-describedby="hdr-highlights-range-summary">
@@ -1136,11 +1136,11 @@
               </button>
               <div id="hdr-highlights-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.highlights_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="hdr.highlights_center">2.25 EV</output></div><input id="hdr-highlights-center" type="range" min="-8" max="8" step="0.25" value="2.25" data-path="hdr.highlights_center"></div>
-                <div class="control-row compact-subrail" data-control-path="hdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="hdr.highlights_width">4.50 EV</output></div><input id="hdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="4.5" data-path="hdr.highlights_width"></div>
+                <div class="control-row compact-subrail" data-control-path="hdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="hdr.highlights_width">4.50 EV</output></div><input id="hdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="4.5" data-path="hdr.highlights_width"></div>
               </div>
             </div>
             <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.whites">
-              <div class="control-heading"><label class="tooltip-trigger" for="hdr-whites" data-tooltip="Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling.">Whites</label><output data-value-path="hdr.whites">0</output></div>
+              <div class="control-heading"><label class="tooltip-trigger" for="hdr-whites" data-tooltip="Brightens or darkens white surfaces and brighter reflections. The range follows reference white. Highlight Compression controls the final peak.">Whites</label><output data-value-path="hdr.whites">0</output></div>
               <input id="hdr-whites" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.whites">
             </div>
           </div>
@@ -1298,7 +1298,7 @@
               </div>
             </div>
             <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.blacks">
-              <div class="control-heading"><label class="tooltip-trigger" for="sdr-blacks" data-tooltip="Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls.">Blacks</label><output data-value-path="sdr.blacks">0</output></div>
+              <div class="control-heading"><label class="tooltip-trigger" for="sdr-blacks" data-tooltip="Deepens or lifts the darkest tones. Move left to bring deep shadows to black, or right to lift black.">Blacks</label><output data-value-path="sdr.blacks">0</output></div>
               <input id="sdr-blacks" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.blacks">
             </div>
             <div class="tone-zone" data-zone-hover="shadows" tabindex="-1">
@@ -1311,12 +1311,12 @@
               </button>
               <div id="sdr-shadows-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.shadows_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="sdr.shadows_center">-1.50 EV</output></div><input id="sdr-shadows-center" type="range" min="-8" max="8" step="0.25" value="-1.5" data-path="sdr.shadows_center"></div>
-                <div class="control-row compact-subrail" data-control-path="sdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="sdr.shadows_width">5.00 EV</output></div><input id="sdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="sdr.shadows_width"></div>
+                <div class="control-row compact-subrail" data-control-path="sdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="sdr.shadows_width">5.00 EV</output></div><input id="sdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="sdr.shadows_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="midtones" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.midtones">
-                <div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones" data-tooltip="Brightens or darkens the middle tones. Black and the brightest tones stay where they are.">Midtones</label><output data-value-path="sdr.midtones">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones" data-tooltip="Brightens or darkens the middle tones. Use Center and Width to choose the range.">Midtones</label><output data-value-path="sdr.midtones">0</output></div>
                 <input id="sdr-midtones" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.midtones">
               </div>
               <button class="tone-range-heading" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="sdr-midtones-range" aria-describedby="sdr-midtones-range-summary">
@@ -1324,12 +1324,12 @@
               </button>
               <div id="sdr-midtones-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.midtones_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="sdr.midtones_center">0.00 EV</output></div><input id="sdr-midtones-center" type="range" min="-8" max="8" step="0.25" value="0" data-path="sdr.midtones_center"></div>
-                <div class="control-row compact-subrail" data-control-path="sdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="sdr.midtones_width">4.00 EV</output></div><input id="sdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="sdr.midtones_width"></div>
+                <div class="control-row compact-subrail" data-control-path="sdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="sdr.midtones_width">4.00 EV</output></div><input id="sdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="sdr.midtones_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="highlights" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.highlights">
-                <div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights" data-tooltip="Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those.">Highlights</label><output data-value-path="sdr.highlights">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights" data-tooltip="Adjusts bright detail such as clouds and sunlit skin. The effect fades above and below the selected range.">Highlights</label><output data-value-path="sdr.highlights">0</output></div>
                 <input id="sdr-highlights" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.highlights">
               </div>
               <button class="tone-range-heading" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="sdr-highlights-range" aria-describedby="sdr-highlights-range-summary">
@@ -1337,11 +1337,11 @@
               </button>
               <div id="sdr-highlights-range" class="tone-range-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.highlights_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights-center" data-tooltip="Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first.">Center</label><output data-value-path="sdr.highlights_center">1.75 EV</output></div><input id="sdr-highlights-center" type="range" min="-8" max="8" step="0.25" value="1.75" data-path="sdr.highlights_center"></div>
-                <div class="control-row compact-subrail" data-control-path="sdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights-width" data-tooltip="How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak.">Width</label><output data-value-path="sdr.highlights_width">3.50 EV</output></div><input id="sdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="3.5" data-path="sdr.highlights_width"></div>
+                <div class="control-row compact-subrail" data-control-path="sdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights-width" data-tooltip="How many stops the zone covers. The effect fades smoothly at both ends. Narrow ranges allow smaller changes to keep detail.">Width</label><output data-value-path="sdr.highlights_width">3.50 EV</output></div><input id="sdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="3.5" data-path="sdr.highlights_width"></div>
               </div>
             </div>
             <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.whites">
-              <div class="control-heading"><label class="tooltip-trigger" for="sdr-whites" data-tooltip="Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling.">Whites</label><output data-value-path="sdr.whites">0</output></div>
+              <div class="control-heading"><label class="tooltip-trigger" for="sdr-whites" data-tooltip="Brightens or darkens white surfaces and brighter reflections. The range follows reference white. Highlight Compression controls the final peak.">Whites</label><output data-value-path="sdr.whites">0</output></div>
               <input id="sdr-whites" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.whites">
             </div>
           </div>

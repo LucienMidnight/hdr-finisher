@@ -40,7 +40,7 @@ def _band_points(luma, body):
             for value in (low, *middle, high)]
 
 
-def _seed_bands(hdr, luma, body, *, reference_white_nits, smoothing):
+def _seed_bands(hdr, luma, body, *, smoothing):
     """Approximate the HDR's early tonal response on the SDR band's scale.
 
     This gives the stock a similar input even on grades with large HDR
@@ -56,7 +56,7 @@ def _seed_bands(hdr, luma, body, *, reference_white_nits, smoothing):
     if hdr.tone_equalizer_section_enabled:
         ramp = _apply_hdr_tone_equalizer(ramp, hdr)
     if hdr.tone_section_enabled:
-        ramp = apply_tone(ramp, hdr.model_copy(update={"contrast": 0.}), True, reference_white_nits)
+        ramp = apply_tone(ramp, hdr.model_copy(update={"contrast": 0.}), True)
     desired = np.clip(np.log2(np.maximum(ramp[0, :, 0], 1e-8) / grey), -2, 2)
     if np.max(np.abs(desired)) < .005:
         return seed
@@ -135,7 +135,7 @@ class PictureToneFit:
             return _Trial(pixels, float("inf"), False)
         return _Trial(pixels, score, safe)
 
-    def fit(self, current, hdr, *, tone, shoulder, reference_white_nits=203, map_modes=None, make_render=None):
+    def fit(self, current, hdr, *, tone, shoulder, map_modes=None, make_render=None):
         tone_axes = []
         if tone:
             tone_axes.append((("output_exposure", -5., 5.), .36))
@@ -143,7 +143,6 @@ class PictureToneFit:
                 tone_axes.append((("contrast", -2., 2.), .40))
         shoulder_axes = [(_START, 20.)] if shoulder else []
         seed = _seed_bands(hdr, self.target_luma, self.body,
-                           reference_white_nits=reference_white_nits,
                            smoothing=current.tone_equalizer_smoothing) if tone else []
         def fit_mode(mode):
             # The branches read the same target and seed but own their recipe and renderer.

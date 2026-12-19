@@ -449,12 +449,9 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         # planes. They must never restart at the delivery strip boundaries.
         result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows)
     if local_adjustments:
-        grade_options = (dict(reference_white_nits=color_context.hdr_reference_white_nits,
-                              target_peak_nits=adjustments.hdr.highlight_compression_target_nits)
-                         if lane == PreviewKind.HDR else {})
         result = apply_local_stack_to_frame(result, stage_b if result == stage_a else stage_a, source,
             local_adjustments, lane, geometry, compiled_masks=compiled_masks or {}, hue_source=hue,
-            rows=rows, **grade_options)
+            rows=rows)
     if hue is not None:
         hue.path.unlink()
     from .bloom import (

@@ -390,3 +390,37 @@ def test_inpaint_texture_only_replaces_affected_library_pictures(tmp_path, monke
     assert (old_quality not in library_live.equivalent_qualities(quality(grade))) == changed
     for before, after in zip(previous, keys(), strict=True):
         assert tuple(a != b for a, b in zip(before, after, strict=True)) == (changed, changed)
+
+
+@pytest.mark.parametrize("global_on,local_on", [(True, True), (False, True), (True, False), (False, False)])
+def test_tone_refreshes_only_finished_pictures_in_affected_lanes(tmp_path, monkeypatch, global_on, local_on):
+    from hdr_finisher import library_live, library_screen_previews
+    from hdr_finisher.models import EditDocument, LocalAdjustment
+
+    photo, marks, thumbnails, _ = setup_cache(tmp_path)
+    local = LocalAdjustment(enabled=local_on)
+    local.sdr_grade.blacks = 50
+    document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")),
+        local_adjustments=[local])
+    document.global_adjustments.hdr.whites = 75
+    document.global_adjustments.hdr.tone_section_enabled = global_on
+    grade = document.model_dump(mode="json")
+    with marks._connect() as db:
+        db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=grade))))
+    screens = library_screen_previews.StoredScreenPreviews(thumbnails.live.root, lambda _: grade)
+
+    def keys(lane):
+        return (thumbnails.current(photo, lane, "bgra8unorm")[0]["key"],
+                screens.identity(photo, 2560, 2560, lane)["key"])
+
+    for lane, linked, changed in (("hdr", False, global_on), ("sdr", False, local_on), ("sdr", True, global_on)):
+        grade["global_adjustments"]["sdr"]["linked_to_hdr"] = linked
+        with marks._connect() as db:
+            db.execute("UPDATE photo_grades SET state=? WHERE path=?", (json.dumps(dict(indexed_grade=grade)), str(photo)))
+        with monkeypatch.context() as old:
+            old.setattr(library_live, "_TONE_VERSION", "")
+            previous = keys(lane)
+            old_quality = quality(grade)
+        assert old_quality == quality(grade)
+        assert tuple(a != b for a, b in zip(previous, keys(lane), strict=True)) == (changed, changed)

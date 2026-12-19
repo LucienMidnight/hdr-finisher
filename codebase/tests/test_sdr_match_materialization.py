@@ -70,20 +70,14 @@ def test_local_translation_keeps_its_independent_enabled_flag():
     assert grade.enabled is False
 
 
-def test_local_translation_uses_the_parent_hdr_target_and_reference(monkeypatch):
-    import hdr_finisher.sdr_match as matching
-    from hdr_finisher.models import LocalGrade
-    render = matching._apply_local_grade
-    calls = []
-
-    def measured(pixels, grade, kind, **options):
-        if kind == PreviewKind.HDR:
-            calls.append(options)
-        return render(pixels, grade, kind, **options)
-
-    monkeypatch.setattr(matching, "_apply_local_grade", measured)
-    matching._translate_local_grade(LocalGrade(whites=-100), 1., reference_white_nits=100, target_peak_nits=400)
-    assert calls == [dict(reference_white_nits=100, target_peak_nits=400)]
+def test_local_translation_of_same_picture_is_independent_of_delivery_peak():
+    adjustments, locals_ = _calibrated_grade()
+    locals_[0].hdr_grade.whites = -80
+    source = np.full((16, 16, 3), .18, dtype=np.float32)
+    def translate(peak):
+        adjustments.hdr.highlight_compression_target_nits = peak
+        return _materialize_local_grades(source, source, adjustments, locals_)[0].sdr_grade
+    assert translate(400) == translate(2000)
 
 
 def test_local_tone_fit_calls_the_shared_renderer(monkeypatch):

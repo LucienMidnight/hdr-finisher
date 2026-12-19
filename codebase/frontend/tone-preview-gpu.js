@@ -65,7 +65,7 @@
       }
       const indices = window.HDRGpuParamLayout.indices;
       const params = new Float32Array(source.params);
-      const peak = params[indices.TONE_PEAK];
+      const peak = params[indices.HIGHLIGHT_TARGET];
       const config = new Float32Array(8);
       config.set([boundedWidth, boundedHeight, Number(black), peak, window.HDRTonePreviewModel.endpointTolerance(peak, black)]);
       device.queue.writeBuffer(this.params, 0, params);

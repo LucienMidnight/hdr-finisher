@@ -444,7 +444,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
     P.EXPOSURE, P.CONTRAST, P.CONTRAST_PIVOT, P.WHITE_BALANCE_KELVIN, P.TINT, P.COLOR_ENABLED,
     P.SOURCE_LINEAR_SRGB, P.SOURCE_PIXEL_SCALE, P.HDR_LANE, P.BLACKS, P.WHITES, P.SHADOWS, P.MIDTONES, P.HIGHLIGHTS,
     P.SHADOWS_CENTER, P.SHADOWS_WIDTH, P.MIDTONES_CENTER, P.MIDTONES_WIDTH, P.HIGHLIGHTS_CENTER, P.HIGHLIGHTS_WIDTH,
-    P.TONE_LIMITER, P.TONE_KNEE, P.TONE_GREY, P.TONE_PEAK, P.SATURATION, P.VIBRANCE,
+    P.TONE_LIMITER, P.TONE_KNEE, P.TONE_GREY, P.SATURATION, P.VIBRANCE,
     P.HIGHLIGHT_DESATURATION, P.HIGHLIGHT_DESATURATION_START, P.SHADOW_DESATURATION, P.SHADOW_DESATURATION_START,
     P.CURVES_ENABLED, P.HSL_CHANNEL_COUNT, ...[0,1,2,3,4,5,7,8,9,10,11].map(offset => hsl + offset),
     ...Object.entries(P).filter(([name]) => /^(TONE_EQUALIZER_|PRIMARIES_MATRIX_|BLACK_AND_WHITE_|COLOR_GRADING_)/.test(name)).map(([, index]) => index),
@@ -456,7 +456,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
   for (const slot of [
     ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|BLOOM_|VIGNETTE_)/.test(name)).map(([, index]) => index),
     P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
- P.SHARPEN_THRESHOLD,
+    P.HIGHLIGHT_TARGET, P.SHARPEN_THRESHOLD,
     P.RESERVED_HSL_2025, P.RESERVED_HSL_2026, hsl + 6, hsl + 136, hsl + 137,
   ]) assert.deepEqual(changing([slot]), baseline, `not a base/band input: slot ${slot}`);
   const sharpen = changing([P.SHARPEN_AMOUNT]);

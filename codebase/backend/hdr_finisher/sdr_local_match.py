@@ -89,8 +89,7 @@ def fit_local_sdr(source, adjustments, locals_, target_id, *, reference_white_ni
         distances = np.linalg.norm(difference, axis=-1)[support]
         return float(np.mean(distances ** 2) + .25 * np.percentile(distances, 95) ** 2)
 
-    best_grade = _translate_local_grade(parent.hdr_grade, 1., reference_white_nits=reference_white_nits,
-                                       target_peak_nits=adjustments.hdr.highlight_compression_target_nits)
+    best_grade = _translate_local_grade(parent.hdr_grade, 1.)
     best_pixels = render(PreviewKind.SDR, best_grade)
     best = loss(best_pixels)
     neutral = LocalGrade(highlights_center=1.75, highlights_width=3.5,

@@ -101,31 +101,27 @@ Operate in the display-linear SDR domain. Pivot identifies the normalized value 
 
 ### Blacks, Shadows, Midtones, Highlights and Whites
 
-These five controls form one operation after Exposure Bands/foundation, before
-HSL, curves, wheels, Local adjustments and Film Look. They all select from the
-same frozen input: changing one control cannot move another's selected range.
-All five at zero leaves pixels unchanged.
+Use **Whites** to brighten a white shirt or snow, and **Highlights** to
+adjust detail in bright surfaces such as clouds or sunlit skin. Whites
+starts gradually above middle grey and continues into bright reflections,
+with a gentler effect on the brightest glints. Its range follows reference
+white, so changing Target Peak leaves the selected tones in place.
 
-- **Blacks** lifts a narrow neutral floor, or clips the deepest blacks with a
-  negative value. It stops affecting tones at 2.25% of reference white.
-- **Shadows / Midtones / Highlights** brighten or darken broad, smoothly fading
-  ranges. **Center** is stops from photographic mid-grey (18% of the lane's
-  reference white); **Width** is their full width in stops. Endpoint gates keep
-  these controls away from black and the brightest whites. Extreme overlapping
-  settings are reduced together to prevent tonal reversal; strength is not a
-  fixed exposure-stop amount.
-- **Whites** acts on the top stop below the HDR Target Peak, or SDR display
-  white. Alone, −100 makes a target-level input 77.5% of target, +100 gives one
-  stop of overdrive before Film Look. Final Highlight Compression still owns the
-  delivered peak; enable it to guarantee HDR Target Peak. Whites does not change
-  the target. Peak Fit can also reshape other highlights when the measured peak
-  rises; choose Fixed cap when you want a photo-independent cap.
+Use **Blacks** to deepen dark fabric or lift the darkest tones. Moving it
+left can bring the deepest shadows to black. **Shadows** reaches further
+into darker detail. **Midtones** adjusts the middle of the picture.
 
-Defaults (Center / Width): Shadows −1.5 / 5 EV; Midtones 0 / 4 EV;
-Highlights HDR +2.25 / 4.5 EV, SDR +1.75 / 3.5 EV. Blacks/broad overlap is
-one stop; broad/Whites overlap is half a stop. The new curves intentionally
-change saved non-zero global Tone grades. Local Tone uses its existing curves
-until the next step; clipping/range preview is not yet part of this block.
+All five use the brightness entering Tone, after Exposure Bands and before
+Film Look. They can overlap. **Center** places Shadows, Midtones or
+Highlights in stops from photographic middle grey (18% of reference white).
+**Width** sets the full range in stops. Very narrow or strongly overlapping
+settings may have less effect to preserve tonal order.
+
+Global and Local use the same controls. Hover to see the range on the
+histogram. Option-drag on Mac or Alt-drag on Windows to [check Blacks and
+Whites clipping](grading-controls-reference.md#checking-blacks-and-whites-clipping).
+Highlight Compression sets the final ceiling. Peak Fit can reshape other
+highlights as the peak moves. Fixed cap keeps the compression curve fixed.
 
 Generated SDR places scene .18 at display-linear 100/203. Center 0 is
 .18×100/203 = .08866995074 display-linear, not 18% of display white. An authored

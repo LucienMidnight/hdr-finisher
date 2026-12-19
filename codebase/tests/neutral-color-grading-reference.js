@@ -54,7 +54,7 @@ for kind in [PreviewKind.HDR,PreviewKind.SDR]:
         state=AdjustmentState();branch=state.hdr if hdr else state.sdr
         branch.blacks=strength;branch.whites=strength;branch.shadows=strength;branch.midtones=-strength;branch.highlights=strength
         expected=apply_tone(ramp,branch,hdr)
-        cases.append(dict(lane=kind.value,name=f'tone/{strength}',operation=3,grading=ColorGradingAdjustments().model_dump(),tone=branch.model_dump(),amounts=parameters(branch,hdr),grey=grey,peak=branch.highlight_compression_target_nits*.18/203 if hdr else 1,source=ramp.reshape(-1).tolist(),expected=expected.reshape(-1).tolist()))
+        cases.append(dict(lane=kind.value,name=f'tone/{strength}',operation=3,grading=ColorGradingAdjustments().model_dump(),tone=branch.model_dump(),amounts=parameters(branch,hdr),grey=grey,source=ramp.reshape(-1).tolist(),expected=expected.reshape(-1).tolist()))
 state=AdjustmentState();state.sdr.highlight_section_enabled=False
 expected=apply_sdr_output_highlight_compression(pixels,state)
 cases.append(dict(lane='sdr',name='final-gamut',operation=2,grading=ColorGradingAdjustments().model_dump(),source=pixels.reshape(-1).tolist(),expected=expected.reshape(-1).tolist()))
@@ -94,7 +94,7 @@ print(json.dumps(cases))
         if(fixture.tone){
           const layout=HDRGpuParamLayout.indices;
           params[layout.BLACKS]=fixture.tone.blacks/100;params[layout.WHITES]=fixture.tone.whites/100;
-          params[layout.TONE_LIMITER]=fixture.amounts[3];params[layout.TONE_KNEE]=fixture.amounts[4];params[layout.TONE_GREY]=fixture.grey;params[layout.TONE_PEAK]=fixture.peak;
+          params[layout.TONE_LIMITER]=fixture.amounts[3];params[layout.TONE_KNEE]=fixture.amounts[4];params[layout.TONE_GREY]=fixture.grey;
           ['shadows','midtones','highlights'].forEach((zone,index)=>{params[layout[zone.toUpperCase()]]=fixture.amounts[index];params[layout[`${zone.toUpperCase()}_CENTER`]]=fixture.tone[`${zone}_center`];params[layout[`${zone.toUpperCase()}_WIDTH`]]=fixture.tone[`${zone}_width`];});
         }
         params[112]=.55+3.45*fixture.grading.blending/100;params[113]=-fixture.grading.balance/50;

@@ -105,11 +105,11 @@ follow Peak and Mode, with the same visibility rules as before.
 | Highlight Color | Chooses the Peak Fit signal and color trajectory. | Smooth color rolloff (default) independently compresses linear BT.2020 channels for a gradual approach to white without lifting weak channels. Preserve color retains ACEScg ratios. Neutralize peak groups ACEScg channels and forces the endpoint to white. | Smooth color rolloff; Preserve color; Neutralize peak | Same choices |
 | Contrast | Separates or compresses tones around Pivot. | Scales scene-referred stop distance from Pivot; positive values spread stops apart. | Narrow -0.5 to +0.5; Medium -0.75 to +0.75; Wide -1 to +1 | **-2 to +2** |
 | Pivot | Chooses the brightness that Contrast works around. | Uses a scene-linear ACEScg value; `0.18` is the active project reference-white anchor. | 0.02 to 0.5, 0.75, or 1 depending on latitude | **0.0001 to 18**; the displayed nit value depends on project reference white |
-| Blacks | Lifts or clips only the deepest blacks. | Adds a neutral offset below K=min(G/8,P/16); no early exposure multiplier. | -100 to +100 | Same as slider |
-| Shadows / Midtones / Highlights | Shape broad selected ranges. | Frozen luminance guide, smooth Center/Width bumps and endpoint gates; combined limiter prevents reversal. | -100 to +100 | Same as slider |
+| Blacks | Lifts or deepens dark tones. | Fades out at one stop below middle grey. The deepest tones also get a small black point adjustment. | -100 to +100 | Same as slider |
+| Shadows / Midtones / Highlights | Shape broad selected ranges. | Smooth overlapping ranges use the same input brightness. A shared limit preserves tonal order. | -100 to +100 | Same as slider |
 | Center | Moves a broad range relative to photographic mid-grey G. | log2(Y/G); G=.18×D, D=.18 HDR or 100/203 SDR. | -8 to +8 EV | **-12 to +12 EV** |
-| Width | Sets the full breadth of a zone. | Smooth bump; black/white gates remain active at any width. | 0.5 to 12 EV | **0.5 to 24 EV** |
-| Whites | Adjusts the top stop below target. | Frozen maximum delivery channel; −100 → .775P, +100 → 2P alone, before Film Look and final HC. | -100 to +100 | Same as slider |
+| Width | Sets the full breadth of a zone. | Fades at both ends. Narrow ranges support smaller adjustments. | 0.5 to 12 EV | **0.5 to 24 EV** |
+| Whites | Adjusts white surfaces and brighter reflections. | Begins one stop above middle grey, reaches full strength at +3.25 stops and eases to half strength by +8.25 stops. | -100 to +100 | Same as slider |
 
 Bayer RAW keeps noisy readings below sensor black internally. Zero Blacks/Tone
 does not discard them before Denoise; negative **Blacks** deliberately crushes
@@ -247,12 +247,12 @@ HDR, SDR, Global and Local.
 
 The former Lift/Gamma/Gain controls are replaced by the five-control Tone block
 in the HDR table. All five strengths are −100…+100. Shadows/Midtones/Highlights
-use Center/Width targeting; Blacks/Whites are narrow fixed endpoints. Local
+use Center and Width. Blacks and Whites follow photographic grey. Local
 Tone uses the same strengths, slider travel and typed bounds after the local
 Exposure/Contrast and before its colour/Detail, then mask × opacity. Defaults
 are −1.5/5 EV, 0/4 EV, and Highlights +2.25/4.5 EV HDR or +1.75/3.5 EV SDR.
-Black/broad overlap is one stop; broad/Whites overlap is half a stop. The combined
-limiter may reduce extreme settings to keep the response monotonic.
+Extreme combinations can reduce the strength of the adjustment to keep
+brighter tones above darker ones.
 
 ## SDR Tone and Highlight Compression
 
@@ -263,7 +263,7 @@ limiter may reduce extreme settings to keep the response monotonic.
 | SDR exposure comp | Brightens or darkens the finished SDR look. | Multiplies by the same stop-based gain after Film Look and Vignette, before Highlight Compression and gamut mapping. | -5 to +5 EV | **-5 to +5 EV** |
 | Contrast | Separates or compresses SDR tones around Pivot. | Changes the display-domain contrast slope while preserving the selected pivot. | Narrow -0.5 to +0.5; Medium -0.75 to +0.75; Wide -1 to +1 | **-2 to +2** |
 | Pivot | Chooses the normalized SDR brightness that Contrast works around. | Sets the fixed point of the display-domain contrast operation. | Narrow/Medium 0.05 to 0.95; Wide 0.02 to 0.98 | **0.001 to 0.999** |
-| Five-control Tone / Center / Width | Same controls and ranges as HDR above, in placed display-linear SDR. | G=.18×100/203; P=1 even with HC bypassed. Authored SDR needs no additional placement. | See HDR table | See HDR table |
+| Five-control Tone / Center / Width | Same controls and ranges as HDR above, in placed display-linear SDR. | Middle grey is 0.18 × 100/203. Authored SDR needs no additional placement. | See HDR table | See HDR table |
 | Mode | Chooses measured-peak, fixed-knee, asymptotic, or clipped compression. | Fixed cap uses a fixed Start knee and preserves RGB ratios without measuring a peak; Peak Fit anchors the measured finished peak at SDR white; Soft Ceiling approaches it without an endpoint promise; Clip clamps to SDR white. | Peak Fit, Fixed cap, Soft Ceiling, or Clip | Same choices |
 | Start | Chooses the requested shoulder onset. | Sets an SDR input percentage; Peak Fit can move the effective start lower to preserve a monotonic curve. | 1% to 99% | **1% to 99%** |
 | Softness | Controls how strongly Soft Ceiling bends highlights. | Zero is identity; higher values engage the luma-preserving asymptote earlier. | 0% to 100% | **0% to 100%** |

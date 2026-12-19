@@ -64,7 +64,7 @@ highlights to a picture that does not contain them.
 | Pivot | 0.02 to 0.5 | **0.0001 to 18** |  |
 | Blacks / Shadows / Midtones / Highlights / Whites | -100 to 100 | Same as slider | Global strengths; not EV. |
 | Shadows / Midtones / Highlights Center | -8 to 8 EV | **-12 to 12 EV** | From photographic mid-grey. |
-| Shadows / Midtones / Highlights Width | 0.5 to 12 EV | **0.5 to 24 EV** | Full zone width; endpoint gates still apply. |
+| Shadows / Midtones / Highlights Width | 0.5 to 12 EV | **0.5 to 24 EV** | Full zone width. Narrow ranges support smaller adjustments. |
 
 ### Highlight Compression (HDR)
 
@@ -114,7 +114,7 @@ See the five-control Tone strength, Center and Width limits above.
 | Pivot | 0.05 to 0.95 | **0.001 to 0.999** |  |
 | Blacks / Shadows / Midtones / Highlights / Whites | -100 to 100 | Same as slider | Global strengths; not EV. |
 | Shadows / Midtones / Highlights Center | -8 to 8 EV | **-12 to 12 EV** | From photographic mid-grey. |
-| Shadows / Midtones / Highlights Width | 0.5 to 12 EV | **0.5 to 24 EV** | Full zone width; endpoint gates still apply. |
+| Shadows / Midtones / Highlights Width | 0.5 to 12 EV | **0.5 to 24 EV** | Full zone width. Narrow ranges support smaller adjustments. |
 
 ### Highlight Compression (SDR)
 

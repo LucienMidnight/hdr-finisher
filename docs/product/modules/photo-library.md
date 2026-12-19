@@ -1,3 +1,9 @@
+### December 20, 2026 — Photographic Tone in stored pictures
+
+For V1-057 refresh finished thumbnails and screen previews only in lanes
+with active nonzero Global or Local Tone. Linked SDR follows the HDR grade.
+Retain the existing source decode, neutral grades and cache budgets.
+
 ### December 18, 2026 — Refresh Standard Inpaint previews
 
 [V1-024](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint).
