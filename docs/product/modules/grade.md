@@ -1,3 +1,10 @@
+## December 19, 2026 — Curves precision
+
+The first 16 CSS pixels of ordinary point travel on each axis apply
+one quarter of that distance. Further movement follows the pointer at
+normal speed. Ctrl retains the existing fine adjustment. Click, keyboard,
+point placement, grade values and curve interpolation are unchanged.
+
 ## December 18, 2026 — Standard Inpaint on texture
 
 [V1-024](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint).

@@ -17,7 +17,14 @@ function bindCurveEditor() {
       clientY,
       point: [...currentCurveValues()[state.activeCurvePoint]],
     };
-    const pointerDelta = createPrecisionPointerDelta(startEvent);
+    // Ease into ordinary drags without making large moves depend on event frequency.
+    // Integrate changes in pointer space so toggling Control never rescales earlier travel.
+    let previous = startEvent;
+    let x = clientX, y = clientY;
+    const travel = (offset) => {
+      const distance = Math.abs(offset);
+      return Math.sign(offset) * (distance < 16 ? distance / 4 : distance - 12);
+    };
     let dragged = false;
     drawCurveEditor();
     let stopped = false;
@@ -29,8 +36,13 @@ function bindCurveEditor() {
       event.preventDefault();
       dragged ||= Math.hypot(event.clientX - clientX, event.clientY - clientY) >= 3;
       if (!dragged) return;
-      const delta = pointerDelta.update(event);
-      updateCurveFromPointer(clientX + delta.x, clientY + delta.y, dragOrigin);
+      const step = (now, before, origin) => event.ctrlKey
+        ? (now - before) * pointerAdjustmentScale(event)
+        : travel(now - origin) - travel(before - origin);
+      x += step(event.clientX, previous.clientX, clientX);
+      y += step(event.clientY, previous.clientY, clientY);
+      previous = event;
+      updateCurveFromPointer(x, y, dragOrigin);
     };
     const stop = (event) => {
       if (stopped || (pointerId !== null && event?.pointerId !== undefined && event.pointerId !== pointerId)) return;

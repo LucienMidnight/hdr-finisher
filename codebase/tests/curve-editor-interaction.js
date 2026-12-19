@@ -86,6 +86,12 @@ function curvePointPosition({ left, right, top, bottom, rect }, x, y) {
     await page.mouse.up();
     if (await pointCount() !== 5) throw new Error("Dragging a point should adjust it without removing it.");
 
+    const dragged = await page.evaluate(() => currentCurveValues()[2]);
+    const travelX = (dragged[0] - .5) * (box.width - plot.left - plot.right);
+    const travelY = (dragged[1] - .5) * (box.height - plot.top - plot.bottom);
+    if (Math.abs(travelX - 3) > .2 || Math.abs(travelY - 2) > .2) {
+      throw new Error(`Small drag moved the point by ${travelX}, ${travelY} instead of 3, 2`);
+    }
     await curve.focus();
     const beforeCtrlNudge = await page.evaluate(() => {
       const curveValues = window.HDRFinisherPerformance.authoringState().adjustments.hdr.luma_curve;
@@ -173,7 +179,7 @@ function curvePointPosition({ left, right, top, bottom, rect }, x, y) {
       const actual = await page.evaluate(([lane, channel]) =>
         window.HDRFinisherPerformance.authoringState().adjustments[lane][`${channel}_curve`][3][1], [lane, channel]);
       const plotHeight = current.rect.height - current.top - current.bottom;
-      if (Math.abs((actual - .75) * plotHeight - 12) > .2) {
+      if (Math.abs((actual - .75) * plotHeight - 3) > .2) {
         throw new Error(`${lane} ${channel} point did not follow the drag: ${actual}`);
       }
     }

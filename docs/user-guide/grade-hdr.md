@@ -194,6 +194,10 @@ photographic mid-grey, equally relative to reference white in HDR and SDR.
 
 ## Curves
 
+Small drags move a point by a quarter of the pointer distance for the
+first 16 pixels on each axis. After that, the point moves at pointer
+speed. Hold **Ctrl** for fine movement throughout the drag.
+
 Curves are independent for HDR and SDR. Enable them and select Luma, Red, Green, or Blue.
 
 The HDR curve domain places diffuse white at the midpoint:
