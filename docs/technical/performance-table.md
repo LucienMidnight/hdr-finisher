@@ -1,3 +1,14 @@
+## December 20, 2026 — Match after photographic Tone
+
+MacBook Neo, 8 GB, 1408 × 794, 1517b3dd. One
+[whole Match interaction check](../../codebase/output/v1-057/sdr-match-gpu-interaction-final.log).
+Request to response, excluding display. With Denoise the headroom TIFF
+took 806 ms and the Match scene 1,077 ms. Without Denoise the Match scene
+took 1,545 ms for 175 GPU candidates and CPU verification. All three
+were editable and marked for review. The excessive local lift was refused
+with edits intact. The revised Tone response changes the rendered grades,
+so the December 19 measurements used different inputs to the fit.
+
 ## December 19, 2026 — Deep Clean Fit adoption on the Neo
 
 V1-108 and V1-030. MacBook Neo, 8 GB, 1408 × 794. Working changes

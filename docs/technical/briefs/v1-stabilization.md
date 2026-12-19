@@ -2,6 +2,35 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Photographic Tone on the Neo
+
+V1-057 · [Separate test app](../../../codebase/output/v1-057/local/mac-arm64/HDR%20Finisher.app)
+at `1517b3dd`. No installer or change to the installed copy. Review the
+[revised controls](../../product/modules/grade.md#december-20-2026--photographic-tone-v1-057)
+with a portrait, white fabric and a high-contrast scene. Older saved nonzero
+values can change appearance in Global, Local and Match. Keep the visual
+review open for Steve. The [first RAW check](../../../codebase/output/v1-057/photos.log)
+and [revised RAW check](../../../codebase/output/v1-057/photos2.log) used the
+same sampled input scenes.
+
+The [Node](../../../codebase/output/v1-057/all-node-final.log) and
+[Python](../../../codebase/output/v1-057/all-python.log) runs passed 7,713
+tests with 118 skips. The first layout audit found two unused delivery peak
+fields. Both slots are now reserved and the clipping preview reads the
+actual output target. Rechecked linked SDR thumbnail behaviour separately.
+[Global and Local](../../../codebase/output/v1-057/local-grade-reference-packed.log)
+and [clipping](../../../codebase/output/v1-057/tone-preview-overlay-packed.log)
+passed in the packaged app. The overlay driver logged an HTTP 409 after
+browser close, with no page errors during the check.
+
+The development app passed the signed-colour, Local, peak, overlay,
+[Proof and export](../../../codebase/output/v1-057/tone-zones-delivery-final.log),
+[local Match](../../../codebase/output/v1-057/local-sdr-match-final.log) and
+[whole Match](../performance-table.md#december-20-2026--match-after-photographic-tone)
+checks. Both Proof sizes matched their exports byte for byte. On the hue
+chart ordinary lossy Ultra HDR JPEG exceeded the report-only HDR encoding
+target. Finished CPU and GPU agreement and both ceiling checks passed.
+
 ## December 18 · Private Mac testing
 
 Steve’s Apple silicon build is `588c8532`. The last app change
