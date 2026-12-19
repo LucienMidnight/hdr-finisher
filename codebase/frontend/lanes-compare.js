@@ -290,7 +290,7 @@ function renderLaneChrome() {
   const match = state.editDocument?.sdr_match;
   els.sdrMatchEntireActions?.classList.toggle("hidden", lane !== "sdr");
   if (els.sdrMatchEntire) {
-    els.sdrMatchEntire.textContent = match?.rematch_required ? "↻ Rematch SDR" : "Match SDR";
+    els.sdrMatchEntire.textContent = match?.rematch_required ? "↻ Rematch HDR" : "Match HDR";
     els.sdrMatchEntire.classList.toggle("rematch-required", Boolean(match?.rematch_required));
   }
   els.sdrMatchModuleActions?.forEach(row => row.classList.toggle("hidden", lane !== "sdr"));

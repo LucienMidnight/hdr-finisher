@@ -48,17 +48,19 @@ function initializeHslPanels() {
     const host = document.getElementById(`hsl-${scope}-panel`);
     const ui = { host, scope, channel: 'red', range: 0, mode: 'pick', gesture: false, signature: '' };
     hslUI.panels.push(ui);
-    host.innerHTML = `<div class="hsl-channels" aria-label="${scope === 'global' ? 'Channels' : 'Quick starts'}"></div>
-      <div class="hsl-customs"></div><div class="hsl-title"><strong></strong><span></span>
-      <button type="button" class="text-button" data-hsl-action="reset" data-tooltip="Restore this channel’s starting settings.">Reset channel</button>
+    host.innerHTML = `<div class="hsl-channels" role="group" aria-label="${scope === 'global' ? 'Channels' : 'Quick starts'}"></div>
+      <div class="hsl-customs" role="group" aria-label="Custom channels"></div><div class="hsl-title"><strong></strong>
+      <button type="button" class="text-button" data-hsl-action="reset" data-tooltip="Restore this channel’s starting settings.">Reset</button>
+      <span></span>
       <button type="button" class="text-button" data-hsl-action="delete" data-tooltip="Delete this custom channel and its adjustment.">Delete</button></div>
       <svg class="hsl-wheel" viewBox="0 0 320 320" aria-label="HSL colour selection wheel"></svg>
-      <div class="hsl-picker">
-      <button type="button" class="text-button" data-hsl-mode="pick" data-tooltip="Click or drag on the photo to replace the colour selection.">Pick</button>
-      <button type="button" class="text-button" data-hsl-mode="add" data-tooltip="Click or drag on the photo to include more colours.">Add</button>
-      <button type="button" class="text-button" data-hsl-mode="subtract" data-tooltip="Click or drag on the photo to exclude colours from the selection.">Subtract</button>
-      <button type="button" class="text-button" data-hsl-action="stop" data-tooltip="Stop sampling colours from the photo.">Stop picking</button></div>
-      <button type="button" class="text-button hsl-selection-toggle" data-hsl-selection aria-pressed="false" data-tooltip="Show where the active selection applies. Stronger overlay means more coverage.">Show selection</button>
+      <div class="hsl-sampling">
+      <div class="hsl-picker channel-tabs" role="group" aria-label="Sample colours from the photo">
+      <button type="button" data-hsl-mode="pick" data-tooltip="Click or drag on the photo to replace the colour selection.">Pick</button>
+      <button type="button" data-hsl-mode="add" data-tooltip="Click or drag on the photo to include more colours.">Add</button>
+      <button type="button" data-hsl-mode="subtract" data-tooltip="Click or drag on the photo to exclude colours from the selection.">Subtract</button></div>
+      <button type="button" class="tool-button hsl-selection-toggle" data-hsl-selection aria-pressed="false" data-tooltip="Show where the active selection applies. Stronger overlay means more coverage.">Show selection</button>
+      <button type="button" class="text-button" data-hsl-action="stop" hidden data-tooltip="Stop sampling colours from the photo.">Stop picking</button></div>
       <div class="hsl-sliders"></div><p class="hsl-notice" role="status" aria-live="polite"></p>`;
     const specs = [['width','Range',1,180,1,16],['feather','Hue softness',1,90,1,12],['edge_feather','Edge feather',0,64,.25,0],['hue','Hue',-180,180,1,0],['saturation','Saturation',-100,100,1,0],['luminance','Luminance',-2,2,.01,0],['uniformity','Uniformity',0,100,1,0],['opacity','Amount',0,1,.01,1]];
     for (const [key,label,min,max,step,value] of specs.filter(([key]) => scope === 'global' || key !== 'edge_feather')) {
@@ -175,9 +177,9 @@ function hslGlobalDenoiseControls(lane) {
   return settings.controls;
 }
 
-function hslGlobalSelectionKey(ui){
+function hslGlobalSelectionKey(ui,sourceOnly=false){
   const lane=state.currentView, adjustments=state.adjustments;
-  const channel=hslChannel(ui), recipe=channel?.recipe;
+  const channel=hslChannel(ui), recipe=sourceOnly?null:channel?.recipe;
   const linked=lane==='sdr'&&adjustments?.sdr?.linked_to_hdr;
   const beforeHsl=branch=>Object.fromEntries(Object.entries(branch||{}).filter(([key])=>!hslDownstreamKeys.has(key)));
   return stablePreviewJson([state.session?.session_id,lane,state.renderCoordinator?.generation(lane,'source'),
@@ -244,11 +246,15 @@ function hslSync(ui){
     for(const ch of owner.hsl.channels.filter(v=>v.kind==='custom')){
       const b=document.createElement('button');b.className='text-button';b.type='button';b.dataset.tooltip='Edit this custom colour selection.';b.textContent=ch.name+(!valuesEqual(ch.recipe,e.newRecipe())?' •':'');b.setAttribute('aria-pressed',String(c.id===ch.id));b.onclick=()=>{ui.channel=ch.id;ui.range=0;hslSync(ui);if(ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true')void hslSelection(ui);};customs.append(b);
     }
-    const add=document.createElement('button');add.type='button';add.className='text-button';add.textContent='+ Custom';add.disabled=owner.hsl.channels.length>=13;add.dataset.tooltip=add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.';add.onclick=()=>hslEdit(ui,()=>hslAddCustom(ui));customs.append(add);
+    const add=document.createElement('button');add.type='button';add.className='text-button';add.textContent='+ Custom';add.setAttribute('aria-label','Add custom channel');add.disabled=owner.hsl.channels.length>=13;add.dataset.tooltip=add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.';add.onclick=()=>hslEdit(ui,()=>hslAddCustom(ui));customs.append(add);
   }
   ui.host.querySelector('.hsl-title strong').textContent=c.name;
   ui.host.querySelector('.hsl-title span').textContent=`${c.recipe.ranges.filter(r=>!r.subtract).length} in · ${c.recipe.ranges.filter(r=>r.subtract).length} out`;
   ui.host.querySelector('[data-hsl-action="delete"]').hidden=!(global&&c.kind==='custom');
+  // Like the module Reset, the channel Reset appears only once the channel differs from its start.
+  const channelReset=ui.host.querySelector('[data-hsl-action="reset"]');
+  channelReset.hidden=valuesEqual(c.recipe,defaults.find(v=>v.id===c.id)?.recipe||e.newRecipe());
+  channelReset.setAttribute('aria-label',`Reset ${c.name} channel`);
   ui.host.querySelectorAll('[data-hsl-mode]').forEach(b=>{
     b.disabled=!state.session||hslBypassed(ui);
     b.setAttribute('aria-pressed',String(ui.mode===b.dataset.hslMode));
@@ -437,10 +443,15 @@ function hslNativeChannel(ui,lane=state.currentView,adjustments=state.adjustment
   if(ui?.scope!=='global'||hslBypassed(ui)||state.renderingMode==='cpu'||!state.gpuPreview?.available
     ||state.activeWorkflow!=='grade'||state.currentView!==lane||state.comparePeekActive)return null;
   const channel=hslChannel(ui),branch=lane==='sdr'&&adjustments.sdr.linked_to_hdr?adjustments.hdr:adjustments[lane];
-  if(!channel||!HDRHSL.active(channel.recipe)||branch.hsl_section_enabled===false)return null;
-  const index=branch.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))
-    .findIndex(c=>c.id===channel.id&&valuesEqual(c.recipe,channel.recipe))??-1;
-  return index<0?null:{channel,index};
+  if(!channel?.recipe.ranges.length||branch.hsl_section_enabled===false)return null;
+  const channels=branch.hsl?.channels;
+  if(!channels?.some(c=>c.id===channel.id&&valuesEqual(c.recipe,channel.recipe)))return null;
+  const active=channels.filter(c=>HDRHSL.active(c.recipe));
+  const index=active.findIndex(c=>c.id===channel.id);
+  if(index>=0)return {channel,index};
+  // Selecting a hue before grading it must use the same pixels as after grading.
+  // The readout can use the first spare slot without enabling a colour operation.
+  return active.length<HDRHSL.MAX_CHANNELS?{channel,index:active.length,readoutOnly:true}:null;
 }
 
 function hslNativeOverlayRequest(lane, adjustments, edge){
@@ -455,8 +466,13 @@ function hslNativeOverlayRequest(lane, adjustments, edge){
     &&(!image.hslRegion||region&&region.x>=image.hslRegion.x&&region.y>=image.hslRegion.y
       &&region.x+region.width<=image.hslRegion.x+image.hslRegion.width+1e-9
       &&region.y+region.height<=image.hslRegion.y+image.hslRegion.height+1e-9))return null;
-  return { index, opacity:channel.recipe.opacity, region, publish(atlas,alpha){
-    if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||!hslNativeChannel(ui,lane))return;
+  // One GPU readout is allowed in flight. During a fast drag, the next
+  // input can arrive before it completes. Keep the latest finished sample
+  // for this gesture, but never cross a source, channel or release boundary.
+  const dragSource=ui.gesture?hslGlobalSelectionKey(ui,true):null;
+  return { index, selectionRecipe:native.readoutOnly?structuredClone(channel.recipe):null, opacity:channel.recipe.opacity, region, publish(atlas,alpha){
+    if(revision!==hslUI.overlayRevision||!hslNativeChannel(ui,lane))return;
+    if(key!==hslGlobalSelectionKey(ui)&&!(ui.gesture&&dragSource===hslGlobalSelectionKey(ui,true)))return;
     const r=atlas.region,region=r.x===0&&r.y===0&&r.width===1&&r.height===1?null:r;
     const accent=getComputedStyle(els.previewPrimaryPane).getPropertyValue('--accent').trim();
     if(hslPaintSelection(ui,region,atlas.width,atlas.height,ctx=>{
@@ -494,6 +510,10 @@ async function hslSettleGpuSelection(request){
       }
     }
   }catch{ /* A refused GPU readout may still be sampled when settled. */ }
+  // A zoom can retire the just-released draw before its overlay arrives.
+  // The new viewport already requests the mask on its own Grade frame.
+  if(current()&&hslNativeChannel(ui,lane)&&(state.zoomRefinementTimer||state.zoomRefinementInFlight
+      ||(typeof pendingCustomZoom==='function'&&pendingCustomZoom())))return;
   if(current())return hslQueueCpuSelection({...request,nativeFallback:true});
 }
 
@@ -542,7 +562,7 @@ async function hslRenderSelection({ui,draft,key,revision,nativePaints,nativeFall
       // what is actually sent, not the state that first queued the request.
       if(key!==null)key=hslUI.exactSelectionKey=hslUI.selectionKey=hslGlobalSelectionKey(ui);
       return {selection_recipe:hslChannel(ui).recipe,selection_rect:ui.scope==='global'?hslVisibleRect():null,
-        long_edge:draft?640:1600};
+        long_edge:draft&&ui.scope!=='global'?640:1600};
     },{draft,isCurrent});
     if(!data||!isCurrent())return;
     const image=document.createElement('img');image.src=data.selection_overlay;

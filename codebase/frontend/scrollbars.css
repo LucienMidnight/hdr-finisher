@@ -10,7 +10,8 @@
   background-repeat: no-repeat;
 }
 
-/* Classic Chromium scrollbar parts keep native dragging, tracking and arrows. */
+/* macOS has no native single-button layout. Select the leading and
+   trailing arrow slots explicitly so Chromium paints one at each end. */
 ::-webkit-scrollbar {
   width: var(--scrollbar-w);
   height: var(--scrollbar-w);
@@ -37,7 +38,8 @@
   background: var(--border) padding-box;
 }
 
-::-webkit-scrollbar-button:single-button {
+::-webkit-scrollbar-button:decrement:start,
+::-webkit-scrollbar-button:increment:end {
   display: block;
   width: var(--scrollbar-w);
   height: var(--scrollbar-w);
@@ -47,22 +49,24 @@
 
 /* Filled triangles like the Library's native arrows. Keep the lane line
    visible underneath each transparent button and along the thumb. */
-::-webkit-scrollbar-button:vertical:single-button {
+::-webkit-scrollbar-button:vertical:decrement:start,
+::-webkit-scrollbar-button:vertical:increment:end {
   background-size: calc(var(--scrollbar-w) - 2 * var(--space-3)) var(--space-6);
 }
-::-webkit-scrollbar-button:vertical:single-button:decrement {
+::-webkit-scrollbar-button:vertical:decrement:start {
   background-image: conic-gradient(from 143deg at 50% 0%, var(--border) 74deg, transparent 0);
 }
-::-webkit-scrollbar-button:vertical:single-button:increment {
+::-webkit-scrollbar-button:vertical:increment:end {
   background-image: conic-gradient(from -37deg at 50% 100%, var(--border) 74deg, transparent 0);
 }
-::-webkit-scrollbar-button:horizontal:single-button {
+::-webkit-scrollbar-button:horizontal:decrement:start,
+::-webkit-scrollbar-button:horizontal:increment:end {
   background-size: var(--space-6) calc(var(--scrollbar-w) - 2 * var(--space-3));
 }
-::-webkit-scrollbar-button:horizontal:single-button:decrement {
+::-webkit-scrollbar-button:horizontal:decrement:start {
   background-image: conic-gradient(from 53deg at 0% 50%, var(--border) 74deg, transparent 0);
 }
-::-webkit-scrollbar-button:horizontal:single-button:increment {
+::-webkit-scrollbar-button:horizontal:increment:end {
   background-image: conic-gradient(from 233deg at 100% 50%, var(--border) 74deg, transparent 0);
 }
 
@@ -70,7 +74,8 @@
   background-color: var(--quiet);
 }
 
-::-webkit-scrollbar-button:single-button:hover {
+::-webkit-scrollbar-button:decrement:start:hover,
+::-webkit-scrollbar-button:increment:end:hover {
   background-color: var(--hairline);
 }
 

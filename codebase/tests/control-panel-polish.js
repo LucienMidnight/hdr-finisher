@@ -24,7 +24,7 @@ async function verifyPermanentTrack(page, owner, output, name, collapsible = nul
   const box = await owner.boundingBox();
   const {gutter,height} = layout;
   const x = Math.round(box.x + layout.x), y = Math.round(box.y + layout.y);
-  const shot = await page.screenshot({scale:"css", clip:{x,y,width:gutter,height}});
+  const shot = await page.screenshot({path:path.join(output,`${name}-${stage}-track.png`),scale:"css", clip:{x,y,width:gutter,height}});
   const painted = await page.evaluate(async ({image, layout}) => {
    const bitmap = new Image();
    bitmap.src = "data:image/png;base64," + image;
@@ -222,10 +222,90 @@ async function verifyToneHierarchy(page) {
  console.log("PASS: Global/Local Tone rail alignment, keyboard disclosure, live Range summary, reset isolation and zone preview in light/dark.");
 }
 
+// Steve's December 19 notes #07 and #08: the Tint spectrum stays visible, and
+// HSL sampling, selection and channel reset read as separate groups.
+async function verifyTintRailAndHslGroups(page) {
+ const tint = await page.evaluate(() => {
+  const read = input => {
+   const shell = input.closest(".range-shell"), track = getComputedStyle(shell.querySelector(".slider-track")), fill = getComputedStyle(shell.querySelector(".slider-fill"));
+   return {track: track.backgroundImage, fill: [fill.backgroundImage, fill.backgroundColor], modified: shell.dataset.modified};
+  };
+  const probe = document.createElement("div"); probe.style.background = "var(--rail-tint-spectrum)"; document.body.append(probe);
+  const spectrum = getComputedStyle(probe).backgroundImage; probe.remove();
+  return ["#hdr-tint", "#sdr-tint", 'input[data-local-grade="tint"]'].map(selector => {
+   const input = document.querySelector(selector), home = input.value;
+   const rest = read(input);
+   // Visual state only: no input event, so the grade is untouched.
+   input.value = String(Number(input.max) * .6); updateRangeVisual(input);
+   const moved = read(input);
+   input.value = home; updateRangeVisual(input);
+   return {selector, spectrum, rest, moved};
+  });
+ });
+ for (const row of tint) {
+  assert.equal(row.rest.modified, "false", JSON.stringify(row)); assert.equal(row.moved.modified, "true", JSON.stringify(row));
+  for (const state of [row.rest, row.moved]) {
+   assert.equal(state.track, row.spectrum, `Tint rail must show its full spectrum: ${JSON.stringify(row)}`);
+   assert.deepEqual(state.fill, ["none", "rgba(0, 0, 0, 0)"], `No value fill may cover the Tint spectrum: ${JSON.stringify(row)}`);
+  }
+ }
+
+ const group = page.locator('[data-group="hsl"]'), toggle = group.locator(".group-toggle");
+ const wasCollapsed = await toggle.getAttribute("aria-expanded") === "false";
+ if (wasCollapsed) await toggle.click();
+ const panel = page.locator("#hsl-global-panel");
+ const modes = () => panel.locator("[data-hsl-mode]").evaluateAll(buttons => buttons.map(button => {
+  const css = getComputedStyle(button), box = button.getBoundingClientRect();
+  return {mode: button.dataset.hslMode, pressed: button.getAttribute("aria-pressed"), look: [css.color, css.backgroundColor, css.boxShadow].join("|"), top: box.top, left: box.left, right: box.right};
+ }));
+ const assertMode = async expected => {
+  const rows = await modes();
+  assert.deepEqual(rows.map(row => row.pressed), rows.map(row => String(row.mode === expected)), JSON.stringify(rows));
+  const chosen = rows.find(row => row.mode === expected);
+  for (const row of rows.filter(row => row !== chosen)) assert.notEqual(row.look, chosen.look, `The chosen sampling mode must look different: ${JSON.stringify(rows)}`);
+  // One joined plate: same row, segments touching (1 px edge between them).
+  for (let i = 1; i < rows.length; i++) assert(rows[i].top === rows[0].top && rows[i].left - rows[i - 1].right <= 1.5, JSON.stringify(rows));
+ };
+ await assertMode("pick");
+ await panel.locator('[data-hsl-mode="add"]').click();
+ await assertMode("add");
+ assert.equal(await panel.locator('[data-hsl-action="stop"]').isVisible(), true, "Stop picking appears while sampling.");
+ await page.keyboard.press("Escape");
+ assert.equal(await panel.locator('[data-hsl-action="stop"]').isVisible(), false);
+ await panel.locator('[data-hsl-mode="pick"]').click(); await page.keyboard.press("Escape");
+ await assertMode("pick");
+ const selection = panel.getByRole("button", {name: "Show selection", exact: true});
+ assert.equal(await selection.getAttribute("aria-pressed"), "false");
+ const layout = await panel.evaluate(host => {
+  const limit = host.getBoundingClientRect().right + .5;
+  return [...host.querySelectorAll(".hsl-sampling > *, .hsl-title > *, .hsl-channels > *, .hsl-customs > *")]
+   .filter(node => !node.hidden).every(node => node.getBoundingClientRect().right <= limit);
+ });
+ assert(layout, "HSL rows must fit the Control Panel width without overflow.");
+
+ const reset = panel.locator('[data-hsl-action="reset"]');
+ assert.equal(await reset.isVisible(), false, "An unchanged channel shows no channel Reset.");
+ await panel.locator('input[data-hsl-key="saturation"]').evaluate(input => {
+  input.value = "20"; input.dispatchEvent(new Event("input", {bubbles: true})); input.dispatchEvent(new Event("change", {bubbles: true}));
+ });
+ assert.equal(await reset.isVisible(), true);
+ const beside = await panel.evaluate(host => {
+  const name = host.querySelector(".hsl-title strong").getBoundingClientRect(), button = host.querySelector('[data-hsl-action="reset"]').getBoundingClientRect();
+  return {sameRow: Math.abs((name.top + name.bottom) - (button.top + button.bottom)) / 2 <= 2, gap: button.left - name.right};
+ });
+ assert(beside.sameRow && beside.gap >= 0 && beside.gap <= 16, `Channel Reset sits beside the channel name: ${JSON.stringify(beside)}`);
+ assert.match(await reset.getAttribute("aria-label"), /channel/);
+ await reset.click();
+ assert.equal(await reset.isVisible(), false);
+ assert.equal(await group.evaluate(node => node.classList.contains("modified")), false, "Channel Reset restores the neutral HSL module.");
+ if (wasCollapsed) await toggle.click();
+ console.log("PASS: Tint spectrum at rest and moved, HSL sampling plate, selection toggle, fit and channel Reset.");
+}
+
 (async () => {
  const browser = await chromium.launch(), page = await browser.newPage();
  const errors = []; page.on("pageerror", e => errors.push(e.message));
- const output = path.resolve("output/control-panel-polish"); fs.mkdirSync(output, {recursive:true});
+ const output = path.resolve(process.env.HDR_FINISHER_PANEL_REVIEW_OUTPUT || "output/control-panel-polish"); fs.mkdirSync(output, {recursive:true});
  try {
   await page.goto(process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765");
   const data = await page.evaluate(() => {
@@ -239,7 +319,7 @@ async function verifyToneHierarchy(page) {
   const gradeRail = page.locator(".grade-rail");
   const trackWidths = {};
   const checkTrack = async (owner, name, collapsible) => {trackWidths[name] = await verifyPermanentTrack(page, owner, output, name, collapsible);};
-  await checkTrack(gradeRail,"grade-global");
+  await checkTrack(gradeRail,"grade-global",page.locator("#control-mode-global .lane-folder-shell"));
   const chrome = await page.evaluate(() => {
    const header = document.querySelector('#grade-workflow-panel .control-title-row');
    const title = header.querySelector('.panel-title');
@@ -257,6 +337,22 @@ async function verifyToneHierarchy(page) {
   });
   console.log('Initial panel',initial);
   assert.equal(initial.filmModified,false,'neutral film must not appear edited');assert.equal(initial.hslModified,false,'neutral HSL must not appear edited');assert.deepEqual(initial.title,initial.raw);assert.equal(initial.ev,'+0.14 EV');
+  const solo = page.locator("#grade-solo");
+  const tone = page.locator('[data-group="hdr-tone"] .group-toggle');
+  const curves = page.locator('[data-group="curves"] .group-toggle');
+  const beforeSolo = await page.evaluate(() => JSON.stringify(state.adjustments));
+  await tone.click();
+  await curves.click();
+  assert.equal(await tone.getAttribute("aria-expanded"), "true");
+  await solo.click();
+  await curves.click();
+  assert.equal(await tone.getAttribute("aria-expanded"), "true");
+  await curves.click();
+  assert.equal(await tone.getAttribute("aria-expanded"), "false");
+  await curves.click();
+  await solo.click();
+  assert.equal(await page.evaluate(() => JSON.stringify(state.adjustments)), beforeSolo);
+  await verifyTintRailAndHslGroups(page);
   await page.locator('[data-group="color-grading"] .group-toggle').click();
   await page.screenshot({path:path.join(output,'global.png')});
   const positions=await page.evaluate(()=>{
@@ -267,6 +363,15 @@ async function verifyToneHierarchy(page) {
   assert.equal(await page.evaluate(()=>document.querySelector('.grade-rail').scrollTop),positions.top,'SDR tab changed control-panel scroll');
   await page.evaluate(()=>switchLane('hdr'));
   await selectLocalDraft(page,"brush");
+  await solo.click();
+  const light = page.locator('[data-local-grade-section="light"] details.control-foldout');
+  const color = page.locator('[data-local-grade-section="color"] details.control-foldout');
+  await color.locator("summary").first().click();
+  assert.equal(await light.evaluate(el => el.open), false);
+  await light.locator("summary").first().click();
+  assert.equal(await color.evaluate(el => el.open), false);
+  await solo.click();
+  await gradeRail.evaluate(rail => { rail.scrollTop = 0; });
   const local=await page.evaluate(()=>{
    const r=s=>document.querySelector(s).getBoundingClientRect();const list=r('#local-adjustment-list'),tools=r('#control-mode-local .local-tool-strip'),actions=r('#local-mask-actions'),icon=r('[data-local-tool="brush"] .local-tool-icon');
    return {listTop:list.top,list:list.bottom,toolBottom:tools.bottom,actions:actions.top,icon:[icon.width,icon.height],more:!!document.querySelector('.local-more-menu'),visible:getComputedStyle(document.querySelector('#local-mask-actions')).display};
@@ -334,7 +439,11 @@ async function verifyToneHierarchy(page) {
   assert(outline.above&&outline.border>0);assert.equal(outline.pointer,'none');
   // The preset name is edited in Save as / Rename dialogs (afffa1f4); measure the visible destination field.
   await page.waitForSelector('#batch-directory',{state:'visible'});
+  const sections = page.locator(".batch-settings-scroll > details[open]");
+  const expanded = await sections.elementHandles();
+  for (const section of expanded) await section.evaluate(node => { node.open = false; });
   await checkTrack(page.locator(".batch-settings-scroll"),"export-settings");
+  for (const section of expanded) await section.evaluate(node => { node.open = true; });
   await page.screenshot({path:path.join(output,'export.png')});
   assert.equal(await page.locator('.batch-preset-help').count(),0);
   const field=await page.locator('#batch-directory').evaluate(e=>({height:e.getBoundingClientRect().height,box:getComputedStyle(e).boxSizing}));assert(field.height>=34,`Export field: ${JSON.stringify(field)}`);assert.equal(field.box,'border-box');

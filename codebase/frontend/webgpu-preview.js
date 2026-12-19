@@ -3414,8 +3414,7 @@
         // Match settled tile work: peak and selection consumers can still
         // require the padded ROI even during an otherwise stationary edit.
         const overlayIndex = maskOverlay?.localId ? activeLocals.findIndex(local => local.id === maskOverlay.localId) : -1;
-        const hslOverlay = this.hslOverlayRequest && params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0
-          && this.hslOverlayRequest(lane, adjustments, frame.longEdge);
+        const hslOverlay = this.hslOverlayRequest?.(lane, adjustments, frame.longEdge);
         visibleSource = usesBoundedGradeTilePath(params, { ...tileOptions, overlayIndex, hslOverlay });
       }
       return { halo, visibleSource };
@@ -7816,10 +7815,20 @@
         // draw the old coverage or ask its ROI to supply native selection.
         return refuse("hsl-map-source-replaced");
       }
-      const hslFrameMap = sourceOptions?.hslPreparedMap ?? await this.prepareHslFrameMap({
-        proxy, lane, adjustments, params, editRevision, referenceWhiteNits,
-        sourceSize, options: sourceOptions, current: currentRender,
+      let hslOverlay = foregroundGrade && sourceOptions?.gradePreview && !sourceOptions.noiseView
+        ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
+      const mapArgs = { proxy, lane, adjustments, params, editRevision, referenceWhiteNits,
+        sourceSize, options: sourceOptions, current: currentRender };
+      const selection = hslOverlay?.selectionRecipe;
+      let hslFrameMap = sourceOptions?.hslPreparedMap ?? await this.prepareHslFrameMap({
+        ...mapArgs, selection,
       });
+      // An optional extra layer must never prevent a picture from being drawn.
+      if (selection?.edge_feather && !hslFrameMap?.readoutLayer) {
+        hslOverlay = null;
+        if (!hslFrameMap && currentRender() && this.hslFrameMapChannels(proxy, params, sourceSize, sourceOptions))
+          hslFrameMap = await this.prepareHslFrameMap(mapArgs);
+      }
       if (!currentRender()) return refuse("superseded-before-hsl-map");
       if (!hslFrameMap && this.hslFrameMapChannels(proxy, params, sourceSize, sourceOptions)) {
         return refuse("hsl-frame-map-unavailable");
@@ -7872,8 +7881,6 @@
       const quickCpuGrain = Boolean(cleanGrain?.token && sourceOptions?.denoiseGrainUnderlayer);
       const useHighIso = cleanGrain?.highIso && !sourceOptions?.originalSource;
       const highIsoNative = useHighIso && proxy.width === cleanGrain.width && proxy.height === cleanGrain.height;
-      const hslOverlay = params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0 && foregroundGrade && sourceOptions?.gradePreview
-        && !sourceOptions.noiseView ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
       const plan = this.planRender(proxy.width, proxy.height, {
         executionOverride: sourceOptions?.captureBloomPrefix ? "direct"
           : liveScopeProxy ? null : highIsoNative ? "tiled" : this.executionOverrideFor(sourceOptions),
@@ -8120,6 +8127,10 @@
         );
         params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = frameHighlightAnchor;
         if (hslFrameMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
+      }
+      if (hslOverlay?.selectionRecipe) {
+        // Only the readout indexes this slot. Keep the grading loop count unchanged.
+        globalThis.HDRHSL.packRecipe(params, hslOverlay.index, hslOverlay.selectionRecipe);
       }
       if (sourceOptions?.denoiseGrainGrade && lane === "hdr" && params[GPU_PARAMS.HIGHLIGHT_MODE] > 0) {
         params[GPU_PARAMS.HIGHLIGHT_TARGET_NITS] *= DENOISE_GRAIN_HDR_NITS_ROUNDING_GUARD;
@@ -13307,9 +13318,12 @@
     }
 
     async prepareHslFrameMap({ proxy, lane, adjustments, params, editRevision, referenceWhiteNits,
-      sourceSize, options, current }) {
-      const channels = this.hslFrameMapChannels(proxy, params, sourceSize, options);
+      sourceSize, options, current, selection }) {
+      const readoutLayer = Boolean(selection?.edge_feather && this.hslFrameMapSize(proxy, sourceSize, options));
+      const channels = readoutLayer ? this.hslSelectionChannels(params)
+        : this.hslFrameMapChannels(proxy, params, sourceSize, options);
       if (!channels) return null;
+      if (readoutLayer) channels.push({ ranges: selection.ranges, edge_feather: selection.edge_feather });
       const creative = lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane;
       const originalSource = Boolean(options?.originalSource || options?.frameAnchor);
       const sourceLane = creative === "hdr" && lane === "sdr" ? "hdr" : options?.sourceLane || lane;
@@ -13339,7 +13353,7 @@
       const sourceKey = [proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch, geometry, native.width, native.height];
       const baseKey = JSON.stringify([...sourceKey, denoiseKey]);
       const prefixKey = this.hslPrefixKey(prefix);
-      const key = JSON.stringify([baseKey, prefixKey, channels]);
+      const key = JSON.stringify([baseKey, prefixKey, channels, readoutLayer]);
       if (this.hslFrameMap?.key === key) return this.hslFrameMap;
       if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
 
@@ -13353,7 +13367,7 @@
         && (!selector || (selector === this.denoiseSourceSelector && selector.selected === "resolved"
           && selector.controls === controls && selector.cache.grain === grain));
       const flight = (async () => {
-        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey };
+        const entry = { key, layers: channels.length, sourceEpoch: proxy.sourceEpoch, baseKey, readoutLayer };
         const previous = this.hslFrameMap;
         const reusable = previous?.baseKey === baseKey && previous.base;
         let pin, reduced, reducedPin, resolved, encoded;
@@ -13441,6 +13455,7 @@
           if (this.prepareLibraryPipelines) await this.prepareLibraryPipelines(format);
           if (!valid()) return null;
           const capture = buildParams(creative, adjustments, source.workingSpace, false, referenceWhiteNits, scale);
+          if (readoutLayer) globalThis.HDRHSL.packRecipe(capture, entry.layers - 1, selection);
           if (!await this.encodeCompactHslMap(this.pipelineFor(format), mapSource, capture, entry, valid,
             options?.beforeDeliverySubmit) || !valid()) return null;
           // Exposure and Feather alter the map, not the selected Grain base.

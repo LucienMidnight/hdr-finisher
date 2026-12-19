@@ -10,7 +10,7 @@ Dynamic entries show the JavaScript expression/template, with supporting definit
 
 ## Coverage and limits
 
-This inventory contains **837 source entries**, not 837 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
+This inventory contains **840 source entries**, not 840 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
 
 Runtime names, paths, errors, backend capability messages, custom album/label meanings and selected values have no finite list of text: their expression is recorded. Arbitrary computed property names, new helper APIs, external content and native operating-system menus are not discoverable by this static scanner. Supporting expressions are conservative and may include strings that are not shown as tooltips. When adding a new tooltip mechanism, extend the extractor and its fixture test.
 
@@ -213,341 +213,342 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Raw development | Convenience development uses as-shot white balance, AHD demosaic, linear ACES output, and no destructive LibRaw auto brightening or sharpening. The metered starting exposure remains an editable Tone adjustment and is not baked into decoded pixels. | fixed | codebase/frontend/index.html::#raw-settings-toggle · [source](../../codebase/frontend/index.html#L632) |
-| Remove hot pixels | Fixes single stuck bright pixels from the sensor. It can occasionally remove a real tiny light, such as a star or a glint, so turn it off for night skies. | fixed | codebase/frontend/index.html:638 · [source](../../codebase/frontend/index.html#L638) |
-| Even out harsh specks | Pulls unusual sensor readings toward the local noise range before development. Small stars and thin lettering may soften; colourful blobs can remain. | fixed | codebase/frontend/index.html:639 · [source](../../codebase/frontend/index.html#L639) |
-| Speck threshold | Smooth readings beyond this multiple of the local noise range. Lower values are stronger. Select Re-develop source to apply the change. | fixed | codebase/frontend/index.html::for=raw-speck-threshold · [source](../../codebase/frontend/index.html#L641) |
-| Lens correction | Auto applies only one exact profile match. Off and Manual are always available. | fixed | codebase/frontend/index.html::#lens-settings-note · [source](../../codebase/frontend/index.html#L645) |
-| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:647 · [source](../../codebase/frontend/index.html#L647) |
-| Auto · editable | Auto · editable | name only (selected option, when clipped) | codebase/frontend/index.html:648 · [source](../../codebase/frontend/index.html#L648) |
-| Manual profile | Manual profile | name only (selected option, when clipped) | codebase/frontend/index.html:649 · [source](../../codebase/frontend/index.html#L649) |
-| Search profiles… | Search profiles… | name only (selected option, when clipped) | codebase/frontend/index.html:654 · [source](../../codebase/frontend/index.html#L654) |
-| Edit the HDR version, shown on HDR screens. | Edit the HDR version, shown on HDR screens. | fixed | codebase/frontend/index.html::#hdr-controls-tooltip · [source](../../codebase/frontend/index.html#L983) |
-| Edit the SDR version, shown on screens without HDR. | Edit the SDR version, shown on screens without HDR. | fixed | codebase/frontend/index.html::#sdr-controls-tooltip · [source](../../codebase/frontend/index.html#L987) |
+| Solo | Opening a module closes the others. Closed modules keep their adjustments. | fixed | codebase/frontend/index.html::#grade-solo · [source](../../codebase/frontend/index.html#L624) |
+| Raw development | Convenience development uses as-shot white balance, AHD demosaic, linear ACES output, and no destructive LibRaw auto brightening or sharpening. The metered starting exposure remains an editable Tone adjustment and is not baked into decoded pixels. | fixed | codebase/frontend/index.html::#raw-settings-toggle · [source](../../codebase/frontend/index.html#L633) |
+| Remove hot pixels | Fixes single stuck bright pixels from the sensor. It can occasionally remove a real tiny light, such as a star or a glint, so turn it off for night skies. | fixed | codebase/frontend/index.html:639 · [source](../../codebase/frontend/index.html#L639) |
+| Even out harsh specks | Pulls unusual sensor readings toward the local noise range before development. Small stars and thin lettering may soften; colourful blobs can remain. | fixed | codebase/frontend/index.html:640 · [source](../../codebase/frontend/index.html#L640) |
+| Speck threshold | Smooth readings beyond this multiple of the local noise range. Lower values are stronger. Select Re-develop source to apply the change. | fixed | codebase/frontend/index.html::for=raw-speck-threshold · [source](../../codebase/frontend/index.html#L642) |
+| Lens correction | Auto applies only one exact profile match. Off and Manual are always available. | fixed | codebase/frontend/index.html::#lens-settings-note · [source](../../codebase/frontend/index.html#L646) |
+| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:648 · [source](../../codebase/frontend/index.html#L648) |
+| Auto · editable | Auto · editable | name only (selected option, when clipped) | codebase/frontend/index.html:649 · [source](../../codebase/frontend/index.html#L649) |
+| Manual profile | Manual profile | name only (selected option, when clipped) | codebase/frontend/index.html:650 · [source](../../codebase/frontend/index.html#L650) |
+| Search profiles… | Search profiles… | name only (selected option, when clipped) | codebase/frontend/index.html:655 · [source](../../codebase/frontend/index.html#L655) |
+| Edit the HDR version, shown on HDR screens. | Edit the HDR version, shown on HDR screens. | fixed | codebase/frontend/index.html::#hdr-controls-tooltip · [source](../../codebase/frontend/index.html#L984) |
+| Edit the SDR version, shown on screens without HDR. | Edit the SDR version, shown on screens without HDR. | fixed | codebase/frontend/index.html::#sdr-controls-tooltip · [source](../../codebase/frontend/index.html#L988) |
 
 ### grade / raw-highlights
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Highlight Reconstruction | Repairs clipped RAW color channels before AHD demosaic. Changing this module re-develops the source. | fixed | codebase/frontend/index.html:672 · [source](../../codebase/frontend/index.html#L672) |
-| ◉ | Toggle RAW highlight reconstruction | name only (fallback) | codebase/frontend/index.html::#raw-highlight-bypass · [source](../../codebase/frontend/index.html#L674) |
-| Opposed color | Opposed color | name only (selected option, when clipped) | codebase/frontend/index.html:680 · [source](../../codebase/frontend/index.html#L680) |
-| Edge colour (prototype) | Edge colour (prototype) | name only (selected option, when clipped) | codebase/frontend/index.html:681 · [source](../../codebase/frontend/index.html#L681) |
-| Small | A narrow blend just past the clip line. | fixed | codebase/frontend/index.html:694 · [source](../../codebase/frontend/index.html#L694) |
-| Medium | The starting point: a moderate blend past the clip line. | fixed | codebase/frontend/index.html:695 · [source](../../codebase/frontend/index.html#L695) |
-| Large | A wide blend that melts large clipped lights into their glow. | fixed | codebase/frontend/index.html:696 · [source](../../codebase/frontend/index.html#L696) |
-| Expand % | How far the blend reaches past the clip line, as % of the picture's long edge. Each change re-develops the RAW; type a value and press Enter. | fixed | codebase/frontend/index.html:698 · [source](../../codebase/frontend/index.html#L698) |
+| Highlight Reconstruction | Repairs clipped RAW color channels before AHD demosaic. Changing this module re-develops the source. | fixed | codebase/frontend/index.html:673 · [source](../../codebase/frontend/index.html#L673) |
+| ◉ | Toggle RAW highlight reconstruction | name only (fallback) | codebase/frontend/index.html::#raw-highlight-bypass · [source](../../codebase/frontend/index.html#L675) |
+| Opposed color | Opposed color | name only (selected option, when clipped) | codebase/frontend/index.html:681 · [source](../../codebase/frontend/index.html#L681) |
+| Edge colour (prototype) | Edge colour (prototype) | name only (selected option, when clipped) | codebase/frontend/index.html:682 · [source](../../codebase/frontend/index.html#L682) |
+| Small | A narrow blend just past the clip line. | fixed | codebase/frontend/index.html:695 · [source](../../codebase/frontend/index.html#L695) |
+| Medium | The starting point: a moderate blend past the clip line. | fixed | codebase/frontend/index.html:696 · [source](../../codebase/frontend/index.html#L696) |
+| Large | A wide blend that melts large clipped lights into their glow. | fixed | codebase/frontend/index.html:697 · [source](../../codebase/frontend/index.html#L697) |
+| Expand % | How far the blend reaches past the clip line, as % of the picture's long edge. Each change re-develops the RAW; type a value and press Enter. | fixed | codebase/frontend/index.html:699 · [source](../../codebase/frontend/index.html#L699) |
 
 ### grade / denoise
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Denoise | One Denoise for the photo: the HDR and SDR renditions always use the same settings. | fixed | codebase/frontend/index.html:705 · [source](../../codebase/frontend/index.html#L705) |
-| ◉ | Toggle Denoise preview | name only (fallback) | codebase/frontend/index.html::#denoise-bypass · [source](../../codebase/frontend/index.html#L707) |
-| Show noise | Shows only what Denoise removes, as gray with the removed noise on top. Even grain is safe; visible edges, lettering or texture mean detail is being lost. | fixed | codebase/frontend/index.html::#denoise-show-noise · [source](../../codebase/frontend/index.html#L711) |
-| Clean Grain Deep Clean · Experimental | Clean Grain evens out grain and reduces colour splotches. Deep Clean cleans noise in the RAW sensor data before colour is built. Ordinary Bayer RAWs only. | fixed | codebase/frontend/index.html::#denoise-method · [source](../../codebase/frontend/index.html#L715) |
-| Clean Grain | Clean Grain | name only (selected option, when clipped) | codebase/frontend/index.html:717 · [source](../../codebase/frontend/index.html#L717) |
-| Deep Clean · Experimental | Deep Clean · Experimental | name only (selected option, when clipped) | codebase/frontend/index.html:718 · [source](../../codebase/frontend/index.html#L718) |
-| Luminance | 0% keeps the original brightness detail. 100% applies the standard cleanup. Above 100% smooths brightness further. | fixed | codebase/frontend/index.html::for=denoise-high-iso-luminance · [source](../../codebase/frontend/index.html#L724) |
-| Color | 0% keeps the original colour. 100% applies the standard cleanup. Above 100% cleans up colour further. | fixed | codebase/frontend/index.html::for=denoise-high-iso-color · [source](../../codebase/frontend/index.html#L725) |
-| Grain | Keeps more fine, neutral grain at higher settings. | fixed | codebase/frontend/index.html::for=denoise-high-iso-grain · [source](../../codebase/frontend/index.html#L726) |
-| Shadow Color | Raise to keep more colour in deep shadows. At 0%, shadow colour cleanup is strongest. | fixed | codebase/frontend/index.html::for=denoise-high-iso-shadow-color · [source](../../codebase/frontend/index.html#L727) |
-| Stronger light-halo cleanup | Cleans noise next to bright lights more strongly. Can soften fine detail a little. | fixed | codebase/frontend/index.html:728 · [source](../../codebase/frontend/index.html#L728) |
-| Luminance | How much brightness noise is removed. Amount scales this and Color Noise together. | fixed | codebase/frontend/index.html::for=denoise-luminance · [source](../../codebase/frontend/index.html#L740) |
-| Color Noise | How much colour noise of every size is removed, before splotch cleanup. Amount scales this and Luminance together. Raise it first when colour blotches remain. | fixed | codebase/frontend/index.html::for=denoise-color · [source](../../codebase/frontend/index.html#L741) |
-| Grain Evenness | Spreads the remaining brightness grain more evenly. At 0%, the grain pattern is unchanged by this control. | fixed | codebase/frontend/index.html::for=denoise-evenness · [source](../../codebase/frontend/index.html#L744) |
-| Color Splotches | Pulls coloured blotches toward their surroundings while preserving scene brightness. 0% switches off this correction. | fixed | codebase/frontend/index.html::for=denoise-splotches · [source](../../codebase/frontend/index.html#L747) |
-| Stronger mottle removal | Remove large, soft colour blotches in shadows without adding colour. The first preview takes about 1.3 seconds longer on a MacBook Neo. | fixed | codebase/frontend/index.html:748 · [source](../../codebase/frontend/index.html#L748) |
-| Splotch Size | Small samples colour about 12 pixels away. Large also samples about 28 pixels away to reach beyond wider blotches. | fixed | codebase/frontend/index.html::for=denoise-splotch-size · [source](../../codebase/frontend/index.html#L749) |
-| Small | Small | name only (selected option, when clipped) | codebase/frontend/index.html:750 · [source](../../codebase/frontend/index.html#L750) |
-| Large | Large | name only (selected option, when clipped) | codebase/frontend/index.html:750::2 · [source](../../codebase/frontend/index.html#L750) |
-| Protect color edges | Leave splotch cleanup off sharp colour boundaries that run in a line, so skin, clothing and sky edges keep their colour. Turn off if it leaves splotches near edges. | fixed | codebase/frontend/index.html:752 · [source](../../codebase/frontend/index.html#L752) |
-| Clean edge fringes | Reduce narrow colour fringes along bright edges. | fixed | codebase/frontend/index.html:754 · [source](../../codebase/frontend/index.html#L754) |
-| Stronger fringe repair | Use a stronger repair for colour fringes along bright edges. | fixed | codebase/frontend/index.html:755 · [source](../../codebase/frontend/index.html#L755) |
-| Noise size | How strongly each size of noise is removed. 50% is the measured amount; 0% leaves that size alone. Luminance and Color Noise still decide brightness versus colour. | fixed | codebase/frontend/index.html:761 · [source](../../codebase/frontend/index.html#L761) |
+| Denoise | One Denoise for the photo: the HDR and SDR renditions always use the same settings. | fixed | codebase/frontend/index.html:706 · [source](../../codebase/frontend/index.html#L706) |
+| ◉ | Toggle Denoise preview | name only (fallback) | codebase/frontend/index.html::#denoise-bypass · [source](../../codebase/frontend/index.html#L708) |
+| Show noise | Shows only what Denoise removes, as gray with the removed noise on top. Even grain is safe; visible edges, lettering or texture mean detail is being lost. | fixed | codebase/frontend/index.html::#denoise-show-noise · [source](../../codebase/frontend/index.html#L712) |
+| Clean Grain Deep Clean · Experimental | Clean Grain evens out grain and reduces colour splotches. Deep Clean cleans noise in the RAW sensor data before colour is built. Ordinary Bayer RAWs only. | fixed | codebase/frontend/index.html::#denoise-method · [source](../../codebase/frontend/index.html#L716) |
+| Clean Grain | Clean Grain | name only (selected option, when clipped) | codebase/frontend/index.html:718 · [source](../../codebase/frontend/index.html#L718) |
+| Deep Clean · Experimental | Deep Clean · Experimental | name only (selected option, when clipped) | codebase/frontend/index.html:719 · [source](../../codebase/frontend/index.html#L719) |
+| Luminance | 0% keeps the original brightness detail. 100% applies the standard cleanup. Above 100% smooths brightness further. | fixed | codebase/frontend/index.html::for=denoise-high-iso-luminance · [source](../../codebase/frontend/index.html#L725) |
+| Color | 0% keeps the original colour. 100% applies the standard cleanup. Above 100% cleans up colour further. | fixed | codebase/frontend/index.html::for=denoise-high-iso-color · [source](../../codebase/frontend/index.html#L726) |
+| Grain | Keeps more fine, neutral grain at higher settings. | fixed | codebase/frontend/index.html::for=denoise-high-iso-grain · [source](../../codebase/frontend/index.html#L727) |
+| Shadow Color | Raise to keep more colour in deep shadows. At 0%, shadow colour cleanup is strongest. | fixed | codebase/frontend/index.html::for=denoise-high-iso-shadow-color · [source](../../codebase/frontend/index.html#L728) |
+| Stronger light-halo cleanup | Cleans noise next to bright lights more strongly. Can soften fine detail a little. | fixed | codebase/frontend/index.html:729 · [source](../../codebase/frontend/index.html#L729) |
+| Luminance | How much brightness noise is removed. Amount scales this and Color Noise together. | fixed | codebase/frontend/index.html::for=denoise-luminance · [source](../../codebase/frontend/index.html#L741) |
+| Color Noise | How much colour noise of every size is removed, before splotch cleanup. Amount scales this and Luminance together. Raise it first when colour blotches remain. | fixed | codebase/frontend/index.html::for=denoise-color · [source](../../codebase/frontend/index.html#L742) |
+| Grain Evenness | Spreads the remaining brightness grain more evenly. At 0%, the grain pattern is unchanged by this control. | fixed | codebase/frontend/index.html::for=denoise-evenness · [source](../../codebase/frontend/index.html#L745) |
+| Color Splotches | Pulls coloured blotches toward their surroundings while preserving scene brightness. 0% switches off this correction. | fixed | codebase/frontend/index.html::for=denoise-splotches · [source](../../codebase/frontend/index.html#L748) |
+| Stronger mottle removal | Remove large, soft colour blotches in shadows without adding colour. The first preview takes about 1.3 seconds longer on a MacBook Neo. | fixed | codebase/frontend/index.html:749 · [source](../../codebase/frontend/index.html#L749) |
+| Splotch Size | Small samples colour about 12 pixels away. Large also samples about 28 pixels away to reach beyond wider blotches. | fixed | codebase/frontend/index.html::for=denoise-splotch-size · [source](../../codebase/frontend/index.html#L750) |
+| Small | Small | name only (selected option, when clipped) | codebase/frontend/index.html:751 · [source](../../codebase/frontend/index.html#L751) |
+| Large | Large | name only (selected option, when clipped) | codebase/frontend/index.html:751::2 · [source](../../codebase/frontend/index.html#L751) |
+| Protect color edges | Leave splotch cleanup off sharp colour boundaries that run in a line, so skin, clothing and sky edges keep their colour. Turn off if it leaves splotches near edges. | fixed | codebase/frontend/index.html:753 · [source](../../codebase/frontend/index.html#L753) |
+| Clean edge fringes | Reduce narrow colour fringes along bright edges. | fixed | codebase/frontend/index.html:755 · [source](../../codebase/frontend/index.html#L755) |
+| Stronger fringe repair | Use a stronger repair for colour fringes along bright edges. | fixed | codebase/frontend/index.html:756 · [source](../../codebase/frontend/index.html#L756) |
+| Noise size | How strongly each size of noise is removed. 50% is the measured amount; 0% leaves that size alone. Luminance and Color Noise still decide brightness versus colour. | fixed | codebase/frontend/index.html:762 · [source](../../codebase/frontend/index.html#L762) |
 
 ### grade / geometry
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Crop | Crop | fixed; name only | codebase/frontend/index.html::#crop-tool-toggle · [source](../../codebase/frontend/index.html#L924) |
-| Rotate | Rotate | fixed; name only | codebase/frontend/index.html::#rotate-tool-toggle · [source](../../codebase/frontend/index.html#L925) |
-| Free | Free | name only (selected option, when clipped) | codebase/frontend/index.html:930 · [source](../../codebase/frontend/index.html#L930) |
-| Original | Original | name only (selected option, when clipped) | codebase/frontend/index.html:930::2 · [source](../../codebase/frontend/index.html#L930) |
-| 1:1 | 1:1 | name only (selected option, when clipped) | codebase/frontend/index.html:930::3 · [source](../../codebase/frontend/index.html#L930) |
-| 3:2 | 3:2 | name only (selected option, when clipped) | codebase/frontend/index.html:930::4 · [source](../../codebase/frontend/index.html#L930) |
-| 2:3 | 2:3 | name only (selected option, when clipped) | codebase/frontend/index.html:930::5 · [source](../../codebase/frontend/index.html#L930) |
-| 4:3 | 4:3 | name only (selected option, when clipped) | codebase/frontend/index.html:930::6 · [source](../../codebase/frontend/index.html#L930) |
-| 3:4 | 3:4 | name only (selected option, when clipped) | codebase/frontend/index.html:930::7 · [source](../../codebase/frontend/index.html#L930) |
-| 5:4 | 5:4 | name only (selected option, when clipped) | codebase/frontend/index.html:930::8 · [source](../../codebase/frontend/index.html#L930) |
-| 4:5 | 4:5 | name only (selected option, when clipped) | codebase/frontend/index.html:930::9 · [source](../../codebase/frontend/index.html#L930) |
-| 16:9 | 16:9 | name only (selected option, when clipped) | codebase/frontend/index.html:930::10 · [source](../../codebase/frontend/index.html#L930) |
-| 9:16 | 9:16 | name only (selected option, when clipped) | codebase/frontend/index.html:930::11 · [source](../../codebase/frontend/index.html#L930) |
-| 2:1 | 2:1 | name only (selected option, when clipped) | codebase/frontend/index.html:930::12 · [source](../../codebase/frontend/index.html#L930) |
-| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:930::13 · [source](../../codebase/frontend/index.html#L930) |
-| Swap | Swap custom ratio orientation | name only (fallback) | codebase/frontend/index.html::#swap-custom-ratio · [source](../../codebase/frontend/index.html#L935) |
-| None | None | name only (selected option, when clipped) | codebase/frontend/index.html:939 · [source](../../codebase/frontend/index.html#L939) |
-| Rule of Thirds | Rule of Thirds | name only (selected option, when clipped) | codebase/frontend/index.html:939::2 · [source](../../codebase/frontend/index.html#L939) |
-| Golden Ratio | Golden Ratio | name only (selected option, when clipped) | codebase/frontend/index.html:939::3 · [source](../../codebase/frontend/index.html#L939) |
-| Grid | Grid | name only (selected option, when clipped) | codebase/frontend/index.html:939::4 · [source](../../codebase/frontend/index.html#L939) |
-| X Pattern | X Pattern | name only (selected option, when clipped) | codebase/frontend/index.html:939::5 · [source](../../codebase/frontend/index.html#L939) |
-| Diagonal Method | Diagonal Method | name only (selected option, when clipped) | codebase/frontend/index.html:939::6 · [source](../../codebase/frontend/index.html#L939) |
+| Crop | Crop | fixed; name only | codebase/frontend/index.html::#crop-tool-toggle · [source](../../codebase/frontend/index.html#L925) |
+| Rotate | Rotate | fixed; name only | codebase/frontend/index.html::#rotate-tool-toggle · [source](../../codebase/frontend/index.html#L926) |
+| Free | Free | name only (selected option, when clipped) | codebase/frontend/index.html:931 · [source](../../codebase/frontend/index.html#L931) |
+| Original | Original | name only (selected option, when clipped) | codebase/frontend/index.html:931::2 · [source](../../codebase/frontend/index.html#L931) |
+| 1:1 | 1:1 | name only (selected option, when clipped) | codebase/frontend/index.html:931::3 · [source](../../codebase/frontend/index.html#L931) |
+| 3:2 | 3:2 | name only (selected option, when clipped) | codebase/frontend/index.html:931::4 · [source](../../codebase/frontend/index.html#L931) |
+| 2:3 | 2:3 | name only (selected option, when clipped) | codebase/frontend/index.html:931::5 · [source](../../codebase/frontend/index.html#L931) |
+| 4:3 | 4:3 | name only (selected option, when clipped) | codebase/frontend/index.html:931::6 · [source](../../codebase/frontend/index.html#L931) |
+| 3:4 | 3:4 | name only (selected option, when clipped) | codebase/frontend/index.html:931::7 · [source](../../codebase/frontend/index.html#L931) |
+| 5:4 | 5:4 | name only (selected option, when clipped) | codebase/frontend/index.html:931::8 · [source](../../codebase/frontend/index.html#L931) |
+| 4:5 | 4:5 | name only (selected option, when clipped) | codebase/frontend/index.html:931::9 · [source](../../codebase/frontend/index.html#L931) |
+| 16:9 | 16:9 | name only (selected option, when clipped) | codebase/frontend/index.html:931::10 · [source](../../codebase/frontend/index.html#L931) |
+| 9:16 | 9:16 | name only (selected option, when clipped) | codebase/frontend/index.html:931::11 · [source](../../codebase/frontend/index.html#L931) |
+| 2:1 | 2:1 | name only (selected option, when clipped) | codebase/frontend/index.html:931::12 · [source](../../codebase/frontend/index.html#L931) |
+| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:931::13 · [source](../../codebase/frontend/index.html#L931) |
+| Swap | Swap custom ratio orientation | name only (fallback) | codebase/frontend/index.html::#swap-custom-ratio · [source](../../codebase/frontend/index.html#L936) |
+| None | None | name only (selected option, when clipped) | codebase/frontend/index.html:940 · [source](../../codebase/frontend/index.html#L940) |
+| Rule of Thirds | Rule of Thirds | name only (selected option, when clipped) | codebase/frontend/index.html:940::2 · [source](../../codebase/frontend/index.html#L940) |
+| Golden Ratio | Golden Ratio | name only (selected option, when clipped) | codebase/frontend/index.html:940::3 · [source](../../codebase/frontend/index.html#L940) |
+| Grid | Grid | name only (selected option, when clipped) | codebase/frontend/index.html:940::4 · [source](../../codebase/frontend/index.html#L940) |
+| X Pattern | X Pattern | name only (selected option, when clipped) | codebase/frontend/index.html:940::5 · [source](../../codebase/frontend/index.html#L940) |
+| Diagonal Method | Diagonal Method | name only (selected option, when clipped) | codebase/frontend/index.html:940::6 · [source](../../codebase/frontend/index.html#L940) |
 
 ### grade / hdr / hdr-highlights
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Highlight Compression preview | name only (fallback) | codebase/frontend/index.html:1000 · [source](../../codebase/frontend/index.html#L1000) |
-| Peak | Sets the final peak after grading and finishing. At least 225 nit keeps HDR headroom above project and gain-map reference white. | fixed | codebase/frontend/index.html::for=hdr-compression-target · [source](../../codebase/frontend/index.html#L1006) |
-| Mode | Peak Fit anchors the measured final-grade peak at the output target. | fixed | codebase/frontend/index.html::#highlight-compression-summary · [source](../../codebase/frontend/index.html#L1017) |
-| Peak Fit | Peak Fit | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1020 · [source](../../codebase/frontend/index.html#L1020) |
-| Fixed cap | Fixed cap | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1021 · [source](../../codebase/frontend/index.html#L1021) |
-| Soft Ceiling | Soft Ceiling | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1021::2 · [source](../../codebase/frontend/index.html#L1021) |
-| Clip | Clip | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1022 · [source](../../codebase/frontend/index.html#L1022) |
-| Highlight Color | Smooth color rolloff gently compresses each Rec.2020 channel toward white. Preserve color keeps channel ratios intact. Neutralize peak groups channels so the brightest highlights converge to neutral white. Attenuate (prototype) fades bright colours gradually toward white, AgX-style. | fixed | codebase/frontend/index.html::for=hdr-compression-color · [source](../../codebase/frontend/index.html#L1035) |
-| Smooth color rolloff | Smooth color rolloff | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1038 · [source](../../codebase/frontend/index.html#L1038) |
-| Preserve color | Preserve color | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1039 · [source](../../codebase/frontend/index.html#L1039) |
-| Neutralize peak | Neutralize peak | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1040 · [source](../../codebase/frontend/index.html#L1040) |
-| Attenuate (AgX-style, prototype) | Attenuate (AgX-style, prototype) | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1041 · [source](../../codebase/frontend/index.html#L1041) |
-| Attenuation | How strongly bright colours fade toward white as they are compressed. 0% matches Smooth color rolloff. | fixed | codebase/frontend/index.html::for=hdr-compression-attenuation · [source](../../codebase/frontend/index.html#L1045) |
-| Measured maximum | Measured maximum | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1060 · [source](../../codebase/frontend/index.html#L1060) |
-| Ignore isolated pixels | Ignore isolated pixels | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1061 · [source](../../codebase/frontend/index.html#L1061) |
-| Manual | Manual | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1062 · [source](../../codebase/frontend/index.html#L1062) |
+| ◉ | Toggle Highlight Compression preview | name only (fallback) | codebase/frontend/index.html:1001 · [source](../../codebase/frontend/index.html#L1001) |
+| Peak | Sets the final peak after grading and finishing. At least 225 nit keeps HDR headroom above project and gain-map reference white. | fixed | codebase/frontend/index.html::for=hdr-compression-target · [source](../../codebase/frontend/index.html#L1007) |
+| Mode | Peak Fit anchors the measured final-grade peak at the output target. | fixed | codebase/frontend/index.html::#highlight-compression-summary · [source](../../codebase/frontend/index.html#L1018) |
+| Peak Fit | Peak Fit | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1021 · [source](../../codebase/frontend/index.html#L1021) |
+| Fixed cap | Fixed cap | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1022 · [source](../../codebase/frontend/index.html#L1022) |
+| Soft Ceiling | Soft Ceiling | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1022::2 · [source](../../codebase/frontend/index.html#L1022) |
+| Clip | Clip | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1023 · [source](../../codebase/frontend/index.html#L1023) |
+| Highlight Color | Smooth color rolloff gently compresses each Rec.2020 channel toward white. Preserve color keeps channel ratios intact. Neutralize peak groups channels so the brightest highlights converge to neutral white. Attenuate (prototype) fades bright colours gradually toward white, AgX-style. | fixed | codebase/frontend/index.html::for=hdr-compression-color · [source](../../codebase/frontend/index.html#L1036) |
+| Smooth color rolloff | Smooth color rolloff | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1039 · [source](../../codebase/frontend/index.html#L1039) |
+| Preserve color | Preserve color | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1040 · [source](../../codebase/frontend/index.html#L1040) |
+| Neutralize peak | Neutralize peak | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1041 · [source](../../codebase/frontend/index.html#L1041) |
+| Attenuate (AgX-style, prototype) | Attenuate (AgX-style, prototype) | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1042 · [source](../../codebase/frontend/index.html#L1042) |
+| Attenuation | How strongly bright colours fade toward white as they are compressed. 0% matches Smooth color rolloff. | fixed | codebase/frontend/index.html::for=hdr-compression-attenuation · [source](../../codebase/frontend/index.html#L1046) |
+| Measured maximum | Measured maximum | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1061 · [source](../../codebase/frontend/index.html#L1061) |
+| Ignore isolated pixels | Ignore isolated pixels | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1062 · [source](../../codebase/frontend/index.html#L1062) |
+| Manual | Manual | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1063 · [source](../../codebase/frontend/index.html#L1063) |
 
 ### grade / hdr / hdr-tone
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Tone preview | name only (fallback) | codebase/frontend/index.html:1080 · [source](../../codebase/frontend/index.html#L1080) |
-| Blacks | Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-blacks · [source](../../codebase/frontend/index.html#L1099) |
-| Shadows | Brightens or darkens the shadow tones. Black stays black. Center and Width choose which tones count as shadows. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows · [source](../../codebase/frontend/index.html#L1104) |
-| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1107 · [source](../../codebase/frontend/index.html#L1107) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows-center · [source](../../codebase/frontend/index.html#L1111) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows-width · [source](../../codebase/frontend/index.html#L1112) |
-| Midtones | Brightens or darkens the middle tones. Black and the brightest tones stay where they are. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones · [source](../../codebase/frontend/index.html#L1117) |
-| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1120 · [source](../../codebase/frontend/index.html#L1120) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones-center · [source](../../codebase/frontend/index.html#L1124) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones-width · [source](../../codebase/frontend/index.html#L1125) |
-| Highlights | Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights · [source](../../codebase/frontend/index.html#L1130) |
-| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1133 · [source](../../codebase/frontend/index.html#L1133) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights-center · [source](../../codebase/frontend/index.html#L1137) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights-width · [source](../../codebase/frontend/index.html#L1138) |
-| Whites | Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-whites · [source](../../codebase/frontend/index.html#L1142) |
+| ◉ | Toggle Tone preview | name only (fallback) | codebase/frontend/index.html:1081 · [source](../../codebase/frontend/index.html#L1081) |
+| Blacks | Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-blacks · [source](../../codebase/frontend/index.html#L1100) |
+| Shadows | Brightens or darkens the shadow tones. Black stays black. Center and Width choose which tones count as shadows. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows · [source](../../codebase/frontend/index.html#L1105) |
+| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1108 · [source](../../codebase/frontend/index.html#L1108) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows-center · [source](../../codebase/frontend/index.html#L1112) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-shadows-width · [source](../../codebase/frontend/index.html#L1113) |
+| Midtones | Brightens or darkens the middle tones. Black and the brightest tones stay where they are. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones · [source](../../codebase/frontend/index.html#L1118) |
+| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1121 · [source](../../codebase/frontend/index.html#L1121) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones-center · [source](../../codebase/frontend/index.html#L1125) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-midtones-width · [source](../../codebase/frontend/index.html#L1126) |
+| Highlights | Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights · [source](../../codebase/frontend/index.html#L1131) |
+| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1134 · [source](../../codebase/frontend/index.html#L1134) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights-center · [source](../../codebase/frontend/index.html#L1138) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-highlights-width · [source](../../codebase/frontend/index.html#L1139) |
+| Whites | Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-whites · [source](../../codebase/frontend/index.html#L1143) |
 
 ### grade / hdr / hdr-equalizer
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Exposure Bands Default | Adjust exposure by scene brightness. 0 EV is the app's 100-nit diffuse-white reference; the dashed edge marks the 10,000-nit PQ limit. | fixed | codebase/frontend/index.html:1150 · [source](../../codebase/frontend/index.html#L1150) |
-| ◉ | Toggle Exposure Bands preview | name only (fallback) | codebase/frontend/index.html:1151 · [source](../../codebase/frontend/index.html#L1151) |
-| - | Decrease proportional influence radius | name only (fallback) | codebase/frontend/index.html::#tone-equalizer-radius-down · [source](../../codebase/frontend/index.html#L1160) |
-| + | Increase proportional influence radius | name only (fallback) | codebase/frontend/index.html::#tone-equalizer-radius-up · [source](../../codebase/frontend/index.html#L1161) |
+| Exposure Bands Default | Adjust exposure by scene brightness. 0 EV is the app's 100-nit diffuse-white reference; the dashed edge marks the 10,000-nit PQ limit. | fixed | codebase/frontend/index.html:1151 · [source](../../codebase/frontend/index.html#L1151) |
+| ◉ | Toggle Exposure Bands preview | name only (fallback) | codebase/frontend/index.html:1152 · [source](../../codebase/frontend/index.html#L1152) |
+| - | Decrease proportional influence radius | name only (fallback) | codebase/frontend/index.html::#tone-equalizer-radius-down · [source](../../codebase/frontend/index.html#L1161) |
+| + | Increase proportional influence radius | name only (fallback) | codebase/frontend/index.html::#tone-equalizer-radius-up · [source](../../codebase/frontend/index.html#L1162) |
 
 ### grade / hdr / hdr-color
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Color preview | name only (fallback) | codebase/frontend/index.html:1180 · [source](../../codebase/frontend/index.html#L1180) |
-| Vibrance | Targets lower-chroma colors more strongly and protects colors that are already saturated. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-vibrance · [source](../../codebase/frontend/index.html#L1198) |
+| ◉ | Toggle Color preview | name only (fallback) | codebase/frontend/index.html:1181 · [source](../../codebase/frontend/index.html#L1181) |
+| Vibrance | Targets lower-chroma colors more strongly and protects colors that are already saturated. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=hdr-vibrance · [source](../../codebase/frontend/index.html#L1199) |
 
 ### grade / sdr / sdr-highlights
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle SDR Highlight Compression preview | name only (fallback) | codebase/frontend/index.html:1224 · [source](../../codebase/frontend/index.html#L1224) |
-| Match HDR highlight compression | Fits the compression mode and Start to the HDR picture. Leaves other SDR controls unchanged. | fixed | codebase/frontend/index.html::#highlight-match-hdr · [source](../../codebase/frontend/index.html#L1228) |
-| Mode | Peak Fit anchors the measured source peak at display white while preserving a smooth highlight gradient. | fixed | codebase/frontend/index.html::#sdr-highlight-compression-summary · [source](../../codebase/frontend/index.html#L1231) |
-| Peak Fit | Peak Fit | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1232 · [source](../../codebase/frontend/index.html#L1232) |
-| Fixed cap | Fixed cap | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1232::2 · [source](../../codebase/frontend/index.html#L1232) |
-| Soft Ceiling | Soft Ceiling | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1232::3 · [source](../../codebase/frontend/index.html#L1232) |
-| Clip | Clip | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1232::4 · [source](../../codebase/frontend/index.html#L1232) |
-| Highlight Color | Smooth color rolloff gently compresses each sRGB channel toward white. Preserve color keeps channel ratios intact. Neutralize peak groups channels so the brightest highlights converge to neutral white. | fixed | codebase/frontend/index.html::for=sdr-compression-color · [source](../../codebase/frontend/index.html#L1243) |
-| Smooth color rolloff | Smooth color rolloff | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1244 · [source](../../codebase/frontend/index.html#L1244) |
-| Preserve color | Preserve color | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1244::2 · [source](../../codebase/frontend/index.html#L1244) |
-| Neutralize peak | Neutralize peak | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1244::3 · [source](../../codebase/frontend/index.html#L1244) |
-| Attenuate (AgX-style, prototype) | Attenuate (AgX-style, prototype) | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1244::4 · [source](../../codebase/frontend/index.html#L1244) |
-| Attenuation | How strongly bright colours fade toward white as they are compressed. 0% matches per-channel rolloff. | fixed | codebase/frontend/index.html::for=sdr-compression-attenuation · [source](../../codebase/frontend/index.html#L1247) |
-| Measured maximum | Measured maximum | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1259 · [source](../../codebase/frontend/index.html#L1259) |
-| Ignore isolated pixels | Ignore isolated pixels | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1259::2 · [source](../../codebase/frontend/index.html#L1259) |
-| Manual | Manual | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1259::3 · [source](../../codebase/frontend/index.html#L1259) |
+| ◉ | Toggle SDR Highlight Compression preview | name only (fallback) | codebase/frontend/index.html:1225 · [source](../../codebase/frontend/index.html#L1225) |
+| Match HDR highlight compression | Fits the compression mode and Start to the HDR picture. Leaves other SDR controls unchanged. | fixed | codebase/frontend/index.html::#highlight-match-hdr · [source](../../codebase/frontend/index.html#L1229) |
+| Mode | Peak Fit anchors the measured source peak at display white while preserving a smooth highlight gradient. | fixed | codebase/frontend/index.html::#sdr-highlight-compression-summary · [source](../../codebase/frontend/index.html#L1232) |
+| Peak Fit | Peak Fit | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1233 · [source](../../codebase/frontend/index.html#L1233) |
+| Fixed cap | Fixed cap | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1233::2 · [source](../../codebase/frontend/index.html#L1233) |
+| Soft Ceiling | Soft Ceiling | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1233::3 · [source](../../codebase/frontend/index.html#L1233) |
+| Clip | Clip | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1233::4 · [source](../../codebase/frontend/index.html#L1233) |
+| Highlight Color | Smooth color rolloff gently compresses each sRGB channel toward white. Preserve color keeps channel ratios intact. Neutralize peak groups channels so the brightest highlights converge to neutral white. | fixed | codebase/frontend/index.html::for=sdr-compression-color · [source](../../codebase/frontend/index.html#L1244) |
+| Smooth color rolloff | Smooth color rolloff | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1245 · [source](../../codebase/frontend/index.html#L1245) |
+| Preserve color | Preserve color | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1245::2 · [source](../../codebase/frontend/index.html#L1245) |
+| Neutralize peak | Neutralize peak | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1245::3 · [source](../../codebase/frontend/index.html#L1245) |
+| Attenuate (AgX-style, prototype) | Attenuate (AgX-style, prototype) | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1245::4 · [source](../../codebase/frontend/index.html#L1245) |
+| Attenuation | How strongly bright colours fade toward white as they are compressed. 0% matches per-channel rolloff. | fixed | codebase/frontend/index.html::for=sdr-compression-attenuation · [source](../../codebase/frontend/index.html#L1248) |
+| Measured maximum | Measured maximum | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1260 · [source](../../codebase/frontend/index.html#L1260) |
+| Ignore isolated pixels | Ignore isolated pixels | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1260::2 · [source](../../codebase/frontend/index.html#L1260) |
+| Manual | Manual | name only (selected option, when clipped); duplicated HDR/SDR | codebase/frontend/index.html:1260::3 · [source](../../codebase/frontend/index.html#L1260) |
 
 ### grade / sdr / sdr-tone
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle SDR Tone preview | name only (fallback) | codebase/frontend/index.html:1276 · [source](../../codebase/frontend/index.html#L1276) |
-| Match HDR tone | Fits Exposure, SDR exposure comp, Contrast and Exposure Bands to the HDR picture. Leaves other SDR modules unchanged. | fixed | codebase/frontend/index.html::#tone-match-hdr · [source](../../codebase/frontend/index.html#L1280) |
-| SDR exposure comp | Brightens or darkens the finished SDR picture after Film Look, just before Highlight Compression. Unlike Exposure, it doesn't change how the film stock, Tone or local adjustments respond. SDR Match uses it to lift the main tones to HDR brightness. | fixed | codebase/frontend/index.html::for=sdr-output-exposure · [source](../../codebase/frontend/index.html#L1286) |
-| Blacks | Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-blacks · [source](../../codebase/frontend/index.html#L1300) |
-| Shadows | Brightens or darkens the shadow tones. Black stays black. Center and Width choose which tones count as shadows. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows · [source](../../codebase/frontend/index.html#L1305) |
-| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1308 · [source](../../codebase/frontend/index.html#L1308) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows-center · [source](../../codebase/frontend/index.html#L1312) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows-width · [source](../../codebase/frontend/index.html#L1313) |
-| Midtones | Brightens or darkens the middle tones. Black and the brightest tones stay where they are. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones · [source](../../codebase/frontend/index.html#L1318) |
-| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1321 · [source](../../codebase/frontend/index.html#L1321) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones-center · [source](../../codebase/frontend/index.html#L1325) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones-width · [source](../../codebase/frontend/index.html#L1326) |
-| Highlights | Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights · [source](../../codebase/frontend/index.html#L1331) |
-| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1334 · [source](../../codebase/frontend/index.html#L1334) |
-| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights-center · [source](../../codebase/frontend/index.html#L1338) |
-| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights-width · [source](../../codebase/frontend/index.html#L1339) |
-| Whites | Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-whites · [source](../../codebase/frontend/index.html#L1343) |
+| ◉ | Toggle SDR Tone preview | name only (fallback) | codebase/frontend/index.html:1277 · [source](../../codebase/frontend/index.html#L1277) |
+| Match HDR tone | Fits Exposure, SDR exposure comp, Contrast and Exposure Bands to the HDR picture. Leaves other SDR modules unchanged. | fixed | codebase/frontend/index.html::#tone-match-hdr · [source](../../codebase/frontend/index.html#L1281) |
+| SDR exposure comp | Brightens or darkens the finished SDR picture after Film Look, just before Highlight Compression. Unlike Exposure, it doesn't change how the film stock, Tone or local adjustments respond. SDR Match uses it to lift the main tones to HDR brightness. | fixed | codebase/frontend/index.html::for=sdr-output-exposure · [source](../../codebase/frontend/index.html#L1287) |
+| Blacks | Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-blacks · [source](../../codebase/frontend/index.html#L1301) |
+| Shadows | Brightens or darkens the shadow tones. Black stays black. Center and Width choose which tones count as shadows. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows · [source](../../codebase/frontend/index.html#L1306) |
+| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1309 · [source](../../codebase/frontend/index.html#L1309) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows-center · [source](../../codebase/frontend/index.html#L1313) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-shadows-width · [source](../../codebase/frontend/index.html#L1314) |
+| Midtones | Brightens or darkens the middle tones. Black and the brightest tones stay where they are. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones · [source](../../codebase/frontend/index.html#L1319) |
+| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1322 · [source](../../codebase/frontend/index.html#L1322) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones-center · [source](../../codebase/frontend/index.html#L1326) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-midtones-width · [source](../../codebase/frontend/index.html#L1327) |
+| Highlights | Brightens or darkens the bright tones. The very brightest (sun, reflections) stay put; Highlight Compression looks after those. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights · [source](../../codebase/frontend/index.html#L1332) |
+| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:1335 · [source](../../codebase/frontend/index.html#L1335) |
+| Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights-center · [source](../../codebase/frontend/index.html#L1339) |
+| Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-highlights-width · [source](../../codebase/frontend/index.html#L1340) |
+| Whites | Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-whites · [source](../../codebase/frontend/index.html#L1344) |
 
 ### grade / sdr / sdr-equalizer
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Exposure Bands Default | Adjust the tone-mapped SDR image by brightness. Bands are relative to 18% display-linear gray; values above 100% are clipped by the SDR output. | fixed | codebase/frontend/index.html:1351 · [source](../../codebase/frontend/index.html#L1351) |
-| ◉ | Toggle SDR Exposure Bands preview | name only (fallback) | codebase/frontend/index.html:1352 · [source](../../codebase/frontend/index.html#L1352) |
-| &minus; | Decrease SDR Exposure Band influence | name only (fallback) | codebase/frontend/index.html::#sdr-tone-equalizer-radius-down · [source](../../codebase/frontend/index.html#L1365) |
-| + | Increase SDR Exposure Band influence | name only (fallback) | codebase/frontend/index.html::#sdr-tone-equalizer-radius-up · [source](../../codebase/frontend/index.html#L1366) |
+| Exposure Bands Default | Adjust the tone-mapped SDR image by brightness. Bands are relative to 18% display-linear gray; values above 100% are clipped by the SDR output. | fixed | codebase/frontend/index.html:1352 · [source](../../codebase/frontend/index.html#L1352) |
+| ◉ | Toggle SDR Exposure Bands preview | name only (fallback) | codebase/frontend/index.html:1353 · [source](../../codebase/frontend/index.html#L1353) |
+| &minus; | Decrease SDR Exposure Band influence | name only (fallback) | codebase/frontend/index.html::#sdr-tone-equalizer-radius-down · [source](../../codebase/frontend/index.html#L1366) |
+| + | Increase SDR Exposure Band influence | name only (fallback) | codebase/frontend/index.html::#sdr-tone-equalizer-radius-up · [source](../../codebase/frontend/index.html#L1367) |
 
 ### grade / sdr / sdr-color
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle SDR Color preview | name only (fallback) | codebase/frontend/index.html:1378 · [source](../../codebase/frontend/index.html#L1378) |
-| Vibrance | Targets lower-chroma colors more strongly and protects colors that are already saturated. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-vibrance · [source](../../codebase/frontend/index.html#L1391) |
+| ◉ | Toggle SDR Color preview | name only (fallback) | codebase/frontend/index.html:1379 · [source](../../codebase/frontend/index.html#L1379) |
+| Vibrance | Targets lower-chroma colors more strongly and protects colors that are already saturated. | fixed; duplicated HDR/SDR | codebase/frontend/index.html::for=sdr-vibrance · [source](../../codebase/frontend/index.html#L1392) |
 
 ### grade / hsl
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Toggle HSL preview | Turn HSL on or off without changing its settings. | fixed | codebase/frontend/index.html:1415 · [source](../../codebase/frontend/index.html#L1415) |
-| Reset | Restore all HSL channels to their starting settings. | fixed | codebase/frontend/index.html::#hsl-reset · [source](../../codebase/frontend/index.html#L1416) |
-| Match HDR HSL | Copies the current HDR HSL settings once, including on/off. | fixed | codebase/frontend/index.html::#hsl-match-hdr · [source](../../codebase/frontend/index.html#L1419) |
+| Toggle HSL preview | Turn HSL on or off without changing its settings. | fixed | codebase/frontend/index.html:1416 · [source](../../codebase/frontend/index.html#L1416) |
+| Reset | Restore all HSL channels to their starting settings. | fixed | codebase/frontend/index.html::#hsl-reset · [source](../../codebase/frontend/index.html#L1417) |
+| Match HDR HSL | Copies the current HDR HSL settings once, including on/off. | fixed | codebase/frontend/index.html::#hsl-match-hdr · [source](../../codebase/frontend/index.html#L1420) |
 
 ### grade / curves
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Curves preview | name only (fallback) | codebase/frontend/index.html:1425 · [source](../../codebase/frontend/index.html#L1425) |
-| Match HDR curves | Copies the current HDR curve points and on/off. HDR and SDR curves share the same scale. | fixed | codebase/frontend/index.html::#curves-match-hdr · [source](../../codebase/frontend/index.html#L1429) |
+| ◉ | Toggle Curves preview | name only (fallback) | codebase/frontend/index.html:1426 · [source](../../codebase/frontend/index.html#L1426) |
+| Match HDR curves | Copies the current HDR curve points and on/off. HDR and SDR curves share the same scale. | fixed | codebase/frontend/index.html::#curves-match-hdr · [source](../../codebase/frontend/index.html#L1430) |
 
 ### grade / color-grading
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Color Grading preview | name only (fallback) | codebase/frontend/index.html:1449 · [source](../../codebase/frontend/index.html#L1449) |
+| ◉ | Toggle Color Grading preview | name only (fallback) | codebase/frontend/index.html:1450 · [source](../../codebase/frontend/index.html#L1450) |
 
 ### grade / black-and-white
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Black & White | Converts this rendition to black & white. Turn it on with the eye; the sliders set how bright each colour becomes in grey. With every slider at 0 it matches Saturation -100. | fixed | codebase/frontend/index.html:1465 · [source](../../codebase/frontend/index.html#L1465) |
-| ◉ | Toggle Black & White | name only (fallback) | codebase/frontend/index.html:1466 · [source](../../codebase/frontend/index.html#L1466) |
+| Black & White | Converts this rendition to black & white. Turn it on with the eye; the sliders set how bright each colour becomes in grey. With every slider at 0 it matches Saturation -100. | fixed | codebase/frontend/index.html:1466 · [source](../../codebase/frontend/index.html#L1466) |
+| ◉ | Toggle Black & White | name only (fallback) | codebase/frontend/index.html:1467 · [source](../../codebase/frontend/index.html#L1467) |
 
 ### grade / detail
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Detail | Enhance or smooth fine texture and broader shapes. Sharpen controls edge crispness separately. | fixed | codebase/frontend/index.html:1492 · [source](../../codebase/frontend/index.html#L1492) |
-| ◉ | Toggle Detail preview | name only (fallback) | codebase/frontend/index.html:1493 · [source](../../codebase/frontend/index.html#L1493) |
-| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html::for=detail-texture · [source](../../codebase/frontend/index.html#L1498) |
-| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html::for=detail-clarity · [source](../../codebase/frontend/index.html#L1499) |
-| Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html::for=detail-sharpen · [source](../../codebase/frontend/index.html#L1501) |
+| Detail | Enhance or smooth fine texture and broader shapes. Sharpen controls edge crispness separately. | fixed | codebase/frontend/index.html:1493 · [source](../../codebase/frontend/index.html#L1493) |
+| ◉ | Toggle Detail preview | name only (fallback) | codebase/frontend/index.html:1494 · [source](../../codebase/frontend/index.html#L1494) |
+| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html::for=detail-texture · [source](../../codebase/frontend/index.html#L1499) |
+| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html::for=detail-clarity · [source](../../codebase/frontend/index.html#L1500) |
+| Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html::for=detail-sharpen · [source](../../codebase/frontend/index.html#L1502) |
 
 ### grade / film-look
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Film Look preview | name only (fallback) | codebase/frontend/index.html:1514 · [source](../../codebase/frontend/index.html#L1514) |
-| Film stock | The stock supplies colour, tone, grain, halation and matching paper. Slide films scan directly without a print. | fixed | codebase/frontend/index.html:1523 · [source](../../codebase/frontend/index.html#L1523) |
-| Neutral | Neutral | name only (selected option, when clipped) | codebase/frontend/index.html:1523::2 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Portra 400 | Kodak Portra 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::3 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Portra 160 | Kodak Portra 160 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::4 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Portra 800 | Kodak Portra 800 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::5 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Ektar 100 | Kodak Ektar 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::6 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Gold 200 | Kodak Gold 200 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::7 · [source](../../codebase/frontend/index.html#L1523) |
-| Fujifilm Pro 400H | Fujifilm Pro 400H | name only (selected option, when clipped) | codebase/frontend/index.html:1523::8 · [source](../../codebase/frontend/index.html#L1523) |
-| Fujifilm C200 | Fujifilm C200 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::9 · [source](../../codebase/frontend/index.html#L1523) |
-| Fujifilm Provia 100F | Fujifilm Provia 100F | name only (selected option, when clipped) | codebase/frontend/index.html:1523::10 · [source](../../codebase/frontend/index.html#L1523) |
-| Fujifilm Velvia 100 | Fujifilm Velvia 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::11 · [source](../../codebase/frontend/index.html#L1523) |
-| Fujifilm Superia X-Tra 400 | Fujifilm Superia X-Tra 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::12 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Ektachrome 100 | Kodak Ektachrome 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::13 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Kodachrome 64 | Kodak Kodachrome 64 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::14 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Ultramax 400 | Kodak Ultramax 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1523::15 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Verita 200D | Kodak Verita 200D | name only (selected option, when clipped) | codebase/frontend/index.html:1523::16 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Vision3 200T | Kodak Vision3 200T | name only (selected option, when clipped) | codebase/frontend/index.html:1523::17 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Vision3 250D | Kodak Vision3 250D | name only (selected option, when clipped) | codebase/frontend/index.html:1523::18 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Vision3 500T | Kodak Vision3 500T | name only (selected option, when clipped) | codebase/frontend/index.html:1523::19 · [source](../../codebase/frontend/index.html#L1523) |
-| Kodak Vision3 50D | Kodak Vision3 50D | name only (selected option, when clipped) | codebase/frontend/index.html:1523::20 · [source](../../codebase/frontend/index.html#L1523) |
+| ◉ | Toggle Film Look preview | name only (fallback) | codebase/frontend/index.html:1515 · [source](../../codebase/frontend/index.html#L1515) |
+| Film stock | The stock supplies colour, tone, grain, halation and matching paper. Slide films scan directly without a print. | fixed | codebase/frontend/index.html:1524 · [source](../../codebase/frontend/index.html#L1524) |
+| Neutral | Neutral | name only (selected option, when clipped) | codebase/frontend/index.html:1524::2 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Portra 400 | Kodak Portra 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::3 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Portra 160 | Kodak Portra 160 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::4 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Portra 800 | Kodak Portra 800 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::5 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Ektar 100 | Kodak Ektar 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::6 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Gold 200 | Kodak Gold 200 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::7 · [source](../../codebase/frontend/index.html#L1524) |
+| Fujifilm Pro 400H | Fujifilm Pro 400H | name only (selected option, when clipped) | codebase/frontend/index.html:1524::8 · [source](../../codebase/frontend/index.html#L1524) |
+| Fujifilm C200 | Fujifilm C200 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::9 · [source](../../codebase/frontend/index.html#L1524) |
+| Fujifilm Provia 100F | Fujifilm Provia 100F | name only (selected option, when clipped) | codebase/frontend/index.html:1524::10 · [source](../../codebase/frontend/index.html#L1524) |
+| Fujifilm Velvia 100 | Fujifilm Velvia 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::11 · [source](../../codebase/frontend/index.html#L1524) |
+| Fujifilm Superia X-Tra 400 | Fujifilm Superia X-Tra 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::12 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Ektachrome 100 | Kodak Ektachrome 100 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::13 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Kodachrome 64 | Kodak Kodachrome 64 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::14 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Ultramax 400 | Kodak Ultramax 400 | name only (selected option, when clipped) | codebase/frontend/index.html:1524::15 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Verita 200D | Kodak Verita 200D | name only (selected option, when clipped) | codebase/frontend/index.html:1524::16 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Vision3 200T | Kodak Vision3 200T | name only (selected option, when clipped) | codebase/frontend/index.html:1524::17 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Vision3 250D | Kodak Vision3 250D | name only (selected option, when clipped) | codebase/frontend/index.html:1524::18 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Vision3 500T | Kodak Vision3 500T | name only (selected option, when clipped) | codebase/frontend/index.html:1524::19 · [source](../../codebase/frontend/index.html#L1524) |
+| Kodak Vision3 50D | Kodak Vision3 50D | name only (selected option, when clipped) | codebase/frontend/index.html:1524::20 · [source](../../codebase/frontend/index.html#L1524) |
 
 ### grade / film-look / camera
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Format | Controls physical enlargement for halation, resolution, and grain. Grain uses one shared deterministic HDR/SDR field and is added in the negative, before print. | fixed | codebase/frontend/index.html:1526 · [source](../../codebase/frontend/index.html#L1526) |
-| 65mm | 65mm | name only (selected option, when clipped) | codebase/frontend/index.html:1526::2 · [source](../../codebase/frontend/index.html#L1526) |
-| 35mm | 35mm | name only (selected option, when clipped) | codebase/frontend/index.html:1526::3 · [source](../../codebase/frontend/index.html#L1526) |
-| Super 35 | Super 35 | name only (selected option, when clipped) | codebase/frontend/index.html:1526::4 · [source](../../codebase/frontend/index.html#L1526) |
-| Super 16 | Super 16 | name only (selected option, when clipped) | codebase/frontend/index.html:1526::5 · [source](../../codebase/frontend/index.html#L1526) |
-| 16mm | 16mm | name only (selected option, when clipped) | codebase/frontend/index.html:1526::6 · [source](../../codebase/frontend/index.html#L1526) |
-| Super 8 | Super 8 | name only (selected option, when clipped) | codebase/frontend/index.html:1526::7 · [source](../../codebase/frontend/index.html#L1526) |
-| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:1526::8 · [source](../../codebase/frontend/index.html#L1526) |
-| Capture | Strip modes anchor the cross-scan dimension for stitched and linescan images. | fixed | codebase/frontend/index.html:1527 · [source](../../codebase/frontend/index.html#L1527) |
-| Frame | Frame | name only (selected option, when clipped) | codebase/frontend/index.html:1527::2 · [source](../../codebase/frontend/index.html#L1527) |
-| Horizontal strip | Horizontal strip | name only (selected option, when clipped) | codebase/frontend/index.html:1527::3 · [source](../../codebase/frontend/index.html#L1527) |
-| Vertical strip | Vertical strip | name only (selected option, when clipped) | codebase/frontend/index.html:1527::4 · [source](../../codebase/frontend/index.html#L1527) |
-| Film Exposure | Exposes the negative brighter or darker before printing, which moves the picture along the stock's curve. | fixed | codebase/frontend/index.html::for=film-stock-exposure · [source](../../codebase/frontend/index.html#L1533) |
+| Format | Controls physical enlargement for halation, resolution, and grain. Grain uses one shared deterministic HDR/SDR field and is added in the negative, before print. | fixed | codebase/frontend/index.html:1527 · [source](../../codebase/frontend/index.html#L1527) |
+| 65mm | 65mm | name only (selected option, when clipped) | codebase/frontend/index.html:1527::2 · [source](../../codebase/frontend/index.html#L1527) |
+| 35mm | 35mm | name only (selected option, when clipped) | codebase/frontend/index.html:1527::3 · [source](../../codebase/frontend/index.html#L1527) |
+| Super 35 | Super 35 | name only (selected option, when clipped) | codebase/frontend/index.html:1527::4 · [source](../../codebase/frontend/index.html#L1527) |
+| Super 16 | Super 16 | name only (selected option, when clipped) | codebase/frontend/index.html:1527::5 · [source](../../codebase/frontend/index.html#L1527) |
+| 16mm | 16mm | name only (selected option, when clipped) | codebase/frontend/index.html:1527::6 · [source](../../codebase/frontend/index.html#L1527) |
+| Super 8 | Super 8 | name only (selected option, when clipped) | codebase/frontend/index.html:1527::7 · [source](../../codebase/frontend/index.html#L1527) |
+| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:1527::8 · [source](../../codebase/frontend/index.html#L1527) |
+| Capture | Strip modes anchor the cross-scan dimension for stitched and linescan images. | fixed | codebase/frontend/index.html:1528 · [source](../../codebase/frontend/index.html#L1528) |
+| Frame | Frame | name only (selected option, when clipped) | codebase/frontend/index.html:1528::2 · [source](../../codebase/frontend/index.html#L1528) |
+| Horizontal strip | Horizontal strip | name only (selected option, when clipped) | codebase/frontend/index.html:1528::3 · [source](../../codebase/frontend/index.html#L1528) |
+| Vertical strip | Vertical strip | name only (selected option, when clipped) | codebase/frontend/index.html:1528::4 · [source](../../codebase/frontend/index.html#L1528) |
+| Film Exposure | Exposes the negative brighter or darker before printing, which moves the picture along the stock's curve. | fixed | codebase/frontend/index.html::for=film-stock-exposure · [source](../../codebase/frontend/index.html#L1534) |
 
 ### grade / film-look / negative
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Stock Color | How much of the stock's color is used. At 0 your own color is kept. | fixed | codebase/frontend/index.html::for=film-stock-color · [source](../../codebase/frontend/index.html#L1536) |
-| Stock Tone | How much of the stock's contrast curve is used. At 0 your own tone is kept. | fixed | codebase/frontend/index.html::for=film-stock-tone · [source](../../codebase/frontend/index.html#L1537) |
-| Color Separation | Pushes the stock's colors further apart, or closer together, in the negative. Greys are unchanged. | fixed | codebase/frontend/index.html::for=film-stock-separation · [source](../../codebase/frontend/index.html#L1540) |
-| Show halation map | Shows where the halation glow can appear, as a grayscale map. It shows placement, not strength: Amount and Hue do not change it. Preview only: never exported. | fixed | codebase/frontend/index.html::data-path=current.film_look.halation_view_map · [source](../../codebase/frontend/index.html#L1544) |
-| Show grain map | Shows the grain field alone on mid-gray, at the strength each tone of the picture receives. Preview only: never exported. | fixed | codebase/frontend/index.html::data-path=current.film_look.grain_view_map · [source](../../codebase/frontend/index.html#L1557) |
-| Film Type | Color negative builds grain from three dye layers of different sizes. Black & white uses one layer of sharper silver grains and has no color grain. | fixed | codebase/frontend/index.html:1559 · [source](../../codebase/frontend/index.html#L1559) |
-| Color negative | Color negative | name only (selected option, when clipped) | codebase/frontend/index.html:1559::2 · [source](../../codebase/frontend/index.html#L1559) |
-| Black & white | Black & white | name only (selected option, when clipped) | codebase/frontend/index.html:1559::3 · [source](../../codebase/frontend/index.html#L1559) |
-| Grain pattern | Changes where the grains appear without changing their strength. HDR and SDR share this pattern. | fixed | codebase/frontend/index.html::for=film-grain-pattern · [source](../../codebase/frontend/index.html#L1570) |
+| Stock Color | How much of the stock's color is used. At 0 your own color is kept. | fixed | codebase/frontend/index.html::for=film-stock-color · [source](../../codebase/frontend/index.html#L1537) |
+| Stock Tone | How much of the stock's contrast curve is used. At 0 your own tone is kept. | fixed | codebase/frontend/index.html::for=film-stock-tone · [source](../../codebase/frontend/index.html#L1538) |
+| Color Separation | Pushes the stock's colors further apart, or closer together, in the negative. Greys are unchanged. | fixed | codebase/frontend/index.html::for=film-stock-separation · [source](../../codebase/frontend/index.html#L1541) |
+| Show halation map | Shows where the halation glow can appear, as a grayscale map. It shows placement, not strength: Amount and Hue do not change it. Preview only: never exported. | fixed | codebase/frontend/index.html::data-path=current.film_look.halation_view_map · [source](../../codebase/frontend/index.html#L1545) |
+| Show grain map | Shows the grain field alone on mid-gray, at the strength each tone of the picture receives. Preview only: never exported. | fixed | codebase/frontend/index.html::data-path=current.film_look.grain_view_map · [source](../../codebase/frontend/index.html#L1558) |
+| Film Type | Color negative builds grain from three dye layers of different sizes. Black & white uses one layer of sharper silver grains and has no color grain. | fixed | codebase/frontend/index.html:1560 · [source](../../codebase/frontend/index.html#L1560) |
+| Color negative | Color negative | name only (selected option, when clipped) | codebase/frontend/index.html:1560::2 · [source](../../codebase/frontend/index.html#L1560) |
+| Black & white | Black & white | name only (selected option, when clipped) | codebase/frontend/index.html:1560::3 · [source](../../codebase/frontend/index.html#L1560) |
+| Grain pattern | Changes where the grains appear without changing their strength. HDR and SDR share this pattern. | fixed | codebase/frontend/index.html::for=film-grain-pattern · [source](../../codebase/frontend/index.html#L1571) |
 
 ### grade / film-look / development
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Push/Pull | Whole stops. Portra 800 +1 and +2 use measured profiles; all other settings approximate development using film contrast. | fixed | codebase/frontend/index.html::for=film-push_pull · [source](../../codebase/frontend/index.html#L1582) |
+| Push/Pull | Whole stops. Portra 800 +1 and +2 use measured profiles; all other settings approximate development using film contrast. | fixed | codebase/frontend/index.html::for=film-push_pull · [source](../../codebase/frontend/index.html#L1583) |
 
 ### grade / film-look / print
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Stock’s own paper | Stock’s own paper | name only (selected option, when clipped) | codebase/frontend/index.html:1586 · [source](../../codebase/frontend/index.html#L1586) |
-| Kodak 2383 | Kodak 2383 | name only (selected option, when clipped) | codebase/frontend/index.html:1586::2 · [source](../../codebase/frontend/index.html#L1586) |
-| Fujifilm Crystal Archive Type II | Fujifilm Crystal Archive Type II | name only (selected option, when clipped) | codebase/frontend/index.html:1586::3 · [source](../../codebase/frontend/index.html#L1586) |
-| Print Exposure | More light on the paper makes a darker print; independent of Film Exposure. | fixed | codebase/frontend/index.html::for=film-print_exposure · [source](../../codebase/frontend/index.html#L1587) |
-| Print Warmth | The enlarger's yellow filter: warmer or cooler prints. 100% is a 20 CC filter. | fixed | codebase/frontend/index.html::for=film-stock-warmth · [source](../../codebase/frontend/index.html#L1588) |
-| Print Tint | The enlarger's magenta filter. 100% is a 20 CC filter. | fixed | codebase/frontend/index.html::for=film-stock-tint · [source](../../codebase/frontend/index.html#L1589) |
-| Preflash | Flashes the print paper with light, lifting and softening the shadows. | fixed | codebase/frontend/index.html::for=film-stock-preflash · [source](../../codebase/frontend/index.html#L1590) |
-| Print Contrast | Contrast of the paper itself; independent of Film Exposure. | fixed | codebase/frontend/index.html::for=film-print_contrast · [source](../../codebase/frontend/index.html#L1591) |
-| Shadow Contrast | Changes the paper layers that carry scene shadows. | fixed | codebase/frontend/index.html::for=film-shadow_contrast · [source](../../codebase/frontend/index.html#L1592) |
-| Highlight Contrast | Changes the paper layers that carry highlights. Negative values also soften the shoulder through developer exhaustion. | fixed | codebase/frontend/index.html::for=film-highlight_contrast · [source](../../codebase/frontend/index.html#L1593) |
+| Stock’s own paper | Stock’s own paper | name only (selected option, when clipped) | codebase/frontend/index.html:1587 · [source](../../codebase/frontend/index.html#L1587) |
+| Kodak 2383 | Kodak 2383 | name only (selected option, when clipped) | codebase/frontend/index.html:1587::2 · [source](../../codebase/frontend/index.html#L1587) |
+| Fujifilm Crystal Archive Type II | Fujifilm Crystal Archive Type II | name only (selected option, when clipped) | codebase/frontend/index.html:1587::3 · [source](../../codebase/frontend/index.html#L1587) |
+| Print Exposure | More light on the paper makes a darker print; independent of Film Exposure. | fixed | codebase/frontend/index.html::for=film-print_exposure · [source](../../codebase/frontend/index.html#L1588) |
+| Print Warmth | The enlarger's yellow filter: warmer or cooler prints. 100% is a 20 CC filter. | fixed | codebase/frontend/index.html::for=film-stock-warmth · [source](../../codebase/frontend/index.html#L1589) |
+| Print Tint | The enlarger's magenta filter. 100% is a 20 CC filter. | fixed | codebase/frontend/index.html::for=film-stock-tint · [source](../../codebase/frontend/index.html#L1590) |
+| Preflash | Flashes the print paper with light, lifting and softening the shadows. | fixed | codebase/frontend/index.html::for=film-stock-preflash · [source](../../codebase/frontend/index.html#L1591) |
+| Print Contrast | Contrast of the paper itself; independent of Film Exposure. | fixed | codebase/frontend/index.html::for=film-print_contrast · [source](../../codebase/frontend/index.html#L1592) |
+| Shadow Contrast | Changes the paper layers that carry scene shadows. | fixed | codebase/frontend/index.html::for=film-shadow_contrast · [source](../../codebase/frontend/index.html#L1593) |
+| Highlight Contrast | Changes the paper layers that carry highlights. Negative values also soften the shoulder through developer exhaustion. | fixed | codebase/frontend/index.html::for=film-highlight_contrast · [source](../../codebase/frontend/index.html#L1594) |
 
 ### grade / film-look / scan
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Scan Sharpening | Sharpens the completed scan, including grain, before Look Strength mixes it with your picture. Starts off; 70 matches spektrafilm’s amount. Unlike Detail, it sharpens all colours without restricting itself to stronger edges. | fixed | codebase/frontend/index.html::for=film-scan_sharpening · [source](../../codebase/frontend/index.html#L1597) |
+| Scan Sharpening | Sharpens the completed scan, including grain, before Look Strength mixes it with your picture. Starts off; 70 matches spektrafilm’s amount. Unlike Detail, it sharpens all colours without restricting itself to stronger edges. | fixed | codebase/frontend/index.html::for=film-scan_sharpening · [source](../../codebase/frontend/index.html#L1598) |
 
 ### grade / bloom
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Bloom preview | name only (fallback) | codebase/frontend/index.html:1605 · [source](../../codebase/frontend/index.html#L1605) |
-| Amount | Sets the strength of the glow. | fixed | codebase/frontend/index.html::for=bloom-amount · [source](../../codebase/frontend/index.html#L1609) |
-| Threshold | Raise to limit glow to brighter areas. | fixed | codebase/frontend/index.html::for=bloom-threshold · [source](../../codebase/frontend/index.html#L1610) |
-| Radius | Sets how far the glow spreads. | fixed | codebase/frontend/index.html::for=bloom-radius · [source](../../codebase/frontend/index.html#L1611) |
+| ◉ | Toggle Bloom preview | name only (fallback) | codebase/frontend/index.html:1606 · [source](../../codebase/frontend/index.html#L1606) |
+| Amount | Sets the strength of the glow. | fixed | codebase/frontend/index.html::for=bloom-amount · [source](../../codebase/frontend/index.html#L1610) |
+| Threshold | Raise to limit glow to brighter areas. | fixed | codebase/frontend/index.html::for=bloom-threshold · [source](../../codebase/frontend/index.html#L1611) |
+| Radius | Sets how far the glow spreads. | fixed | codebase/frontend/index.html::for=bloom-radius · [source](../../codebase/frontend/index.html#L1612) |
 
 ### grade / vignette
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| ◉ | Toggle Vignette preview | name only (fallback) | codebase/frontend/index.html:1618 · [source](../../codebase/frontend/index.html#L1618) |
-| Show overlay | Outlines where the vignette starts and where it reaches full strength. Preview only: never exported. | fixed | codebase/frontend/index.html::#vignette-show-overlay · [source](../../codebase/frontend/index.html#L1623) |
-| current.vignette.midpoint | Sets where the vignette starts. 100% reaches near the corners of a 3:2 frame; values up to 200% push it beyond the frame. Roundness and Scale also change its reach. | fixed | codebase/frontend/index.html::data-path=current.vignette.midpoint · [source](../../codebase/frontend/index.html#L1626) |
+| ◉ | Toggle Vignette preview | name only (fallback) | codebase/frontend/index.html:1619 · [source](../../codebase/frontend/index.html#L1619) |
+| Show overlay | Outlines where the vignette starts and where it reaches full strength. Preview only: never exported. | fixed | codebase/frontend/index.html::#vignette-show-overlay · [source](../../codebase/frontend/index.html#L1624) |
+| current.vignette.midpoint | Sets where the vignette starts. 100% reaches near the corners of a 3:2 frame; values up to 200% push it beyond the frame. Roundness and Scale also change its reach. | fixed | codebase/frontend/index.html::data-path=current.vignette.midpoint · [source](../../codebase/frontend/index.html#L1627) |
 
 ### color wheels
 
@@ -605,29 +606,31 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Reset channel | Restore this channel’s starting settings. | fixed | codebase/frontend/hsl-panel.js:53 · [source](../../codebase/frontend/hsl-panel.js#L53) |
-| Delete | Delete this custom channel and its adjustment. | fixed | codebase/frontend/hsl-panel.js:54 · [source](../../codebase/frontend/hsl-panel.js#L54) |
-| Pick | Click or drag on the photo to replace the colour selection. | fixed | codebase/frontend/hsl-panel.js:57 · [source](../../codebase/frontend/hsl-panel.js#L57) |
-| Add | Click or drag on the photo to include more colours. | fixed | codebase/frontend/hsl-panel.js:58 · [source](../../codebase/frontend/hsl-panel.js#L58) |
-| Subtract | Click or drag on the photo to exclude colours from the selection. | fixed | codebase/frontend/hsl-panel.js:59 · [source](../../codebase/frontend/hsl-panel.js#L59) |
-| Stop picking | Stop sampling colours from the photo. | fixed | codebase/frontend/hsl-panel.js:60 · [source](../../codebase/frontend/hsl-panel.js#L60) |
-| Show selection | Show where the active selection applies. Stronger overlay means more coverage. | fixed | codebase/frontend/hsl-panel.js:61 · [source](../../codebase/frontend/hsl-panel.js#L61) |
-| input.dataset.tooltip | hslSliderTips[key] | dynamic expression | codebase/frontend/hsl-panel.js:69 · [source](../../codebase/frontend/hsl-panel.js#L69) |
+| Reset | Restore this channel’s starting settings. | fixed | codebase/frontend/hsl-panel.js:53 · [source](../../codebase/frontend/hsl-panel.js#L53) |
+| Delete | Delete this custom channel and its adjustment. | fixed | codebase/frontend/hsl-panel.js:55 · [source](../../codebase/frontend/hsl-panel.js#L55) |
+| Pick | Click or drag on the photo to replace the colour selection. | fixed | codebase/frontend/hsl-panel.js:59 · [source](../../codebase/frontend/hsl-panel.js#L59) |
+| Add | Click or drag on the photo to include more colours. | fixed | codebase/frontend/hsl-panel.js:60 · [source](../../codebase/frontend/hsl-panel.js#L60) |
+| Subtract | Click or drag on the photo to exclude colours from the selection. | fixed | codebase/frontend/hsl-panel.js:61 · [source](../../codebase/frontend/hsl-panel.js#L61) |
+| Show selection | Show where the active selection applies. Stronger overlay means more coverage. | fixed | codebase/frontend/hsl-panel.js:62 · [source](../../codebase/frontend/hsl-panel.js#L62) |
+| Stop picking | Stop sampling colours from the photo. | fixed | codebase/frontend/hsl-panel.js:63 · [source](../../codebase/frontend/hsl-panel.js#L63) |
+| input.dataset.tooltip | hslSliderTips[key] | dynamic expression | codebase/frontend/hsl-panel.js:71 · [source](../../codebase/frontend/hsl-panel.js#L71) |
 | hslSliderTips — text used by dynamic tooltips | { width: 'Widen the band of colours that get the full adjustment.', feather: 'Higher values blend the adjustment into more neighbouring hues.', edge_feather: 'Soften the selection across nearby pixels without removing fine colour edges.', hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.', saturation: 'Raise to make selected colours richer. Lower to mute them.', luminance: 'Raise to brighten selected colours. Lower to darken them.', uniformity: 'Raise to pull selected colours closer to the middle of their hue range.', opacity: 'Raise to apply more of the adjustment. Zero turns its effect off.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:36 · [source](../../codebase/frontend/hsl-panel.js#L36) |
-| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:230 · [source](../../codebase/frontend/hsl-panel.js#L230) |
-| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:234 · [source](../../codebase/frontend/hsl-panel.js#L234) |
-| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:245 · [source](../../codebase/frontend/hsl-panel.js#L245) |
-| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:247 · [source](../../codebase/frontend/hsl-panel.js#L247) |
-| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:291 · [source](../../codebase/frontend/hsl-panel.js#L291) |
-| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:284 · [source](../../codebase/frontend/hsl-panel.js#L284) |
-| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:323 · [source](../../codebase/frontend/hsl-panel.js#L323) |
+| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:232 · [source](../../codebase/frontend/hsl-panel.js#L232) |
+| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:236 · [source](../../codebase/frontend/hsl-panel.js#L236) |
+| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:247 · [source](../../codebase/frontend/hsl-panel.js#L247) |
+| add aria-label | Add custom channel | name only (fallback candidate) | codebase/frontend/hsl-panel.js:249 · [source](../../codebase/frontend/hsl-panel.js#L249) |
+| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:249::2 · [source](../../codebase/frontend/hsl-panel.js#L249) |
+| channelReset aria-label | &#96;Reset ${c.name} channel&#96; | dynamic expression | codebase/frontend/hsl-panel.js:257 · [source](../../codebase/frontend/hsl-panel.js#L257) |
+| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:297 · [source](../../codebase/frontend/hsl-panel.js#L297) |
+| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:290 · [source](../../codebase/frontend/hsl-panel.js#L290) |
+| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:329 · [source](../../codebase/frontend/hsl-panel.js#L329) |
 
 ### sdr match ui
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
 | ? data-tooltip | Uses HDR tone, colour, local adjustments and Film Look. SDR exposure comp and Highlight Compression stay separate. Editing other SDR controls unlinks this photo. | fixed | codebase/frontend/sdr-match-ui.js:14 · [source](../../codebase/frontend/sdr-match-ui.js#L14) |
-| unlink data-tooltip | Returns to the independent SDR grade. Match SDR tries to link again. Undo restores the link. | fixed | codebase/frontend/sdr-match-ui.js:26 · [source](../../codebase/frontend/sdr-match-ui.js#L26) |
+| unlink data-tooltip | Returns to the independent SDR grade. Match HDR tries to link again. Undo restores the link. | fixed | codebase/frontend/sdr-match-ui.js:26 · [source](../../codebase/frontend/sdr-match-ui.js#L26) |
 | button data-tooltip | explanation | dynamic expression | codebase/frontend/sdr-match-ui.js:240 · [source](../../codebase/frontend/sdr-match-ui.js#L240) |
 | explanation — text used by dynamic tooltips | state.adjustments?.sdr?.linked_to_hdr ? "Fits this adjustment in independent SDR. A changed result unlinks this photo; no change keeps the link. The mask stays unchanged." : "Matches this adjustment only. Global grade and mask stay unchanged." | dynamic supporting definition | codebase/frontend/sdr-match-ui.js:236 · [source](../../codebase/frontend/sdr-match-ui.js#L236) |
 | button aria-label | &#96;Match SDR for ${local?.name &#124;&#124; "selected adjustment"}&#96; | dynamic expression | codebase/frontend/sdr-match-ui.js:241 · [source](../../codebase/frontend/sdr-match-ui.js#L241) |
@@ -650,42 +653,42 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Brush | New brush adjustment | fixed | codebase/frontend/index.html:799 · [source](../../codebase/frontend/index.html#L799) |
-| Gradient | New linear gradient adjustment | fixed | codebase/frontend/index.html:801 · [source](../../codebase/frontend/index.html#L801) |
-| Hue | New hue range adjustment | fixed | codebase/frontend/index.html:802 · [source](../../codebase/frontend/index.html#L802) |
-| Luma | New luma range adjustment | fixed | codebase/frontend/index.html:803 · [source](../../codebase/frontend/index.html#L803) |
-| Path | New path adjustment | fixed | codebase/frontend/index.html:804 · [source](../../codebase/frontend/index.html#L804) |
-| Show overlay | Show mask overlay | name only (fallback) | codebase/frontend/index.html::#local-show-mask · [source](../../codebase/frontend/index.html#L807) |
-| Overlay color | Choose overlay color | name only (fallback) | codebase/frontend/index.html::#local-overlay-color-button · [source](../../codebase/frontend/index.html#L809) |
-| ◉ | Toggle Local Adjustments | name only (fallback) | codebase/frontend/index.html::#local-adjustments-bypass · [source](../../codebase/frontend/index.html#L814) |
-| Duplicate | Duplicate selected local adjustment | fixed | codebase/frontend/index.html::#local-duplicate · [source](../../codebase/frontend/index.html#L825) |
-| Remove selected local adjustment | Remove selected local adjustment | fixed; name only | codebase/frontend/index.html::#local-delete · [source](../../codebase/frontend/index.html#L826) |
-| Move local adjustment up | Move local adjustment up | fixed; name only | codebase/frontend/index.html::#local-move-up · [source](../../codebase/frontend/index.html#L828) |
-| Move local adjustment down | Move local adjustment down | fixed; name only | codebase/frontend/index.html::#local-move-down · [source](../../codebase/frontend/index.html#L829) |
-| Match SDR | Matches this adjustment only. Global grade and mask stay unchanged. | fixed | codebase/frontend/index.html::#local-sdr-match · [source](../../codebase/frontend/index.html#L840) |
+| Brush | New brush adjustment | fixed | codebase/frontend/index.html:800 · [source](../../codebase/frontend/index.html#L800) |
+| Gradient | New linear gradient adjustment | fixed | codebase/frontend/index.html:802 · [source](../../codebase/frontend/index.html#L802) |
+| Hue | New hue range adjustment | fixed | codebase/frontend/index.html:803 · [source](../../codebase/frontend/index.html#L803) |
+| Luma | New luma range adjustment | fixed | codebase/frontend/index.html:804 · [source](../../codebase/frontend/index.html#L804) |
+| Path | New path adjustment | fixed | codebase/frontend/index.html:805 · [source](../../codebase/frontend/index.html#L805) |
+| Show overlay | Show mask overlay | name only (fallback) | codebase/frontend/index.html::#local-show-mask · [source](../../codebase/frontend/index.html#L808) |
+| Overlay color | Choose overlay color | name only (fallback) | codebase/frontend/index.html::#local-overlay-color-button · [source](../../codebase/frontend/index.html#L810) |
+| ◉ | Toggle Local Adjustments | name only (fallback) | codebase/frontend/index.html::#local-adjustments-bypass · [source](../../codebase/frontend/index.html#L815) |
+| Duplicate | Duplicate selected local adjustment | fixed | codebase/frontend/index.html::#local-duplicate · [source](../../codebase/frontend/index.html#L826) |
+| Remove selected local adjustment | Remove selected local adjustment | fixed; name only | codebase/frontend/index.html::#local-delete · [source](../../codebase/frontend/index.html#L827) |
+| Move local adjustment up | Move local adjustment up | fixed; name only | codebase/frontend/index.html::#local-move-up · [source](../../codebase/frontend/index.html#L829) |
+| Move local adjustment down | Move local adjustment down | fixed; name only | codebase/frontend/index.html::#local-move-down · [source](../../codebase/frontend/index.html#L830) |
+| Match SDR | Matches this adjustment only. Global grade and mask stay unchanged. | fixed | codebase/frontend/index.html::#local-sdr-match · [source](../../codebase/frontend/index.html#L841) |
 
 ### grade / local-adjustments / light
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:855 · [source](../../codebase/frontend/index.html#L855) |
-| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:865 · [source](../../codebase/frontend/index.html#L865) |
-| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:875 · [source](../../codebase/frontend/index.html#L875) |
+| Range | Shadows range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:856 · [source](../../codebase/frontend/index.html#L856) |
+| Range | Midtones range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:866 · [source](../../codebase/frontend/index.html#L866) |
+| Range | Highlights range | name only (fallback); duplicated HDR/SDR | codebase/frontend/index.html:876 · [source](../../codebase/frontend/index.html#L876) |
 
 ### grade / local-adjustments / hsl
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| On | Turn local HSL on or off without changing its settings. | fixed | codebase/frontend/index.html::#local-hsl-bypass · [source](../../codebase/frontend/index.html#L896) |
-| Reset | Clear this local HSL selection and its adjustments. | fixed | codebase/frontend/index.html::#local-hsl-reset · [source](../../codebase/frontend/index.html#L896) |
+| On | Turn local HSL on or off without changing its settings. | fixed | codebase/frontend/index.html::#local-hsl-bypass · [source](../../codebase/frontend/index.html#L897) |
+| Reset | Clear this local HSL selection and its adjustments. | fixed | codebase/frontend/index.html::#local-hsl-reset · [source](../../codebase/frontend/index.html#L897) |
 
 ### grade / local-adjustments / detail
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html:901 · [source](../../codebase/frontend/index.html#L901) |
-| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html:902 · [source](../../codebase/frontend/index.html#L902) |
-| Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html:903 · [source](../../codebase/frontend/index.html#L903) |
+| Texture · 2–10 px | Bring out fine detail such as pores, fabric and foliage, about 2–10 pixels wide in the full-size photo. Move left to smooth it. | fixed | codebase/frontend/index.html:902 · [source](../../codebase/frontend/index.html#L902) |
+| Clarity · 10–100 px | Add contrast to surfaces and shapes such as faces, rocks and clouds, about 10–100 pixels wide in the full-size photo. Move left to soften them. | fixed | codebase/frontend/index.html:903 · [source](../../codebase/frontend/index.html#L903) |
+| Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html:904 · [source](../../codebase/frontend/index.html#L904) |
 
 ### local adjustments ui
 
@@ -734,13 +737,13 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| New Inpaint repair | New Inpaint repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-inpaint · [source](../../codebase/frontend/index.html#L781) |
-| New Heal repair | New Heal repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-heal · [source](../../codebase/frontend/index.html#L782) |
-| New Clone repair | New Clone repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-clone · [source](../../codebase/frontend/index.html#L783) |
-| Standard inpaint | Standard inpaint | name only (selected option, when clipped) | codebase/frontend/index.html:785 · [source](../../codebase/frontend/index.html#L785) |
-| Edge feather · prototype | Edge feather · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:785::2 · [source](../../codebase/frontend/index.html#L785) |
-| Preserve original texture · prototype | Preserve original texture · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:785::3 · [source](../../codebase/frontend/index.html#L785) |
-| Replace texture from donors · prototype | Replace texture from donors · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:785::4 · [source](../../codebase/frontend/index.html#L785) |
+| New Inpaint repair | New Inpaint repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-inpaint · [source](../../codebase/frontend/index.html#L782) |
+| New Heal repair | New Heal repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-heal · [source](../../codebase/frontend/index.html#L783) |
+| New Clone repair | New Clone repair | fixed; name only | codebase/frontend/index.html::#retouch-mode-clone · [source](../../codebase/frontend/index.html#L784) |
+| Standard inpaint | Standard inpaint | name only (selected option, when clipped) | codebase/frontend/index.html:786 · [source](../../codebase/frontend/index.html#L786) |
+| Edge feather · prototype | Edge feather · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:786::2 · [source](../../codebase/frontend/index.html#L786) |
+| Preserve original texture · prototype | Preserve original texture · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:786::3 · [source](../../codebase/frontend/index.html#L786) |
+| Replace texture from donors · prototype | Replace texture from donors · prototype | name only (selected option, when clipped) | codebase/frontend/index.html:786::4 · [source](../../codebase/frontend/index.html#L786) |
 
 ### retouch ui
 
@@ -796,64 +799,64 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| AVIF + gain map | AVIF + gain map | name only (selected option, when clipped) | codebase/frontend/index.html:1647 · [source](../../codebase/frontend/index.html#L1647) |
-| JPEG Ultra HDR | JPEG Ultra HDR | name only (selected option, when clipped) | codebase/frontend/index.html:1648 · [source](../../codebase/frontend/index.html#L1648) |
-| JPEG XL HDR | JPEG XL HDR | name only (selected option, when clipped) | codebase/frontend/index.html:1649 · [source](../../codebase/frontend/index.html#L1649) |
-| JPEG XL (SDR) | JPEG XL (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1650 · [source](../../codebase/frontend/index.html#L1650) |
-| PNG (SDR) | PNG (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1651 · [source](../../codebase/frontend/index.html#L1651) |
-| JPEG (SDR) | JPEG (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1652 · [source](../../codebase/frontend/index.html#L1652) |
-| Web Default Web Optimized Maximum Fidelity High fidelity JPEG XL Custom | Manual encoding changes switch the preset to Custom. | fixed | codebase/frontend/index.html::#export-preset · [source](../../codebase/frontend/index.html#L1658) |
-| Web Default | Web Default | name only (selected option, when clipped) | codebase/frontend/index.html:1659 · [source](../../codebase/frontend/index.html#L1659) |
-| Web Optimized | Web Optimized | name only (selected option, when clipped) | codebase/frontend/index.html:1660 · [source](../../codebase/frontend/index.html#L1660) |
-| Maximum Fidelity | Maximum Fidelity | name only (selected option, when clipped) | codebase/frontend/index.html:1661 · [source](../../codebase/frontend/index.html#L1661) |
-| High fidelity JPEG XL | High fidelity JPEG XL | name only (selected option, when clipped) | codebase/frontend/index.html:1662 · [source](../../codebase/frontend/index.html#L1662) |
-| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:1663 · [source](../../codebase/frontend/index.html#L1663) |
-| 8-bit | 8-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1683 · [source](../../codebase/frontend/index.html#L1683) |
-| 10-bit | 10-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1683::2 · [source](../../codebase/frontend/index.html#L1683) |
-| 12-bit | 12-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1683::3 · [source](../../codebase/frontend/index.html#L1683) |
-| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1686 · [source](../../codebase/frontend/index.html#L1686) |
-| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1686::2 · [source](../../codebase/frontend/index.html#L1686) |
-| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1686::3 · [source](../../codebase/frontend/index.html#L1686) |
-| Half | Half | name only (selected option, when clipped) | codebase/frontend/index.html:1693 · [source](../../codebase/frontend/index.html#L1693) |
-| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1693::2 · [source](../../codebase/frontend/index.html#L1693) |
-| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1702 · [source](../../codebase/frontend/index.html#L1702) |
-| Half | Half | name only (selected option, when clipped) | codebase/frontend/index.html:1702::2 · [source](../../codebase/frontend/index.html#L1702) |
-| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1705 · [source](../../codebase/frontend/index.html#L1705) |
-| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1705::2 · [source](../../codebase/frontend/index.html#L1705) |
-| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1705::3 · [source](../../codebase/frontend/index.html#L1705) |
-| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1709 · [source](../../codebase/frontend/index.html#L1709) |
-| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1709::2 · [source](../../codebase/frontend/index.html#L1709) |
-| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1709::3 · [source](../../codebase/frontend/index.html#L1709) |
-| 10-bit integer | 10-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1712 · [source](../../codebase/frontend/index.html#L1712) |
-| 12-bit integer | 12-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1712::2 · [source](../../codebase/frontend/index.html#L1712) |
-| 16-bit integer | 16-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1712::3 · [source](../../codebase/frontend/index.html#L1712) |
-| 16-bit float | 16-bit float | name only (selected option, when clipped) | codebase/frontend/index.html:1712::4 · [source](../../codebase/frontend/index.html#L1712) |
-| 32-bit float | 32-bit float | name only (selected option, when clipped) | codebase/frontend/index.html:1712::5 · [source](../../codebase/frontend/index.html#L1712) |
-| 8-bit | 8-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1716 · [source](../../codebase/frontend/index.html#L1716) |
-| 16-bit | 16-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1716::2 · [source](../../codebase/frontend/index.html#L1716) |
-| Auto | Auto | name only (selected option, when clipped) | codebase/frontend/index.html:1719 · [source](../../codebase/frontend/index.html#L1719) |
-| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1719::2 · [source](../../codebase/frontend/index.html#L1719) |
-| Subtle | Subtle | name only (selected option, when clipped) | codebase/frontend/index.html:1719::3 · [source](../../codebase/frontend/index.html#L1719) |
-| None | None | name only (selected option, when clipped) | codebase/frontend/index.html:1723 · [source](../../codebase/frontend/index.html#L1723) |
-| Copyright only | Copyright only | name only (selected option, when clipped) | codebase/frontend/index.html:1723::2 · [source](../../codebase/frontend/index.html#L1723) |
-| All except location | All except location | name only (selected option, when clipped) | codebase/frontend/index.html:1723::3 · [source](../../codebase/frontend/index.html#L1723) |
-| All including location | All including location | name only (selected option, when clipped) | codebase/frontend/index.html:1723::4 · [source](../../codebase/frontend/index.html#L1723) |
-| Guarantee HDR peakTurn on to keep the decoded HDR file at or below the Highlight Compression target with no rounding allowance. When Highlight Compression is bypassed, this checks the codec ceiling instead. Turning it off still checks an active target with the normal 1% allowance. | Turn on to keep the decoded HDR file at or below the Highlight Compression target with no rounding allowance. When Highlight Compression is bypassed, this checks the codec ceiling instead. Turning it off still checks an active target with the normal 1% allowance. | fixed | codebase/frontend/index.html:1734 · [source](../../codebase/frontend/index.html#L1734) |
-| Original (cropped)Long edgeFit within dimensions | Original (cropped) | fixed | codebase/frontend/index.html::#export-resize-mode · [source](../../codebase/frontend/index.html#L1742) |
-| Original (cropped) | Original (cropped) | name only (selected option, when clipped) | codebase/frontend/index.html:1742 · [source](../../codebase/frontend/index.html#L1742) |
-| Long edge | Long edge | name only (selected option, when clipped) | codebase/frontend/index.html:1742::2 · [source](../../codebase/frontend/index.html#L1742) |
-| Fit within dimensions | Fit within dimensions | name only (selected option, when clipped) | codebase/frontend/index.html:1742::3 · [source](../../codebase/frontend/index.html#L1742) |
-| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1750 · [source](../../codebase/frontend/index.html#L1750) |
-| Subtle | Subtle | name only (selected option, when clipped) | codebase/frontend/index.html:1750::2 · [source](../../codebase/frontend/index.html#L1750) |
-| Standard | Standard | name only (selected option, when clipped) | codebase/frontend/index.html:1750::3 · [source](../../codebase/frontend/index.html#L1750) |
-| Strong | Strong | name only (selected option, when clipped) | codebase/frontend/index.html:1750::4 · [source](../../codebase/frontend/index.html#L1750) |
-| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1756 · [source](../../codebase/frontend/index.html#L1756) |
-| Text in both renditions | Text in both renditions | name only (selected option, when clipped) | codebase/frontend/index.html:1756::2 · [source](../../codebase/frontend/index.html#L1756) |
-| Gain-map test: HDR / SDR | Gain-map test: HDR / SDR | name only (selected option, when clipped) | codebase/frontend/index.html:1756::3 · [source](../../codebase/frontend/index.html#L1756) |
-| Bottom right | Bottom right | name only (selected option, when clipped) | codebase/frontend/index.html:1758 · [source](../../codebase/frontend/index.html#L1758) |
-| Bottom left | Bottom left | name only (selected option, when clipped) | codebase/frontend/index.html:1758::2 · [source](../../codebase/frontend/index.html#L1758) |
-| Top right | Top right | name only (selected option, when clipped) | codebase/frontend/index.html:1758::3 · [source](../../codebase/frontend/index.html#L1758) |
-| Top left | Top left | name only (selected option, when clipped) | codebase/frontend/index.html:1758::4 · [source](../../codebase/frontend/index.html#L1758) |
+| AVIF + gain map | AVIF + gain map | name only (selected option, when clipped) | codebase/frontend/index.html:1648 · [source](../../codebase/frontend/index.html#L1648) |
+| JPEG Ultra HDR | JPEG Ultra HDR | name only (selected option, when clipped) | codebase/frontend/index.html:1649 · [source](../../codebase/frontend/index.html#L1649) |
+| JPEG XL HDR | JPEG XL HDR | name only (selected option, when clipped) | codebase/frontend/index.html:1650 · [source](../../codebase/frontend/index.html#L1650) |
+| JPEG XL (SDR) | JPEG XL (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1651 · [source](../../codebase/frontend/index.html#L1651) |
+| PNG (SDR) | PNG (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1652 · [source](../../codebase/frontend/index.html#L1652) |
+| JPEG (SDR) | JPEG (SDR) | name only (selected option, when clipped) | codebase/frontend/index.html:1653 · [source](../../codebase/frontend/index.html#L1653) |
+| Web Default Web Optimized Maximum Fidelity High fidelity JPEG XL Custom | Manual encoding changes switch the preset to Custom. | fixed | codebase/frontend/index.html::#export-preset · [source](../../codebase/frontend/index.html#L1659) |
+| Web Default | Web Default | name only (selected option, when clipped) | codebase/frontend/index.html:1660 · [source](../../codebase/frontend/index.html#L1660) |
+| Web Optimized | Web Optimized | name only (selected option, when clipped) | codebase/frontend/index.html:1661 · [source](../../codebase/frontend/index.html#L1661) |
+| Maximum Fidelity | Maximum Fidelity | name only (selected option, when clipped) | codebase/frontend/index.html:1662 · [source](../../codebase/frontend/index.html#L1662) |
+| High fidelity JPEG XL | High fidelity JPEG XL | name only (selected option, when clipped) | codebase/frontend/index.html:1663 · [source](../../codebase/frontend/index.html#L1663) |
+| Custom | Custom | name only (selected option, when clipped) | codebase/frontend/index.html:1664 · [source](../../codebase/frontend/index.html#L1664) |
+| 8-bit | 8-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1684 · [source](../../codebase/frontend/index.html#L1684) |
+| 10-bit | 10-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1684::2 · [source](../../codebase/frontend/index.html#L1684) |
+| 12-bit | 12-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1684::3 · [source](../../codebase/frontend/index.html#L1684) |
+| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1687 · [source](../../codebase/frontend/index.html#L1687) |
+| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1687::2 · [source](../../codebase/frontend/index.html#L1687) |
+| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1687::3 · [source](../../codebase/frontend/index.html#L1687) |
+| Half | Half | name only (selected option, when clipped) | codebase/frontend/index.html:1694 · [source](../../codebase/frontend/index.html#L1694) |
+| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1694::2 · [source](../../codebase/frontend/index.html#L1694) |
+| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1703 · [source](../../codebase/frontend/index.html#L1703) |
+| Half | Half | name only (selected option, when clipped) | codebase/frontend/index.html:1703::2 · [source](../../codebase/frontend/index.html#L1703) |
+| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1706 · [source](../../codebase/frontend/index.html#L1706) |
+| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1706::2 · [source](../../codebase/frontend/index.html#L1706) |
+| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1706::3 · [source](../../codebase/frontend/index.html#L1706) |
+| 4:2:0 | 4:2:0 | name only (selected option, when clipped) | codebase/frontend/index.html:1710 · [source](../../codebase/frontend/index.html#L1710) |
+| 4:2:2 | 4:2:2 | name only (selected option, when clipped) | codebase/frontend/index.html:1710::2 · [source](../../codebase/frontend/index.html#L1710) |
+| 4:4:4 | 4:4:4 | name only (selected option, when clipped) | codebase/frontend/index.html:1710::3 · [source](../../codebase/frontend/index.html#L1710) |
+| 10-bit integer | 10-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1713 · [source](../../codebase/frontend/index.html#L1713) |
+| 12-bit integer | 12-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1713::2 · [source](../../codebase/frontend/index.html#L1713) |
+| 16-bit integer | 16-bit integer | name only (selected option, when clipped) | codebase/frontend/index.html:1713::3 · [source](../../codebase/frontend/index.html#L1713) |
+| 16-bit float | 16-bit float | name only (selected option, when clipped) | codebase/frontend/index.html:1713::4 · [source](../../codebase/frontend/index.html#L1713) |
+| 32-bit float | 32-bit float | name only (selected option, when clipped) | codebase/frontend/index.html:1713::5 · [source](../../codebase/frontend/index.html#L1713) |
+| 8-bit | 8-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1717 · [source](../../codebase/frontend/index.html#L1717) |
+| 16-bit | 16-bit | name only (selected option, when clipped) | codebase/frontend/index.html:1717::2 · [source](../../codebase/frontend/index.html#L1717) |
+| Auto | Auto | name only (selected option, when clipped) | codebase/frontend/index.html:1720 · [source](../../codebase/frontend/index.html#L1720) |
+| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1720::2 · [source](../../codebase/frontend/index.html#L1720) |
+| Subtle | Subtle | name only (selected option, when clipped) | codebase/frontend/index.html:1720::3 · [source](../../codebase/frontend/index.html#L1720) |
+| None | None | name only (selected option, when clipped) | codebase/frontend/index.html:1724 · [source](../../codebase/frontend/index.html#L1724) |
+| Copyright only | Copyright only | name only (selected option, when clipped) | codebase/frontend/index.html:1724::2 · [source](../../codebase/frontend/index.html#L1724) |
+| All except location | All except location | name only (selected option, when clipped) | codebase/frontend/index.html:1724::3 · [source](../../codebase/frontend/index.html#L1724) |
+| All including location | All including location | name only (selected option, when clipped) | codebase/frontend/index.html:1724::4 · [source](../../codebase/frontend/index.html#L1724) |
+| Guarantee HDR peakTurn on to keep the decoded HDR file at or below the Highlight Compression target with no rounding allowance. When Highlight Compression is bypassed, this checks the codec ceiling instead. Turning it off still checks an active target with the normal 1% allowance. | Turn on to keep the decoded HDR file at or below the Highlight Compression target with no rounding allowance. When Highlight Compression is bypassed, this checks the codec ceiling instead. Turning it off still checks an active target with the normal 1% allowance. | fixed | codebase/frontend/index.html:1735 · [source](../../codebase/frontend/index.html#L1735) |
+| Original (cropped)Long edgeFit within dimensions | Original (cropped) | fixed | codebase/frontend/index.html::#export-resize-mode · [source](../../codebase/frontend/index.html#L1743) |
+| Original (cropped) | Original (cropped) | name only (selected option, when clipped) | codebase/frontend/index.html:1743 · [source](../../codebase/frontend/index.html#L1743) |
+| Long edge | Long edge | name only (selected option, when clipped) | codebase/frontend/index.html:1743::2 · [source](../../codebase/frontend/index.html#L1743) |
+| Fit within dimensions | Fit within dimensions | name only (selected option, when clipped) | codebase/frontend/index.html:1743::3 · [source](../../codebase/frontend/index.html#L1743) |
+| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1751 · [source](../../codebase/frontend/index.html#L1751) |
+| Subtle | Subtle | name only (selected option, when clipped) | codebase/frontend/index.html:1751::2 · [source](../../codebase/frontend/index.html#L1751) |
+| Standard | Standard | name only (selected option, when clipped) | codebase/frontend/index.html:1751::3 · [source](../../codebase/frontend/index.html#L1751) |
+| Strong | Strong | name only (selected option, when clipped) | codebase/frontend/index.html:1751::4 · [source](../../codebase/frontend/index.html#L1751) |
+| Off | Off | name only (selected option, when clipped) | codebase/frontend/index.html:1757 · [source](../../codebase/frontend/index.html#L1757) |
+| Text in both renditions | Text in both renditions | name only (selected option, when clipped) | codebase/frontend/index.html:1757::2 · [source](../../codebase/frontend/index.html#L1757) |
+| Gain-map test: HDR / SDR | Gain-map test: HDR / SDR | name only (selected option, when clipped) | codebase/frontend/index.html:1757::3 · [source](../../codebase/frontend/index.html#L1757) |
+| Bottom right | Bottom right | name only (selected option, when clipped) | codebase/frontend/index.html:1759 · [source](../../codebase/frontend/index.html#L1759) |
+| Bottom left | Bottom left | name only (selected option, when clipped) | codebase/frontend/index.html:1759::2 · [source](../../codebase/frontend/index.html#L1759) |
+| Top right | Top right | name only (selected option, when clipped) | codebase/frontend/index.html:1759::3 · [source](../../codebase/frontend/index.html#L1759) |
+| Top left | Top left | name only (selected option, when clipped) | codebase/frontend/index.html:1759::4 · [source](../../codebase/frontend/index.html#L1759) |
 
 ### batch export
 
@@ -954,18 +957,18 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Close | Close folder browser | name only (fallback) | codebase/frontend/index.html::#directory-browser-close · [source](../../codebase/frontend/index.html#L1791) |
+| Close | Close folder browser | name only (fallback) | codebase/frontend/index.html::#directory-browser-close · [source](../../codebase/frontend/index.html#L1792) |
 | Close | Close folder browser | name only (fallback) | codebase/frontend/media-browser-standalone.html::#directory-browser-close · [source](../../codebase/frontend/media-browser-standalone.html#L17) |
 
 ### directory-browser
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Resize Name column | Resize Name column | name only (fallback) | codebase/frontend/index.html:1809 · [source](../../codebase/frontend/index.html#L1809) |
-| Resize Size column | Resize Size column | name only (fallback) | codebase/frontend/index.html:1813 · [source](../../codebase/frontend/index.html#L1813) |
-| Resize Kind column | Resize Kind column | name only (fallback) | codebase/frontend/index.html:1817 · [source](../../codebase/frontend/index.html#L1817) |
-| Resize Date Added column | Resize Date Added column | name only (fallback) | codebase/frontend/index.html:1821 · [source](../../codebase/frontend/index.html#L1821) |
-| Resize preview panel | Resize preview panel | name only (fallback) | codebase/frontend/index.html:1826 · [source](../../codebase/frontend/index.html#L1826) |
+| Resize Name column | Resize Name column | name only (fallback) | codebase/frontend/index.html:1810 · [source](../../codebase/frontend/index.html#L1810) |
+| Resize Size column | Resize Size column | name only (fallback) | codebase/frontend/index.html:1814 · [source](../../codebase/frontend/index.html#L1814) |
+| Resize Kind column | Resize Kind column | name only (fallback) | codebase/frontend/index.html:1818 · [source](../../codebase/frontend/index.html#L1818) |
+| Resize Date Added column | Resize Date Added column | name only (fallback) | codebase/frontend/index.html:1822 · [source](../../codebase/frontend/index.html#L1822) |
+| Resize preview panel | Resize preview panel | name only (fallback) | codebase/frontend/index.html:1827 · [source](../../codebase/frontend/index.html#L1827) |
 | Resize Name column | Resize Name column | name only (fallback) | codebase/frontend/media-browser-standalone.html:35 · [source](../../codebase/frontend/media-browser-standalone.html#L35) |
 | Resize Size column | Resize Size column | name only (fallback) | codebase/frontend/media-browser-standalone.html:39 · [source](../../codebase/frontend/media-browser-standalone.html#L39) |
 | Resize Kind column | Resize Kind column | name only (fallback) | codebase/frontend/media-browser-standalone.html:43 · [source](../../codebase/frontend/media-browser-standalone.html#L43) |
@@ -976,77 +979,77 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Close settings | Close | fixed | codebase/frontend/index.html::#settings-close · [source](../../codebase/frontend/index.html#L1847) |
+| Close settings | Close | fixed | codebase/frontend/index.html::#settings-close · [source](../../codebase/frontend/index.html#L1848) |
 
 ### general
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| 203 nit · Standard | 203 nit · Standard | name only (selected option, when clipped) | codebase/frontend/index.html:1865 · [source](../../codebase/frontend/index.html#L1865) |
-| 100 nit · Controlled workflow | 100 nit · Controlled workflow | name only (selected option, when clipped) | codebase/frontend/index.html:1866 · [source](../../codebase/frontend/index.html#L1866) |
+| 203 nit · Standard | 203 nit · Standard | name only (selected option, when clipped) | codebase/frontend/index.html:1866 · [source](../../codebase/frontend/index.html#L1866) |
+| 100 nit · Controlled workflow | 100 nit · Controlled workflow | name only (selected option, when clipped) | codebase/frontend/index.html:1867 · [source](../../codebase/frontend/index.html#L1867) |
 
 ### performance
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1880 · [source](../../codebase/frontend/index.html#L1880) |
-| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1880::2 · [source](../../codebase/frontend/index.html#L1880) |
-| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1880::3 · [source](../../codebase/frontend/index.html#L1880) |
-| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1880::4 · [source](../../codebase/frontend/index.html#L1880) |
-| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1880::5 · [source](../../codebase/frontend/index.html#L1880) |
-| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1884 · [source](../../codebase/frontend/index.html#L1884) |
-| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1884::2 · [source](../../codebase/frontend/index.html#L1884) |
-| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1884::3 · [source](../../codebase/frontend/index.html#L1884) |
-| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1884::4 · [source](../../codebase/frontend/index.html#L1884) |
-| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1884::5 · [source](../../codebase/frontend/index.html#L1884) |
-| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1888 · [source](../../codebase/frontend/index.html#L1888) |
-| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1888::2 · [source](../../codebase/frontend/index.html#L1888) |
-| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1888::3 · [source](../../codebase/frontend/index.html#L1888) |
-| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1888::4 · [source](../../codebase/frontend/index.html#L1888) |
-| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1888::5 · [source](../../codebase/frontend/index.html#L1888) |
-| Auto · Recommended | Auto · Recommended | name only (selected option, when clipped) | codebase/frontend/index.html:1900 · [source](../../codebase/frontend/index.html#L1900) |
-| GPU preferred | GPU preferred | name only (selected option, when clipped) | codebase/frontend/index.html:1901 · [source](../../codebase/frontend/index.html#L1901) |
-| CPU compatibility | CPU compatibility | name only (selected option, when clipped) | codebase/frontend/index.html:1902 · [source](../../codebase/frontend/index.html#L1902) |
-| Faster dragging | For slower computers: shows a softer image while you drag, sharp again when you let go. Exports are unaffected. | fixed | codebase/frontend/index.html:1906 · [source](../../codebase/frontend/index.html#L1906) |
-| Auto · up to half of your graphics card's memory | Auto · up to half of your graphics card's memory | name only (selected option, when clipped) | codebase/frontend/index.html:1915 · [source](../../codebase/frontend/index.html#L1915) |
-| 1 GiB | 1 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1916 · [source](../../codebase/frontend/index.html#L1916) |
-| 2 GiB | 2 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1917 · [source](../../codebase/frontend/index.html#L1917) |
-| 3 GiB | 3 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1918 · [source](../../codebase/frontend/index.html#L1918) |
-| 4 GiB | 4 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1919 · [source](../../codebase/frontend/index.html#L1919) |
-| 6 GiB | 6 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1920 · [source](../../codebase/frontend/index.html#L1920) |
-| 8 GiB | 8 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1921 · [source](../../codebase/frontend/index.html#L1921) |
-| 12 GiB | 12 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1922 · [source](../../codebase/frontend/index.html#L1922) |
-| Custom… | Custom… | name only (selected option, when clipped) | codebase/frontend/index.html:1923 · [source](../../codebase/frontend/index.html#L1923) |
+| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1881 · [source](../../codebase/frontend/index.html#L1881) |
+| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1881::2 · [source](../../codebase/frontend/index.html#L1881) |
+| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1881::3 · [source](../../codebase/frontend/index.html#L1881) |
+| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1881::4 · [source](../../codebase/frontend/index.html#L1881) |
+| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1881::5 · [source](../../codebase/frontend/index.html#L1881) |
+| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1885 · [source](../../codebase/frontend/index.html#L1885) |
+| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1885::2 · [source](../../codebase/frontend/index.html#L1885) |
+| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1885::3 · [source](../../codebase/frontend/index.html#L1885) |
+| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1885::4 · [source](../../codebase/frontend/index.html#L1885) |
+| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1885::5 · [source](../../codebase/frontend/index.html#L1885) |
+| 1 GB | 1 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1889 · [source](../../codebase/frontend/index.html#L1889) |
+| 2 GB | 2 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1889::2 · [source](../../codebase/frontend/index.html#L1889) |
+| 5 GB | 5 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1889::3 · [source](../../codebase/frontend/index.html#L1889) |
+| 10 GB | 10 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1889::4 · [source](../../codebase/frontend/index.html#L1889) |
+| 20 GB | 20 GB | name only (selected option, when clipped) | codebase/frontend/index.html:1889::5 · [source](../../codebase/frontend/index.html#L1889) |
+| Auto · Recommended | Auto · Recommended | name only (selected option, when clipped) | codebase/frontend/index.html:1901 · [source](../../codebase/frontend/index.html#L1901) |
+| GPU preferred | GPU preferred | name only (selected option, when clipped) | codebase/frontend/index.html:1902 · [source](../../codebase/frontend/index.html#L1902) |
+| CPU compatibility | CPU compatibility | name only (selected option, when clipped) | codebase/frontend/index.html:1903 · [source](../../codebase/frontend/index.html#L1903) |
+| Faster dragging | For slower computers: shows a softer image while you drag, sharp again when you let go. Exports are unaffected. | fixed | codebase/frontend/index.html:1907 · [source](../../codebase/frontend/index.html#L1907) |
+| Auto · up to half of your graphics card's memory | Auto · up to half of your graphics card's memory | name only (selected option, when clipped) | codebase/frontend/index.html:1916 · [source](../../codebase/frontend/index.html#L1916) |
+| 1 GiB | 1 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1917 · [source](../../codebase/frontend/index.html#L1917) |
+| 2 GiB | 2 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1918 · [source](../../codebase/frontend/index.html#L1918) |
+| 3 GiB | 3 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1919 · [source](../../codebase/frontend/index.html#L1919) |
+| 4 GiB | 4 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1920 · [source](../../codebase/frontend/index.html#L1920) |
+| 6 GiB | 6 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1921 · [source](../../codebase/frontend/index.html#L1921) |
+| 8 GiB | 8 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1922 · [source](../../codebase/frontend/index.html#L1922) |
+| 12 GiB | 12 GiB | name only (selected option, when clipped) | codebase/frontend/index.html:1923 · [source](../../codebase/frontend/index.html#L1923) |
+| Custom… | Custom… | name only (selected option, when clipped) | codebase/frontend/index.html:1924 · [source](../../codebase/frontend/index.html#L1924) |
 
 ### appearance
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| On hover | On hover | name only (selected option, when clipped) | codebase/frontend/index.html:1938 · [source](../../codebase/frontend/index.html#L1938) |
-| Always | Always | name only (selected option, when clipped) | codebase/frontend/index.html:1938::2 · [source](../../codebase/frontend/index.html#L1938) |
+| On hover | On hover | name only (selected option, when clipped) | codebase/frontend/index.html:1939 · [source](../../codebase/frontend/index.html#L1939) |
+| Always | Always | name only (selected option, when clipped) | codebase/frontend/index.html:1939::2 · [source](../../codebase/frontend/index.html#L1939) |
 
 ### shortcuts
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Shortcut presets… | Shortcut presets… | name only (selected option, when clipped) | codebase/frontend/index.html:1963 · [source](../../codebase/frontend/index.html#L1963) |
+| Shortcut presets… | Shortcut presets… | name only (selected option, when clipped) | codebase/frontend/index.html:1964 · [source](../../codebase/frontend/index.html#L1964) |
 
 ### diagnostics
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Auto · the budget decides Force Direct Force Tiled | Diagnostic. Auto lets the memory budget decide. Forcing Tiled always works. Forcing Direct is ignored when the budget cannot hold a whole-frame render, because a diagnostic switch must not override the memory guard. | fixed | codebase/frontend/index.html::#settings-execution-override · [source](../../codebase/frontend/index.html#L1974) |
-| Auto · the budget decides | Auto · the budget decides | name only (selected option, when clipped) | codebase/frontend/index.html:1975 · [source](../../codebase/frontend/index.html#L1975) |
-| Force Direct | Force Direct | name only (selected option, when clipped) | codebase/frontend/index.html:1976 · [source](../../codebase/frontend/index.html#L1976) |
-| Force Tiled | Force Tiled | name only (selected option, when clipped) | codebase/frontend/index.html:1977 · [source](../../codebase/frontend/index.html#L1977) |
-| Off · display driven | Off · display driven | name only (selected option, when clipped) | codebase/frontend/index.html:1983 · [source](../../codebase/frontend/index.html#L1983) |
-| 1K | 1K | name only (selected option, when clipped) | codebase/frontend/index.html:1984 · [source](../../codebase/frontend/index.html#L1984) |
-| 2K | 2K | name only (selected option, when clipped) | codebase/frontend/index.html:1985 · [source](../../codebase/frontend/index.html#L1985) |
-| 4K | 4K | name only (selected option, when clipped) | codebase/frontend/index.html:1986 · [source](../../codebase/frontend/index.html#L1986) |
-| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1987 · [source](../../codebase/frontend/index.html#L1987) |
-| Whole frame · refinement processes every tile Visible region · refinement processes what you see | When enabled, only the refinement pass is limited to the visible region: the tiles you can see are refined at full tier quality and the rest of the frame keeps the accepted image. Pan and zoom are never limited, so a newly exposed region always has complete pixels. | fixed | codebase/frontend/index.html::#settings-roi-preview · [source](../../codebase/frontend/index.html#L1992) |
-| Whole frame · refinement processes every tile | Whole frame · refinement processes every tile | name only (selected option, when clipped) | codebase/frontend/index.html:1993 · [source](../../codebase/frontend/index.html#L1993) |
-| Visible region · refinement processes what you see | Visible region · refinement processes what you see | name only (selected option, when clipped) | codebase/frontend/index.html:1994 · [source](../../codebase/frontend/index.html#L1994) |
+| Auto · the budget decides Force Direct Force Tiled | Diagnostic. Auto lets the memory budget decide. Forcing Tiled always works. Forcing Direct is ignored when the budget cannot hold a whole-frame render, because a diagnostic switch must not override the memory guard. | fixed | codebase/frontend/index.html::#settings-execution-override · [source](../../codebase/frontend/index.html#L1975) |
+| Auto · the budget decides | Auto · the budget decides | name only (selected option, when clipped) | codebase/frontend/index.html:1976 · [source](../../codebase/frontend/index.html#L1976) |
+| Force Direct | Force Direct | name only (selected option, when clipped) | codebase/frontend/index.html:1977 · [source](../../codebase/frontend/index.html#L1977) |
+| Force Tiled | Force Tiled | name only (selected option, when clipped) | codebase/frontend/index.html:1978 · [source](../../codebase/frontend/index.html#L1978) |
+| Off · display driven | Off · display driven | name only (selected option, when clipped) | codebase/frontend/index.html:1984 · [source](../../codebase/frontend/index.html#L1984) |
+| 1K | 1K | name only (selected option, when clipped) | codebase/frontend/index.html:1985 · [source](../../codebase/frontend/index.html#L1985) |
+| 2K | 2K | name only (selected option, when clipped) | codebase/frontend/index.html:1986 · [source](../../codebase/frontend/index.html#L1986) |
+| 4K | 4K | name only (selected option, when clipped) | codebase/frontend/index.html:1987 · [source](../../codebase/frontend/index.html#L1987) |
+| Full | Full | name only (selected option, when clipped) | codebase/frontend/index.html:1988 · [source](../../codebase/frontend/index.html#L1988) |
+| Whole frame · refinement processes every tile Visible region · refinement processes what you see | When enabled, only the refinement pass is limited to the visible region: the tiles you can see are refined at full tier quality and the rest of the frame keeps the accepted image. Pan and zoom are never limited, so a newly exposed region always has complete pixels. | fixed | codebase/frontend/index.html::#settings-roi-preview · [source](../../codebase/frontend/index.html#L1993) |
+| Whole frame · refinement processes every tile | Whole frame · refinement processes every tile | name only (selected option, when clipped) | codebase/frontend/index.html:1994 · [source](../../codebase/frontend/index.html#L1994) |
+| Visible region · refinement processes what you see | Visible region · refinement processes what you see | name only (selected option, when clipped) | codebase/frontend/index.html:1995 · [source](../../codebase/frontend/index.html#L1995) |
 
 ### library dialogs
 
@@ -1163,8 +1166,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | span | Drag to move the Navigate window | fixed | codebase/frontend/index.html:490 · [source](../../codebase/frontend/index.html#L490) |
 | Resize analysis dock | Resize analysis dock | name only (fallback) | codebase/frontend/index.html::#dock-splitter · [source](../../codebase/frontend/index.html#L495) |
 | Resize grade rail | Resize grade rail | name only (fallback) | codebase/frontend/index.html::#grade-splitter · [source](../../codebase/frontend/index.html#L595) |
-| Close help | Close | fixed | codebase/frontend/index.html::#help-close · [source](../../codebase/frontend/index.html#L2014) |
-| Close presets | Close | fixed | codebase/frontend/index.html::#group-preset-close · [source](../../codebase/frontend/index.html#L2028) |
+| Close help | Close | fixed | codebase/frontend/index.html::#help-close · [source](../../codebase/frontend/index.html#L2015) |
+| Close presets | Close | fixed | codebase/frontend/index.html::#group-preset-close · [source](../../codebase/frontend/index.html#L2029) |
 
 ### analysis-dock
 
@@ -1213,10 +1216,10 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| actions aria-label | Mask actions | name only (fallback candidate) | codebase/frontend/control-panel.js:40 · [source](../../codebase/frontend/control-panel.js#L40) |
-| note.title | hint | dynamic expression | codebase/frontend/control-panel.js:140 · [source](../../codebase/frontend/control-panel.js#L140) |
-| Foldout title | Default | fixed | codebase/frontend/control-panel.js:56 · [source](../../codebase/frontend/control-panel.js#L56) |
-| Foldout title | hint | dynamic expression | codebase/frontend/control-panel.js:130 · [source](../../codebase/frontend/control-panel.js#L130) |
+| actions aria-label | Mask actions | name only (fallback candidate) | codebase/frontend/control-panel.js:67 · [source](../../codebase/frontend/control-panel.js#L67) |
+| note.title | hint | dynamic expression | codebase/frontend/control-panel.js:167 · [source](../../codebase/frontend/control-panel.js#L167) |
+| Foldout title | Default | fixed | codebase/frontend/control-panel.js:83 · [source](../../codebase/frontend/control-panel.js#L83) |
+| Foldout title | hint | dynamic expression | codebase/frontend/control-panel.js:157 · [source](../../codebase/frontend/control-panel.js#L157) |
 
 ### group presets
 

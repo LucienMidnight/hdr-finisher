@@ -4,6 +4,7 @@ const {photosPath}=require('./helpers/photos-root.cjs');
 const out=path.resolve('output/hsl-smooth');fs.mkdirSync(out,{recursive:true});
 const tag=process.argv.includes('--before')?'before':'after';
 const dragOnly=process.argv.includes('--drag-only');
+const rapid=process.argv.includes('--rapid');
 (async()=>{const browser=await chromium.launch(),page=await browser.newPage();
 try{
 await page.addInitScript(() => localStorage.setItem('hdr-finisher:library-show-all-files','true'));
@@ -32,19 +33,55 @@ const overlayReady=()=>page.waitForFunction(()=>{
 },null,{timeout:120000});
 if(dragOnly){
  let cpuRequests=0;
- page.on('request',request=>{if(request.url().endsWith('/hsl-sample'))cpuRequests++;});
+ const checkFeather=async(active,value=48)=>{
+  await show();
+  const result=await page.evaluate(async value=>{
+   const ui=hslUI.panels[0],canvas=()=>document.getElementById('hsl-selection-overlay');
+   const alpha=()=>{
+    const c=canvas();
+    return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((_,i)=>i%4===3);
+   };
+   const waitForMask=async()=>{
+    const end=performance.now()+15000;
+    while(!canvas()?.hslNativeKey||canvas().hslNativeKey!==hslGlobalSelectionKey(ui)){
+     if(performance.now()>end)throw Error('No live GPU mask at Feather '+hslChannel(ui).recipe.edge_feather);
+     await new Promise(requestAnimationFrame);
+    }
+   };
+   await waitForMask();
+   const original=alpha();
+   hslBegin(ui);
+   hslChannel(ui).recipe.edge_feather=value;
+   hslPreview(ui,true);
+   await waitForMask();
+   const held=alpha(),edge=canvas().hslNativeEdge;
+   hslEnd(ui);
+   await syncGlobalEditState();
+   await state.editCommandQueue;
+   await hslSelection(ui,{force:true});
+   await waitForMask();
+   const settled=alpha();
+   return {value,edge,changed:held.some((v,i)=>v!==original[i]),settledEdge:canvas().hslNativeEdge,selected:held.some(v=>v>0),
+    equal:held.length===settled.length&&held.every((v,i)=>v===settled[i])};
+  },value);
+  console.log('Feather held and released',active,result);
+  assert.ok(result.selected&&result.equal&&result.changed,JSON.stringify(result));
+ };
+ if(tag==='after')await checkFeather(false);
+ page.on('request',request=>{if(request.url().endsWith('/hsl-sample')){cpuRequests++;console.log('CPU selection',request.postData()?.slice(-360));}});
  await page.evaluate(async()=>{
   const ui=hslUI.panels[0], adjustments=structuredClone(state.adjustments);
   const recipe=adjustments.hdr.hsl.channels.find(c=>c.id===ui.channel).recipe;
   recipe.ranges[0].width=125;
-  recipe.saturation=30;
+  recipe.saturation=30;recipe.edge_feather=0;
   if(!await queueEditCommand('set_global_adjustments',{adjustments}))throw Error('HSL recipe rejected');
  });
  await page.waitForFunction(()=>state.acceptedPresentation?.exact&&!state.gpuDraftInFlight);
  await show();
  await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.hslNativeKey);
  cpuRequests=0;
- const result=await page.evaluate(async()=>{
+ if(tag==='after')await checkFeather(true);
+ const result=await page.evaluate(async rapid=>{
   const id='hsl-selection-overlay', overlay=document.getElementById(id), ui=hslUI.panels[0];
   const snapshot=document.createElement('canvas');
   snapshot.width=overlay.width;snapshot.height=overlay.height;
@@ -75,16 +112,18 @@ if(dragOnly){
   requestAnimationFrame(watch);
   try{
    hslBegin(ui);
-   for(let i=0;i<24;i++){
-    hslChannel(ui).recipe.ranges[0].width=125+i;
+   for(let i=0;i<(rapid?120:24);i++){
+    if(rapid)hslChannel(ui).recipe.edge_feather=48-i*.25;
+    else hslChannel(ui).recipe.ranges[0].width=125+i;
     hslPreview(ui,true);
-    await new Promise(resolve=>setTimeout(resolve,80));
+    if(rapid)await new Promise(requestAnimationFrame);
+    else await new Promise(resolve=>setTimeout(resolve,80));
    }
   }finally{running=false;hslEnd(ui);}
   const intervals=updates.slice(1).map((now,i)=>now-updates[i]).sort((a,b)=>a-b);
   return {frames,empty,replaced,paints:updates.length,fps:updates.length*1000/(performance.now()-start),
    medianMs:intervals.length?intervals[Math.floor(intervals.length/2)]:null};
- });
+ },rapid);
  assert.ok(result.frames>10,JSON.stringify(result));
  if(tag==='after'){
   assert.ok(result.paints>1,JSON.stringify(result));
@@ -93,6 +132,17 @@ if(dragOnly){
   assert.equal(cpuRequests,0,'Active global drag did not request CPU masks');
  }
  console.log(`PASS Show Selection ${tag}`,JSON.stringify({...result,cpuRequests}));
+ if(tag==='after'){
+  if(!rapid)await page.waitForFunction(()=>{
+   const ui=hslUI.panels[0],c=document.getElementById('hsl-selection-overlay');
+   return state.acceptedPresentation?.exact&&previewIdleNow()&&c?.hslNativeKey===hslGlobalSelectionKey(ui);
+  },null,{timeout:30000});
+  assert.equal(cpuRequests,0,'Final Fit mask should come from the same GPU source');
+  await page.evaluate(()=>setCustomZoom(100));
+  await page.waitForFunction(()=>state.zoomPercent===100&&!pendingCustomZoom()&&state.acceptedPresentation?.exact&&previewIdleNow(),null,{timeout:120000});
+  await checkFeather(true,16);
+  assert.equal(cpuRequests,0,'Zoomed Feather should use the same native readout');
+ }
  return;
 }
 const alignment=()=>page.evaluate(()=>{const image=document.getElementById('hsl-selection-overlay'),a=activePreviewElement().getBoundingClientRect(),b=image.getBoundingClientRect(),region=image.hslRegion||{x:0,y:0,width:1,height:1};return[Math.abs(a.left+region.x*a.width-b.left),Math.abs(a.top+region.y*a.height-b.top),Math.abs(region.width*a.width-b.width),Math.abs(region.height*a.height-b.height)];});

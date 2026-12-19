@@ -136,7 +136,7 @@ These limits apply independently to the HDR and SDR color panels.
 | Control | Purpose in plain English | How it works | Normal slider range | Direct-entry range |
 |---|---|---|---|---|
 | Temperature | Makes the image warmer or cooler. | Applies a finishing white-balance gain relative to neutral 6,500 K after source interpretation. | 2,000 to 12,000 K | **1,000 to 25,000 K** |
-| Green / Magenta Tint | Corrects or adds a green-to-magenta cast. | Adjusts the green-channel gain in the global white-balance stage. | -1 to +1 | **-2 to +2** |
+| Magenta / Green Tint | Move left toward magenta or right toward green. The centre is neutral. | Adjusts the green-channel gain in the global white-balance stage. | -1 to +1 | **-2 to +2** |
 | Saturation | Changes color strength evenly. | Scales chroma around ACEScg luma; -100% removes chroma. | -100% to +100% | **-100% to +300%** |
 | Vibrance | Strengthens quiet colors while protecting colors already strong. | Weights chroma gain by inverse relative chroma, so muted colors receive more of the adjustment. | -100% to +100% | **-100% to +300%** |
 | Red Hue | Rotates the red working primary. | Rotates the ACEScg red primary in the chromaticity plane. | -30° to +30° | **-180° to +180°** |

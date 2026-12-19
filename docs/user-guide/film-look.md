@@ -145,7 +145,7 @@ Click **Reset** at the top of the panel to return Film Look to Neutral.
 Film Look has the same controls in HDR and independent SDR. **Match HDR film
 look** copies those settings once; later HDR edits stay separate.
 
-Whole-photo **Match SDR** first tries a live link. **Linked to HDR** means the
+Whole-photo **Match HDR** first tries a live link. **Linked to HDR** means the
 HDR scene, local adjustments and Film are evaluated together once, with SDR
 applying its own bright-end compression afterward. It preserves the shared
 body contrast and colour relationships. HDR Film changes then flow into SDR.
@@ -155,7 +155,7 @@ shows a short reason.
 While linked, **SDR output exposure** and **Highlight Compression** remain SDR
 output controls. Editing SDR's own Film Look, Tone, colour or local grade
 unlinks that photo and uses independent SDR processing. **Unlink** does the
-same explicitly; Undo restores the link. Match SDR tries to link again. Old
+same explicitly; Undo restores the link. Match HDR tries to link again. Old
 saved grades do not silently acquire a link.
 
 The note at the bottom of the panel explains how the end result is handled:

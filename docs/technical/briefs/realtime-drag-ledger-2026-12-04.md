@@ -1,5 +1,25 @@
 # Realtime Grade drag ledger
 
+## December 19 — HSL selection while dragging
+
+Neo, working changes from e84ac073. Before any colour adjustment a channel
+used a 640 px CPU draft, including an independent blur, then a 1600 px
+settled selection. Use the existing GPU selection readout and whole-frame
+Feather guide for that channel too. No extra colour operation. At Fit
+on DSC05622 the held and released masks matched exactly with and without
+an active adjustment. The [paced check](../performance-table.md#december-19-2026--grade-controls-on-the-neo)
+feeds changes every 80 ms. It measures continuity only.
+
+Follow-up on the same photo and machine with 120 Feather changes
+at display cadence. Rejecting every readback overtaken by a pointer
+event gave 8 updates/s (median gap 149 ms). A single in-flight readback
+can now finish during the same gesture with unchanged input and channel.
+Keep strict matching on release. Fit reached 24–25 updates/s (median
+33 ms), within the 20–30 fps target for this scene. The mask also held
+at 100%. A zoom during release could start an unnecessary CPU sample.
+Let the pending viewport supply its own mask. Check heavier grades and
+zoomed cadence with Steve before sign-off.
+
 ## December 14 — Hybrid shadow repair
 
 V1-008 on the Neo, `a54b97ae` with working edits. Run the wider colour

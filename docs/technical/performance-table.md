@@ -1,3 +1,20 @@
+## December 19, 2026 — Grade controls on the Neo
+
+MacBook Neo, 8 GB, e84ac073 plus December 19 working changes, 1408 × 794.
+[HSL selection](../../codebase/output/v1-manual-dec19/feather.log) on
+DSC05622.ARW at Fit, 1,285 px. At 80 ms between Range inputs the overlay
+painted 23 updates, median 83 ms. No blank or replaced canvas in 120
+samples, no CPU mask requests. The independent held/released Feather
+checks at 48 matched every alpha value. This cadence cannot establish
+the maximum interactive rate.
+
+With one Edge Feather change per animation frame on the same picture,
+[discarding overtaken masks](../../codebase/output/v1-manual-dec19/rapid-original.log)
+gave 8 updates/s. The [same gesture](../../codebase/output/v1-manual-dec19/rapid-final.log)
+now gave 24.7 updates/s, median gap 33.4 ms, with all 120 samples
+covered. The 7,968 px source at 100% also held identical alpha on
+release at 16. The fast replay includes immediate zoom on release.
+
 ## December 19, 2026 — Match HDR on the Neo
 
 MacBook Neo, 8 GB, e84ac073 plus the masked exposure correction.

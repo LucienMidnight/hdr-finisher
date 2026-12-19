@@ -17,7 +17,7 @@ function setup(dpr = 2) {
   const stop = { hidden: false }, notice = { textContent: 'Picking' };
   const group = { classList: { toggle(_name, value) { collapsed = value; } }, querySelector: () => null };
   const host = { closest: () => collapsed ? group : null, querySelector: selector => selector === '.hsl-notice' ? notice : stop };
-  const context = vm.createContext({ HDRHSL, devicePixelRatio: dpr,
+  const context = vm.createContext({ HDRHSL, structuredClone, devicePixelRatio: dpr,
     state: { session: { session_id: 'photo' }, currentView: 'hdr', activeWorkflow: 'grade', gradeMode: 'global', adjustments: { hdr: {} } },
     selectedLocal: () => null, selectedMaskLeaf: owner => owner?.leaf, localGizmoVisible: owner => Boolean(owner?.gizmo),
     getComputedStyle: () => ({ getPropertyValue: name => ({ '--compact-action-size': '26px', '--text': '#f2f2f2', '--inverse': '#0c0c0c' })[name] }),
@@ -240,6 +240,7 @@ function setupSelection() {
 
 test('Show Selection repaints CPU fallback in place and keeps the previous mask through a failed settle', async () => {
   const h = setupSelection();
+  h.context.state.gpuPreview.available = false;
   h.context.hslFetchStage = async () => ({ selection_overlay: 23 });
   await h.context.hslSelection(h.ui, { draft: true });
   const first = h.canvas();
@@ -262,12 +263,14 @@ test('Show Selection repaints CPU fallback in place and keeps the previous mask 
 
 test('Show Selection keeps native pixels through delayed CPU drafts and clears on toggle or bypass', async () => {
   const h = setupSelection();
+  h.context.state.gpuPreview.available = false;
   h.context.hslFetchStage = async () => ({ selection_overlay: 17 });
   await h.context.hslSelection(h.ui, { draft: true });
   const first = h.canvas();
   let complete, cpuCalls = 0;
   h.context.hslFetchStage = () => new Promise(resolve => { complete = resolve; cpuCalls++; });
   const pending = h.context.hslSelection(h.ui, { draft: true });
+  h.context.state.gpuPreview.available = true;
   h.recipe.saturation = 20;
   h.context.hslSelection(h.ui, { draft: true });
   h.native().publish(h.atlas, [83]);

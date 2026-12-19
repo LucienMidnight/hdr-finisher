@@ -621,6 +621,7 @@
         <div class="control-title-row">
           <h1 class="panel-title">Control Panel</h1>
           <span id="grade-modified-summary" class="status-text muted">Default</span>
+          <button type="button" class="tool-button" id="grade-solo" aria-pressed="false" data-tooltip="Opening a module closes the others. Closed modules keep their adjustments.">Solo</button>
         </div>
         <div class="control-mode-switch proof-preview-switch" role="tablist" aria-label="Control Panel mode">
           <button id="grade-mode-global" data-control-mode="global" type="button" role="tab" aria-selected="true" aria-controls="control-mode-global" class="active">Global</button>
@@ -989,7 +990,7 @@
       </div>
 
       <div id="sdr-match-entire-actions" class="sdr-match-entire-actions hidden" aria-live="polite">
-        <button id="sdr-match-entire" class="button-primary" type="button">Match entire HDR grade</button>
+        <button id="sdr-match-entire" class="button-primary" type="button">Match HDR</button>
         <span id="sdr-match-entire-status" class="helper"></span>
       </div>
 
@@ -1186,7 +1187,7 @@
               <input id="hdr-wb" type="range" min="2000" max="12000" step="50" value="6500" data-path="hdr.white_balance_kelvin">
             </div>
             <div class="control-row" data-control-path="hdr.tint">
-              <div class="control-heading"><label for="hdr-tint">Green / Magenta Tint</label><output data-value-path="hdr.tint">0.00</output></div>
+              <div class="control-heading"><label for="hdr-tint">Magenta / Green Tint</label><output data-value-path="hdr.tint">0.00</output></div>
               <input id="hdr-tint" type="range" min="-1" max="1" step="0.01" value="0" data-path="hdr.tint">
             </div>
             <p class="control-subsection-label">Colorfulness</p>
@@ -1385,7 +1386,7 @@
             <p class="helper">Copies the current HDR color slider positions once. SDR color remains fully editable afterward; tone and exposure stay independent.</p>
             <div data-sdr-manual-color>
               <div class="control-row" data-control-path="sdr.white_balance_kelvin"><div class="control-heading"><label for="sdr-wb">Temperature</label><output data-value-path="sdr.white_balance_kelvin">6500 K</output></div><input id="sdr-wb" type="range" min="2000" max="12000" step="50" value="6500" data-path="sdr.white_balance_kelvin"></div>
-              <div class="control-row" data-control-path="sdr.tint"><div class="control-heading"><label for="sdr-tint">Green / Magenta Tint</label><output data-value-path="sdr.tint">0.00</output></div><input id="sdr-tint" type="range" min="-1" max="1" step="0.01" value="0" data-path="sdr.tint"></div>
+              <div class="control-row" data-control-path="sdr.tint"><div class="control-heading"><label for="sdr-tint">Magenta / Green Tint</label><output data-value-path="sdr.tint">0.00</output></div><input id="sdr-tint" type="range" min="-1" max="1" step="0.01" value="0" data-path="sdr.tint"></div>
               <p class="control-subsection-label">Colorfulness</p>
               <div class="control-row" data-control-path="sdr.saturation"><div class="control-heading"><label for="sdr-saturation">Saturation</label><output data-value-path="sdr.saturation">0%</output></div><input id="sdr-saturation" type="range" min="-1" max="1" step="0.01" value="0" data-path="sdr.saturation"></div>
               <div class="control-row" data-control-path="sdr.vibrance"><div class="control-heading"><label class="tooltip-trigger" for="sdr-vibrance" data-tooltip="Targets lower-chroma colors more strongly and protects colors that are already saturated.">Vibrance</label><output data-value-path="sdr.vibrance">0%</output></div><input id="sdr-vibrance" type="range" min="-1" max="1" step="0.01" value="0" data-path="sdr.vibrance"></div>

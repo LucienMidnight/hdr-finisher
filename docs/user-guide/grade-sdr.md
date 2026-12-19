@@ -2,7 +2,7 @@
 
 ## Match HDR into editable SDR controls
 
-Press **Match SDR** to fit the current HDR appearance into the SDR controls.
+Press **Match HDR** to fit the current HDR appearance into the SDR controls.
 The result is an independent, editable grade: changing one slider keeps all
 other matched values. Later HDR edits do not update this grade automatically;
 press Match again to replace the SDR grade, including manual tweaks, with a
@@ -24,6 +24,10 @@ copy it once. The same curve points can look different in HDR and SDR.
 **Match HDR tone** fits Exposure, Contrast and Exposure Bands. **Match HDR
 highlight compression** fits only the compression settings. Other SDR
 modules stay as they were. Undo restores the previous values in one step.
+
+Whole Match translates each local adjustment into SDR. The local
+**Match SDR** button separately checks how closely one adjustment can
+reproduce its HDR effect in the current SDR picture.
 
 Whole Match still asks before replacing edited SDR locals or an imported
 authored SDR base. Cancel keeps them. A fit can need review or be refused.
@@ -88,7 +92,7 @@ Brightens or darkens the finished SDR picture after Film Look and Vignette,
 before Highlight Compression. Use Exposure to change how the grade and film
 stock respond to light. Use SDR exposure comp when you like the look and only
 want to change its finished brightness. It defaults to 0 EV and stays active
-if you bypass the earlier Tone controls. Match SDR and Match HDR tone fit
+if you bypass the earlier Tone controls. Match HDR and Match HDR tone fit
 this slider to lift the main tones without re-exposing the film stock.
 
 ### Contrast and Pivot

@@ -7,7 +7,7 @@ function renderLinkedSdrState() {
   if (state.localSdrUnlinkPending && state.localSdrUnlinkPending.sessionId !== state.session?.session_id) state.localSdrUnlinkPending = null;
   const linked = Boolean(state.adjustments?.sdr?.linked_to_hdr);
   if (els.sdrMatchEntireStatus && linked) els.sdrMatchEntireStatus.textContent = "Linked to HDR · HDR edits update SDR live. SDR creative edits unlink.";
-  else if (els.sdrMatchEntireStatus && state.linkedSdrCreativeSnapshot) els.sdrMatchEntireStatus.textContent = "Independent SDR · Match SDR to try linking again.";
+  else if (els.sdrMatchEntireStatus && state.linkedSdrCreativeSnapshot) els.sdrMatchEntireStatus.textContent = "Independent SDR · Match HDR to try linking again.";
   const actions = els.sdrMatchEntireActions;
   if (!actions) return;
   actions.dataset.matched = String(Boolean(state.editDocument?.sdr_match?.materialized_status));
@@ -23,7 +23,7 @@ function renderLinkedSdrState() {
     unlink.type = "button";
     unlink.className = "button-secondary";
     unlink.textContent = "Unlink";
-    unlink.setAttribute("data-tooltip", "Returns to the independent SDR grade. Match SDR tries to link again. Undo restores the link.");
+    unlink.setAttribute("data-tooltip", "Returns to the independent SDR grade. Match HDR tries to link again. Undo restores the link.");
     unlink.addEventListener("click", () => {
       state.adjustments.sdr.linked_to_hdr = false;
       invalidatePreview("sdr"); debouncePreview("sdr"); renderLaneChrome();

@@ -89,7 +89,7 @@ highlights to a picture that does not contain them.
 | Control | Slider | Typed value | Notes |
 | --- | --- | --- | --- |
 | Temperature | 2,000 to 12,000 K | **1,000 to 25,000 K** |  |
-| Green / Magenta Tint | -1 to 1 | **-2 to 2** |  |
+| Magenta / Green Tint | -1 to 1 | **-2 to 2** |  |
 | Saturation | -100 to 100 % | **-100 to 300 %** |  |
 | Vibrance | -100 to 100 % | **-100 to 300 %** |  |
 | Red Hue | -30 to 30 ° | **-180 to 180 °** |  |
@@ -137,7 +137,7 @@ See the five-control Tone strength, Center and Width limits above.
 | Control | Slider | Typed value | Notes |
 | --- | --- | --- | --- |
 | Temperature | 2,000 to 12,000 K | **1,000 to 25,000 K** |  |
-| Green / Magenta Tint | -1 to 1 | **-2 to 2** |  |
+| Magenta / Green Tint | -1 to 1 | **-2 to 2** |  |
 | Saturation | -100 to 100 % | **-100 to 300 %** |  |
 | Vibrance | -100 to 100 % | **-100 to 300 %** |  |
 | Red Hue | -30 to 30 ° | **-180 to 180 °** |  |

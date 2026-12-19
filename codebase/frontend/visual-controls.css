@@ -119,6 +119,11 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 .range-shell[data-modifier="snap"] input::-webkit-slider-thumb { transition: left 80ms ease-out; }
 .range-shell[data-spectrum="true"] .slider-origin { display: none; }
 :root .control-row[data-control-path$=".tint"], :root .instrument-slider-control:has(input[data-local-grade="tint"]) { --color-rail-spectrum: var(--rail-tint-spectrum); }
+/* Tint keeps its magenta-to-green spectrum along the whole rail at rest and while dragging: the plain rail face and accent value fill above must not cover it. A manual overflow still shows its warning fill. */
+:root .control-row[data-control-path$=".tint"] .range-shell .slider-track,
+:root .instrument-slider-control:has(input[data-local-grade="tint"]) .range-shell .slider-track { background: var(--color-rail-spectrum); box-shadow: var(--rail-shadow); }
+:root .control-row[data-control-path$=".tint"] .range-shell:not(.manual-overflow) .slider-fill,
+:root .instrument-slider-control:has(input[data-local-grade="tint"]) .range-shell:not(.manual-overflow) .slider-fill { background: transparent; box-shadow: none; }
 :root .library { --library-left-w: var(--rail-w); }
 :root .library-folder-row { min-height: var(--library-row-h); height: var(--library-row-h); font-size: var(--font-size-md); }
 :root .library-folder-row:is(.active, [aria-selected="true"]) { box-shadow: none; }

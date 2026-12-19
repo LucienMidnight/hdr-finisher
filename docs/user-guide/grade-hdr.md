@@ -13,6 +13,10 @@ and enable Highlight Compression when you need a guaranteed delivery peak.
 
 ## Panel order and Peak
 
+Turn on **Solo** in the Control Panel header to close other modules as
+you open one in Global or Local. Closing a module keeps its effect.
+Solo starts off each time you launch the app.
+
 Below RAW highlight recovery, Denoise, Crop & Rotate and Perspective, both grade
 lanes show: Highlight Compression → Tone → Exposure Bands → Curves → Color
 sliders → HSL → Color wheels → Black & White → Detail → Film Look → Vignette.
@@ -142,7 +146,9 @@ Use Exposure Bands to lower a bright sky population, lift a dim subject, or resh
 
 ## Color
 
-### Temperature and Green/Magenta Tint
+### Temperature and Magenta / Green Tint
+
+Move Tint left toward magenta or right toward green. The full gradient stays visible while you drag.
 
 Apply a global white-balance adaptation relative to the neutral 6500 K setting. This is a finishing correction, not RAW white balance; the source has already been rendered into RGB.
 
@@ -171,6 +177,10 @@ colour band or use **Pick** on the picture. **Add** includes more colours
 and **Subtract** excludes them. **Show selection** follows the wheel as you
 drag. When the graphics card draws the adjustment, the overlay uses the same
 selection as the picture, even when zoomed in.
+
+Use **Reset** beside the channel name to undo that channel’s changes.
+The Reset at the top of HSL clears the whole module. When adjusting
+Edge feather, you can use **Show selection** before changing any colour.
 
 Close or bypass HSL, press **Escape**, leave Grade, or open another photo to
 stop picking. Reopening HSL won't restart the picker.

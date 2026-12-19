@@ -1,3 +1,26 @@
+## December 19, 2026 — Grade panel and HSL selection
+
+Solo starts off, lasts for the session and closes other disclosures when
+a module opens in Global or Local. It does not bypass closed modules.
+The global Tint rail reads Magenta / Green Tint in the same order as
+the full gradient. Values and colour direction are unchanged. The main
+SDR tab action reads Match HDR or Rematch HDR. The Local button continues
+to target the selected adjustment only.
+
+Keep sampling modes together under the wheel. Distinguish the selection
+toggle from picking and reset one modified channel beside its name.
+Before a channel changes colour, its selection can use the next free
+GPU slot without increasing the colour pass count. Share the same
+whole-frame Feather guide and visible source used by active channels.
+If that optional layer cannot be admitted, keep drawing the grade.
+CPU Global masks use the same 1,600 px limit while held and settled.
+
+The one outstanding readback may finish within its gesture when more
+input arrives for the same channel. Reject stale source changes and
+require the latest selection on release. Check the actual mask and
+the rate of visible updates separately. See the December 19 drag ledger.
+Tone response remains under review in V1-057.
+
 ## December 19, 2026 — Curves precision
 
 The first 16 CSS pixels of ordinary point travel on each axis apply
@@ -493,7 +516,7 @@ Steve approved a separate **SDR exposure comp** slider below Exposure. In
 generated, authored and linked SDR it changes the finished picture after Film
 Look and Vignette, before Highlight Compression and the final gamut map.
 Zero EV leaves the SDR untouched. It remains active when Tone is bypassed.
-Match SDR and Match HDR tone keep Exposure at the effective HDR Exposure
+Whole-picture Match HDR and Match HDR tone keep Exposure at the effective HDR Exposure
 and fit this separate output gain to the brighter SDR Match target. Contrast,
 Exposure Bands and Highlight Compression remain editable. Match acceptance
 guards and the saved adjustment schema did not change.

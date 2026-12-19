@@ -3,6 +3,10 @@ const controlPanelFoldouts = new Map();
 /* Session-only Control Panel organization; existing controls retain their listeners. */
 function initializeControlPanel() {
   const rail = document.getElementById("grade-workflow-panel");
+  const solo = document.getElementById("grade-solo");
+  solo.addEventListener("click", () => {
+    solo.setAttribute("aria-pressed", String(solo.getAttribute("aria-pressed") !== "true"));
+  });
   const makePanel = mode => {
     const panel = document.createElement("div");
     panel.id = `control-mode-${mode}`;
@@ -18,6 +22,29 @@ function initializeControlPanel() {
   for (const selector of ["#raw-settings-section", '[data-group="raw-highlights"]', '[data-group="denoise"]', '[data-group="geometry"]', '[data-group="perspective"]', ".lane-folder-shell"]) {
     global.append(document.querySelector(selector));
   }
+  global.addEventListener("click", event => {
+    if (solo.getAttribute("aria-pressed") !== "true") return;
+    const button = event.target.closest(".group-toggle, #raw-settings-toggle");
+    if (!button || button.disabled || button.getAttribute("aria-expanded") !== "false") return;
+    const current = button.closest(".control-group");
+    for (const group of global.querySelectorAll(".control-group:not(.collapsed)")) {
+      if (group === current) continue;
+      setControlGroupCollapsed(group, true);
+      if (group.dataset.group === "perspective") abandonPerspectiveDraft();
+    }
+    if (state.rawSettingsOpen && button !== els.rawSettingsToggle) {
+      state.rawSettingsOpen = false;
+      renderRawImportControls(state.session);
+    }
+  }, true);
+  local.addEventListener("click", event => {
+    if (solo.getAttribute("aria-pressed") !== "true") return;
+    const opening = event.target.closest(".control-foldout > summary")?.parentElement;
+    if (!opening || opening.open) return;
+    for (const other of local.querySelectorAll(".control-foldout[open]")) {
+      if (!other.contains(opening)) other.open = false;
+    }
+  });
   const label = text => {
     const node = document.createElement("div");
     node.className = "control-shared-label";
