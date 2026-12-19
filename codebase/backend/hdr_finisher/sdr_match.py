@@ -601,7 +601,14 @@ def _translate_local_grade(
     )
     input_sdr = automatic_sdr_match_luma(scene_values)
     output_sdr = automatic_sdr_match_luma(np.maximum(_acescg_luma(output)[0], 0.0))
-    _fit_local_tonal_controls(sdr_grade, input_sdr, output_sdr)
+    # Above the shoulder many distinct HDR samples collapse to the same
+    # SDR white. Their gain is no longer measurable. Count those samples
+    # by the remaining slope at both ends of the HDR adjustment.
+    sensitivity = np.minimum(
+        automatic_sdr_match_derivative(match_uncompressed_luma(scene_values)),
+        automatic_sdr_match_derivative(match_uncompressed_luma(_acescg_luma(output)[0])),
+    )
+    _fit_local_tonal_controls(sdr_grade, input_sdr, output_sdr, sensitivity=sensitivity)
     # A local supported only by specular pixels must not reappear as a broad SDR
     # adjustment. Preserve mixed/body masks, but smoothly neutralize tone when
     # the mask-weighted shoulder derivative says no editable SDR body remains.
@@ -612,7 +619,8 @@ def _translate_local_grade(
     return sdr_grade
 
 
-def _fit_local_tonal_controls(grade: LocalGrade, source_luma: np.ndarray, target_luma: np.ndarray) -> None:
+def _fit_local_tonal_controls(grade: LocalGrade, source_luma: np.ndarray, target_luma: np.ndarray, *,
+                              sensitivity: np.ndarray | None = None) -> None:
     source = np.asarray(source_luma, dtype=np.float32)
     target = np.asarray(target_luma, dtype=np.float32)
     valid = np.isfinite(source) & np.isfinite(target) & (source > 1e-5) & (target > 1e-5)
@@ -622,7 +630,7 @@ def _fit_local_tonal_controls(grade: LocalGrade, source_luma: np.ndarray, target
     target = target[valid]
     ramp = np.repeat(source[None, :, None], 3, axis=-1)
     trial = LocalGrade(highlights_center=1.75, highlights_width=3.5)
-    weights = np.maximum(automatic_sdr_match_derivative(source), 0.05)
+    weights = np.ones_like(source) if sensitivity is None else sensitivity[valid]
 
     def loss():
         rendered = _apply_local_grade(ramp, trial, PreviewKind.SDR)[0, :, 0]
@@ -631,6 +639,16 @@ def _fit_local_tonal_controls(grade: LocalGrade, source_luma: np.ndarray, target
         return float(np.mean(weights * (linear + .05 * log)))
 
     best = loss()
+    # A half-stop first step cannot reach a multi-stop lift. Start from
+    # the measured body gain when it beats the neutral starting point.
+    body = weights >= .5
+    if np.any(body):
+        trial.exposure = float(np.clip(np.median(np.log2(target[body] / source[body])), -8, 8))
+        measured = loss()
+        if measured < best:
+            best = measured
+        else:
+            trial.exposure = 0.
     for scale in (1.0, .5, .2, .1, .05):
         for name, step in (("exposure", .5), ("contrast", .25), ("blacks", 50),
                            ("shadows", 50), ("midtones", 50), ("highlights", 50), ("whites", 50)):

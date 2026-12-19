@@ -1,3 +1,14 @@
+## December 19, 2026 — Match HDR on the Neo
+
+MacBook Neo, 8 GB, e84ac073 plus the masked exposure correction.
+[Whole Match](../../codebase/output/v1-manual-dec19/sdr-match-gpu-interaction.log)
+request to response, excluding display. With the translated local lift,
+the denoised headroom TIFF fitted in 699 ms and the denoised Match scene
+in 1,057 ms. The Match scene without Denoise used 175 GPU candidates and
+CPU verification in 1,352 ms. All three returned editable grades flagged
+for review. A stronger lamp adjustment failed both limits and preserved
+the prior document and history.
+
 ## December 19, 2026 — First Deep Clean Fit after a zoomed switch on the Neo
 
 V1-030. MacBook Neo, 8 GB, local app `45dbe9e1`, Steve's DSC00786.ARW

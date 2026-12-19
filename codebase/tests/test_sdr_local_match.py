@@ -62,6 +62,24 @@ def test_no_contribution_is_no_edit(case):
     assert fit_local_sdr(source, adjustments, [local], local.id).grade is None
 
 
+def test_shadow_lift_survives_whole_translation_and_individual_fit():
+    from hdr_finisher.models import PreviewKind
+    from hdr_finisher.sdr_match import _apply_local_grade, _materialize_local_grades
+
+    _, adjustments, local = fixture()
+    local.hdr_grade.saturation = 0
+    local.hdr_grade.exposure = 1.45
+    values = np.geomspace(.001, .08, 10).astype(np.float32)
+    ramp = np.repeat(values[None, :, None], 3, axis=-1)
+    source = np.tile(ramp, (16, 4, 1)) * .15
+    translated = _materialize_local_grades(source, source * 2**1.45, adjustments, [local])[0]
+    pixels = _apply_local_grade(ramp, translated.sdr_grade, PreviewKind.SDR)
+    np.testing.assert_allclose(np.log2(pixels / ramp), 1.45, atol=.01)
+    result = fit_local_sdr(source, adjustments, [translated], local.id)
+    assert result.grade is not None
+    assert result.metrics["p95_delta_e"] <= 3
+
+
 def store_fixture(tmp_path):
     source, adjustments, local = fixture()
     filename = tmp_path / "source.png"

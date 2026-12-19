@@ -131,5 +131,7 @@ def fit_local_sdr(source, adjustments, locals_, target_id, *, reference_white_ni
             or metrics["median_luma_error"] > .01 or metrics["p95_luma_error"] > .05
             or metrics["median_oklab_error"] > .015 or metrics["p95_oklab_error"] > .04
             or metrics["mean_delta_e"] > 1 or metrics["p95_delta_e"] > 3):
+        from .diagnostics import log
+        log("match", "local_match_route", level="warn", route="refused", reason="quality_limits", metrics=metrics)
         raise LocalMatchRefused(metrics)
     return LocalMatchResult(best_grade, f"Matched {parent.name} to SDR.", metrics)

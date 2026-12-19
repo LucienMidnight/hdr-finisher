@@ -5,6 +5,22 @@ one quarter of that distance. Further movement follows the pointer at
 normal speed. Ctrl retains the existing fine adjustment. Click, keyboard,
 point placement, grade values and curve interpolation are unchanged.
 
+## December 19, 2026 — Match masked exposure changes
+
+Whole Match translates each local grade once. The old ramp fit evaluated
+the shoulder slope on values already compressed to SDR. Multiple bright
+HDR samples collapsed to near-white and voted for a much weaker lift in
+shadows. Weight each pair by the smaller pre-compression slope and try the
+median body gain as the initial Exposure, keeping it only when loss falls.
+This also gives individual Match a better starting point. A separate
+local refusal logs the quality metrics and preserves the previous grade.
+
+On a neutral shadow ramp a 1.45-stop adjustment formerly gave about
+0.2–0.6 stops and now gives 1.45. The individual gradient fit passed
+the same colour gates. Repeat Match to get the change. Saved recipes
+do not change on open. Steve’s December 19 unsaved brush edit was
+unavailable for an exact replay.
+
 ## December 18, 2026 — Standard Inpaint on texture
 
 [V1-024](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint).

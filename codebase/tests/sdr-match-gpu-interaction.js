@@ -20,6 +20,7 @@ function sameBuffer(left, right) {
     // Keep the difficult headroom scene as a real refusal check, then
     // exercise the complete editing workflow on both supported routes.
     await checkMatch(page, "hdr_headroom.tiff", { denoise: true, expectRefusal: true });
+    await checkMatch(page, "hdr_headroom.tiff", { denoise: true });
     await checkMatch(page, "hdr_match_scene.tiff", { denoise: true });
     await checkMatch(page, "hdr_match_scene.tiff", { denoise: false });
   } finally {
@@ -51,7 +52,7 @@ async function checkMatch(page, fixture, { denoise, expectRefusal = false }) {
     const { session } = await sessionResponse.json();
     await page.evaluate((loadedSession) => activateDesktopSession(loadedSession, ""), session);
 
-    const authored = await page.evaluate(async (denoise) => {
+    const authored = await page.evaluate(async ({denoise, expectRefusal}) => {
       state.adjustments.hdr.exposure = 0.35;
       state.adjustments.hdr.contrast = 0.18;
       state.adjustments.hdr.film_look.grain_amount = 12;
@@ -64,7 +65,9 @@ async function checkMatch(page, fixture, { denoise, expectRefusal = false }) {
       if (!await syncGlobalEditState()) throw new Error("Could not save HDR Match fixture grade: " + status.get("edit")?.message);
       const local = newLocalAdjustment("linear_gradient");
       local.name = "Masked lamp control";
-      local.hdr_grade.exposure = 0.4;
+      // The ordinary lamp lift now fits. Keep a second, harder masked
+      // change to exercise refusal and unchanged history on the same photo.
+      local.hdr_grade.exposure = expectRefusal ? 3 : 0.4;
       local.hdr_grade.highlights = 0.65;
       local.hdr_grade.saturation = 0.12;
       if (!await queueEditCommand("create_local", { local })) throw new Error("Could not save HDR Match fixture local: " + status.get("edit")?.message);
@@ -77,7 +80,7 @@ async function checkMatch(page, fixture, { denoise, expectRefusal = false }) {
         beforeSdr: JSON.stringify(state.adjustments.sdr),
         denoise: structuredClone(state.denoise),
       };
-    }, denoise);
+    }, {denoise, expectRefusal});
 
     await page.locator("#view-sdr").click();
     const editState = async () => {
