@@ -8,9 +8,10 @@ const { PNG } = require("playwright-core/lib/utilsBundle");
 const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 
-const coldZoom = process.argv.includes("--cold-zoom");
-const output = path.resolve(__dirname, coldZoom
-  ? "../output/v1-031-neo-zoom/check" : "../output/review/high-iso-denoise/step36d");
+const fitHandoff = process.argv.includes("--fit-handoff");
+const coldZoom = fitHandoff || process.argv.includes("--cold-zoom");
+const output = path.resolve(__dirname, process.env.HDR_FINISHER_ZOOM_OUTPUT || (fitHandoff ? "../output/high-iso-fit-handoff" : coldZoom
+  ? "../output/v1-031-neo-zoom/check" : "../output/review/high-iso-denoise/step36d"));
 const baseline = process.argv.includes("--baseline");
 
 
@@ -213,10 +214,45 @@ async function main() {
           await ready("clean_grain", null);
         });
         await measure("zoom in with Clean Grain", () => wheel(170.6, "clean_grain"));
+        if (fitHandoff) {
+          await page.route("**/fit-cache?*", route => route.fulfill({status:404}));
+          await page.evaluate(() => {
+            const renderer = state.gpuPreview, record = renderer.recordStage;
+            window.fitStages = [];
+            renderer.recordStage = function(stage, info) {
+              if (["high-iso-filter-ready","high-iso-fit-cancelled","high-iso-fit-planes"].includes(stage)) {
+                window.fitStages.push({stage, ...info, at:performance.now()});
+              }
+              return record.apply(this,arguments);
+            };
+          });
+        }
         await measure("switch to Deep Clean while zoomed", async () => {
           await method.selectOption("high_iso");
           await ready("high_iso", 170.6);
         });
+        if (fitHandoff) {
+          await page.waitForFunction(() => window.fitStages.some(row => row.stage === "high-iso-filter-ready"
+            && row.background && performance.now() - row.at > 3000), null, wait);
+          const fitZoom = (await picture()).fit;
+          const fit = await measure("Fit during idle reduction", async () => {
+            if (process.argv.includes("--wheel-fit")) {
+              await page.evaluate(() => setCustomZoom(state.fitZoomPercent, null, {continuous:true}));
+              await ready("high_iso",fitZoom);
+              return;
+            }
+            await page.evaluate(() => setZoomMode("fit"));
+            await ready("high_iso",null);
+          });
+          const stages = await page.evaluate(() => window.fitStages);
+          console.log("Fit stages",JSON.stringify(stages));
+          assert.ok(!fit.before.fitResident && fit.after.fitResident && fit.frames > 0);
+          if (!baseline) {
+            assert.equal(stages.filter(row => row.stage === "high-iso-filter-ready").length,1);
+            assert.ok(stages.some(row => row.stage === "high-iso-fit-planes" && row.background && row.nativeCores > 0));
+          }
+          continue;
+        }
         const cold = await measure("zoom out before Deep Clean Fit is prepared", () => wheel(48.4));
         assert.equal(cold.before.fitResident, false);
         assert.equal(cold.after.whole, "clean_grain", "Exercise the retained whole picture under a new sharp region");

@@ -241,10 +241,8 @@ function holdZoomForWholePicture(intent) {
       }
       if (!drawn && current()) {
         task.residentMissedKey = wholeKey;
-        // Only a genuinely cold Clean Grain reduction (missing reduced Fit
-        // cache) takes seconds and must wait for wheel motion to settle.
-        // Warm Fit caches and non-Clean-Grain grades draw in ~5-15 ms and must
-        // run immediately so zooming out never freezes on "Loading Fit".
+        // Both Grain methods can need a whole-sensor pass. Wait for the
+        // wheel to settle only when the required Fit is not resident.
         const coldCleanGrain = Boolean(state.gpuPreview?.needsColdCleanGrainReduction?.(edge));
         const deferReduction = coldCleanGrain || (highIso && !residentFit);
         if (deferReduction) {

@@ -1,3 +1,14 @@
+## December 19 — Deep Clean Fit during a zoomed switch
+
+The existing background job can finish when a Fit click or continuous
+zoom needs its exact dimensions on the same picture. Only a running
+whole-picture reduction can do this. A different viewport, source,
+recipe or guide interrupts it. The foreground still owns presentation.
+No extra image, cache allowance, quality tier or rendering method.
+Measure sensor filtering and cancelled work separately in diagnostics.
+See the [Neo replays](../../technical/performance-table.md#december-19-2026--deep-clean-fit-adoption-on-the-neo).
+The cold sensor filter remains open in V1-030.
+
 ## December 19 — Clean Grain neutral background support
 
 Steve reported grey-blue patches on lips and a nostril. Reproduced at 37%

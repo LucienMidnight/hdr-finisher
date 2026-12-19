@@ -286,11 +286,15 @@
     let tail = Promise.resolve();
     let saveTimer, saveAbort, saveFlight;
     let foregroundRuns = 0;
+    let foregroundFit = null;
     let closed = false;
     // Fit, native tiles and other Grade consumers share one GPU source. Keep
     // cache eviction and destruction behind the last submitted consumer.
-    const run = (current, work, background = false) => {
+    const run = (current, work, background = false, fitTarget = null) => {
       if (!background) {
+        // Only a queue made entirely of draws of this same whole picture
+        // can share its preparation. A viewport, guide or recipe edit wins.
+        foregroundFit = !foregroundRuns || foregroundFit === fitTarget ? fitTarget : null;
         foregroundRuns++;
         cancelFitSave();
       }
@@ -938,7 +942,10 @@
       finally { scratch?.close(); }
     }
     function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels, prepareOnly = false) {
-      const pending = run(prepareOnly ? () => !foregroundRuns && current() : current, async check => {
+      const targetSize = !guide && !displayRegion && !residentOnly ? outWidth + "x" + outHeight : null;
+      let buildingFit = false;
+      const canPrepare = () => (!foregroundRuns || (buildingFit && foregroundFit === targetSize)) && current();
+      const pending = run(prepareOnly ? canPrepare : current, async check => {
         if (residentOnly && !hasFit(outWidth, outHeight)) return null;
         await prepareRender();
         check();
@@ -991,6 +998,7 @@
         }
         let builtFit = false, restoredFit = false;
         if (missing.size) {
+          buildingFit = prepareOnly && Boolean(targetSize);
           const bands = [];
           const start = performance.now();
           // The delivery broker exposes a read-only copy of this lookup.
@@ -1019,7 +1027,18 @@
               }
             }
             if (!hit) {
+              const filterStarted = performance.now();
               await prepareReduction(check,action,displayRegion,timing);
+              if (!displayRegion && !guide) {
+                const durationMs = performance.now()-filterStarted;
+                renderer.recordStage("high-iso-filter-ready", {
+                  width:outWidth,height:outHeight,background:prepareOnly,durationMs,retained:Boolean(filteredCache)
+                });
+                globalThis.HDRDiagnostics?.event?.("denoise","high_iso_filter_ready",{
+                  width:outWidth,height:outHeight,background:prepareOnly,duration_ms:Math.round(durationMs),
+                  retained:Boolean(filteredCache)
+                },action);
+              }
               if (!displayRegion && !guide && !residentOnly) {
                 companion = await prepareMiddleZoom(levels,outWidth*outHeight*pixelBytes,action,check);
               }
@@ -1039,9 +1058,16 @@
             }
             renderer.recordStage(displayRegion ? "high-iso-display-planes" : "high-iso-fit-planes",
               {durationMs:performance.now()-start,width:outWidth,height:outHeight,region:displayRegion,
-                reusedPixels,nativeCores,
+                reusedPixels,nativeCores,background:prepareOnly,
                 cacheHit:hit,lens:Boolean(header.lens),stages,middleZoom:companion?.longEdge,middleZoomBytes:companion?.bytes});
           } catch (error) {
+            if (!displayRegion && !guide && error.name === "AbortError") {
+              globalThis.HDRDiagnostics?.event?.("denoise","high_iso_fit_cancelled",{
+                width:outWidth,height:outHeight,background:prepareOnly,duration_ms:Math.round(performance.now()-start)
+              },action);
+              renderer.recordStage("high-iso-fit-cancelled",{width:outWidth,height:outHeight,
+                background:prepareOnly,durationMs:performance.now()-start,stages});
+            }
             if (!response?.bodyUsed) await response?.body?.cancel().catch(()=>{});
             bands.forEach(band => band.sum.release());
             releaseFit(companion);
@@ -1091,7 +1117,7 @@
           check();
           return { ...outputEntry(out,area), ...(displayRegion ? {displayRegion:area} : {}) };
         } catch (error) { out.release(); throw error; }
-      },prepareOnly);
+      },prepareOnly,targetSize);
       return prepareOnly ? pending.finally(queueFitSave) : pending;
     }
     const prepareFit = (w,h,current,levels) => fit(w,h,null,current,null,false,null,false,levels,true);

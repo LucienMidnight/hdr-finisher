@@ -556,7 +556,17 @@ function queueHighIsoRecipeFit(lane) {
     const size = gpuFrameSizeAt(edge);
     if (!size || Math.max(size.width, size.height) >= Math.max(picture.width, picture.height)) return;
     try {
-      const needsCompanion = await picture.prepareFit(size.width, size.height, idle,
+      // Let an already running reduction finish through a matching zoom to
+      // Fit. It is still interruptible by a different view or source edit.
+      const wanted = () => {
+        if (renderer.highIsoSource !== source || source.picture !== picture) return false;
+        if (idle()) return true;
+        const zooming = pendingCustomZoom() || state.zoomRefinementTimer || state.zoomRefinementInFlight;
+        return (zooming || state.zoomMode === "fit") && current() && !runtime.dirty
+          && !picture.hasFit(size.width,size.height) && requestedZoomPercent() <= state.fitZoomPercent + .001
+          && denoiseUnderlayerEdge() === edge;
+      };
+      const needsCompanion = await picture.prepareFit(size.width, size.height, wanted,
         edge === gradeFitProcessingEdge() ? () => grainZoomLevels(edge) : null);
       if (needsCompanion && current()) {
         retry();

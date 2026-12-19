@@ -1,3 +1,28 @@
+## December 19, 2026 — Deep Clean Fit adoption on the Neo
+
+V1-108 and V1-030. MacBook Neo, 8 GB, 1408 × 794. Working changes
+from e84ac073, DSC00786.ARW, automatic lens correction, 1,285 × 858
+Fit, no disk hit. Switch to Deep Clean at 170.6%, let sensor filtering
+finish, then request Fit three seconds into the background resize.
+Measure request to exact GPU presentation and idle, with the compositor
+probe running. One before and after replay for each path.
+
+[Fit button](../../codebase/output/v1-manual-dec19/fit-before.log) took
+8.67 s. The filtered sensor survived but the reduction restarted.
+[Adopting the same job](../../codebase/output/v1-manual-dec19/fit-after.log)
+took 5.07 s. [Continuous zoom to Fit](../../codebase/output/v1-manual-dec19/wheel.log)
+still repeated the work in 8.91 s because the old picture covered the
+new zoom without a held layout. [Including that route](../../codebase/output/v1-manual-dec19/wheel-final.log)
+took 5.17 s. Both successful replays used one background pass of
+216 tiles, with no uncovered or black samples.
+
+The original [display reset and zoom-out replay](../../codebase/output/v1-manual-dec19/cold.log)
+passed 1,971 samples. Zoom to 48.4% took 9.99 s. The subsequent
+measurement, reset and zoom to 28.5% together took 23.40 s. These
+are separate actions from the Fit replays. A truly cold whole-sensor
+filter still costs about 13 s. This does not establish a new time
+for Steve’s 2,054 px Fit or eliminate the wait from a cold start.
+
 ## December 19, 2026 — Grade controls on the Neo
 
 MacBook Neo, 8 GB, e84ac073 plus December 19 working changes, 1408 × 794.
