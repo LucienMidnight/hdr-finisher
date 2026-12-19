@@ -238,6 +238,27 @@ function setupSelection() {
   return { context, ui, button, recipe, grade, atlas, native, canvas: () => canvas, appends: () => appends, ctx };
 }
 
+test('Feather before a colour edit can paint through moving input but never across a source change or release', () => {
+  const h = setupSelection();
+  h.recipe.edge_feather = 12;
+  const initial = h.native();
+  h.recipe.edge_feather = 24;
+  initial.publish(h.atlas, [31]);
+  assert.equal(h.ctx.alpha, 31);
+  const next = h.native();
+  h.grade.exposure = 1;
+  next.publish(h.atlas, [67]);
+  assert.equal(h.ctx.alpha, 31);
+  const previous = h.native();
+  h.recipe.edge_feather = 48;
+  h.ui.gesture = false;
+  previous.publish(h.atlas, [99]);
+  assert.equal(h.ctx.alpha, 31);
+  h.native().publish(h.atlas, [103]);
+  assert.equal(h.ctx.alpha, 103);
+  assert.equal(h.appends(), 1);
+});
+
 test('Show Selection repaints CPU fallback in place and keeps the previous mask through a failed settle', async () => {
   const h = setupSelection();
   h.context.state.gpuPreview.available = false;

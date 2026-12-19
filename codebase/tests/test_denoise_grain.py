@@ -823,7 +823,7 @@ def test_prepared_grain_preview_and_guide_bands_match_delivery(monkeypatch, tmp_
     assert np.any(original != delivery)
     for flag in ("0", "1"):
         monkeypatch.setenv("HDR_FINISHER_PREPARED_GRAIN", flag)
-        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v3"
+        assert finished_clean_grain_suffix(document) == ":clean-grain-prepared-v4"
         for saved in (False, True):
             recipe = replace(controls, stronger_mottle_removal=saved)
             np.testing.assert_array_equal(adaptive.resolve_adaptive(source, model, recipe), delivery)

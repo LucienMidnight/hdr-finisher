@@ -111,12 +111,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0161 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0035 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0066 |  |
-| tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 16 | 0.0503 | 0.0395 |  |
+| tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 17 | 0.0503 | 0.0354 |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 5 | 0.2006 | 0.2086 |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0114 | 0.0114 |  |
 | tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 9 | 0.1831 | 0.1213 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full | 5 | 0.5757 | 0.1672 |  |
-| tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.3211 | 0.3686 |  |
+| tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.3211 | 0.362 |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0095 | 0.0054 |  |
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0036 | 0.0016 |  |
 | tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 13 | 0.022 | 0.0219 |  |
@@ -251,7 +251,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 14 | 0.2526 | 0.1883 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0248 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.1745 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 37 | 8.5325 | 21.6069 | needs_native_helper; Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift'); Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Rebuild optional native filters for Clean Grain delivery."); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 38 | 8.5325 | 23.0363 | needs_native_helper; Conditional skip: not hasattr(denoise_filters.library(), 'clean_grain_lift'); Conditional skip: not hasattr(native, 'colour_guides'); Conditional skip: variant and (not hasattr(native, 'colour_guides_relative')); pytest.skip("Rebuild optional native filters for Clean Grain delivery."); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
@@ -360,7 +360,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.8442 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0731 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.0095 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 27 | 1.8558 | 0.9359 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 27 | 1.8558 | 0.858 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 3.5736 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0121 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4827 |  |
@@ -456,7 +456,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_export.py | Checks sdr export behavior and regression contracts. | 14 | 0.6177 | 0.396 |  |
 | tests/test_sdr_gamut.py | Checks sdr gamut behavior and regression contracts. | 34 | 0.0556 | 0.023 |  |
 | tests/test_sdr_link.py | Checks sdr link behavior and regression contracts. | 14 | 1.7091 | 0.6263 |  |
-| tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 17 | 3.9658 | 1.9308 |  |
+| tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 18 | 3.9658 | 1.9653 |  |
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 4 | 3.0405 | 1.994 |  |
 | tests/test_sdr_match_inputs.py | Checks sdr match inputs behavior and regression contracts. | 10 | 0.2418 | 0.1058 |  |
 | tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 10 | 11.5699 | 8.3141 |  |
@@ -2530,7 +2530,7 @@ brush mask interaction. Runs assertions and captures in an isolated Electron app
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. It retains checks for Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2557,7 +2557,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-overlay-review.js`
 
-Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Use --drag-only to check the same visible canvas and zero empty frames during native Show Selection updates on DSC05622.ARW.
+Real-photo Feather continuity, selection containment, zoom alignment, disclosure cleanup and Library grid pixels. On DSC05622.ARW use --drag-only for held and released Feather masks with and without an active adjustment, Fit and 100% coverage, no CPU sampling and no empty frames. Add --rapid for display-paced Feather input and immediate zoom on release.
 
 - Expected minutes: Windows 0.553; Mac 0.295.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3332,7 +3332,7 @@ Collects registered Grade captures and same-input native readbacks. Also checks 
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls. Use --cn-recipe-review --portrait-colour for Clean Grain on DSC05622.ARW at 37% and 100% with Color Splotches at full, zero and restored. Inspect lips and nostril.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
@@ -3368,7 +3368,7 @@ Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready. With --fit-handoff on DSC00786.ARW, interrupt a cold background resize after three seconds with Fit. Add --wheel-fit for continuous zoom to Fit. Check a single whole-frame preparation, reuse of the background reduction and no uncovered frames. Use --baseline only to collect the prior behaviour.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
@@ -4377,7 +4377,7 @@ Automatic editing peak and preview replacement. Runs assertions and captures in 
 
 #### `tests/sdr-match-gpu-interaction.js`
 
-Checks that the high-headroom TIFF is refused safely with edits intact. Fits the Match scene with a local using both a denoised CPU proxy and CPU-certified GPU candidates. Verifies editable pixels and exact Undo/Redo. The four SDR module Match buttons must change only their settings and undo in one step.
+Checks both an editable 0.4 EV local lift and a safe refusal with edits intact at 3 EV on the high-headroom TIFF. Fits the Match scene with a local using both a denoised CPU proxy and CPU-certified GPU candidates. Verifies editable pixels and exact Undo/Redo. The four SDR module Match buttons must change only their settings and undo in one step.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4478,7 +4478,7 @@ Collects registered Grade captures and same-input native readbacks. Also checks 
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz stock/guarded pair. --slider-replay runs synthetic and trusted mouse input at 30/60 Hz on DSC00264.ARW at 100%. It requires live Splotches frames and verifies the compositor pixels change while held. It records delivered input rate and held cadence for Amount and Color Noise separately, and checks exact GPU release for all three controls. Use --cn-recipe-review --portrait-colour for Clean Grain on DSC05622.ARW at 37% and 100% with Color Splotches at full, zero and restored. Inspect lips and nostril.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
@@ -4505,7 +4505,7 @@ Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the de
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. With --cold-zoom, checks the retained picture through a display reset, peak measurement and zoom-out before Deep Clean Fit is ready. With --fit-handoff on DSC00786.ARW, interrupt a cold background resize after three seconds with Fit. Add --wheel-fit for continuous zoom to Fit. Check a single whole-frame preparation, reuse of the background reduction and no uncovered frames. Use --baseline only to collect the prior behaviour.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
@@ -5130,7 +5130,7 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. It retains checks for Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5139,7 +5139,7 @@ Real Electron captures and samples both scrollbar states in Grade Global/Local/R
 
 #### `tests/curve-editor-interaction.js`
 
-Curves pointer and keyboard movement, HDR/SDR white guides, and editing SDR headroom. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Curves small-drag precision and keyboard movement, HDR/SDR white guides, and editing SDR headroom. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.332; Mac 0.109.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5184,7 +5184,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-overlay-review.js`
 
-Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Use --drag-only to check the same visible canvas and zero empty frames during native Show Selection updates on DSC05622.ARW.
+Real-photo Feather continuity, selection containment, zoom alignment, disclosure cleanup and Library grid pixels. On DSC05622.ARW use --drag-only for held and released Feather masks with and without an active adjustment, Fit and 100% coverage, no CPU sampling and no empty frames. Add --rapid for display-paced Feather input and immediate zoom on release.
 
 - Expected minutes: Windows 0.553; Mac 0.295.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

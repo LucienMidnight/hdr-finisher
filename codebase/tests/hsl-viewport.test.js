@@ -86,14 +86,14 @@ test('selection keeps the last bitmap until the next decodes and ignores a clear
   context.hslSelection(ui, {draft:true});
   recipe.ranges[0].width = 30;
   context.hslSelection(ui, {draft:true});
-  assert.deepEqual(requests, [[16,1600,false],[16,640,true]], 'At most one live request in flight');
+  assert.deepEqual(requests, [[16,1600,false],[16,1600,true]], 'At most one live request in flight');
   deliver({selection_overlay:'first-drag-png'});
   await new Promise(resolve => setImmediate(resolve));
   decode();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(active.bitmap,'first-drag-png','The picture updates even while inputs are still arriving');
-  assert.deepEqual(requests.at(-1), [30,640,true], 'Only the newest pending recipe is fetched');
-  context.hslSelection(ui); // releasing the drag replaces the pending draft with a detailed result
+  assert.deepEqual(requests.at(-1), [30,1600,true], 'Only the newest pending recipe is fetched');
+  context.hslSelection(ui); // release must still reject a late draft at the same resolution
   deliver({selection_overlay:'late-drag-png'});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(active.bitmap,'first-drag-png','No late draft replaces the overlay after release');
