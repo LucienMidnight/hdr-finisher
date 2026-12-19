@@ -1231,6 +1231,29 @@ async function verifyCnToggle(page) {
   console.log(JSON.stringify(receipt));
 }
 
+function portraitWarmth(shot) {
+  const {PNG} = require("playwright-core/lib/utilsBundle");
+  const {data,width,height} = PNG.sync.read(fs.readFileSync(path.join(output,shot.file)));
+  const [left,top,w,h] = shot.sourceRect;
+  // Both patches of this portrait are warm even at full Splotches.
+  // Average a small area to avoid testing individual grain samples.
+  const samples = {};
+  for (const [part,x,y] of [["nostril",5614,2484],["lip",5400,3092]]) {
+    const x0 = Math.round((x-left)*width/w), y0 = Math.round((y-top)*height/h);
+    const radius = Math.round(10*width/w);
+    assert.ok(x0>=radius && y0>=radius && x0+radius<width && y0+radius<height,part+" outside capture");
+    let warmth = 0;
+    for (let py=y0-radius;py<=y0+radius;py++) {
+      for (let px=x0-radius;px<=x0+radius;px++) {
+        const at = 4*(py*width+px);
+        warmth += data[at]-data[at+2];
+      }
+    }
+    samples[part] = warmth / (2*radius+1)**2;
+  }
+  return samples;
+}
+
 async function runBaseline(page) {
   assert.ok(recipeReview || cnQuality || edgeReview || mottleReview || !only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
@@ -1241,6 +1264,47 @@ async function runBaseline(page) {
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+  if (recipeReview && process.argv.includes("--portrait-colour")) {
+    const name="DSC05622.ARW";
+    await openBaselinePhoto(page,name);
+    await page.evaluate(async()=>{
+      Object.assign(state.denoise.controls,{amount:.6,luminance:.5,color_noise:1,detail_recovery:.5,
+        grain_evenness:1,clean_splotches:true,protect_color_edges:false,color_splotches:1,splotch_size:"large"});
+      if(!await persistDenoiseSettings())throw Error("Settings rejected");
+      await setDenoiseEnabled(true);
+    });
+    await ready(page,{method:"clean_grain",zoom:"fit"});
+    const mottle = page.locator("#denoise-stronger-mottle-removal");
+    assert.equal(await mottle.evaluate(input => getComputedStyle(input.closest(".checkbox-row")).display),"none");
+    for (const zoom of [37,100]) {
+      const crop=["mouth"+zoom,"Colour near nose and lips",zoom,5440,2810,940,900];
+      await frame(page,[crop[0],zoom,crop[3],crop[4]]);
+      await ready(page,{method:"clean_grain",zoom});
+      let original;
+      for(const value of [1,0,1]){
+        if(await page.evaluate(()=>state.denoise.controls.color_splotches)!==value){
+          const after=await page.evaluate(async value=>{
+            const before=state.acceptedPresentation.generation;
+            await commitDenoiseControl("color_splotches",value);
+            return before;
+          },value);
+          await ready(page,{method:"clean_grain",zoom,after});
+        }
+        const shot=await baselineScreenshot(page,name,crop,String(value));
+        console.log(shot.file,shot.route,shot.sourceRect);
+        const samples = portraitWarmth(shot);
+        if (!value) original = samples;
+        else if (original) {
+          for (const part of Object.keys(samples)) {
+            assert.ok(original[part]>0 && samples[part]>original[part]/2,
+              part+" lost warm colour at "+zoom+"%: "+JSON.stringify({original,samples}));
+          }
+        }
+        assert.equal(shot.route,"gpu");
+      }
+    }
+    return;
+  }
   if (recipeReview) return reviewCleanGrainRecipe(page);
   if (cnCheck) return verifyCnToggle(page);
   if (cnQuality) return require("./helpers/clean-grain-cn-review.cjs").run({

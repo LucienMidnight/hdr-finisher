@@ -964,6 +964,19 @@ def test_cn_prepared_grade_matches_native_delivery_at_partial_signed_strengths(t
         stock.close()
 
 
+def test_saturated_colour_without_neutral_neighbours_has_no_surround_repair():
+    from hdr_finisher.denoise_clean_cn import mark_surround
+
+    # A coherent colour plateau may trigger the strong-colour detector.
+    # No neutral background exists from which to reconstruct its colour.
+    fine = np.full((128, 128, 3), [1.6, 1.4, 4.], dtype=np.float32)
+    sigma = np.ones(fine.shape[:2], dtype=np.float32)
+    uv = fine[..., :2]
+    repaired, confidence = mark_surround(uv, uv, fine, sigma, fine[::4, ::4], sigma[::4, ::4], uv)
+    np.testing.assert_array_equal(repaired, uv)
+    assert not confidence.any()
+
+
 def test_cn_resize_preserves_raw_stock_and_the_zero_stock_sentinel():
     rgb = np.broadcast_to((.02, .03, -.01), (8, 8, 3))
     evenness = np.full((8, 8), .003)

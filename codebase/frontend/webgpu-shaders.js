@@ -2356,7 +2356,10 @@ fn splitMottleCNEdgeMain(@builtin(global_invocation_id) id: vec3u) {
     for (var y = -3; y <= 3; y++) {
       for (var x = -3; x <= 3; x++) { edge = max(edge,splitHere(srcTex,p+vec2i(x,y)).x); }
     }
-    let mark = splitSample(auxTex,p,splitCoarseSize(),2.).w;
+    // A saturated patch alone cannot establish a neutral surround.
+    // Fade the repair out when too few neutral samples support the estimate.
+    let field = splitSample(auxTex,p,splitCoarseSize(),2.);
+    let mark = min(field.w,.014) * smoothstep(.02,.10,field.z);
     textureStore(dstTex,p,vec4f(edge,textureLoad(srcTex,p,0).yz,mark));
   }
 }

@@ -65,7 +65,10 @@ def mark_surround(stock_uv, end, fine, sig, qg, qstd, wide):
     field = split.pool(np.dstack((weight[..., None] * qg[..., :2], weight, seed)), 2)
     field = cv2.sepFilter2D(field, -1, kernel / kernel.sum(), kernel / kernel.sum(),
                             borderType=cv2.BORDER_REPLICATE)
-    reach = split.sample(split.sample(field[..., 3], qg.shape[:2], 2), sig.shape, 4)
+    # A saturated patch alone cannot establish a neutral surround. Use the
+    # same support floor as the weighted background estimate below.
+    support = split.sample(field[..., 2:4], qg.shape[:2], 2)
+    reach = split.sample(np.minimum(support[..., 1], .014) * smooth(.02, .10, support[..., 0]), sig.shape, 4)
     light = fine[..., 2] / sig
     surround = smooth(.0005, .014, reach) * (1 - smooth(10, 16, light))
     # Keep the ordinary patch match on wide, coherent warm material. The

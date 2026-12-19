@@ -2,6 +2,7 @@
 .highlight-display-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); }
 .highlight-display-note .text-button { color: var(--text); }
 [hidden] { display: none !important; }
+#grade-workflow-panel .checkbox-row.hidden { display: none !important; }
 #grade-workflow-panel > .grade-header { display: block; padding: 0; }
 .control-title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); height: var(--panel-header-h); padding: 0 var(--space-16); border-bottom: 1px solid var(--hairline); }
 .control-title-row .panel-title { margin: 0; }

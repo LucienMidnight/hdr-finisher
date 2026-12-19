@@ -180,7 +180,9 @@ async function checkSplitGrainSeams(page) {
       const checkpointKey = "test-wide-fit-checkpoint";
       const exactKey = "test-wide-fit-exact";
       const reduce = () => renderer.resizeNativeDenoiseGrain(proxy, 0, selector, () => true, exactKey, undefined, undefined,
-        { checkpointKey, canCheckpoint: () => true });
+        // Exercise the wide workspace explicitly. This synthetic selector
+        // has no resident Grade tile set for the compact path.
+        { checkpointKey, canCheckpoint: () => true, measurementOnly: true });
       renderer.denoiseSourceSelector = selector;
       renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _key, region) => {
         if (interrupt && ++requests === 2) throw new DOMException("Pause between Fit strips", "AbortError");

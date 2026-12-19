@@ -27,6 +27,10 @@ If you open another photo while Denoise is preparing or updating, the old work i
 
 - **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Denoise settings are shared by HDR and SDR.
 
+  Color Splotches checks for nearby neutral pixels before removing colour
+  around strong marks. This helps retain colour in small features such as
+  lips. Compare at 100% when judging a strong correction.
+
   Clean Grain now prepares the picture so the sliders can update it as you drag. Older edits can look different in Grade and in exported files. **Color Splotches** includes the wider shadow cleanup. The old **Stronger mottle removal** checkbox is hidden and its saved value has no effect. At 100% zoom, balance **Luminance** for texture and **Color Noise** for fine coloured specks. Leave **Color Splotches** at 100% for patchy shadows. Try 50% if eyes or fabric lose warmth.
 
   If a coloured rim is still visible, try **Stronger fringe repair** just below **Clean edge fringes**. It starts off and appears only when **Clean edge fringes** is checked. Compare at 100%, especially around neon or other coloured lights that you want to keep vivid. Grade, Proof and export use the same saved setting. Turning off **Clean edge fringes** pauses both repairs without forgetting the stronger setting.

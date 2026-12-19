@@ -1,3 +1,36 @@
+## December 19 — Clean Grain neutral background support
+
+Steve reported grey-blue patches on lips and a nostril. Reproduced at 37%
+on DSC05622 with Large Splotch Size, Protect Color Edges off and full
+Color Noise, Grain Evenness and Color Splotches. Zero Splotches removed
+both. The cleanup for the surround of saturated marks could neutralise a
+coherent colour with virtually no neutral samples.
+
+The first trial faded the mark below the denominator floor. A sliver
+remained above the lip. Instead, cap the seed at the existing saturation
+point and fade the repair in only as neutral support grows from 2% to
+10%. Use the same quarter-grid calculation in Python and WebGPU. This
+keeps the existing patch match, overlap, blend, luminance and budgets.
+The repeat [37%](../../../codebase/output/v1-manual-dec19/guard/DSC05622-mouth37-1.png)
+and [100%](../../../codebase/output/v1-manual-dec19/guard/DSC05622-mouth100-1.png)
+views cleared the visible patches. Check the older lettering examples
+and the new portrait with Steve before release. The portrait regression
+requires over half the red-minus-blue channel difference of the zero
+Splotches control in each small warm patch. The old repair lost more
+than half in both places. This is a local diagnostic for visible
+neutralisation, independent of the existing finished colour limits.
+
+The 50 MP Sony passed GPU and CPU comparisons at Fit and 110% in HDR
+and SDR. The three dark RAWs produced matching independent Proof and
+export frames and files under the normal CPU policy. The pre-encode
+and decoded HDR ceilings held. These checks do not cover the exact
+unsaved portrait grade.
+
+Saved Clean Grain edits can change where weakly supported recovery
+previously ran. Finished Library thumbnails refresh. The historical
+Stronger mottle control stays hidden in the prepared renderer, including
+when checkbox styles request flex layout.
+
 ## December 16 — Windows CPU Clean Grain reference
 
 V1-013. The four December 6 failures reproduced on Windows at

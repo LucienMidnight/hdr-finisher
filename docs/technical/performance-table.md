@@ -15,6 +15,26 @@ now gave 24.7 updates/s, median gap 33.4 ms, with all 120 samples
 covered. The 7,968 px source at 100% also held identical alpha on
 release at 16. The fast replay includes immediate zoom on release.
 
+## December 19, 2026 — Clean Grain colour support on the Neo
+
+MacBook Neo, 8 GB, e84ac073 with the December 19 support correction.
+[Three dark RAWs](../../codebase/output/v1-manual-dec19/delivery.log)
+took about eight minutes in total including independent full-resolution
+Proof and export, verification and decoding. All three file pairs were
+identical before and after encoding. Maximum decoded peak 1,007.55 nits
+with the 1,000-nit target. All pre-encode values at or below target.
+
+[Library Denoise](../../codebase/output/v1-manual-dec19/library-denoise-reuse.log)
+reused the identical picture in 781 ms versus 1,410 ms on first draw.
+[50 MP Clean Grain](../../codebase/output/v1-manual-dec19/grain-large-photo-parity.log)
+Fit and 110% comparisons took 296 s in total, including CPU references.
+The app peaked at 2.42 GB. All eight comparisons passed.
+
+[Clean Grain parity](../../codebase/output/v1-manual-dec19/denoise-adaptive-parity.log)
+on 1500 × 1000 synthetic pixels took 6,240 ms for preparation and
+readback and 1,745 ms for blend and readback. These include test capture,
+not a user drag. No speed comparison.
+
 ## December 19, 2026 — Match HDR on the Neo
 
 MacBook Neo, 8 GB, e84ac073 plus the masked exposure correction.
