@@ -44,7 +44,10 @@ if(dragOnly){
    const waitForMask=async()=>{
     const end=performance.now()+15000;
     while(!canvas()?.hslNativeKey||canvas().hslNativeKey!==hslGlobalSelectionKey(ui)){
-     if(performance.now()>end)throw Error('No live GPU mask at Feather '+hslChannel(ui).recipe.edge_feather);
+     if(performance.now()>end)throw Error('No live GPU mask '+JSON.stringify({
+      feather:hslChannel(ui).recipe.edge_feather,held:ui.gesture,zoom:state.zoomPercent,
+      maskEdge:canvas()?.hslNativeEdge,edge:state.acceptedPresentation?.processedLongEdge,
+      target:requiredProcessingLongEdge(),ready:viewerState().status,refusal:state.lastGpuDraftRefusal?.reason}));
      await new Promise(requestAnimationFrame);
     }
    };
@@ -139,7 +142,14 @@ if(dragOnly){
   },null,{timeout:30000});
   assert.equal(cpuRequests,0,'Final Fit mask should come from the same GPU source');
   await page.evaluate(()=>setCustomZoom(100));
-  await page.waitForFunction(()=>state.zoomPercent===100&&!pendingCustomZoom()&&state.acceptedPresentation?.exact&&previewIdleNow(),null,{timeout:120000});
+  // The readout changes before the Fit canvas is replaced. A held mask
+  // at 100% must start on the requested viewport, not an exact Fit frame.
+  await page.waitForFunction(()=>{
+   const frame=state.acceptedPresentation;
+   return state.zoomPercent===100&&!pendingCustomZoom()&&!state.zoomRefinementTimer&&!state.zoomRefinementInFlight
+    &&frame?.exact&&frame.processedLongEdge===requiredProcessingLongEdge()
+    &&presentationCoversView(state.currentView,frame)&&previewIdleNow();
+  },null,{timeout:120000});
   await checkFeather(true,16);
   assert.equal(cpuRequests,0,'Zoomed Feather should use the same native readout');
  }

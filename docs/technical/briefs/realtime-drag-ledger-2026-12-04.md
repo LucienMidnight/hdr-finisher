@@ -26,6 +26,10 @@ awaiting it did not wait for the queued frame. The overlay now waits
 on explicit completion or supersession before deciding whether it needs
 a draw. It does not wait between pointer inputs. The fast source replay
 delivered 52 updates in 120 frames with unchanged release masks.
+Packaged 445e1b35 reached 25.7/s at Fit and held the mask at 100%
+after zoom settled. A prior attempt timed out without establishing
+that the zoom had finished. Keep input during the transition separate
+from settled zoom in V1-059.
 
 ## December 14 — Hybrid shadow repair
 

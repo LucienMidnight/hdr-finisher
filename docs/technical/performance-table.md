@@ -47,6 +47,18 @@ reached 26.1 updates/s, 33.3 ms median gap and no CPU requests.
 The [paced replay](../../codebase/output/v1-manual-dec19/settle-paced.log)
 also passed. Both held the selection on release at Fit and 100%.
 
+Unpacked Mac app 445e1b35 on the Neo. A check that started a new
+drag after the readout changed but before confirming viewport coverage
+timed out waiting for a mask at 16. Keep that transition open. Require
+exact coverage of the requested edge before comparing held and released
+100% results. [Fast](../../codebase/output/v1-manual-dec19/checked-feather-fast.log)
+and [paced](../../codebase/output/v1-manual-dec19/checked-feather-paced.log)
+replays then passed with zero CPU selection requests. Fast Fit delivered
+51 updates in 120 sampled frames, 25.7/s, median gap 33.3 ms. The
+[panel](../../codebase/output/v1-manual-dec19/package.log) passed and
+[portrait crops](../../codebase/output/v1-manual-dec19/checked-portrait.log)
+at 37% and 100% matched the unpackaged captures byte for byte.
+
 ## December 19, 2026 — Clean Grain colour support on the Neo
 
 MacBook Neo, 8 GB, e84ac073 with the December 19 support correction.
