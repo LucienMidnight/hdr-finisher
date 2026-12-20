@@ -1,5 +1,18 @@
 # Realtime Grade drag ledger
 
+## December 21 — Film finish and the whole draw
+
+V1-117. [Fixed-view breakdown and speed check](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo).
+During Texture at 100%, the full 13.50 ms pass fell by about 1.8 ms
+without grain synthesis and 5.8 ms without stock processing, including
+roughly 4.3 ms for print and scanner colour. Bypassing both left the
+median draw interval near 50 ms. The two candidates together moved
+whole-drag cadence only 2.7%. Dropped grouped RGB reads and specialising
+the negative shader. Keep the exact route. Before another shader trial,
+correlate GPU completion, the next submission and display timing on the
+same clock during continuous movement. Earlier submission alone gave
+little benefit in the December 20 test. Keep first-draw analysis separate.
+
 ## December 20 — Local and Film at 100%
 
 V1-117. [Two AC captures and control](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo).

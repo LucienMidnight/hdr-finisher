@@ -2,6 +2,18 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Film finish during Texture
+
+V1-117, app `6480e210`. [Neo timing and discarded changes](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo).
+Stock colour took more time than grain. Even bypassing both left
+preview changes about 50 ms apart. Two candidate changes together
+gave 2.7% more updates in the fixed-view comparison, inside normal
+variation. Neither was kept. Check the whole draw before another
+Film shader change. Keep four full-run reserve failures with V1-115.
+[Node](../../../codebase/output/v1-117/finish/all-node.log) and
+[Python](../../../codebase/output/v1-117/finish/all-python.log) passed
+with 2,001 and 5,726 tests, 118 skips and the existing Starlette warning.
+
 ## December 20 · Local and Film timing
 
 V1-117, app `bbb2cd9d`. [Neo measurements](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo).

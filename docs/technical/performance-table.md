@@ -1,3 +1,62 @@
+## December 21, 2026 — Film finish during Texture drags on the Neo
+
+V1-117. Local Electron at `6480e210` on the 8 GB A18 Pro MacBook Neo,
+AC, Low Power Mode off, ordinary desktop with T3 Code and Codex. Window
+1408 × 794 at 2×, DSC05622.ARW, heavy Grade at 100%, Portra 400, Clean
+Grain, Local Clarity and Scopes collapsed. Late December 20 through
+early December 21 local time. Only disposable test sessions received
+modified shaders. No renderer change retained.
+
+**Split the calculation.** The [ordinary full replay](../../codebase/output/v1-117/finish/stock/workflow.json)
+put the combined finish and grain pass at 13.6 ms during movement.
+To separate it without changing the dispatch or repeatedly navigating,
+[one fixed-view run](../../codebase/output/v1-117/finish/split/workflow.json)
+used the [diagnostic driver](../../codebase/output/v1-117/finish/paired.js)
+and repeated the control at the end. Bloom off. The same Texture
+25→95→25 sweeps gave 40 distinct input values/s. Keep only accepted
+live draws after the first of each sweep. All 369 reused all eight
+Detail inputs and hit the grain cache. The [GPU timing method](#december-20-2026--local-and-film-during-texture-drags-on-the-neo)
+counts only the advance of the latest completion.
+
+The full pass took 13.50 ms. Replacing grain with a small nonzero offset
+to keep both grey lookups gave 11.67 ms. Skipping stock development
+including print and scanner colour while retaining grain gave 7.67 ms.
+Skipping just print and scanner colour gave 9.24 ms. Skipping only the
+middle-grey calibration gave 11.34 ms. Each bypass changes test pixels.
+The differences overlap and cannot be added.
+
+**Why the viewer barely changed.** Skipping both stock and grain still
+kept Halation input and the pixel write. The pass dropped to 4.82 ms,
+but the entire timed GPU interval moved from 29.43 to 28.38 ms and
+median time between accepted draws from 50.3 to 50.1 ms. The measured
+Local interval grew from 6.16 to 8.85 ms and the remaining Film and
+display passes from 3.74 to 6.62 ms. This establishes no equivalent
+end-to-end saving. The timestamps alone cannot explain the redistribution.
+
+**Speed check without GPU timestamps.** Trial one grouped the existing
+32-bit table entries into RGB triples, keeping the interpolation order.
+Trial two specialised the shader for the active negative, full stock colour
+and tone, normal separation and colour grain. The [combined trial](../../codebase/output/v1-117/finish/speed-both/workflow.json)
+and [unmodified control](../../codebase/output/v1-117/finish/speed-base/workflow.json)
+each ran 12 fixed-view sweeps, three round trips each with and without
+Bloom. Aggregate cadence moved from 17.26 to 17.72 changes/s, within
+the 15% noise allowance. Median first response was 97 and 92 ms, and
+release to exact took 78 and 85 ms. Both runs passed with at least
+2.835 GB available. Dropped both ideas at the speed check. No candidate
+pixel comparison or delivery qualification. The standard replay remains
+the check for navigation.
+
+**Other attempts.** [Grain bypass](../../codebase/output/v1-117/finish/grain-out/workflow.json)
+completed. Four exploratory full replays crossed the 2 GB reserve at
+macOS warnings. The [stock bypass](../../codebase/output/v1-117/finish/stock-out/workflow.json)
+reached 1.428 GB on the second zoom, the [print bypass](../../codebase/output/v1-117/finish/print-out/workflow.json)
+1.404 GB during Texture with Bloom, and the [RGB layout](../../codebase/output/v1-117/finish/packed/workflow.json)
+and [negative specialisation](../../codebase/output/v1-117/finish/negative/workflow.json)
+1.399 and 1.406 GB on the first pan. Keep these with V1-115 and exclude
+their timings. The [first fixed-view attempt](../../codebase/output/v1-117/finish/paired/run.log)
+timed out on open before any gesture. Renaming a reserved WGSL identifier
+in the test shader cleared it.
+
 ## December 20, 2026 — Local and Film during Texture drags on the Neo
 
 V1-117, app `bbb2cd9d`, test-only instrumentation. MacBook Neo A18 Pro,
