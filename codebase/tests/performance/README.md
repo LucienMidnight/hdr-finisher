@@ -24,6 +24,13 @@ First movement times the photo. The Navigator outline can move earlier.
 Use independent window capture to verify actual pixels. Keep this 23-step
 diagnostic separate from the standard 19-step comparison.
 
+For V1-117 run separately with `--wide-drags`. This adds six straight
+1.5 second sweeps at 100%, out and back on Film Grain (28 to 98)
+and Texture (25 to 95) without and with Bloom. Verify at least 30
+distinct values/s in each direction before interpreting throughput.
+All six wait for exact completion. The original gestures still run,
+now with warm caches. Use the standard run to assess first use.
+
 Use a fresh output directory per run. Keep `workflow.json` and the launcher
 log together, including failures. Preserve the first run when repeating.
 The replay requires bounded peak evidence and rejects hidden graph

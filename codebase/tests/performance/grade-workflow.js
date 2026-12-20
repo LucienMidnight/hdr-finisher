@@ -230,16 +230,17 @@ async function run(page, report, save) {
     };
     return { center: center(els.dropzone), actual: center(els.zoomActual), fit: center(els.zoomFit) };
   });
-  async function step(key, id, kind, target, wait = false) {
+  async function step(key, id, kind, target, wait = false, linearSweep = false) {
     report.active = key;
     const control = id && CONTROLS.find(c => c.id === id);
     if (id) assert.ok(control, id);
     const descriptor = { ...(control || { type: 'navigation', selector: '#dropzone' }),
-      key, target: target ?? control?.target, scopes: 'collapsed', inputSamples: [] };
+      key, linearSweep, target: target ?? control?.target, scopes: 'collapsed', inputSamples: [] };
     const locator = id && await prepare(page, descriptor);
     const before = locator && await locator.inputValue();
     await page.evaluate(({ descriptor, kind }) => {
       const lab = __realtimeMatrix;
+      lab.profile = descriptor.linearSweep;
       lab.start({ ...descriptor, zoom: state.zoomMode === 'fit' ? 'Fit' : state.zoomPercent });
       if (kind) lab.arm(kind);
     }, { descriptor, kind });
@@ -267,6 +268,7 @@ async function run(page, report, save) {
       row.release = raw.release;
       row.draws = raw.draws.map(({ at, generation, tier, execution, edge, route }) => ({
         at, generation, tier, execution, edge, grainCacheHit: route?.grainCacheHit,
+        ...(linearSweep ? { route } : {}),
         filmCheckpointHit: route?.filmCheckpointHit, filmFinishHit: route?.filmFinishHit,
       }));
       row.slider = { before, after: await locator.inputValue(), inputs: cell.inputs, live: cell.liveDraws,
@@ -324,6 +326,24 @@ async function run(page, report, save) {
     }
   }
 
+  // Use both directions at the original position. Restore the actual
+  // authoring value before the usual short gesture and navigation.
+  async function sweep(label, id, from) {
+    for (const target of [from + 70, from]) {
+      await step(`${label} sweep to ${target}`, id, null, target, false, true);
+      const row = report.rows.at(-1);
+      const values = row.inputSamples.map(s => Number(s.value));
+      const direction = Math.sign(target - Number(row.slider.before));
+      assert.equal(Number(row.slider.before), target === from ? from + 70 : from);
+      assert.equal(Number(row.slider.after), target);
+      assert.ok(values.every((v, i) => !i || direction * (v - values[i-1]) >= 0), 'Sweep reversed');
+      const changes = new Set(values.filter(v => v !== Number(row.slider.before))).size;
+      row.sweep = { changes, inputHz: Math.round(changes * 10000 / row.slider.dragMs) / 10 };
+      assert.ok(row.sweep.inputHz >= 30, 'Input rate cannot exercise 30 changes/s');
+      save();
+    }
+  }
+
   await step('Shadows', 'shadows');
   await step('HSL Saturation', 'hsl-saturation');
   await step('HSL Edge Feather', 'hsl-feather');
@@ -335,8 +355,10 @@ async function run(page, report, save) {
   await step('Exposure back', 'exposure', null, .45);
   await step('Exposure → Ready → zoom', 'exposure', 'zoom', undefined, true);
   await step('Pan revisit', null, 'pan');
+  if (report.wideDrags) await sweep('Film Grain', 'film-grain', 28);
   await step('Film Grain → Fit', 'film-grain', 'fit');
   await step('Halation → zoom', 'halation', 'zoom');
+  if (report.wideDrags) await sweep('Texture without Bloom', 'texture', 25);
   await step('Texture → pan without Bloom', 'texture', 'pan');
   if (report.shortPans) {
     await step('Exposure down → short pan without Bloom', 'exposure', 'pan', -.45);
@@ -345,6 +367,7 @@ async function run(page, report, save) {
   await step('Texture back → Fit', 'texture', 'fit', 25);
   await step('Bloom first', 'bloom');
   await step('Bloom repeat → zoom', 'bloom', 'zoom', 22);
+  if (report.wideDrags) await sweep('Texture with Bloom', 'texture', 25);
   await step('Texture → pan with Bloom', 'texture', 'pan');
   if (report.shortPans) {
     await step('Exposure down → short pan with Bloom', 'exposure', 'pan', -.45);
@@ -361,10 +384,12 @@ async function run(page, report, save) {
 async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/grade-workflow' },
+    'wide-drags': { type: 'boolean', default: false },
     'short-pans': { type: 'boolean', default: false },
   } });
+  assert.ok(!(values['short-pans'] && values['wide-drags']), 'Run diagnostics separately');
   fs.mkdirSync(values.output, { recursive: true });
-  const report = { started: new Date(), shortPans: values['short-pans'], rows: [], flags: [], errors: [], memory: [] };
+  const report = { started: new Date(), shortPans: values['short-pans'], wideDrags: values['wide-drags'], rows: [], flags: [], errors: [], memory: [] };
   const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
   const browser = await chromium.launch();
   const page = await browser.newPage();

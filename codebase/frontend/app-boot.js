@@ -252,8 +252,8 @@ function initializePreviewScheduler() {
       state.denoiseSliderControl = control?.startsWith("denoise-") ? control : null;
       cancelGeometryUnderlayer();
       interruptedScope = yieldGradeMeasurementsForEdit();
-      state.gpuPreview?.setGradeInteractionActive?.(true);
       const path = (control || "").replace(/^(?:current|hdr|sdr)\./, "");
+      state.gpuPreview?.setGradeInteractionActive?.(true, path);
       state.lateGradeDrag = /^(?:film_look\.(?:look_strength|scan_sharpening)$|bloom\.|vignette\.|output_exposure$)/.test(path)
         ? "scan" : path.startsWith("film_look.") ? "film" : null;
       window.HDRGradeGesture?.beginSlider(control);

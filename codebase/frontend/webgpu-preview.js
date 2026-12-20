@@ -3093,7 +3093,7 @@
           sourceFormat,
           spatialActive,
           sourceTexture: make(sourceFormat, GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST),
-          baseTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC),
+          baseTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST),
           localTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST),
           detailScratch,
           detailScratchTexture: detailScratch ? make("rgba16float", attachment) : null,
@@ -3757,6 +3757,34 @@
       this.detailCacheCounters.misses += 1;
       this.detailCacheCounters[`${scope}Misses`] += 1;
       return { ...entry, hit: false };
+    }
+
+    // Film's clipped tile cores omit the surrounding pixels read by Local
+    // filters. For a global Detail drag retain the exact composite inputs
+    // for each batch, including those neighbours. Store two RGBA16F planes
+    // in one texture so colour and bands are admitted and evicted together.
+    planDetailInputs(tiles, globalPrefix, localSupports, globalSupport) {
+      if (!this.gpuAllocator || this.grainReclaimPressure !== "none") return null;
+      const prefix = `composite|${globalPrefix}`;
+      const inputs = new Map();
+      let growth = 0;
+      for (const tile of tiles) {
+        const halo = tile.haloRect;
+        const rect = graphScaleContract().detailCompositeInput(tile, localSupports, globalSupport);
+        const { x, y, width, height } = rect;
+        if (2 * height > this.device.limits.maxTextureDimension2D) return null;
+        const key = `${prefix}|${halo.x},${halo.y},${halo.width},${halo.height}|${x},${y},${width},${height}`;
+        const hit = this.detailBandTiles.get(key);
+        if (hit && !hit.ready) return null;
+        if (!hit) growth += width * height * 16;
+        inputs.set(tile, { key, ...rect, hit });
+      }
+      if (growth) {
+        const resident = [...this.detailBandTiles.values()].reduce((n, entry) => n + entry.byteSize, 0);
+        if (resident + growth > this.cacheBudgetBytes(0.80, 64 * 1024 * 1024)
+            || HDRGrainRoute.headroom(this.grainMemorySnapshot(growth)) < growth) return null;
+      }
+      return { prefix, inputs };
     }
 
     retainPresentedDetailBands(prefixes = new Set()) {
@@ -6393,7 +6421,8 @@
         return (await Promise.all(pending)).find(Boolean) || null;
       };
       let processedTiles = 0;
-      let processedUpstream = 0;
+      let processedUpstream = 0, pairHits = 0;
+      const detailDrag = this.globalDetailDrag;
       // Small-batch submission. The GPU starts on one batch
       // while the CPU encodes the next, and a superseded generation stops
       // submitting at the next batch boundary instead of finishing the image.
@@ -6769,6 +6798,11 @@
           );
         }
       };
+      const pairPlan = detailDrag && viewerTiles && options.gradePreview && options.gradeMemory
+        && options.tier === "interactive" && filmSpatialInput && !checkpointHit && globalDetailSupport
+        && !hslOverlay && !noiseView && !options.analysisPatch
+        ? this.planDetailInputs(upstreamTiles, globalPrefix, localDetailSupports, globalDetailSupport) : null;
+      if (pairPlan) detailPrefixes.add(pairPlan.prefix);
       const bindingForTile = (tile) => {
         const parameterBinding = { buffer: tileParams, offset: planIndexOf.get(tile) * stride, size: params.byteLength };
         const bind = (source, spatial = source, overlay = spatial, binding = parameterBinding) =>
@@ -6785,13 +6819,15 @@
         const writes = need ? { bounds: { x: 0, y: 0, width, height },
           core: scaleContract.tilePassRect(need, haloRect) } : tileWrites.get(tile);
         const { parameterBinding, bind } = bindingForTile(tile);
-        if (denoiseActive) {
+        const pair = need && stopBeforeLocal < 0 && detailDrag === this.globalDetailDrag
+          ? pairPlan?.inputs.get(tile) : null;
+        if (denoiseActive && !pair?.hit) {
           const read = displayRead(tile);
           if (read) await denoiseInto(read, pointwiseHighIso
             ? { x: read.x - haloRect.x, y: read.y - haloRect.y } : undefined);
         }
         return validate(() => {
-        if (!denoiseActive || noiseView) {
+        if ((!denoiseActive || noiseView) && !pair?.hit) {
           // A region source is positioned at the region's own origin, so the
           // tile's frame coordinates become region-relative ones. The plan,
           // the parameters and the presentation target all stay frame-anchored.
@@ -6817,7 +6853,7 @@
         const localRects = [];
         if (writes) {
           const { bounds, core, film } = writes;
-          if (globalDetailSupport) globalBands = bandsFor(tile, globalPrefix, "global");
+          if (globalDetailSupport) globalBands = pair ? [] : bandsFor(tile, globalPrefix, "global");
           const lastLocal = stopBeforeLocal < 0 ? activeLocals.length : stopBeforeLocal;
           localDetailSupports?.forEach((support, j) => {
             if (j < lastLocal && support) localBands[j] = bandsFor(tile, localPrefixes[j], "local");
@@ -6854,7 +6890,14 @@
           this.encodeHslOverlay(encoder, pipelines.hslReadout, hslOverlayAtlas,
             sourceView, parameterBinding, tile.rect, tile.haloRect, hslFrameMap);
         }
-        pass(baseView, pipelines.base, noiseView && denoiseActive
+        if (pair?.hit) {
+          const { x, y, width: w, height: h, hit } = pair;
+          encoder.copyTextureToTexture({ texture: hit.texture }, { texture: graph.baseTexture, origin: [x, y] }, [w, h]);
+          encoder.copyTextureToTexture({ texture: hit.texture, origin: [0, h] },
+            { texture: graph.detailResultTexture, origin: [x, y] }, [w, h]);
+          this.touchGpuCache(hit);
+          pairHits++;
+        } else pass(baseView, pipelines.base, noiseView && denoiseActive
           ? bind(sourceView, sourceView, graph.denoiseResolvedTexture.createView())
           : this.bindGraphResources(sourceView, sourceView, parameterBinding, sourceView, hslFrameMap?.view),
           width, height, 1, baseRect);
@@ -6864,16 +6907,25 @@
 
           if (detailActive) {
             let packedLog = false;
-            if (globalBandReads) {
+            if (globalBandReads && !pair?.hit) {
               const prefix = globalPrefix;
               const packed = writes ? globalBands : bandsFor(tile, prefix, "global");
               // Texture's edge guide samples neighbouring packed bands. A
               // hit must fill the same read rectangle as the vertical pass.
-              const assembled = packed.every(({ band }) => band?.hit) && assemblePackedHalo(prefix, tile, detailRects?.vertical);
+              const assembled = !pair && packed.every(({ band }) => band?.hit) && assemblePackedHalo(prefix, tile, detailRects?.vertical);
               if (!assembled) {
                 this.detailCacheCounters.analysisPasses += encodePackedDetail(graph.baseTexture, parameterBinding, haloRect, detailRects);
                 packedLog = detailExtremaLogView && params[GPU_PARAMS.SHARPEN_AMOUNT] > .000001;
-                writePackedCores(packed, haloRect);
+                if (pair && detailDrag === this.globalDetailDrag) {
+                  const { x, y, width: w, height: h, key } = pair;
+                  const { texture } = this.detailBandTile(key, w, 2 * h, pairPlan.prefix, "global");
+                  detailDrag.add(key);
+                  createdDetailBands.set(key, texture);
+                  unsubmittedDetailBands.set(key, texture);
+                  encoder.copyTextureToTexture({ texture: graph.baseTexture, origin: [x, y] }, { texture }, [w, h]);
+                  encoder.copyTextureToTexture({ texture: graph.detailResultTexture, origin: [x, y] },
+                    { texture, origin: [0, h] }, [w, h]);
+                } else writePackedCores(packed, haloRect);
               }
             }
             const bands = globalBandReads ? detailResultView : baseView;
@@ -7377,6 +7429,14 @@
         // whether the tiles rebuilt the grade or borrowed a checkpoint.
         if (frameForFence && completed) frameForFence.tiledQueueComplete = true;
       }
+      // Publish only after validation, submission and the final queue fence.
+      if (detailDrag && detailDrag === this.globalDetailDrag && frameForFence?.tiledQueueComplete) {
+        for (const [key, texture] of createdDetailBands) {
+          if (!detailDrag.has(key)) continue;
+          const entry = this.detailBandTiles.get(key);
+          if (entry?.texture === texture) entry.ready = true;
+        }
+      }
       const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
         : [...this.detailBandTiles.values()].reduce((bytes, entry) => bytes + entry.byteSize, 0);
       const maskCacheBytes = this.trimMaskTiles(pinnedMasks);
@@ -7454,7 +7514,7 @@
         processingScale: Number.isFinite(Number(options.sourcePixelScale))
           ? Number(options.sourcePixelScale)
           : null,
-        detailCacheBytes, maskCacheBytes,
+        detailCacheBytes, maskCacheBytes, pairHits,
         detailCacheHits: this.detailCacheCounters.hits - cacheBefore.hits,
         detailCacheMisses: this.detailCacheCounters.misses - cacheBefore.misses,
         detailAnalysisPasses: this.detailCacheCounters.analysisPasses - cacheBefore.analysisPasses,
@@ -9066,7 +9126,11 @@
       }
     }
 
-    setGradeInteractionActive(active) {
+    setGradeInteractionActive(active, path = "") {
+      if (this.globalDetailDrag) {
+        for (const key of this.globalDetailDrag) this.evictGpuCacheEntry("detail-band-tile", key);
+      }
+      this.globalDetailDrag = active && path.startsWith("detail.") ? new Set() : null;
       this.gradeInteractionActive = active;
       const picture = this.highIsoSource?.picture;
       if (active) picture?.cancelFitSave();

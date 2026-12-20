@@ -1,3 +1,14 @@
+## December 20 — Texture at 100%
+
+During a Global Detail drag with separate Film tiles, keep the colour
+and analysed bands that feed each Detail composite. Include the pixels
+that downstream Local filters read beyond the visible tile, plus the
+original neighbours for sharpening. Reuse requires the same upstream
+grade, analysis settings and rectangles. Reapply the current Detail
+strength, Local adjustments and Film every time. Ordinary draws, settling,
+Proof and export keep their existing paths.
+[Neo measurements](../../technical/performance-table.md#december-20-2026--native-texture-drags-on-the-neo).
+
 ## December 20 — Scope demand in Grade
 
 With the graph closed or a readout selected, Grade keeps the settled

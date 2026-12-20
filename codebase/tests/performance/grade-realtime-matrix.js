@@ -363,7 +363,7 @@ async function gesture(page, locator, control, beforeRelease) {
     for (let i = 1; i <= TICKS; i++) {
       await delay(Math.max(0, start + i * TICK_MS - performance.now()));
       const progress = i / TICKS;
-      const f = .75 * progress + .25 * (1 - Math.cos(progress * Math.PI * 3)) / 2;
+      const f = control.linearSweep ? progress : .75 * progress + .25 * (1 - Math.cos(progress * Math.PI * 3)) / 2;
       await page.mouse.move(x + dx * f, y + dy * f);
     }
     await beforeRelease?.();

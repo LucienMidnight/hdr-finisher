@@ -1,3 +1,53 @@
+## December 20, 2026 — Native Texture drags on the Neo
+
+V1-117. 8 GB MacBook Neo, A18 Pro, AC, Low Power Mode off. Ordinary
+desktop with T3 Code and Codex. Electron 1408 × 794 at 2×, DSC05622.ARW,
+heavy Grade, Scopes collapsed. Same 100% viewport and Local Clarity.
+Each linked run used a separate session. Rates count accepted preview
+draws during the whole gesture. Capture runs are separate.
+
+**Continuous input.** The [control](../../codebase/output/v1-117/wide/workflow.json)
+used `a27af2ea` plus the new [wide sweeps](v1/scorecard.md#neo-grading-replay--v1-114).
+Texture went 25→95→25 with Bloom off, then on. All four sweeps sent 60
+changes each. [Final replay](../../codebase/output/v1-117/final/workflow.json)
+delivered 18.1–18.8 updates/s, up from 13.4–13.5. Median tiled GPU wait
+fell from 45–47 to 30–33 ms. First response took 88–120 ms. Film Grain
+reached 24.5–25.7/s. Texture still falls short of 20–30/s.
+
+**Ordinary use.** In the unchanged [19 steps](../../codebase/output/v1-117/standard/workflow.json),
+Texture delivered 20 of 25 changes, 13.8/s, first response 82–85 ms.
+The [previous replay](../../codebase/output/v1-116/display/standard/workflow.json)
+gave 9.7–11/s going into the two pans. With just 25 changes over 1.45 s,
+even a perfect renderer could show only 17.2/s. Keep this gesture for
+navigation. Exposure back at Fit reached 19.5/s and Halation 20.8/s.
+Both final runs passed the first-response and memory checks. Across
+the two, available memory stayed at or above 3.178 GB, app peak was
+2.826 GB and the GPU ledger peaked at 0.849 GB.
+
+**Why it helped.** The [profile](../../codebase/output/v1-117/profile/workflow.json)
+counted core cache hits, but the cores stopped short of the neighbours
+needed for Local Clarity. Each live frame repeated 136 analysis passes.
+[Extending the edges](../../codebase/output/v1-117/border/workflow.json)
+left 48 Local passes but still rebuilt the input colour, reaching only
+14.4–15.4/s. That trial also failed the 2 GB reserve during the Bloom
+pan at a macOS warning, 1.380 GB available. Track separately in V1-115.
+[Saving colour separately](../../codebase/output/v1-117/colour/workflow.json)
+reached 16.7–18.7/s. [Saving both together](../../codebase/output/v1-117/paired/workflow.json)
+kept the complete input for each of eight batches under one eviction
+decision per batch. The final version retires them at release.
+[Earlier submission](../../codebase/output/v1-117/paced/workflow.json)
+gave little extra benefit [when repeated](../../codebase/output/v1-117/paired-pace/workflow.json).
+Keep the existing scheduler.
+
+**Image check.** The [original](../../codebase/output/v1-117/baseline/workflow.json)
+and [final](../../codebase/output/v1-117/handoff/workflow.json) visible
+2054 × 1282 images matched byte for byte at all six settled endpoints.
+All four held Texture images also matched their settled results. See the
+[settled](../../codebase/output/v1-117/verify.js) and [held](../../codebase/output/v1-117/held.js)
+capture scripts. Exclude an [incorrect script path](../../codebase/output/v1-117/reference/run.log)
+and a [prototype timeout](../../codebase/output/v1-117/pair/run.log) from timing.
+The latter was fixed by keeping the hit counter in scope through reporting.
+
 ## December 20, 2026 — Post-edit Navigator handoff on the Neo
 
 V1-116. 8 GB MacBook Neo on AC, Low Power Mode off, unlocked, ordinary

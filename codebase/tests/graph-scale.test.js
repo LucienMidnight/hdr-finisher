@@ -640,6 +640,21 @@ test("Detail packs only requested pixels and pads Texture and Sharpen inputs ind
 });
 
 
+test("global Detail reuse includes the full Local chain and the Sharpen neighbourhood", () => {
+  const tile = {
+    rect: { x: 108, y: 110, width: 501, height: 381 },
+    haloRect: { x: 13, y: 17, width: 693, height: 549 },
+  };
+  const local = [{ textureReach: 68, blur: 0, sharpen: false }, null,
+    { textureReach: 11, blur: 9, sharpen: true }];
+  assert.deepEqual(Scale.detailCompositeInput(tile, local, { sharpen: true }),
+    { x: 15, y: 13, width: 661, height: 536 });
+  assert.deepEqual(Scale.detailCompositeInput(tile, [], { sharpen: false }),
+    { x: 95, y: 93, width: 501, height: 381 });
+  const corner = { rect: { x: 0, y: 0, width: 5, height: 6 }, haloRect: { x: 0, y: 0, width: 32, height: 40 } };
+  assert.deepEqual(Scale.detailCompositeInput(corner, local, { sharpen: true }), corner.haloRect);
+});
+
 test("Texture writes the exact sampled pyramid cells for an unaligned tile crop", () => {
   const region = { x: 101, y: 202, width: 63, height: 67 };
   const packed = { x: 15, y: 19, width: 19, height: 28 };

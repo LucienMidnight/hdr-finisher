@@ -1,3 +1,13 @@
+## December 20 — Temporary Detail inputs during a drag
+
+For tiled Grade with a separate Film pass, charge the two input planes
+together as one RGBA16F texture per batch, 16 bytes per retained pixel.
+The whole set must fit within the existing Detail share and available
+headroom. Skip it under memory pressure or if a texture would exceed
+device limits. Only validated, completed writes can be reused. Release
+the temporary entries at gesture end. A miss uses the regular calculation.
+[Neo measurements](../../technical/performance-table.md#december-20-2026--native-texture-drags-on-the-neo).
+
 ## December 20 — Shared Clean Grain image for Bloom and HSL
 
 Use one existing reduced-picture slot for the shared guide. The charge

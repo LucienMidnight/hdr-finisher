@@ -418,6 +418,16 @@
     return { composite, vertical: packed, horizontal, logLuma, input };
   }
 
+  function detailCompositeInput(tile, localSupports, support) {
+    const bounds = { x: 0, y: 0, width: tile.haloRect.width, height: tile.haloRect.height };
+    const core = tilePassRect(tile.rect, tile.haloRect);
+    const composite = localSupports.reduceRight((need, local) =>
+      local ? detailTilePassRects(need, bounds, local).input : need, core);
+    // Sharpen limits the correction to the extrema of the original 3×3 neighbourhood.
+    const pad = Number(support.sharpen);
+    return expandPassRect(composite, pad, pad, bounds);
+  }
+
   function detailPyramidPassRects(region, packed) {
     const origin = {x: Math.floor(region.x / 2), y: Math.floor(region.y / 2)};
     const bounds = {x: 0, y: 0,
@@ -717,6 +727,7 @@
     detailPassSupport,
     detailPyramidBytes,
     detailTilePassRects,
+    detailCompositeInput,
     detailPyramidPassRects,
     spatialReach,
     blackAndWhiteGuideReach,

@@ -66,6 +66,14 @@ HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 .venv/bin/python tools/gpu-run-lock.p
    Pan immediately after Texture, return to Fit, enable Bloom and repeat
    the same Texture change and pan. No photo reopen between steps.
 
+Use `--wide-drags` in its own output directory for V1-117. The 25-step
+run adds six linear sweeps at 100%, out and back on Film Grain and
+on Texture with Bloom off and on. Check for at least 30 distinct
+changes per second, then compare accepted preview draws per second
+across the entire drag. Check first response and gaps separately.
+The standard 25→48 Texture gesture can send only about 17 changes/s.
+Keep it for ordinary use and navigation. Avoid capture during timing.
+
 Use `--short-pans` with a separate output directory for the 23-step
 V1-116 diagnostic. It replaces the two wide Texture pans with short
 round trips and adds four Exposure reversals, with and without Bloom.
@@ -124,7 +132,7 @@ when reported separately from the time to a correct, sharp picture.
 | --- | --- |
 | V1-115 · Scopes | Correlate host pressure with the 960 px settled and 1,200 px refinement requests on first zoom and revisit. Keep both memory readings, 2 GB reserve, app and GPU limits. Separately reopen Scopes, switch lanes and check peak data, overlays and graph freshness. The replay keeps Scopes closed. |
 | V1-116 · Pan | Compare the two Texture pans. Measure old-grade coverage while moving and after release, cancelled work and sharp detail. Separate gaps in pointer delivery from gaps in movement. Check for blank pixels separately if reported. |
-| V1-117 · Drag | Compare the first Exposure change back at Fit, Halation, Film Grain and Texture. Keep the input count, first change, whole-drag rate and longest gap. Use individual matrix controls to isolate repeatable misses. |
+| V1-117 · Drag | Compare the first Exposure change back at Fit, Halation, Film Grain and Texture. Keep the input count, first change, whole-drag rate and longest gap. Use the wide sweeps to separate input gaps from renderer cost. Record Detail reuse, analysis passes and GPU wait per live frame. |
 | V1-113 · Bloom | Keep DSC05293 with Clean Grain ready and HSL Feather unused. Compare first Amount, repeated Amount and Threshold. Check an interrupted first adjustment and watch for restarted work or a delay shifted to photo opening. |
 
 Steve requested one continuous replay for the main grading tools first.

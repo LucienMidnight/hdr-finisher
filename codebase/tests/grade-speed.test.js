@@ -6,7 +6,7 @@ const { HDRGpuParamLayout } = require('../frontend/gpu-param-layout.js');
 const { HDRViewportRequest } = require('../frontend/viewport-request.js');
 
 const context = vm.createContext({ window: { HDRViewportRequest }, HDRViewportRequest, performance: { now: () => 0 }, console,
-  HDRTone: require('../frontend/tone-engine.js'),
+  HDRTone: require('../frontend/tone-engine.js'), HDRGrainRoute: require('../frontend/grain-route.js'),
   GPUTextureUsage: { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 },
   GPUBufferUsage: { STORAGE: 1, COPY_DST: 2 } });
 vm.runInContext(frontendSource('graph-scale.js'), context);
@@ -472,6 +472,62 @@ test('one bounded Grade batch publishes only its completely drawn pan cores and 
   params[indices.DETAIL_ENABLED] = 0;
   const pointwise = await render({ x: 0, y: 0, width: 1536, height: 64 });
   assert.equal(pointwise.metrics.gradeBatches, 3, 'a pointwise grade needs no larger scratch rectangle');
+});
+
+test('a split Film draw reuses complete inputs only during a matching Detail drag', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(1536);
+  preview.available = true;
+  preview.device.limits = { maxTextureDimension2D: 8192 };
+  preview.device.queue.onSubmittedWorkDone = async () => {};
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = .35;
+  params[indices.SHARPEN_RADIUS] = 1.6;
+  params[indices.FILM_RESPONSE_ENABLED] = 1;
+  params[indices.FILM_LOOK_STRENGTH] = 1;
+  params[indices.FILM_RESOLUTION] = .6;
+  delete preview.composedTileHalo;
+  const env = vm.createContext({ window: {} });
+  vm.runInContext(frontendSource('gpu-allocator.js'), env);
+  preview.gpuAllocator = new env.window.HDRGpuAllocator({ budgetBytes: 2 ** 31 });
+  preview.resourceMemorySnapshot = () => ({ resident: { totalBytes: 0 }, transient: { totalBytes: 0 } });
+  preview.memoryBudgetBytes = () => 2 ** 31;
+  let generation = 0;
+  const render = (x = 502) => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, gradeMemory: true, gradePreview: true, boundedPresentation: true, tier: 'interactive',
+    viewport: { x, y: 0, width: 540, height: 64 }, tileSize: 512, visibleOnly: true,
+    minimumRoiFraction: .75, applicationGeneration: ++generation,
+  });
+  preview.setGradeInteractionActive(true, 'detail.sharpen_amount');
+  const cold = await render();
+  assert.equal(cold.rendered, true);
+  assert.ok(cold.metrics.detailAnalysisPasses > 0);
+  params[indices.SHARPEN_AMOUNT] = .6;
+  const warm = await render();
+  assert.ok(warm.metrics.pairHits > 0);
+  assert.equal(warm.metrics.detailAnalysisPasses, 0);
+  params[indices.EXPOSURE] = 1;
+  assert.equal((await render()).metrics.pairHits, 0);
+  params[indices.SHARPEN_RADIUS] = 2;
+  assert.equal((await render()).metrics.pairHits, 0);
+  assert.equal((await render(55)).metrics.pairHits, 0);
+  assert.ok((await render(55)).metrics.pairHits > 0);
+  preview.setGradeInteractionActive(false);
+  assert.equal(preview.detailBandTiles.size, 0, 'release retires the drag inputs');
+  assert.equal((await render(55)).metrics.pairHits, 0);
+
+  preview.setGradeInteractionActive(true, 'detail.sharpen_amount');
+  preview.grainReclaimPressure = 'moderate';
+  assert.equal((await render()).metrics.pairHits, 0);
+  preview.grainReclaimPressure = 'none';
+  preview.device.popErrorScope = async () => ({ message: 'rejected test draw' });
+  assert.equal((await render()).rendered, false);
+  preview.device.popErrorScope = async () => null;
+  const retry = await render();
+  assert.equal(retry.metrics.pairHits, 0, 'a failed encoder cannot publish inputs');
+  assert.ok((await render()).metrics.pairHits > 0);
+  preview.setGradeInteractionActive(false);
+  preview.setGradeInteractionActive(true, 'exposure');
+  assert.equal((await render()).metrics.pairHits, 0);
 });
 
 test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {

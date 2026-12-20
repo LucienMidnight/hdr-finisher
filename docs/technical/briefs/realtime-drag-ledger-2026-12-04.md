@@ -1,5 +1,23 @@
 # Realtime Grade drag ledger
 
+## December 20 — Texture at native zoom
+
+V1-117. [Neo measurements and discarded trials](../performance-table.md#december-20-2026--native-texture-drags-on-the-neo).
+The short 25→48 gesture can send about 17 changes/s. The new wide
+sweeps send 60 distinct changes in each direction, about 40/s on Texture.
+Cached tile centres alone missed the Local neighbourhood. Keeping both
+the original colour and the analysed bands through that neighbourhood
+saved about 15 ms of GPU wait per live frame. Global analysis runs once
+per sweep. Local analysis still depends on the new Texture value.
+
+Median spacing between accepted frames fell from 69–72 ms to about
+50 ms. The first frame and occasional longer intervals leave 18–19/s
+over the entire drag. Changing submission timing also gave about 50 ms
+between frames, with some longer gaps. Dropped it. Next, separate the
+cost of the remaining 48 Local passes from Film using GPU timestamps
+where available. Check the cost of filling the first eight batches
+separately. Keep the same gesture, output and memory limits.
+
 ## December 20 — Navigator after an edit
 
 V1-116. [Neo handoff](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo).
