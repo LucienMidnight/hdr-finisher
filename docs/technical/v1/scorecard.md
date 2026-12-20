@@ -92,6 +92,11 @@ or GPU graph dispatch. Old `--peak-only` runs altered the renderer and
 still included refinement graphs. Exclude them from app qualification.
 Compare, HDR matching, retouching and delivery remain outside this replay.
 
+[December 20 cold Bloom check](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
+on the Neo. With the shared native image, first response was 47–55 ms.
+A simulated refusal still took 5.12 s. Both paths gave identical pixels.
+These focused checks do not qualify the whole navigation replay.
+
 ### Investigation and retest plan
 
 Use the [test chooser](../../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)

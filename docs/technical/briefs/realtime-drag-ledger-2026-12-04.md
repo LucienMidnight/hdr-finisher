@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 20 — First Bloom on the Neo
+
+V1-113. [GPU timing](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)
+put 3.396 s in repeat native filtering. [Sharing the exact input](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
+brought the first click to 47–55 ms. A first drag gave 26 accepted
+changes starting at 48 ms, with no native reconstruction. Check for a
+missing guide after pressure before attributing a new delay to Bloom.
+
 ## December 20 — Grade fixes
 
 [Neo measurements](../performance-table.md#december-20-2026--grade-fixes-on-the-neo).

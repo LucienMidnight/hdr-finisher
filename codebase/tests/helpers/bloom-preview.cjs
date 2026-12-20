@@ -72,7 +72,10 @@ module.exports.readBloomGrade = async function readBloomGrade(page, { edge, befo
     return accepted?.exact && accepted.lane === state.currentView
       && accepted.generation === state.previewGeneration[state.currentView]
       && accepted.geometrySignature === geometrySignature()
-      && !state.gpuDraftInFlight && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
+      // Returning from Export can queue another Fit draw after a crop.
+      // Wait for both lanes before borrowing the shared renderer.
+      && previewIdleNow() && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
+      && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
       && pendingHighlightAnchors.size === 0 && exactHighlightAnchorInflight.size === 0;
   }, null, { timeout: 180000 });
   await page.evaluate(() => {
@@ -85,7 +88,9 @@ module.exports.readBloomGrade = async function readBloomGrade(page, { edge, befo
     const prepareBloom = renderer.prepareBloom;
     const loadProxy = renderer.loadProxy;
     const previous = renderer.executionOverride;
-    const canvas = els.previewCanvas;
+    // The crop can still trigger a layout redraw. Give the native test
+    // picture its own render serial so the viewer cannot supersede it.
+    const canvas = document.createElement("canvas");
     const grade = structuredClone(state.adjustments);
     const source = state.session.source;
     if (state.denoise.enabled) {
@@ -153,6 +158,7 @@ module.exports.readBloomGrade = async function readBloomGrade(page, { edge, befo
       return { width, height, data: btoa(packed), frameMs, guide, warmMs };
     } finally {
       buffer?.destroy();
+      renderer.releaseAnalysisIntermediate(canvas);
       renderer.prepareBloom = prepareBloom;
       renderer.loadProxy = loadProxy;
       renderer.executionOverride = previous;

@@ -1,3 +1,17 @@
+## December 20 — Shared Clean Grain image for Bloom and HSL
+
+Steve approved one native pass for Fit and the 1024 px creative
+guide on matching, untransformed Grade sources. Both outputs sample
+the same prepared components directly at their own positions. Keep
+the reference blend separate from live slider values. Walk down one
+column at a time and carry its last filtered rows to the next strip.
+After interruption, resume only a matching Fit layout and rebuild
+the leading overlap. Never publish an incomplete guide.
+
+Keep the normal Fit path when the extra work cannot fit. A missing
+guide can still be prepared separately. Neither an untreated source
+nor a second resize of Fit is acceptable. [Neo results](../../technical/performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl).
+
 ## December 20 — On-demand Grade guides
 
 On an untransformed matching GPU Clean Grain source, use the known
@@ -12,10 +26,9 @@ calibration, guide controls, device generation and strip layout. Keep
 completed strips in the existing bounded cache. A partial entry cannot
 be displayed. An interrupted Fit calculation still requires the same edit.
 
-Also tried making the small image whenever Clean Grain starts. The
-[pair](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo)
-matched pixels but added time to Clean Grain. Removed the trial at
-Steve’s request. Keep the existing combined pass when HSL needs both.
+The [first combined trial](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+added time by filtering overlapping rows again. The shared pass above
+replaces that trial.
 
 ## December 19 — Deep Clean Fit during a zoomed switch
 

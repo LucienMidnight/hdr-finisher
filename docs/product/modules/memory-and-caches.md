@@ -1,3 +1,13 @@
+## December 20 — Shared Clean Grain image for Bloom and HSL
+
+Use one existing reduced-picture slot for the shared guide. The charge
+is 16 bytes per pixel, about 11.2 MB for 1024 × 684. Fit and eligible
+zoom levels have first claim. Reserve the packed overlap and enlarged
+strip scratch before loading any pixels. Release the overlap with the
+strip textures. Refusing this optional plan must leave the original
+Fit path available. Keep the existing cache shares, upload slots and
+pressure rules. [Neo memory checks](../../technical/performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl).
+
 ## December 20 — Native Grade viewport on the Neo
 
 The compact Clean Grain profile limits speculative pan coverage at

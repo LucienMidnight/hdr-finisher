@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 45 | 9.1337 | 24.1298 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 47 | 9.1337 | 21.86 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
@@ -494,7 +494,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.0224 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0117 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0014 |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 86 | 27.3861 | 41.8119 |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 88 | 27.3861 | 33.6479 |  |
 
 ## Driver briefs
 

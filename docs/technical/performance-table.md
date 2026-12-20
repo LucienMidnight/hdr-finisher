@@ -1,3 +1,124 @@
+## December 20, 2026 — Shared Clean Grain image for Bloom and HSL
+
+V1-113 on the 8 GB Neo, AC power, Low Power Mode off. Base
+`34138db2`, local Electron, 1408 × 794 at 2×, isolated sessions
+and GPU lock. HDR, 42 MP Sony RAW, Clean Grain at Fit 1920 × 1282,
+Scopes closed, HSL Feather unused. One run per condition per photo.
+Timing starts at the first Amount click and ends at the accepted
+current picture with the viewer ready. Amount 32, Threshold 50, Radius 40.
+
+* DSC05293.ARW. [Control](../../codebase/output/v1-113/cold/c1.log)
+  4.787 s. [Integrated](../../codebase/output/v1-113/cold/integrated1.log)
+  55 ms. Clean Grain enable went from 7.187 s to 6.884 s.
+* DSC05622.ARW. [Control](../../codebase/output/v1-113/cold/c2.log)
+  4.795 s. [Integrated](../../codebase/output/v1-113/cold/integrated2.log)
+  47 ms. Clean Grain enable went from 7.193 s to 6.905 s.
+* Both controls and both integrated runs matched byte for byte within
+  each photo at all four checks. These were the Fit and Bloom finish
+  textures and the packed 1920 and 1024 px Clean Grain fields. The
+  [integrated probe](../../codebase/output/v1-113/real.js) adds copy
+  access for the readback. Repeated Amount and Threshold took 33–40 ms.
+  The two integrated app peaks were at most 2.073 GB. Available memory
+  stayed at or above 3.951 GB against the 2 GB reserve.
+* The [first drag](../../codebase/output/v1-113/cold/drag.log)
+  on DSC05293 gave 26 distinct accepted presentations, the first 48 ms
+  after arming immediately before mouse down. No native reconstruction
+  while dragging. The final texture matched the click. The 1.441 s
+  total includes the gesture. [Driver](../../codebase/output/v1-113/drag.js).
+* [Adding HSL Feather after Bloom](../../codebase/output/v1-113/cold/shared-hsl.log)
+  retained the same compact texture and built a selection layer.
+  Both 1024 px requests hit. No native strips were rebuilt.
+  [Driver](../../codebase/output/v1-113/hsl.js).
+* [Bloom already active](../../codebase/output/v1-113/cold/reversed.log),
+  forced 1285 × 858 Fit, same photo. One native pass. The 1024 px fields
+  matched the control. [Driver](../../codebase/output/v1-113/reversed.js).
+  [Refusing only the optional reservation](../../codebase/output/v1-113/cold/refuse.log)
+  before allocation gave the original Fit and Bloom bytes but cost
+  5.119 s on first use. [Driver](../../codebase/output/v1-113/refuse.js).
+  A missing guide remains expensive. No timing claim for other sizes,
+  transforms, CPU preparation or other machines.
+
+### Exact design trials
+
+[First control](../../codebase/output/v1-113/cold/standard.log)
+had 24 Fit strips. [Additional staging](../../codebase/output/v1-113/cold/exact.log)
+shortened upload waits but needed 26 strips for both sizes and cost
+636 ms on enable. Discarded. [Probe](../../codebase/output/v1-113/stage.js).
+[Carrying filtered rows](../../codebase/output/v1-113/cold/stream.log)
+reduced the pair to 22 strips using the original upload slots.
+[Probe](../../codebase/output/v1-113/stream.js).
+[First](../../codebase/output/v1-113/cold/s1.log) and
+[second](../../codebase/output/v1-113/cold/s2.log) prototypes took
+50 and 77 ms. [Paired controls and prototypes](../../codebase/output/v1-113/fields.js)
+also read back the filtered fields. The [first integration probe](../../codebase/output/v1-113/cold/real1.log)
+matched both finish hashes but referenced a removed diagnostic variable.
+The corrected runs above use the process observer for host memory.
+
+### Output checks
+
+[Bloom with Halation](../../codebase/output/v1-113/cold/delivery-base.log)
+matched all 4,199,425 Direct and tiled samples on the odd-size frame.
+[Crop and denoise](../../codebase/output/v1-113/cold/delivery-own.log)
+passed for both crops and strong Clean Grain. In all four cases, CPU
+and GPU finished pictures agreed within limits and each Proof matched
+its export byte for byte. The ordinary lossy Ultra HDR JPEG on the
+odd-size case exceeded the [report-only](../product/modules/export-and-proof.md#november-16-renderer-agreement-and-encoding-fidelity-are-separate-checks)
+HDR p99.9 target of 3 after encoding (GPU 5.499, CPU 5.196).
+The decoded pair measured 3.094. Finished HDR p99.9 was 0.301
+before encoding. No shader, delivery, encoding or tolerance change.
+
+## December 20, 2026 — Cold Bloom breakdown on the Neo
+
+V1-113 · `34138db2`, MacBook Neo 8 GB, AC power, Low Power Mode off,
+Electron 1408 × 794 at 2×. Standalone GPU lock, disposable profiles.
+DSC05293.ARW (7968 × 5320), HDR, Clean Grain ready, Scopes closed,
+HSL Feather unused. Times run from the first Amount click to an accepted
+current picture. These are diagnostic runs, one measurement per case.
+
+[Unmodified path](../../codebase/output/v1-113/cold/baseline.log) took
+4.297 s. [GPU timestamps](../../codebase/output/v1-113/cold/gpu.log)
+gave 4.519 s with identical finish hashes. The main 1024 × 684 reduction
+occupied 4.459 s. Across 16 strips, the first Clean Grain dispatch to
+the first resize dispatch totalled 3.396 s. The resize passes took
+0.162 s. About 0.96 s of the click remained outside those GPU intervals.
+This includes transport, scheduling, submission and the final grade.
+Do not add time awaiting source requests to GPU time. Staging buffer
+reuse waits for earlier work. Bloom Amount and Threshold repeats took
+34–45 ms. [Probe](../../codebase/output/v1-113/profile.js).
+
+### Offline Grade alternatives
+
+Keep Clean Grain on the main image in every case. Compare submitted
+HDR pictures using the [Grade metric](../../codebase/tests/helpers/denoise_grade_comparison.py)
+at Amount/Threshold 32/50 and 95/15, Radius 40. Existing limits are
+mean ΔE ITP below 1 and p99 below 3. Each comparison uses the same
+settings on both sides. These experiments change only the isolated
+test renderer. They do not qualify Proof, export or a release.
+
+* [Untreated guide](../../codebase/output/v1-113/cold/compare.log)
+  took 908 ms. [Strong Bloom](../../codebase/output/v1-113/cold/source-delta.json)
+  failed at mean 1.184 and p99 8.135. Reject this route.
+* Reduce the already filtered Fit components with the existing GPU
+  resizer and then apply the reference blend. [DSC05293 at 1920](../../codebase/output/v1-113/cold/verified.log)
+  and [DSC05622 at 1920](../../codebase/output/v1-113/cold/small.log)
+  both responded in 39 ms. [DSC05293 at a forced 1285](../../codebase/output/v1-113/cold/bounded.log)
+  took 81 ms. All six comparisons passed, worst mean 0.054 and p99 0.707.
+  [First photo](../../codebase/output/v1-113/cold/fit-delta.json),
+  [second photo](../../codebase/output/v1-113/cold/portrait-delta.json),
+  [smaller Fit](../../codebase/output/v1-113/cold/bounded-delta.json).
+  The double resize changes pixels. The experiment does not test
+  zoom stability, memory admission, eviction or reopening.
+
+Diagnostic scripts for [untreated](../../codebase/output/v1-113/compare.js),
+[filtered](../../codebase/output/v1-113/fit.js), [portrait](../../codebase/output/v1-113/small.js)
+and [forced size](../../codebase/output/v1-113/bounded.js). The first
+[Fit test](../../codebase/output/v1-113/cold/fit.log) and
+[diagnosis](../../codebase/output/v1-113/cold/debug.log) timed out because
+the probe assumed an older packed layout. Exclude the first
+[layer comparison](../../codebase/output/v1-113/cold/layers.log) because
+it reused the trial map as its control. The valid runs explicitly release
+Bloom before the native control and check for a full reconstruction.
+
 ## December 20, 2026 — Grade fixes on the Neo
 
 8 GB Neo, local Electron 1408 × 794 at 2×, battery, Low Power Mode off.

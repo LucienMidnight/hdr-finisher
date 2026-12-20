@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 0 · P1 16 · P2 6 · P3 0. 17 blocked across all phases.
 
-**Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
+**Next · V1-113** — Check that the first Bloom drag reuses the exact shared image when available. Retain the native fallback on a miss.
 
-**Finish when** — Keep at least 2 GB available and stay inside the app budget. Verify original-size Q100 16-bit HDR JPEG XL with default DSC00636.ARW, exact delivery and Proof identity, full validation and the approved Neo selection with unchanged admission limits. Include sustained queue evidence before closing.
+**Finish when** — Show changes during the first drag within the loaded-picture response target and settle to the exact grade. Keep current memory, colour and delivery limits.
 
-The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo) and both Proof comparisons passed. The earlier 1.089 GB reading remains unexplained. Capture both memory readings if it recurs. [Investigation history](../archive/briefs/v1-stabilization-2026-12-18.md#v1-083--sony-memory-history).
+[First Bloom with Clean Grain](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo). The manual session overlapped fast suites. The main Fit picture was a hit. [Quiet replay](../../../codebase/output/v1-marker/bloom.log) on 55c953f8 confirmed 6.53 s on first use, including 5.29 s for the compact Clean Grain image. Later edits took 50–138 ms. [Instrumented replay](../performance-table.md#instrumented-grade-replay-on-the-neo) · DSC05622 also stalled for 1.66 s fetching the small source even though the following reduction took 0.1 ms. Keep the two cases separate. Steve chose independent module startup. Removed speculative Bloom preparation. With a matching HSL guide first change took 20.7 ms. Interrupted cold use still took 4.53 s, with 16 strips and two successful resumes. The next Amount and Threshold edits took 38 and 42 ms. [Cold breakdown](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo) on 34138db2. Native Clean Grain filtering took 3.396 s of 4.519 s. Untreated guide failed strong Bloom. Experimental filtered Fit reuse took 39–81 ms and passed six HDR comparisons on two photos. This double resize changes preview pixels and was rejected. Steve approved the shared native image and rejected resizing the preview. Codex on 34138db2 implemented reuse of the filtered strip overlap. [Exact paired checks](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl).
 
 ## Current work
 
@@ -22,7 +22,7 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — The [December 19 HDR zoom-out](../performance-table.md#december-19-2026--deep-clean-zoom-out-in-hdr-on-the-neo) passed in the separate Neo app at `45dbe9e1` with all 1,987 samples covered. The earlier SDR flicker remains unconfirmed. Steve to try the first Amount drag at 100% before further timing. It took 410 ms before the hybrid and 748 ms on its first version. The corrected hybrid on 2d56994d passed the Fit retest at 28.6–29.5 fps. Other zooms and the light grade still need a quiet Neo.
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
-- **V1-113 · Avoid stalling the first Bloom adjustment with Clean Grain** (P2, Neo, open)
+- **V1-113 · Avoid stalling the first Bloom adjustment with Clean Grain** (P2, Neo, active)
 - **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
 - **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, open)
 - **V1-117 · Check slower drags after returning to Fit and at 100%** (P2, Neo, open)

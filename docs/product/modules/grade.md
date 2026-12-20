@@ -1,14 +1,14 @@
 ## December 20 — Independent Bloom startup
 
-Steve wants each module to prepare its own expensive inputs on first
-use and retain them for live edits. Enabling Clean Grain alone must
-not prepare Bloom. An exact existing guide from HSL Feather can be
-reused. Amount reuses the prepared light map. Threshold and Radius
-reuse the input to that map. Upstream edits can invalidate either one.
-Keep the same picture definition in Preview, Proof and export.
+Bloom builds its light map on first use. Amount reuses the map.
+Threshold and Radius reuse its input. Upstream edits can invalidate
+either one. Steve approved sharing the exact filtered 1024 px image
+with HSL Feather when Clean Grain processes Fit. Neither effect runs
+until requested. Keep the same native filter and sampling positions
+in Grade, Proof and export. Never resize the Fit preview to get this image.
 
-V1-113 remains open for first use with no prepared guide. See the
-[interrupted slider replay](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo).
+[Neo first use and live drag](../../technical/performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
+cover V1-113. An absent or evicted image still requires native work.
 
 ## December 20, 2026 — Compact Grade controls (V1-111)
 

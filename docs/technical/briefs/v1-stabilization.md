@@ -2,6 +2,38 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Exact shared Clean Grain image
+
+V1-113 on `34138db2`. [Cold breakdown](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)
+isolated repeated native filtering. Steve approved sharing that work
+and keeping each effect on demand. Discarded the untreated and
+double-resize trials. [Integrated results](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
+passed the two-photo byte comparisons and first drag. Clean Grain
+stayed within the agreed slowdown allowance of 3% or 100 ms,
+whichever is larger. Refusal keeps exact pixels with the original wait.
+
+[Grain tests](../../../codebase/output/v1-113/cold/grain.log) cover admission,
+strip coverage, interruption and invalidation. Fixed a missing cache
+in the isolated test. The [first crop check](../../../codebase/output/v1-113/cold/delivery.log)
+and [idle wait](../../../codebase/output/v1-113/cold/delivery-idle.log)
+lost the native probe during a viewer redraw. [Tracing](../../../codebase/output/v1-113/cold/delivery-trace.log)
+changed the timing. Gave the probe its own canvas and reran both Bloom
+drivers successfully. Ordinary JPEG encoding diagnostics are in the
+performance table. [HSL Feather after Bloom](../../../codebase/output/v1-113/cold/shared-hsl.log)
+reused the shared texture with zero native strips. Grouped verification
+passed [Node](../../../codebase/output/v1-113/cold/final-node.log)
+1,995 with one skip and [Python](../../../codebase/output/v1-113/cold/final-python.log)
+5,726 with 117 skips and the FastAPI test client deprecation warning.
+All 466 inventory file counts matched. No app package or release qualification.
+
+## December 20 · Test catalogue refresh
+
+The [Node run](../../../codebase/output/v1-113/cold/all-node.log)
+flagged stale entries after the previous inventory refresh. Regenerated
+the two rows and verified [Node](../../../codebase/output/v1-113/cold/verified-node.log)
+and [Python](../../../codebase/output/v1-113/cold/all-python.log).
+The inventory already had the correct case counts.
+
 ## December 20 · Grade fixes
 
 V1-115. [Focused checks](../../../codebase/output/v1-115/scope.log) passed.

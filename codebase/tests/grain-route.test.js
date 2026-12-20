@@ -699,7 +699,24 @@ test("a reduced Clean Grain frame needs exact native preparation metadata, not a
   assert.equal(guide({ ...frame, sourceEpoch: 4 }), null);
   assert.equal(guide({ ...frame, workingSpace: "srgb" }), null);
   assert.equal(guide(frame, "sdr"), null);
+  const offer = (picture = frame, transform = {}) =>
+    renderer.sharedGrainGuide(picture, "hdr", "source", "{}", transform, grain, selector);
+  grain.split = true;
+  renderer.denoiseGrainReduced = new Map();
+  assert.equal(offer(), null, "baked slider values cannot be shared");
+  context.window.HDRDenoiseQuality = { preparedGrain: true };
+  Object.assign(selector.controls, { amount: .18, colorNoise: .23 });
+  assert.deepEqual([offer().width, offer().height], [1024, 684]);
+  assert.equal(offer({ ...frame, sourceEpoch: 4 }), null);
+  assert.equal(offer({ ...frame, longEdge: 1024 }), null);
+  assert.equal(offer({ ...frame, region: { x: 0, y: 0, width: 90, height: 120 } }), null);
+  renderer.denoiseGrainReduced.set(renderer.reducedGrainKey(guide(), selector), {});
+  selector.controls.amount = .9;
+  assert.equal(offer(), null, "the existing guide is valid at another live strength");
+  selector.controls.splotchSize = "large";
+  assert.ok(offer(), "a changed reconstruction needs a fresh guide");
   grain.stale = true;
+  assert.equal(offer(), null);
   assert.equal(guide(), null);
   assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", size), null);
 });
@@ -936,7 +953,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   const build = async (budget, levels, prepare) => {
     const renderer = new context.window.HDRWebGPUPreview(null);
     renderer.resetSession("photo");
-    const blocks = new Map(), heights = [];
+    const blocks = new Map(), heights = [], filtered = [], copies = [];
     renderer.device = {
       limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535, maxBufferSize: 268435456 },
       createTexture: desc => resource(desc.label), createBuffer: () => resource("buffer"), createBindGroup() {},
@@ -945,21 +962,23 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
         const key = `${v[2]}x${v[3]}`;
         blocks.set(key, [...(blocks.get(key) || []), { y: v[6], h: v[7], x: v[10], w: v[11] }]);
       } },
-      createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }), pushErrorScope() {}, popErrorScope: async () => null,
+      createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {},
+        copyTextureToTexture(from, to, extent) { copies.push([from.texture, to.texture, ...extent]); } }),
+      pushErrorScope() {}, popErrorScope: async () => null,
     };
     Object.assign(renderer, {
       ensureDenoiseGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
       reserveDenoiseGpu: async () => null, releaseDenoiseGrainStrip: async () => {}, denoiseTileBudget: () => budget,
       adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ budget_bytes: 1e12, reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
       loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
-      encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
+      encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { filtered.push(region); heights.push(region.height); return { paramBuffer: resource("p") }; },
     });
     renderer.denoiseSourceSelector = { controls: { method: "clean_grain" },
       cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
     const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
     prepare?.(renderer);
     await renderer.ensureDenoiseGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
-    return { renderer, blocks, heights, proxy };
+    return { renderer, blocks, heights, filtered, copies, proxy };
   };
   // Caller orders by real zoom policy (35%, 45-68%, then remaining).
   const levels = [[2817, 1881], [3984, 2660], [1992, 1330]].map(([width, height]) => ({ width, height, longEdge: width }));
@@ -1004,6 +1023,55 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   assert.equal(reservations.at(-1).fitTileScratch, undefined);
   assert.ok(Math.max(...compact.heights) <= 512);
   assert.deepEqual([...compact.blocks.keys()].sort(), [...blocks.keys()].sort());
+  // A full column must reconstruct each native row once. The rows used
+  // by both adjacent resizes are copied as packed integer fields.
+  context.window.HDRDenoiseQuality = { preparedGrain: true };
+  const shared = [{ ...guide, sharedGuide: true }];
+  const enableShared = gpu => {
+    gpu.denoiseSourceSelector.cache.grain.split = true;
+    gpu.observeGradeMemory = true;
+    gpu.grainMemorySample = { unifiedMemory: true, compactGrainFit: true, receivedAt: performance.now() };
+  };
+  const paired = await build(400e6, shared, enableShared);
+  assert.deepEqual([...paired.blocks.keys()].sort(), ["1024x684", "1285x858"]);
+  const ends = new Map();
+  for (const rect of paired.filtered) {
+    assert.equal(rect.y, ends.get(rect.x) || 0);
+    assert.ok(rect.height > 0 && rect.height <= 512);
+    ends.set(rect.x, rect.y + rect.height);
+  }
+  assert.ok(ends.size > 1 && [...ends.values()].every(y => y === regionHeight));
+  assert.equal(paired.copies.length, 2 * (paired.filtered.length - ends.size));
+  for (let i = 0; i < paired.copies.length; i += 2) {
+    const [from, to, width, height] = paired.copies[i];
+    assert.deepEqual(paired.copies[i + 1], [to, from, width, height]);
+    assert.ok(to.destroyed && from.destroyed);
+  }
+  for (const { width, height } of [proxy, guide]) {
+    const covered = new Uint8Array(width * height);
+    for (const r of paired.blocks.get(width + "x" + height)) {
+      for (let y = r.y; y < r.y + r.h; y++) {
+        for (let x = r.x; x < r.x + r.w; x++) covered[y * width + x]++;
+      }
+    }
+    assert.ok(covered.every(n => n === 1), "both outputs cover every pixel exactly once");
+  }
+  const low = await build(20e6, shared, enableShared);
+  assert.deepEqual([...low.blocks.keys()], ["1285x858"]);
+  assert.equal(low.copies.length, 0);
+  const charges = [];
+  const fallback = await build(400e6, shared, gpu => {
+    enableShared(gpu);
+    gpu.reserveDenoiseGpu = async (_kind, allocations, _action, { reclaim }) => {
+      charges.push(allocations);
+      if (!reclaim) throw Object.assign(Error("tight"), { grainReason: "app_memory_ceiling" });
+    };
+  });
+  assert.equal(charges.length, 2);
+  assert.ok(charges[0].filteredOverlap > 0);
+  assert.deepEqual([...fallback.blocks.keys()], ["1285x858"]);
+  assert.deepEqual(fallback.filtered, low.filtered, "no new strip uploads before admission");
+  delete context.window.HDRDenoiseQuality;
   const roomy = await build(400e6, levels, gpu => {
     gpu.denoiseSourceSelector.cache.grain.split = true;
     gpu.observeGradeMemory = true;
@@ -1067,7 +1135,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
     queue: { writeBuffer(_buffer, _offset, v) {
       if (!v[9] && v[2] === 1024 && v[3] === 1536) writes.push([v[6], v[7], v[10], v[11]]);
     }, submit() {}, onSubmittedWorkDone: async () => {} },
-    createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }),
+    createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {}, copyTextureToTexture() {} }),
     pushErrorScope() {}, popErrorScope: async () => null,
   };
   renderer.ensureDenoiseGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
@@ -1169,4 +1237,26 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   await owner;
   renderer.reserveDenoiseGpu = reserve;
   assert.equal(renderer.denoiseGrainReductionFlights.size, 0);
+
+  renderer.releaseDenoiseGrainReduced();
+  strips.length = writes.length = 0;
+  context.window.HDRDenoiseQuality = { preparedGrain: true };
+  renderer.observeGradeMemory = true;
+  renderer.grainMemorySample = { compactGrainFit: true, receivedAt: performance.now() };
+  renderer.grainMemorySnapshot = () => ({ budget_bytes: 1e9, resident_bytes: 0, allocator_bytes: 0 });
+  renderer.denoiseSourceSelector.cache.grain.split = true;
+  const shared = () => draw(false, 9, undefined, async () => [
+    { width: 683, height: 1024, longEdge: 1024, hslCompanion: true, sharedGuide: true },
+  ]);
+  preempt = true;
+  await assert.rejects(shared(), { name: "AbortError" });
+  const partial = picture;
+  assert.ok(destroyed.includes("grain-resize-overlap"));
+  assert.ok([...renderer.denoiseGrainReduced.values()].every(level => level.nextChunk !== undefined));
+  current = true;
+  preempt = false;
+  assert.equal((await shared()).texture, partial);
+  assert.equal(strips[2], 2 * writes[2][0] - 13, "the resumed strip reconstructs its own leading halo");
+  assert.deepEqual([...renderer.denoiseGrainReduced.values()].map(v => v.width), [1024],
+    "only Fit can be published after resuming without the first compact strips");
 });
