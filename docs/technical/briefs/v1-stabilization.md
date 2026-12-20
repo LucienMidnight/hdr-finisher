@@ -2,6 +2,16 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Native zoom memory
+
+V1-115. [Reconstructed tile reuse](../performance-table.md#december-21-2026--native-source-reuse-on-the-neo)
+removed a redundant 89–117 MB raw region. The standard and short
+replays passed including zoom, revisit and every final picture. A
+longer instrumented run still hit 1.463 GB under pressure with the
+region already gone. Separate host pressure from cache retention.
+Keep the paired readings and inspect pressure notifications alongside
+the next natural failure. V1-116 needs a physical display observation.
+
 ## December 21 · Native slider feedback
 
 V1-117. [Whole-cycle measurements](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).

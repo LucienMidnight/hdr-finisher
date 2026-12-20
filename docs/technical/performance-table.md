@@ -1,3 +1,74 @@
+## December 21, 2026 — Native source reuse on the Neo
+
+V1-115, `20cfc533`, 8 GB A18 Pro MacBook Neo, AC, ordinary desktop,
+1408 × 794 at 2×. Same DSC05622.ARW heavy Grade as the
+[Texture replay](#december-21-2026--texture-from-input-to-window-on-the-neo).
+The [diagnostic](../../codebase/output/v1-117/cycle/cores.js) records
+the padded rectangle, resident tiles and live WebGPU allocations.
+It reads back the visible 2054 × 1282 picture for comparison.
+
+**Why the raw region survived.** Clean Grain read 24 reconstructed
+tiles for a native view. The source cache instead checked every tile
+inside a padded transport rectangle, 35 or 42. In the
+[control](../../codebase/output/v1-117/cycle/cores-baseline/workflow.json),
+none of 728 checks could skip the source. The 89 or 117 MB raw
+region remained resident throughout unrelated edits. During the
+first wide pan the prior [object trace](../../codebase/output/v1-117/cycle/evidence/workflow.json)
+showed 1,010 MB of live objects, including 185 MB of packed cores,
+164 MB of reconstruction scratch and 119 MB of tiled graph storage.
+The allocator reported 709 MB at the same sample. Staging had fallen
+to 1 MB. These readings overlap.
+
+**Change.** Keep the identities of the packed tiles used by the last
+complete draw. A matching region with all those tiles ready can enter
+the cache-only planner. It checks the current draw afresh and reloads
+the source if even one required tile is missing. A partial pan cannot
+establish a new full footprint. No budget, image calculation or
+pressure threshold changes.
+
+**Result.** The [first check](../../codebase/output/v1-117/cycle/cores-actual/workflow.json)
+passed, including exact pictures. [Two](../../codebase/output/v1-117/cycle/cores-final/run.log)
+[attempts](../../codebase/output/v1-117/cycle/cores-confirm/run.log) stopped
+at the Film Grain input check. The driver sent 60 changes at 28.9
+and 29.5/s. The [complete diagnostic](../../codebase/output/v1-117/cycle/verified/workflow.json)
+checked the [same input requirement last](../../codebase/output/v1-117/cycle/verify-cores.js).
+All six drags exceeded 30 inputs/s. The cache served 374 of 381 source
+checks, including all 258 traced live draws. Median source memory
+during the sweeps fell from 113–142 MB to 24.6 MB. Peak allocator
+fell from 853 to 773 MB. The [original](../../codebase/output/v1-117/baseline/workflow.json)
+and current readbacks matched at all six settled and four held endpoints.
+
+**Reserve failure.** The complete diagnostic still failed during the
+Texture pan without Bloom. Twelve samples at warning pressure, lowest
+1.463 GB by Mach when the kernel percentage indicated 3.350 GB.
+App charge then was 2.406 GB, including GPU 1.344 GB and renderer
+648 MB. Live GPU objects were 856 MB with only 24.6 MB in source
+textures. Before the warning app charge was 2.492 GB. Other large
+processes included Codex, Creative Cloud, T3 and the test runner.
+The sample cannot identify a sole cause. At warning pressure use
+the lower reading. Keep V1-115 open and preserve the 2 GB limit.
+
+**Unmodified driver.** The [19-step replay](../../codebase/output/v1-117/cycle/standard/workflow.json)
+passed with 3.178 GB minimum available, 2.631 GB peak app charge,
+773 MB peak allocator and normal macOS pressure. The secondary Mach
+estimate reached 1.494 GB. First zoom was sharp in 1.208 s after
+input and the revisit in 395 ms. Both post-Texture pans moved in
+115–118 ms and were sharp in 330–346 ms. Twenty peak measurements,
+no hidden graphs, no missing coverage, no fallback and 19 exact
+endpoints.
+
+The [23-step reversal run](../../codebase/output/v1-117/cycle/short-confirm/workflow.json)
+passed with 3.006 GB minimum available and normal pressure. The six
+post-edit short pans moved in 80–115 ms and reached sharp detail
+81–95 ms after input. Four Exposure changes held the previous view
+for 17–34 ms before movement. No coverage gaps or fallback. All 23
+endpoints were exact. The driver cannot detect an isolated wider
+frame on the physical panel. V1-116 still needs that check.
+
+Keep earlier macOS warnings in the record. This removes a redundant
+allocation. It cannot guarantee a host reserve under arbitrary
+desktop loads.
+
 ## December 21, 2026 — Texture from input to window on the Neo
 
 V1-117, local Electron on `eae2ac20`, 8 GB A18 Pro MacBook Neo,

@@ -1162,3 +1162,48 @@ test("the Clean Grain delivery smoke rejects a bypass of either encoder renditio
     assert.throws(() => verifyCnDeliveryInputs(renderer, {...on, sdr_jpeg: off.sdr_jpeg}, off), /SDR delivery/);
   }
 });
+
+test("a padded Clean Grain request can reuse the validated reads but a wider tile plan still needs its source", () => {
+  const context = vm.createContext({ window: {}, performance, HDRViewportRequest: require("../frontend/viewport-request.js").HDRViewportRequest });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const gpu = new context.window.HDRWebGPUPreview(null);
+  const frame = gpu.nativeDenoiseCoreSource = {
+    sessionId: "test", lane: "hdr", longEdge: 4000, geometrySignature: "{}", sourceIdentity: "source",
+    sourceEpoch: 7, pixelFormat: "rgba16float", workingSpace: "acescg", width: 4000, height: 3000, preparation: 8,
+  };
+  const selector = gpu.denoiseSourceSelector = {
+    selected: "resolved", identity: "test:hdr:4000:{}:source", generation: 8,
+    controls: { method: "clean_grain", cleanSplotches: true, colorSplotches: 1 },
+    cache: { algorithmVersion: vm.runInContext("ADAPTIVE_DENOISE_ALGORITHM_VERSION", context),
+      grain: { gpu: true, fitKey: "test", width: 4000, height: 3000 } },
+  };
+  const options = { boundedPresentation: true, gradePreview: true };
+  const prefix = gpu.nativePackedDenoisePrefix(options, frame, selector);
+  assert.ok(prefix);
+  const rect = { x: 256, y: 256, width: 1536, height: 1024 };
+  const region = { ...rect, denoiseCoreCoverage: { x: 512, y: 512, width: 1024, height: 512 } };
+  const source = () => gpu.residentNativeDenoiseSource(region, options, "test", "hdr", 4000, "{}", "source");
+  const core = { ready: true, byteSize: 512 * 512 * 16 };
+  const key = prefix + "|512,512";
+  gpu.denoiseTiles.set(key, core);
+  assert.equal(source(), null);
+  frame.reads = { ...rect, prefix, keys: [key] };
+  const candidate = source();
+  assert.deepEqual(Array.from(candidate.entries), [core]);
+  gpu.nativeDenoiseBudget = () => 3 * core.byteSize;
+  const plan = width => gpu.planTiledNativeInputs(candidate.proxy,
+    [{ haloRect: { x: 512, y: 512, width, height: 512 } }], [], prefix, 16, 0, 256, false);
+  assert.deepEqual(Array.from(plan(512).cores.keys()), [key]);
+  assert.equal(plan(513), null, "one new pixel across the boundary needs a second core");
+  region.x++;
+  assert.equal(source(), null);
+  region.x--;
+  core.ready = false;
+  assert.equal(source(), null);
+  core.ready = true;
+  selector.cache.grain.fitKey = "changed";
+  assert.equal(source(), null);
+  selector.cache.grain.fitKey = "test";
+  gpu.denoiseTiles.delete(key);
+  assert.equal(source(), null);
+});

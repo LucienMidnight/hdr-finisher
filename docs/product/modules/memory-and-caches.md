@@ -1,3 +1,13 @@
+## December 21 — Releasing the raw zoom region
+
+At 100% in Grade, reuse the packed Clean Grain tiles read by the
+last complete draw of that region. Keep only the tile identities.
+All must still be ready and the current plan must independently
+cover every pixel it reads. A miss reloads the original. Evict the
+redundant raw region once its readers have finished. Preserve the
+Fit source, existing cache shares and pressure policy.
+[Neo measurements](../../technical/performance-table.md#december-21-2026--native-source-reuse-on-the-neo).
+
 ## December 20 — Temporary Detail inputs during a drag
 
 For tiled Grade with a separate Film pass, charge the two input planes

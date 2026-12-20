@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 21 — Source memory while dragging
+
+V1-115. [Packed Clean Grain reads](../performance-table.md#december-21-2026--native-source-reuse-on-the-neo)
+let all six sweeps run with 24.6 MB in source textures. The held
+and settled hashes matched. Use the standard and short navigation
+runs for coverage. The instrumented replay failed reserve, so exclude
+it from speed comparisons.
+
 ## December 21 — Slider input and presentation
 
 V1-117. [Timing on the Neo](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).

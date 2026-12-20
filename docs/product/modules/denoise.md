@@ -1,3 +1,14 @@
+## December 21 — Native Clean Grain tile coverage
+
+The previous readiness check asked for tiles in the padding around
+a source transfer that no draw used. The [Neo trace](../../technical/performance-table.md#december-21-2026--native-source-reuse-on-the-neo)
+found 24 reads versus 35 or 42 tiles in the padded area. Remember
+the actual packed reads of a complete native view. A partial pan
+cannot replace that list. Check source, preparation and view before
+reuse and still plan all current reads. Even one pixel over a missing
+tile boundary requires the source again. Reconstruction, blend and
+delivery are unchanged.
+
 ## December 20 — Shared Clean Grain image for Bloom and HSL
 
 Steve approved one native pass for Fit and the 1024 px creative

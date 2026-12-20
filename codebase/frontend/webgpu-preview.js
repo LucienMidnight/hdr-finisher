@@ -3941,15 +3941,29 @@
           && proxy.sourceEpoch !== undefined && proxy.sourceEpoch !== saved.sourceEpoch)) return null;
       const endpoints = Boolean(selector.cache.grain?.gpu);
       const packedPrefix = this.nativePackedDenoisePrefix(options, saved, selector);
-      const cores = nativeDenoiseCores(coverage, saved);
-      const entries = [packedPrefix, this.nativeDenoiseCorePrefix(saved, selector, endpoints, false)]
-        .filter(Boolean).map(prefix => cores.map(core => this.denoiseTiles.get(nativeDenoiseCoreKey(prefix, core))))
-        .find(entries => entries.length && entries.every(entry => entry?.ready));
-      if (!entries) return null;
+      const prefixes = [packedPrefix, this.nativeDenoiseCorePrefix(saved, selector, endpoints, false)].filter(Boolean);
       const { x, y, width, height } = region;
+      // The transport rectangle includes reconstruction padding. At the same
+      // view we can start from the last validated set of actual consumers.
+      // This is only an admission hint: planTiledNativeInputs checks every
+      // current read again and requires a source for even one missing core.
+      const { reads, ...metadata } = saved;
+      const sameRegion = reads && x === reads.x && y === reads.y && width === reads.width && height === reads.height;
+      const ready = entries => entries.length && entries.every(entry => entry?.ready);
+      let entries;
+      if (sameRegion && packedPrefix && reads.prefix === packedPrefix) {
+        const held = reads.keys.map(key => this.denoiseTiles.get(key));
+        if (ready(held)) entries = held;
+      }
+      if (!entries) {
+        const cores = nativeDenoiseCores(coverage, saved);
+        entries = prefixes.map(prefix => cores.map(core => this.denoiseTiles.get(nativeDenoiseCoreKey(prefix, core))))
+          .find(ready);
+      }
+      if (!entries) return null;
       // This is frame metadata, deliberately not entered in the source cache.
       // Only the tiled core reader is allowed to draw without a source texture.
-      const proxy = { ...saved, region: { x, y, width, height }, byteSize: 0, coreOnly: true,
+      const proxy = { ...metadata, region: { x, y, width, height }, byteSize: 0, coreOnly: true,
         identity: `${selector.identity}:region:${x},${y},${width},${height}` };
       return { proxy, entries };
     }
@@ -7350,8 +7364,13 @@
         if (!preparedCores && !proxy.coreOnly && viewerTiles && proxy.region) {
           const { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
             width, height, pixelFormat, workingSpace } = proxy;
+          // Keep identities only. The allocator can still evict any unpinned
+          // tile. A partial pan can reuse output tiles with no source reads.
+          const { x, y, width: w, height: h } = proxy.region;
+          const reads = nativeCores?.size && !reusedTiles.length && packedGpuCores
+            ? { x, y, width: w, height: h, prefix: storagePrefix, keys: [...nativeCores.keys()] } : null;
           this.nativeDenoiseCoreSource = { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
-            width, height, pixelFormat, workingSpace, preparation: denoiseSelector.generation, regionTransport: true };
+            width, height, pixelFormat, workingSpace, preparation: denoiseSelector.generation, regionTransport: true, reads };
         }
       }
       if (viewerTiles) {
@@ -8417,6 +8436,7 @@
         };
         if (params[GPU_PARAMS.HIGHLIGHT_MODE] === 1) tiledOptions.frameHighlightAnchor = frameHighlightAnchor;
         let usedCoreSource = Boolean(coreSource);
+        let loadedRegion = !usedCoreSource && proxy.region ? proxy : null;
         let tiled = await this.encodeTiledGeneration(canvas, context, tiledSource, surface, pipelines, params, tiledOptions);
         if (tiled?.needsDenoiseSource && currentRender()) {
           usedCoreSource = false;
@@ -8425,6 +8445,7 @@
           const original = await loadSource(region, true);
           if (!original || !currentRender()) return refuse("native-denoise-source-unavailable");
           replacementProxyPin = this.gpuAllocator?.pin(original.allocatorEntry);
+          loadedRegion = original.region ? original : null;
           tiled = await this.encodeTiledGeneration(canvas, context, original, surface, pipelines, params, tiledOptions);
         }
         if (tiled?.rendered && usedCoreSource) {
@@ -8438,13 +8459,13 @@
         // size of the picture it produced: geometry trims the frame. The
         // viewer needs the former to decide whether the selected tier has
         // been reached.
-        if (!usedCoreSource && gradeMemory && proxy.region && cachedCoreSource()) {
+        if (gradeMemory && loadedRegion && cachedCoreSource()) {
           // Only the current frame's raw ROI is redundant. Keep Fit and the
           // small source levels, which still provide the whole picture.
           this.destroyAfterActiveRenders(() => {
-            if (!currentRender() || !cachedCoreSource() || proxy.allocatorEntry?.pins) return;
+            if (!currentRender() || !cachedCoreSource() || loadedRegion.allocatorEntry?.pins) return;
             for (const [key, entry] of this.proxies) {
-              if (entry === proxy && entry !== this.denoiseSourceSelector?.original) {
+              if (entry === loadedRegion && entry !== this.denoiseSourceSelector?.original) {
                 this.evictGpuCacheEntry("source-proxy", key, true);
                 break;
               }
