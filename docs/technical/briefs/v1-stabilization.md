@@ -2,6 +2,24 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Navigator after an edit
+
+V1-116, `8ffcc2fe`. [Neo results](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo).
+Steve approved a brief hold for the current Fit image. The Navigator
+outline moves immediately. The four captured exposure reversals cleared.
+No black samples. One wider frame appeared twice in the isolated window
+feed. The display stream missed those instants. Keep the physical panel
+check open. Use [short pans](../v1/scorecard.md#neo-grading-replay--v1-114)
+for this diagnostic and the unchanged 19 steps for comparisons.
+
+The standard run passed. The control and extended runs failed V1-115
+at macOS warnings, including a first wide pan before the short gestures.
+Keep the 2 GB reserve. V1-117 covers drag performance separately.
+[Node](../../../codebase/output/v1-116/display/all-node.log) and
+[Python](../../../codebase/output/v1-116/display/all-python.log) passed
+with 1,998 and 5,726 tests respectively, 118 total skips and the
+existing Starlette deprecation warning.
+
 ## December 20 · Native pan memory
 
 V1-115, `63d6406d`. [Neo results](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo)

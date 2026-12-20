@@ -46,7 +46,7 @@ Raw image buffers were removed. No screenshot or reference photo in Git.
 **Delay without capture.** [Control](../../codebase/output/v1-116/display/control/workflow.json)
 at `4a30e37c`, [standard](../../codebase/output/v1-116/display/standard/workflow.json)
 and [short pans](../../codebase/output/v1-116/display/short-check/workflow.json)
-with the hold. One run each. First movement starts at the first Navigator
+with the hold at `8ffcc2fe`. One run each. First movement starts at the first Navigator
 input. Sharp time starts at the last input. Keep those clocks separate.
 
 - Standard 19 steps, Texture with Bloom off then on. Before the fix
