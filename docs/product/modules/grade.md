@@ -1,3 +1,12 @@
+## December 21 — Tiled Grade presentation
+
+For a stationary, full detail tiled drag, start the newest pending edit
+once the preceding GPU work finishes and the frame cap allows it.
+Keep the next draw offscreen until the last canvas callback. Recheck
+the view and edit before replacing the displayed picture. Keep one GPU
+frame in flight. Release, replacement and cancellation end the handoff.
+See [the Neo replay](../../technical/performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
+
 ## December 21 — Global slider feedback
 
 For individual Detail, Bloom, Vignette and Black & White slider edits

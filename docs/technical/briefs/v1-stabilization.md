@@ -6,8 +6,9 @@
 
 V1-117. [Whole-cycle measurements](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
 The input handler used most of its time updating unrelated controls.
-Narrow the update for independent module sliders. Verify the separate
-presentation work against the heavy workflow.
+Narrow the update for independent module sliders. The presentation handoff reached 22.32/s
+across four Texture drags. Held and settled pictures matched. Keep the
+intermittent reserve failures open in V1-115.
 
 ## December 21 · Film finish during Texture
 

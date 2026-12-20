@@ -7188,6 +7188,9 @@
       }
       if (!cancelled && pictureRegion) {
         validationError = await collectValidation();
+        // All work so far targets private textures. Recheck currency after
+        // the previous canvas handoff, before touching the visible surface.
+        if (options.previousPresentation) await options.previousPresentation;
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
         if (validationError) {
@@ -8398,6 +8401,7 @@
           nativeGeometryViewport: sourceOptions?.nativeGeometryViewport,
           coversViewport: sourceOptions?.coversViewport,
           onFrameSubmitted: sourceOptions?.onFrameSubmitted,
+          previousPresentation: sourceOptions?.previousPresentation,
           lane,
           longEdge,
           editRevision,

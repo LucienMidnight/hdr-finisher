@@ -27,6 +27,53 @@ module and lane immediately. Keep full synchronisation for coupled changes.
 cut median input handling from 6.45 to 1.5 ms. 110 of 111 warm cycles
 used three refreshes. Full-drag rate was still 19.35/s.
 
+**Canvas handoff.** Starting the next draw immediately after the GPU
+fence let a newer canvas copy precede the last display notification in
+27 of 126 [observed pairs](../../codebase/output/v1-117/cycle/trial/workflow.json).
+That race belonged to the experiment. For a stationary tiled gesture,
+prepare the next value offscreen after GPU completion, keep the previous
+grade attached until its display callback, then recheck currency before
+the copy. Only the same gesture, lane and completed generation can pass
+the handoff. Release and cancellation unblock the wait. The cap, live
+scope opportunity, validation and one GPU frame in flight remain.
+[Isolated trial](../../codebase/output/v1-117/cycle/gate-run/workflow.json)
+gave 21.05/s. An [intermediate run](../../codebase/output/v1-117/cycle/handoff/workflow.json)
+at 19.19/s exposed missing coordinator forwarding.
+
+**Checks.** The ordinary [full replay](../../codebase/output/v1-117/cycle/wide-final/workflow.json)
+gave 22.32/s against [18.42/s](../../codebase/output/v1-117/final/workflow.json),
+21.5–22.9/s across the four drags. First response 83–86 ms.
+Release to exact 67–107 ms versus 76–93 ms before. 3.092 GB available
+at minimum. The [10.49-second reversing drag](../../codebase/output/v1-117/cycle/continuous/workflow.json)
+with Bloom gave 215 updates, 20.49/s, first response 86 ms and release
+111 ms. It slowed from 33 updates in the first 1.5 s to 29 in the last.
+All 214 consecutive warm pairs had increasing generations, completion
+before the next draw and notification before the next canvas copy.
+[Held and settled readbacks](../../codebase/output/v1-117/cycle/evidence/workflow.json)
+and [final handoff check](../../codebase/output/v1-117/cycle/cores-baseline/workflow.json)
+matched the [original](../../codebase/output/v1-117/baseline/workflow.json)
+at all six settled endpoints and all four held Texture positions.
+[Panel check](../../codebase/output/v1-117/cycle/panel.log) passed.
+
+**Window evidence and failed checks.** [Test-only instrumentation](../../codebase/output/v1-117/cycle/window.js)
+encoded a frame number on the disposable canvas. A [window-only sampler](../../codebase/output/v1-117/cycle/region.swift)
+matched it to the macOS display timestamp. The selected input was
+81 ms old at the median on [99 of 100 warm pictures](../../codebase/output/v1-117/cycle/crop/ids.json)
+and 74 ms on [121 of 123](../../codebase/output/v1-117/cycle/passed-through/ids.json)
+with the handoff. Allow a refresh for alignment. This difference is
+inconclusive. A capture samples the composited window and can miss
+updates. Physical scanout and latency improvements are unproven.
+
+Keep the following failures in V1-115. During macOS warnings the
+[original capture](../../codebase/output/v1-117/cycle/optical/run.log)
+hit 1.276 GB available with slow first responses to Texture and Bloom,
+[immediate trial](../../codebase/output/v1-117/cycle/trial-crop/run.log)
+1.391 GB and [handoff capture](../../codebase/output/v1-117/cycle/passed-through/workflow.json)
+1.432 GB. Even without capture the [first zoom](../../codebase/output/v1-117/cycle/forwarded/workflow.json)
+reached 1.070 GB and [final Fit](../../codebase/output/v1-117/cycle/paced-wide/workflow.json)
+1.291 GB. App and GPU ledgers stayed inside their limits. No CPU fallbacks.
+Do not use those runs as passing speed results.
+
 ## December 21, 2026 — Film finish during Texture drags on the Neo
 
 V1-117. Local Electron at `6480e210` on the 8 GB A18 Pro MacBook Neo,

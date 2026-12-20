@@ -7,6 +7,13 @@ Each Texture input previously updated all readouts and recomputed
 unrelated panels. Scoped scalar changes cut median input cost to
 1.5 ms. Keep this separate from the GPU and presentation intervals.
 
+Keep the next tiled draw offscreen until the previous canvas has
+been observed. Submitting without this handoff raced the grade identity.
+One fenced frame at a time reached 22.32 updates/s in the ordinary
+replay and 20.49/s over 10.49 seconds with Bloom. Holding a second
+GPU frame in flight or weakening Film math is unnecessary. Release
+sometimes takes one more refresh. See V1-115 for pressure warnings.
+
 ## December 21 — Film finish and the whole draw
 
 V1-117. [Fixed-view breakdown and speed check](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo).

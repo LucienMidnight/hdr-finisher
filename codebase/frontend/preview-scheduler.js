@@ -216,47 +216,60 @@
         return;
       }
       if (this.frame !== null) return;
-      this.frame = requestAnimationFrame(async (vsync) => {
+      this.frame = requestAnimationFrame((vsync) => {
         this.frame = null;
-        const current = this.current;
-        if (!current || this.settleStarted === current) return;
-        const now = Number.isFinite(vsync) ? vsync : performance.now();
-        const minimumInterval = 1000 / Math.max(1, this.timings.maxInteractiveFps) - FRAME_PACING_TOLERANCE_MS;
-        if (now - this.lastFrameStartedAt < minimumInterval) {
-          // Too soon for the cap: wait for a later vsync with the latest task.
-          this.requestFrame(this.current);
-          return;
-        }
-        this.lastFrameStartedAt = now;
-        const started = performance.now();
-        this.recordMetric("queueDelayMs", started - current.inputAt);
-        this.frameInFlight = true;
-        this.frameDuringInteraction = this.interacting;
-        try {
-          await this.measure("renderMs", () => this.callbacks.onFrame?.(current));
-          this.metrics.frameCount += 1;
-        } finally {
-          this.frameInFlight = false;
-          this.frameDuringInteraction = false;
-          if (this.framePending) {
-            this.framePending = false;
-            if (this.current) this.requestFrame(this.current);
-          }
-          // Submit a due scope from the picture that just finished, before
-          // the next picture's rAF. Continuous input cannot replace this slot.
-          if (this.interacting || this.scopeAfterFrame) {
-            this.scopeAfterFrame = false;
-            if (this.current) this.startInteractiveScope(this.current);
-          }
-          // Release or a pause in input can owe a settle. Give the latest
-          // queued frame a chance to finish before spending work on it.
-          const deferredSettle = this.settleAfterFrame;
-          if (deferredSettle && this.frame === null) {
-            this.settleAfterFrame = null;
-            if (deferredSettle === this.current) this.armSettle(deferredSettle, 0);
-          }
-        }
+        return this.runFrame(vsync);
       });
+    }
+
+    async runFrame(vsync, previous = null) {
+      const current = this.current;
+      if (!current || this.settleStarted === current) return;
+      const now = Number.isFinite(vsync) ? vsync : performance.now();
+      const minimumInterval = 1000 / Math.max(1, this.timings.maxInteractiveFps) - FRAME_PACING_TOLERANCE_MS;
+      if (now - this.lastFrameStartedAt < minimumInterval) {
+        // Too soon for the cap: wait for a later vsync with the latest task.
+        this.requestFrame(this.current);
+        return;
+      }
+      this.lastFrameStartedAt = now;
+      const started = performance.now();
+      this.recordMetric("queueDelayMs", started - current.inputAt);
+      this.frameInFlight = true;
+      this.frameDuringInteraction = this.interacting;
+      let completed;
+      try {
+        completed = await this.measure("renderMs", () => this.callbacks.onFrame?.(current, previous));
+        this.metrics.frameCount += 1;
+      } finally {
+        this.frameInFlight = false;
+        this.frameDuringInteraction = false;
+        const pending = this.framePending;
+        this.framePending = false;
+        // Submit a due scope from the picture that just finished, before
+        // the next picture's rAF. Continuous input cannot replace this slot.
+        if (this.interacting || this.scopeAfterFrame) {
+          this.scopeAfterFrame = false;
+          if (this.current) this.startInteractiveScope(this.current);
+        }
+        if (pending && this.current) {
+          // Work on the next offscreen picture can overlap the previous
+          // display callback. Only a fenced tiled draw offers this handoff.
+          const next = performance.now();
+          if (completed?.canvasReady && completed.signal && completed.signal === this.interactionScope?.signal
+              && !completed.signal.aborted && this.current.lane === current.lane
+              && next - started >= 1000 / Math.max(1, this.timings.maxInteractiveFps)) {
+            void this.runFrame(next, completed);
+          } else this.requestFrame(this.current);
+        }
+        // Release or a pause in input can owe a settle. Give the latest
+        // queued frame a chance to finish before spending work on it.
+        const deferredSettle = this.settleAfterFrame;
+        if (deferredSettle && this.frame === null && !this.frameInFlight) {
+          this.settleAfterFrame = null;
+          if (deferredSettle === this.current) this.armSettle(deferredSettle, 0);
+        }
+      }
     }
 
     startInteractiveScope(task) {

@@ -245,3 +245,65 @@ test("the watchdog leaves a settling preview and its scopes alone", async () => 
   watchdog();
   assert.equal(state.previewWatchdogRearms, 1, "after work has finished");
 });
+
+test("a fenced drag can prepare just the newest value while the prior canvas waits for display", async t => {
+  let clock = 100, complete;
+  t.mock.method(performance, "now", () => clock);
+  const { scheduler, settledGenerations } = harness();
+  scheduler.beginInteraction();
+  const handoff = { signal: scheduler.interactionScope.signal, canvasReady: new Promise(() => {}) };
+  const draws = [];
+  scheduler.callbacks.onFrame = (task, prior) => {
+    draws.push([task.applicationGeneration, prior]);
+    return new Promise(resolve => { complete = resolve; });
+  };
+  scheduler.schedule("hdr", 1);
+  const first = animationFrames.shift()(clock);
+  scheduler.schedule("hdr", 2);
+  scheduler.schedule("hdr", 3);
+  assert.deepEqual(draws, [[1, null]]);
+  clock += 42;
+  complete(handoff);
+  await first;
+  assert.deepEqual(draws, [[1, null], [3, handoff]]);
+  assert.ok(scheduler.frameInFlight);
+  scheduler.schedule("hdr", 4);
+  scheduler.endInteraction();
+  assert.ok(handoff.signal.aborted);
+  clock += 42;
+  complete(handoff);
+  await flush();
+  assert.equal(draws.length, 2);
+  assert.equal(animationFrames.length, 0);
+  await settleTimers().at(-1).callback();
+  assert.deepEqual(settledGenerations, [4]);
+});
+
+test("fast completions, lane switches and replaced gestures cannot reuse a display handoff", async t => {
+  let clock = 100;
+  t.mock.method(performance, "now", () => clock);
+  for (const change of ["fast", "other lane", "replacement"]) {
+    const { scheduler } = harness();
+    scheduler.beginInteraction();
+    const handoff = { signal: scheduler.interactionScope.signal, canvasReady: Promise.resolve() };
+    const draws = [];
+    scheduler.callbacks.onFrame = (task, prior) => {
+      draws.push([task.applicationGeneration, prior]);
+      return handoff;
+    };
+    scheduler.schedule("hdr", 1);
+    const first = animationFrames.shift()(clock);
+    if (change === "replacement") {
+      scheduler.cancel();
+      scheduler.beginInteraction();
+    }
+    scheduler.schedule(change === "other lane" ? "sdr" : "hdr", 2);
+    clock += change === "fast" ? 4 : 39;
+    await first;
+    assert.deepEqual(draws, [[1, null]]);
+    clock += 20;
+    await animationFrames.shift()(clock);
+    assert.deepEqual(draws, [[1, null], [2, null]]);
+    scheduler.cancel();
+  }
+});

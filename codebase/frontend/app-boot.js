@@ -272,7 +272,7 @@ function initializePreviewScheduler() {
       // The scheduler clears its interaction flag after notifying us.
       if (globalThis.wakeNavigationThumbnail) queueMicrotask(wakeNavigationThumbnail);
     },
-    onFrame: async (task) => {
+    onFrame: async (task, previous) => {
       if (state.localMaskDraftDirty || gradeZoomMoving() || pendingCustomZoom()) return false;
       // A softer frame is only for an active gesture with Faster
       // dragging on. A frame that runs after release (a coalesced one, or an
@@ -312,7 +312,10 @@ function initializePreviewScheduler() {
       if (residentLongEdge) {
         state.detailInteractionRestore = { lane: task.lane, longEdge: residentLongEdge };
       }
+      const signal = state.previewScheduler?.interactionScope?.signal;
+      const handoff = signal && tiled && !decision.coarse ? { signal } : null;
       const rendered = await renderGpuDraft(task.lane, {
+        dragHandoff: handoff, priorDrag: previous,
         longEdge: decision.edge,
         // The interactive tier refuses tiled work. Coarse feedback at native
         // zoom must use the bounded refinement route, then settle exact.
@@ -336,7 +339,8 @@ function initializePreviewScheduler() {
       // Wake again after it retires; the zero-delay dispatch observes the
       // scheduler's completed callback rather than rearming its 200 ms poll.
       wakePendingHighlightAnchor(task.lane);
-      return rendered;
+      return rendered && alreadyFenced && frame.applicationGeneration === task.applicationGeneration
+        && handoff?.canvasReady ? handoff : rendered;
     },
     onScope: (task) => {
       // The exposure overlay follows the same throttled, latest-wins cadence

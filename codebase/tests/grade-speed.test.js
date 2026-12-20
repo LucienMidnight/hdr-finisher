@@ -982,3 +982,31 @@ test('delivery can reuse only the resident native half-float source of the guide
     { width: 1024 }, { region: {} }, { sourceEpoch: 4 }, { pixelFormat: 'rgba32float' }]) assert.equal(read(change), null);
   assert.equal(preview.cleanGrainDeliverySource(proxy, { original, cache: { grain } }), null);
 });
+
+test("tiled drags prepare offscreen and recheck the edit before replacing the visible frame", async () => {
+  for (const supersede of [false, true]) {
+    const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(1536);
+    preview.available = true;
+    preview.device.limits = { maxTextureDimension2D: 8192 };
+    let submits = 0, copies = 0, current = true, release;
+    const previousPresentation = new Promise(resolve => { release = resolve; });
+    preview.device.queue.submit = () => { submits++; };
+    preview.device.queue.onSubmittedWorkDone = async () => {};
+    const acquire = context.getCurrentTexture;
+    context.getCurrentTexture = () => { copies++; return acquire(); };
+    const drawing = preview.encodeTiledGeneration(detail, context, proxy, { format: "rgba16float" }, {}, params, {
+      Scheduler, gradeMemory: true, gradePreview: true, boundedPresentation: true, tier: "interactive",
+      viewport: { x: 502, y: 0, width: 540, height: 64 }, tileSize: 512, visibleOnly: true,
+      minimumRoiFraction: .75, applicationGeneration: 2, previousPresentation, isCurrent: () => current,
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(submits > 0);
+    assert.equal(copies, 0);
+    current = !supersede;
+    release();
+    const result = await drawing;
+    assert.equal(result.rendered, !supersede);
+    assert.equal(copies, supersede ? 0 : 1);
+    if (!supersede) assert.equal(preview.lastPresentedFrame.tiledQueueComplete, true);
+  }
+});

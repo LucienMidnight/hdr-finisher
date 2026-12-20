@@ -934,6 +934,8 @@ function renderGpuDraft(lane = state.currentView, options = {}) {
       heldZoomViewport: options.heldZoomViewport,
       isCurrent: options.isCurrent,
       coarse: Boolean(options.coarse),
+      dragHandoff: options.dragHandoff,
+      priorDrag: options.priorDrag,
       interactiveSnapshot: (tier === "interactive" || options.reason === "drag-coarse")
         && pacedPreviewInteraction(lane, options.reason || tier),
     })
@@ -1222,6 +1224,7 @@ async function renderGpuDraftForView(lane, request) {
   const serial = Number(request.dispatchSerial) || 0;
   if (!request.backgroundUnderlayer) {
     state.gpuRenderSerial = serial;
+    if (request.priorDrag && request.interactiveSnapshot) request.priorDrag.nextSerial = serial;
     if (!allowInactive) {
       cancelGeometryUnderlayer();
       state.gpuPreview?.backgroundMaskRequestCoordinator?.cancel();
@@ -1542,6 +1545,7 @@ async function renderGpuDraftForView(lane, request) {
       viewportMoved = !window.HDRViewportRequest.covers(region, visible);
       return !viewportMoved;
     } : null,
+    previousPresentation: request.priorDrag?.canvasReady,
     onFrameSubmitted: boundedPresentation || request.underlayerOnly || replacingDetail || allowInactive ? (region, hdr) => {
       if (request.backgroundUnderlayer) return;
       if (allowInactive) canvas.hdrWholeFrame = null;
@@ -1793,8 +1797,24 @@ async function renderGpuDraftForView(lane, request) {
     }
       if (hideStatus) hidePreviewMessage();
       const submittedAt = performance.now();
+      const handoff = request.dragHandoff;
+      let releaseCanvas;
+      if (handoff && stationaryEdit && result.execution === "tiled" && request.interactiveSnapshot
+          && !maskOverlay && !handoff.signal.aborted) {
+        // A continuation may encode offscreen now. It cannot replace this
+        // canvas or its grade identity until this callback has observed both.
+        handoff.canvasReady = new Promise(resolve => { releaseCanvas = resolve; });
+        handoff.signal.addEventListener("abort", releaseCanvas, { once: true });
+      }
+      const acceptedFrame = state.acceptedPresentation;
       requestAnimationFrame((animationFrameAt) => {
-        if (serial !== state.gpuRenderSerial || (!allowInactive && (lane !== state.currentView || state.comparePeekActive))
+        if (releaseCanvas) {
+          handoff.signal.removeEventListener("abort", releaseCanvas);
+          releaseCanvas();
+        }
+        const preparingNext = releaseCanvas && handoff.nextSerial === state.gpuRenderSerial
+          && state.acceptedPresentation === acceptedFrame && !handoff.signal.aborted;
+        if ((serial !== state.gpuRenderSerial && !preparingNext) || (!allowInactive && (lane !== state.currentView || state.comparePeekActive))
           || (presentation?.reason === "compare-peek" && !presentation.isCurrent())) return;
         if (state.acceptedPresentation?.gradeKey) retireStaleGradeExactLabel(lane);
         // rAF supplies the start of the frame, which can precede this render's
