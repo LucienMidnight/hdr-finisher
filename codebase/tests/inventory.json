@@ -329,7 +329,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.0334,
-        "mac": 0.0192
+        "mac": 0.0239
       },
       "markers": [],
       "requirements": [],
@@ -455,7 +455,7 @@
       "test_count": 41,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.1864
+        "mac": 1.1885
       },
       "markers": [],
       "requirements": [],
@@ -1015,7 +1015,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0014,
-        "mac": 0.1545
+        "mac": 0.3167
       },
       "markers": [],
       "requirements": [],
@@ -1029,7 +1029,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.1977
+        "mac": 0.2446
       },
       "markers": [],
       "requirements": [],
@@ -2247,7 +2247,7 @@
       "test_count": 13,
       "seconds": {
         "windows": null,
-        "mac": 0.0364
+        "mac": 0.0467
       },
       "markers": [],
       "requirements": [],
@@ -3584,7 +3584,7 @@
       "test_count": 33,
       "seconds": {
         "windows": 0.0177,
-        "mac": 0.0075
+        "mac": 0.0073
       },
       "markers": [
         "parametrize",

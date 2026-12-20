@@ -39,9 +39,11 @@ first correct picture and to the exact settled result separately.
 [December 20 measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
 showed a reserve breach after zoom and an older image during pans
 after Texture. The [Navigator replay](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo)
-passed all 19 steps at normal pressure. V1-115 still fails the
-2 GB reserve during macOS warnings. V1-116 tracks a window capture
-discrepancy after release and V1-117 tracks slower drags.
+passed all 19 steps at normal pressure. The [December 21 run](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
+passed 25 steps on `749b2bad`. V1-115 needs live confirmation of
+recovery from an OS warning. V1-116 needs physical evidence for a
+wider frame seen in isolated window capture. For V1-117 use the
+[whole-drag results](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
 [Cold Bloom on DSC05293](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
 has a separate first-use check.
 
@@ -71,6 +73,11 @@ run adds six linear sweeps at 100%, out and back on Film Grain and
 on Texture with Bloom off and on. Check for at least 30 distinct
 changes per second, then compare accepted preview draws per second
 across the entire drag. Check first response and gaps separately.
+From `19a37117`, only linear sweeps can send the next move while
+one acknowledgement is pending. Compare actual input rates. Use
+the desktop memory samples and cache reclaim events on the same
+timeline as the independent host readings. Preserve both readings
+when the system reports pressure.
 The standard 25→48 Texture gesture can send only about 17 changes/s.
 Keep it for ordinary use and navigation. Avoid capture during timing.
 

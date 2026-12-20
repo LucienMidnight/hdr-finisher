@@ -2,6 +2,46 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Overnight handoff
+
+On `stabilization/v1`, tested through `749b2bad`. Local commits only.
+[Whole-cycle analysis](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo)
+and [final live run](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks).
+
+* `ec5c0b22` reduced slider work. `20cfc533` overlaps offscreen
+  preparation with the previous display callback. V1-117 verified
+  for this workload. At 100%, four Texture sweeps rose from 18.42
+  to 22.32 accepted updates/s. The sustained 10.49 s drag reached
+  20.49/s. All six settled and four held hashes matched. This
+  measures app updates. Physical panel cadence remains unknown.
+* `b87eec8a` removed a redundant raw region. `19a37117` corrected
+  input pacing in the linear test and recorded pressure events.
+  `749b2bad` catches kernel warnings missed by the desktop relay.
+  V1-115 and V1-083 stay open. The code reacted correctly in
+  simulation. The final live runs had no warnings.
+* The next physical check is V1-116, a brief wider view after a
+  reversal. For Steve’s testing list, keep Local adjustments,
+  Retouch, Proof and Export together. Include a masked eye after
+  Match HDR and a pan immediately after a Texture change.
+
+[Control and scheduler tests](../../../codebase/output/v1-117/cycle/target.log),
+[tile tests](../../../codebase/output/v1-117/cycle/cores-unit.log),
+[memory reader](../../../codebase/output/v1-117/cycle/memory-unit.log),
+[pressure and route checks](../../../codebase/output/v1-117/cycle/pressure-unit.log),
+[delivery log](../../../codebase/output/v1-117/cycle/delivery.log).
+Local reproductions include the [cycle trace](../../../codebase/output/v1-117/cycle/trace.js)
+and [sustained drag](../../../codebase/output/v1-117/cycle/sustain.js).
+
+The [first Node run](../../../codebase/output/v1-117/cycle/node-first.log)
+found ten stale tooltip source references. Regenerated those links
+after verifying every wording cell. [Full Node rerun](../../../codebase/output/v1-117/cycle/all-node.log)
+2,007 passed and one skipped. [Full Python](../../../codebase/output/v1-117/cycle/all-python.log)
+5,728 passed and 117 skipped. Both Python phases reported the same
+Starlette test-client deprecation. Collected counts agreed for all
+466 test files. [Final catalogue checks](../../../codebase/output/v1-117/cycle/catalogue.log)
+passed. The focused Python selection had no serial phase cases, so
+both ran together in one process. No installer or release qualification.
+
 ## December 21 · Desktop pressure reader
 
 V1-115 and V1-083. [Pressure and delivery checks](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks).

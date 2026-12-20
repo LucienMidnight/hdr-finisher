@@ -1,6 +1,6 @@
 ## December 21, 2026 — Neo pressure relay and delivery checks
 
-V1-115 and V1-083, local changes on `19a37117`, 8 GB Neo on AC,
+V1-115 and V1-083, `749b2bad`, 8 GB Neo on AC,
 1408 × 794, 2×, disposable Electron sessions. The desktop previously
 relied on dispatch notifications to the Python process. Read the
 kernel pressure level during the existing census as well. Use the
@@ -15,6 +15,10 @@ cooldown, thresholds and delivery choices are unchanged.
   together at 38.08 s. This simulation checks the decision only.
 * [Heavy Grade](../../codebase/output/v1-117/cycle/relay/workflow.json)
   passed all 25 steps. All six sweeps received 60 changes each.
+  Exposure after Fit reached 20.4 updates/s and Halation 22.4/s.
+  Film Grain reached 26.1–27.4/s on the two linear sweeps.
+  The standard short Texture pans received 25 input values each,
+  17.2/s, with 23 live draws. Use those to check navigation.
   Texture 22.2–24.2 updates/s, 84–87 ms first response, 94–102 ms
   release to exact. First zoom sharp in 1.142 s, revisit 313 ms.
   No uncovered frames, fallback or hidden graphs. 26 bounded peak
@@ -71,7 +75,7 @@ host samples on subsequent runs.
 
 ## December 21, 2026 — Native source reuse on the Neo
 
-V1-115, `20cfc533`, 8 GB A18 Pro MacBook Neo, AC, ordinary desktop,
+V1-115, `b87eec8a` against `20cfc533`, 8 GB A18 Pro MacBook Neo, AC, ordinary desktop,
 1408 × 794 at 2×. Same DSC05622.ARW heavy Grade as the
 [Texture replay](#december-21-2026--texture-from-input-to-window-on-the-neo).
 The [diagnostic](../../codebase/output/v1-117/cycle/cores.js) records

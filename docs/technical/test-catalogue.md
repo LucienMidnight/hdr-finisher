@@ -51,7 +51,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.3995 | 0.2291 |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.253 | 0.1356 |  |
 | tests/color-wheels.test.js | hdr: stationary puck is exact; pad input and drawing share radius | 3 | 0.0143 | 0.0107 |  |
-| tests/control-panel-values.test.js | fine slider markings use the latest value once and cannot reappear after pointer leave | 9 | 0.0334 | 0.0192 |  |
+| tests/control-panel-values.test.js | fine slider markings use the latest value once and cannot reappear after pointer leave | 9 | 0.0334 | 0.0239 |  |
 | tests/cpu-preview-singleflight.test.js | Concurrent identical CPU preview requests share one computation | 6 | 0.1858 | 0.1297 |  |
 | tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 5 | 0.079 | 0.0249 |  |
 | tests/delivery-activity.test.js | active exports can exceed 60 seconds indefinitely | 3 | 0.0115 | 0.006 |  |
@@ -60,7 +60,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.5391 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 1.4528 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0083 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 41 | 1.4031 | 1.1864 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 41 | 1.4031 | 1.1885 |  |
 | tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 50 | 3.2857 | 2.3617 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.001 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 16 | 0.0773 | 0.0512 |  |
@@ -100,8 +100,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0105 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0321 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 5.8965 |  |
-| tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 4 | 0.0014 | 0.1545 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 32 | 0.2854 | 0.1977 |  |
+| tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 4 | 0.0014 | 0.3167 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 32 | 0.2854 | 0.2446 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0688 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0138 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 36 | 0.6387 | 0.5181 |  |
@@ -188,7 +188,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/preview-coarse-scale.test.js | Faster dragging uses a stable 2K coarse source before exact refinement | 1 | 0.0015 | 0.0005 |  |
 | tests/preview-latency-controller.test.js | Precise always starts exact and interaction ends at exact scale | 5 | 0.0023 | 0.0019 |  |
 | tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 8 | 0.0478 | 0.0857 |  |
-| tests/preview-scheduler-settle.test.js | selection waits through a queued settle and is released on replacement or cancellation | 13 | unknown | 0.0364 |  |
+| tests/preview-scheduler-settle.test.js | selection waits through a queued settle and is released on replacement or cancellation | 13 | unknown | 0.0467 |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.2233 | 0.1177 |  |
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 6 | 0.0939 | 0.1043 |  |
 | tests/process-tree.test.js | a stale parent ID does not pull an older unrelated process into the tree | 18 | 0.9445 | 0.1035 | test('a killed child that is not yet collected counts as stopped', { skip: process.platform === 'win32' && 'Windows has no zombie processes' }, () => { |
@@ -271,7 +271,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_dng_gpu.py | Grade DNG correction hands bounded work to delivery without altering its source. | 12 | 0.1031 | 0.021 |  |
 | tests/test_dng_opcodes.py | Checks dng opcodes behavior and regression contracts. | 25 | 0.5292 | 0.2845 |  |
 | tests/test_dng_raw_routing.py | Checks dng raw routing behavior and regression contracts. | 6 | 0.0288 | 0.009 |  |
-| tests/test_dng_resource_preflight.py | Checks dng resource preflight behavior and regression contracts. | 33 | 0.0177 | 0.0075 |  |
+| tests/test_dng_resource_preflight.py | Checks dng resource preflight behavior and regression contracts. | 33 | 0.0177 | 0.0073 |  |
 | tests/test_docs_root.py | MINOR-11 -- the in-app Help documents must be the ones the app serves. | 3 | 0.0061 | 0.0016 |  |
 | tests/test_editor_overlays.py | Checks editor overlays behavior and regression contracts. | 1 | 0.0012 | 0.0008 |  |
 | tests/test_encoding_fidelity_options.py | Checks encoding fidelity options behavior and regression contracts. | 3 | 0.0254 | 0.0046 |  |
