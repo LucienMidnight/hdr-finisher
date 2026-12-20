@@ -55,7 +55,8 @@ function summarize(raw) {
     && (!raw.denoiseControl || f.denoiseValue !== draws[i - 1]?.denoiseValue));
   const intervals = live.slice(1).map((f,i) => f.at - live[i].at);
   const identified = first != null && release != null;
-  const firstDelay = identified && draws.length ? draws[0].at - first : null;
+  const firstDelay = identified && draws.length && draws[0].at < (raw.navigationAt ?? Infinity)
+    ? draws[0].at - first : null;
   const tail = live.length ? liveEnd - live.at(-1).at : null;
   const noDraw = identified && !live.length && liveEnd > first ? liveEnd-first : null;
   const windows = [];
@@ -72,7 +73,11 @@ function summarize(raw) {
       live.slice(1).forEach((f,i) => window('live draw gap',live[i].at,f.at,f.generation,live[i].generation));
       window('last draw to end of drag',live.at(-1).at,liveEnd,null,live.at(-1).generation);
     } else window('no live draw',first,liveEnd);
-    window(settled ? 'release to exact' : 'release to timeout',release,settleAt ?? raw.end,settled?.generation ?? raw.last.generation,live.at(-1)?.generation);
+    // An immediate zoom or pan ends observation of the isolated edit.
+    // Its completion and background work belong to the navigation trace.
+    const outcome = settled ? 'release to exact' : raw.navigationAt != null ? 'release to navigation' : 'release to timeout';
+    window(outcome, release, settleAt ?? raw.navigationAt ?? raw.end, settled?.generation ?? raw.last.generation,
+      live.at(-1)?.generation);
   }
   const app = memory.map(s => s.bytes);
   const spanTotals = {};

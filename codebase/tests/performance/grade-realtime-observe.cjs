@@ -211,7 +211,9 @@ function installObserver() {
             denoiseTileHits: m.denoiseTileHits } : {}),
           hslFrameMapBytes: m.hslFrameMapBytes || 0, halo: m.halo }; })()
         : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit,
-          filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit } : null,
+          filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit,
+          grainCacheHit: renderer.lastPresentedFrame?.applicationGeneration === a.generation
+            ? renderer.lastPresentedFrame.grainCacheHit : undefined } : null,
       coverage: shown.coverage, grain: a.grainRoute, grainSplit: !!a.grainRoute
         && renderer.denoiseSourceSelector?.cache?.grain?.split != null, fallback: a.fallbackReason || a.reducedNotice || null });
   }
@@ -233,9 +235,11 @@ function installObserver() {
   function hit(event, row) {
     return event.isTrusted && event.target instanceof Element && event.target.closest(row.selector);
   }
-  const beginInput = row => {
-    row.first ??= performance.now();
+  const beginInput = (row, event) => {
+    const at = performance.now();
+    row.first ??= at;
     row.inputs++;
+    row.inputSamples?.push({ at, value: event.target.value });
   };
   for (const type of ['input', 'change', 'pointerdown', 'pointermove', 'pointerup', 'click']) {
     document.addEventListener(type, event => {
@@ -251,9 +255,9 @@ function installObserver() {
       if (!matches) return;
       // Instrument sliders emit DOM input from their trusted pointer handlers.
       if (type === 'input' && r.type === 'range' && r.pointer != null
-        || type === 'pointermove' && r.type === 'canvas' && event.isTrusted && event.buttons === 1) beginInput(r);
+        || type === 'pointermove' && r.type === 'canvas' && event.isTrusted && event.buttons === 1) beginInput(r, event);
       if (type === 'click' && r.type === 'click' && event.isTrusted || type === 'change' && r.type === 'select') {
-        beginInput(r);
+        beginInput(r, event);
         r.release = r.first;
       }
     }, true);

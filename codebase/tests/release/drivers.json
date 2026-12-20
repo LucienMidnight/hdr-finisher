@@ -16472,7 +16472,7 @@
           "{output}/grade-workflow"
         ]
       },
-      "brief": "One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.",
+      "brief": "One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.",
       "expectedMinutes": {
         "win": null,
         "mac": null

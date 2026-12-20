@@ -18,6 +18,18 @@ zoom. It did not shorten the wait for sharp detail or cover the later
 1,200 px refinement. Investigate both graph paths and keep peak estimates,
 freshness on reopen and the existing memory limits. No app changes.
 
+### December 20 follow-up on the same package
+
+[Cache and input trace](../performance-table.md#instrumented-grade-replay-on-the-neo).
+First post-Fit Exposure missed every Film Grain lookup after zoom evicted
+the Fit entry. GPU waits rose from about 30 to 89 ms and returned to
+30 ms after the entry was rebuilt. Test retaining or reusing that work
+inside the Film budget. Verify both zoom and pan pressure before adoption.
+Halation had the same misses. Texture's stepped input limits this gesture,
+and its whole-image refresh was first scheduled after the final tile wait.
+Try one current base during motion. First Bloom still spent 1.66 s on
+a proxy despite a fast reduction. No production changes. Reserve failed.
+
 ## December 19 — HSL selection while dragging
 
 Neo, working changes from e84ac073. Before any colour adjustment a channel

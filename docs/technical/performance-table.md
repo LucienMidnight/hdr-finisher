@@ -96,6 +96,80 @@ applies to live updates. [Later refinement](../../codebase/frontend/preview-sche
 can request its own graph after a settled measurement. Verify the graph
 on reopening Scopes and keep peak-dependent controls up to date.
 
+### Follow-up investigation of the recorded steps
+
+Source review on December 20 against `55c953f8` and the original
+[19-step trace](../../codebase/output/v1-114/standard/workflow.json).
+
+- **V1-113.** HSL Feather has already used a compact guide on DSC05622.
+  On first Bloom a 1,024 px source request took 1,241 ms. The subsequent
+  reduction returned in 0.1 ms. In the [earlier trace](../../codebase/output/v1-114/trace/workflow.json)
+  a 1,558 ms request was followed by an 11 ms repeat. This separates the
+  delay from the cold 5.29 s solve below. Resource timing alone cannot
+  split transfer, server work and cancellation. [Bloom preparation](../../codebase/frontend/webgpu-preview.js#L13585)
+  fetches the source before checking for a matching reduction.
+- **V1-115.** [Zoom refresh](../../codebase/frontend/zoom-navigation.js#L714)
+  requests the settled graph. The scheduler requests refinement separately.
+  The graph visibility check currently applies only to live work. Any trial
+  must keep the [bounded peak estimate](../../codebase/frontend/peak-measurement.js#L149)
+  and its consumers current, discard stale replies and explicitly refresh
+  on [dock expansion](../../codebase/frontend/workspace-layout.js#L267).
+- **V1-116.** In each Texture pan, six groups of five source-tile requests
+  began about 215–235 ms apart. Each pan had six superseded refinements.
+  That pattern fits the [continuous zoom timer](../../codebase/frontend/zoom-navigation.js#L743)
+  being used during motion. The trace cannot assign a cancellation to
+  each individual request. A [submitted layer](../../codebase/frontend/webgpu-preview.js#L7183)
+  can change its grade identity before [GPU completion](../../codebase/frontend/webgpu-preview.js#L7336).
+  The old-grade times above are sampled identities, not pixel measurements.
+- **V1-117.** All three Exposure drags delivered 55 inputs each. Median
+  observed GPU queue waits during the drag were 29, 91 and 27 ms in order.
+  Halation immediately after Fit had a 92 ms median. In the earlier
+  17-step trace it followed Bloom and had a 26 ms median. These waits
+  include work already queued. Texture delivered only 25 changed inputs
+  over about 1.45 s, limiting this gesture to about 17 distinct changes/s.
+  Preserve this path for comparison. Use a wider continuous sweep for a
+  separate capacity test if needed.
+
+### Instrumented Grade replay on the Neo
+
+December 20, same 8 GB Neo, AC, packaged `55c953f8`, DSC05622 and
+window as above. Driver based on `04108164`. Normal app behaviour under
+the shared lock after both suites finished. [Run log](../../codebase/output/v1-114/review/replay/run.log)
+and [input, cache and memory events](../../codebase/output/v1-114/review/replay/workflow.json).
+All 19 steps reached exact WebGPU results with no sampled coverage gaps.
+The run **failed host reserve** and cannot qualify as a baseline.
+
+- **V1-115.** The first zoom was sharp after 1.48 s and idle after 8.07 s.
+  Eight samples below 2 GB coincided with the collapsed graph's 4.64 s
+  Clean Grain reduction at 960 px. Minimum available was 1.158 GB. Twelve
+  more low samples fell around the two Texture pan completions and the
+  next edit. The first of those preceded the post-pan scope request and
+  no long reduction ran there. Isolate tiled memory pressure separately.
+  App peak 3.446 GB, settled 2.532 GB and GPU peak 1.485 GB were within limits.
+- **V1-117.** First zoom evicted the 26.46 MB Fit Film Grain entry.
+  The first Exposure drag back missed all 15 lookups. The entry returned
+  after release. The adjacent Exposure drags each hit all 28 lookups.
+  For 55 inputs each, the three drags showed 31, 15 and 30 live changes
+  with median GPU waits of 29, 89 and 30 ms. Halation after Fit also
+  missed 15 of 15 with an 89 ms median. [Interactive Fit](../../codebase/frontend/webgpu-preview.js#L8386)
+  cannot seed a missing entry. Test reuse inside the existing allowance
+  and check the cost to tiled rendering. The waits include other work.
+  Texture's longest input gaps of 268–269 ms exceeded its longest live
+  draw gaps of 233–266 ms. Film Grain itself responded in 116 ms.
+- **V1-116.** Texture pans without and with Bloom moved in 13–14 ms.
+  The previous grade key persisted for 1.97 and 1.93 s. The first new
+  whole-image refresh was scheduled only after the final tiled GPU wait
+  ended, 1.36 and 1.20 s after release. No queued refresh was cancelled
+  during either pan. Try one resident whole-image update for the current
+  edit during motion and combine detail requests at the latest position.
+  Preserve the covering image and cancellation on changes to the edit,
+  lane, geometry, scale or source.
+- **V1-113.** First Bloom had zero live changes and responded at 1.75 s.
+  The 1,024 px proxy took 1.66 s then 11 ms on retry. Clean Grain
+  reduction took 0.1 ms. The next drag responded in 17 ms. Check for an
+  exact, pinned reduction before fetching a proxy. This cannot repair
+  the cold miss on DSC05293 by itself.
+
 ## December 20, 2026 — First Bloom with Clean Grain on the Neo
 
 MacBook Neo, 8 GB, 0dbfa46e, DSC05293.ARW, HDR at 25.8%. Manual log

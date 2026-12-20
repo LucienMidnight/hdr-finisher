@@ -1299,7 +1299,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2948,7 +2948,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3494,7 +3494,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4730,7 +4730,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5647,7 +5647,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

@@ -12,6 +12,13 @@ test("a visited realtime cell must have a verified exact picture to qualify a ba
   assert.equal(baselineEligible({ ...report, cells: [{ ...timedOut, failure: null }] }), false,
     "an exact flag on the last frame is not a verified presentation");
 
+  const interrupted = summarize({ ...raw, navigationAt: 120, draws: [{ at: 130 }], end: 1500 });
+  assert.deepEqual(interrupted.hitches.map(h => h.ms), [117], "count only the delay before navigation");
+  assert.equal(interrupted.firstMs, null, 'a zoom draw cannot count as first slider feedback');
+  assert.equal(interrupted.finalPictureMs, null);
+  assert.equal(baselineEligible({ ...report, cells: [interrupted] }), false);
+  assert.deepEqual(summarize({ ...raw, end: 1500 }).hitches.map(h => h.ms), [1497]);
+
   const settled = { at: 7, exact: true, generation: 4, key: "new-grade", edge: 4000 };
   report.cells = [summarize({ ...raw, settled, draws: [{ ...settled, at: 6 }] })];
   assert.equal(baselineEligible(report), true);

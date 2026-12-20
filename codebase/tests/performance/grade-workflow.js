@@ -56,6 +56,49 @@ function installNavigation() {
   }
   // Observe compact Clean Grain preparation even if a later gesture supersedes it.
   const renderer = state.gpuPreview, reduce = renderer.ensureDenoiseGrainReduced;
+  // Correlate changes in the retained Film Grain cache with real input and
+  // presentation times. Never retain textures, grade keys or photo contents.
+  const activity = lab.activity = [];
+  const note = (kind, fields) => activity.push({ at: performance.now(), kind, ...fields });
+  const acquire = renderer.acquireGrainCache;
+  renderer.acquireGrainCache = function (slot, key, ...rest) {
+    const entry = this.filmCheckpoints.get(slot);
+    const hit = acquire.call(this, slot, key, ...rest);
+    note('grain lookup', { slot, hit: !!hit, residentBytes: entry?.byteSize ?? 0,
+      sameKey: entry?.key === key });
+    return hit;
+  };
+  const evict = renderer.evictGpuCacheEntry;
+  renderer.evictGpuCacheEntry = function (kind, key, ...rest) {
+    const entry = kind === 'film-checkpoint' && this.filmCheckpoints.get(key);
+    const result = evict.call(this, kind, key, ...rest);
+    if (entry && this.filmCheckpoints.get(key) !== entry) note('film eviction', { slot: key, bytes: entry.byteSize });
+    return result;
+  };
+  const publish = renderer.publishFilmCheckpoint;
+  renderer.publishFilmCheckpoint = function (slot, key, entry) {
+    const retained = publish.call(this, slot, key, entry);
+    note('film publish', { slot, retained, bytes: entry.byteSize });
+    return retained;
+  };
+  const scope = runGpuScopeRequest;
+  runGpuScopeRequest = function (request) {
+    note('scope', { tier: request.tier, edge: request.longEdge, collapsed: state.dockCollapsed });
+    return scope(request);
+  };
+  const schedule = scheduleGradeUnderlayer, cancel = cancelGeometryUnderlayer;
+  scheduleGradeUnderlayer = function (...args) {
+    const previous = geometryUnderlayerTask;
+    const result = schedule(...args);
+    if (geometryUnderlayerTask && previous !== geometryUnderlayerTask) note('base scheduled');
+    return result;
+  };
+  cancelGeometryUnderlayer = function (...args) {
+    const task = geometryUnderlayerTask;
+    const result = cancel(...args);
+    if (task && task !== geometryUnderlayerTask) note('base cancelled', { queued: task.timer != null });
+    return result;
+  };
   lab.reductions = [];
   lab.timeOrigin = performance.timeOrigin;
   renderer.ensureDenoiseGrainReduced = function (...args) {
@@ -183,7 +226,7 @@ async function run(page, report, save) {
     const control = id && CONTROLS.find(c => c.id === id);
     if (id) assert.ok(control, id);
     const descriptor = { ...(control || { type: 'navigation', selector: '#dropzone' }),
-      key, target: target ?? control?.target, scopes: 'collapsed', profile: true };
+      key, target: target ?? control?.target, scopes: 'collapsed', inputSamples: [] };
     const locator = id && await prepare(page, descriptor);
     const before = locator && await locator.inputValue();
     await page.evaluate(({ descriptor, kind }) => {
@@ -208,7 +251,14 @@ async function run(page, report, save) {
       spans: raw.spans, fallbacks: [], refusals: raw.refusals };
     report.rows.push(row);
     if (id) {
-      const cell = summarize(raw);
+      const cell = summarize({ ...raw, navigationAt: nav?.events[0]?.at });
+      row.inputSamples = raw.inputSamples;
+      row.first = raw.first;
+      row.release = raw.release;
+      row.draws = raw.draws.map(({ at, generation, tier, execution, edge, route }) => ({
+        at, generation, tier, execution, edge, grainCacheHit: route?.grainCacheHit,
+        filmCheckpointHit: route?.filmCheckpointHit, filmFinishHit: route?.filmFinishHit,
+      }));
       row.slider = { before, after: await locator.inputValue(), inputs: cell.inputs, live: cell.liveDraws,
         dragMs: cell.dragMs, firstMs: cell.firstMs, worstMs: cell.worstMs,
         wholeDragFps: Math.round(10000 * cell.liveDraws / cell.dragMs) / 10, medianFps: cell.fps,
@@ -224,6 +274,7 @@ async function run(page, report, save) {
     save();
     assert.ok(raw.last.exact && raw.last.transport === 'WebGPU' && !raw.last.fallback && !row.fallbacks.length);
     if (id) {
+      assert.equal(row.inputSamples.length, raw.inputs);
       assert.ok(raw.inputs && raw.release && raw.last.key !== raw.beforeKey && row.slider.after !== before);
       if (!kind || wait) assert.ok(Number.isFinite(row.slider.exactMs), 'Missing final edit draw');
     }
@@ -298,7 +349,7 @@ async function main() {
   } finally {
     Object.assign(report, await page.evaluate(() => {
       const lab = window.__realtimeMatrix;
-      return { timeOrigin: lab?.timeOrigin, peakExperiment: lab?.peakOnly, memoryObserver: lab?.memoryObserver, reductions: lab?.reductions, unfinished: lab?.nav,
+      return { timeOrigin: lab?.timeOrigin, activity: lab?.activity, peakExperiment: lab?.peakOnly, memoryObserver: lab?.memoryObserver, reductions: lab?.reductions, unfinished: lab?.nav,
         last: lab?.evidence(), sources: performance.getEntriesByType('resource').flatMap(entry => {
           const url = new URL(entry.name);
           const route = url.pathname.match(/\/(source-tile|proxy|proxy-stream)\/hdr$/)?.[1];

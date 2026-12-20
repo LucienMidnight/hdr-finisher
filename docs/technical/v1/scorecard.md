@@ -67,13 +67,25 @@ HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 .venv/bin/python tools/gpu-run-lock.p
 source requests, GPU waits and memory. First movement is relative to the
 first navigation input. Times to a current grade, sharp coverage, Ready
 and idle at the final position are relative to the last input. Older
-coverage accumulates across the gesture and follow-up. The coverage check
+coverage accumulates across the gesture and follow-up. A layer can
+change its grade key at GPU submission. Report the key change and the GPU
+completion separately. The coverage check
 uses mounted surfaces and grade identities. It cannot detect black pixels
 inside a valid surface. Timing flags are diagnostic. Missing coverage,
 incomplete exact results, fallback and memory failures remain errors.
 For same-state repeats investigate shifts exceeding both 15% and 30 ms
 to filter ordinary matrix noise and small absolute changes. No new release
 thresholds for navigation.
+
+When the gesture hands off to navigation, end the isolated slider
+measurement at the first navigation input. A missing standalone settle is
+expected in those rows. The navigation must still finish on the exact edit.
+Older receipts may call the entire interval a release timeout. Check the
+navigation trace before diagnosing a failure. Compare the gaps between
+`inputSamples` with `draws` and `activity`. A stepped slider can send far
+fewer changed values than the pointer path has positions. All these
+timestamps use renderer milliseconds. Subtract `timeOrigin` from the
+independent memory sample's `at` before correlating it with a draw.
 
 Use a separate output folder for `--peak-only`. This experiment skips the
 settled whole-picture graph with Scopes collapsed and keeps peak estimation.
