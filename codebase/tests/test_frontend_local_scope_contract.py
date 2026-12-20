@@ -254,7 +254,6 @@ def test_detail_uses_module_header_and_sharpen_targeting_hierarchy() -> None:
         assert f'data-group="{group}"' in html
     assert not re.search(r"\.control-group[^\n{]*::before\s*\{[^}]*content:\s*['\"]\d+", css)
     assert 'data-control-path="current.detail.sharpen_amount"' in html
-    assert '<div class="slider-group-relationship">Targeting</div>' in html
     assert 'class="control-row compact-subrail" data-control-path="current.detail.sharpen_radius_px"' in html
     assert 'class="control-row compact-subrail" data-control-path="current.detail.sharpen_threshold"' in html
 

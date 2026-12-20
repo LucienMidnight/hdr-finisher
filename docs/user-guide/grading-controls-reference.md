@@ -73,7 +73,7 @@ around middle grey and above. Use Ctrl for fine adjustment.
 The HDR graph marks the project reference white. The SDR graph marks SDR
 white. The shaded area to its right is editable **Headroom**. Curves leave
 those highlights for Highlight Compression and the final colour limits.
-**Match HDR curves** copies the points and on/off setting once, leaving SDR
+**M** in the SDR Curves header copies the points and on/off setting once, leaving SDR
 independent. Existing projects with edited curves can look different.
 
 ## HDR Tone and Highlights
@@ -187,13 +187,13 @@ The five folding stages have triangles, summaries and a small modified-state dot
 
 Shortcut buttons affect only their named scope. STOCK means a stock-owned
 value is inherited. A deliberate edit, including setting the same value,
-shows a reset dot before its name and marks the stage as modified. Click that dot or
-double-click a slider to restore its stock value or shared baseline. Switching
+marks the stage as modified. Click **Reset** beside a slider, double-click
+the slider or use the dot on other controls to restore the stock value or shared baseline. Switching
 stock updates only inherited controls. Undo/redo, saved projects and sparse
 Looks preserve this distinction. Folding lasts for the current session only.
 
 The final Output note explains HDR highlight ratios or SDR screen white and
-has nothing to set. SDR's Match HDR film look button at the top copies once;
+has nothing to set. In SDR, **M** in the Film Look header copies the settings once and
 the two renditions remain independently editable.
 
 Film stock data is derived from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato, licensed CC BY-SA 4.0. HDR Finisher re-samples spektrafilm's profiles into its own tables and runs its own GPU and CPU engine, informed by spektrafilm's GPL-3.0 code; see `THIRD_PARTY_NOTICES.md` and `codebase/backend/hdr_finisher/film_stocks/CHANGELOG.txt`.

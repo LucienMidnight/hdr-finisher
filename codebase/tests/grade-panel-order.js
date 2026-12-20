@@ -25,6 +25,7 @@ fs.mkdirSync(output, { recursive: true });
       await page.evaluate(async lane => { await switchLane(lane); }, lane);
       const groups = await page.locator(`[data-lane-panel="${lane}"] > .control-group`).evaluateAll(elements => elements.map(element => element.dataset.group));
       assert.deepEqual(groups, expected.map(name => shared.has(name) ? name : `${lane}-${name}`));
+      assert.equal(await page.locator("[data-sdr-module-match]:visible").count(), lane === "sdr" ? expected.length : 0);
       assert.equal(await page.locator(`[data-lane-panel="${lane === "hdr" ? "sdr" : "hdr"}"]`).isVisible(), false);
       const top = await page.evaluate(() => [...document.querySelectorAll('#control-mode-global > [data-group], #control-mode-global > #raw-settings-section')].map(element => element.dataset.group || element.id));
       assert.deepEqual(top, ["raw-settings-section", "raw-highlights", "denoise", "geometry", "perspective"]);
@@ -35,7 +36,25 @@ fs.mkdirSync(output, { recursive: true });
     for (const lane of ["hdr", "sdr"]) {
       await page.evaluate(async lane => { await switchLane(lane); collapseGradeModules(); }, lane);
       await page.evaluate(() => { document.querySelector(".grade-rail").scrollTop = 0; });
-      if (lane === "sdr") await page.locator('[data-group="vignette"]').scrollIntoViewIfNeeded();
+      if (lane === "sdr") {
+        const actions = await page.locator('[data-lane-panel="sdr"] .control-group-header > [data-sdr-module-match]').evaluateAll(buttons => buttons.map(button => {
+          const header = button.parentElement, rect = button.getBoundingClientRect();
+          const presets = header.querySelector(".group-preset").getBoundingClientRect();
+          const eye = header.querySelector(".section-bypass").getBoundingClientRect();
+          return { group: header.closest("[data-group]").dataset.group, name: button.getAttribute("aria-label"),
+            label: button.textContent, tip: HDRTooltips.textFor(button), disabled: button.disabled,
+            fits: rect.right <= presets.left && presets.right <= eye.left && eye.right <= header.getBoundingClientRect().right + 1
+              && rect.bottom > presets.top && rect.top < presets.bottom && rect.width >= 26 && rect.height >= 26 };
+        }));
+        assert.deepEqual(actions.map(action => action.group), expected.map(name => shared.has(name) ? name : `sdr-${name}`));
+        for (const action of actions) {
+          assert.equal(action.label, "M");
+          assert.match(action.name, /^Match HDR .+/);
+          assert.match(action.tip, /once/);
+          assert.ok(action.fits && !action.disabled, JSON.stringify(action));
+        }
+        await page.locator('[data-group="vignette"]').scrollIntoViewIfNeeded();
+      }
       await page.screenshot({ path: path.join(output, `${lane}-panel.png`), scale: "css" });
       const section = page.locator(`[data-group="${lane}-highlights"]`);
       await section.locator(".group-toggle").click();
@@ -43,7 +62,9 @@ fs.mkdirSync(output, { recursive: true });
       if (lane === "sdr") {
         const match = section.getByRole("button", { name: "Match HDR highlight compression" });
         assert.equal(await match.isVisible(), true);
-        assert.equal(await match.evaluate(button => button.closest(".control-group-body").firstElementChild.contains(button)), true);
+        await match.focus();
+        await page.keyboard.press("Tab");
+        assert.equal(await section.locator(".group-preset").evaluate(button => document.activeElement === button), true);
       }
       const peak = await section.locator(".control-group-body > .control-row").first().evaluate(element => ({ path: element.dataset.controlPath, adjustable: Boolean(element.querySelector("input,select,button")), text: element.textContent }));
       if (lane === "hdr") assert.equal(peak.path, "hdr.highlight_compression_target_nits");
@@ -134,6 +155,36 @@ fs.mkdirSync(output, { recursive: true });
       return { contained: header.top >= 0 && tabs.bottom <= innerHeight, header: getComputedStyle(document.querySelector(".grade-header")).position, tabs: getComputedStyle(document.querySelector(".grade-folder-tabs")).position };
     });
     assert.deepEqual(sticky, { contained: true, header: "sticky", tabs: "sticky" });
+    const bloom = await page.evaluate(async () => {
+      await switchLane("sdr");
+      collapseGradeModules();
+      state.adjustments.hdr.bloom.amount = 35;
+      state.adjustments.sdr.bloom_section_enabled = false;
+      syncControlsFromState();
+      renderControlState();
+      return structuredClone(state.adjustments);
+    });
+    await page.locator("#bloom-match-hdr").press("Enter");
+    assert.deepEqual(await page.evaluate(() => state.adjustments.sdr), { ...bloom.sdr, bloom: bloom.hdr.bloom });
+    assert.equal(await page.evaluate(() => state.adjustments.sdr.bloom === state.adjustments.hdr.bloom), false);
+    assert.equal(await page.locator('[data-group="bloom"] .group-toggle').getAttribute("aria-expanded"), "false");
+    await page.locator("#bloom-reset").click();
+    assert.deepEqual(await page.evaluate(() => state.adjustments.sdr), { ...bloom.sdr, bloom: await page.evaluate(() => defaultBloom()), bloom_section_enabled: true });
+    assert.deepEqual(await page.evaluate(() => state.adjustments.hdr), bloom.hdr);
+
+    const bands = await page.evaluate(() => {
+      const { hdr, sdr } = state.adjustments;
+      hdr.tone_equalizer_nodes = [{ input_ev: -6, adjustment_ev: 0 }, { input_ev: 0, adjustment_ev: 0.5 }, { input_ev: 6, adjustment_ev: 0 }];
+      sdr.tone_equalizer_section_enabled = false;
+      return structuredClone(hdr.tone_equalizer_nodes);
+    });
+    await page.locator("#sdr-match-hdr-bands").click();
+    assert.deepEqual(await page.evaluate(() => state.adjustments.sdr.tone_equalizer_nodes), bands);
+    assert.equal(await page.evaluate(() => state.adjustments.sdr.tone_equalizer_section_enabled), true);
+    assert.deepEqual(await page.evaluate(() => {
+      state.adjustments.sdr.tone_equalizer_nodes[1].adjustment_ev = -0.5;
+      return state.adjustments.hdr.tone_equalizer_nodes;
+    }), bands, "An SDR edit must leave all HDR nodes alone.");
     assert.deepEqual(errors, []);
     results.status = "passed";
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify(results, null, 2));

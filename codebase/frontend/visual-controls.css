@@ -672,15 +672,25 @@ html.desktop-shell .window-menu-popover button[role="menuitemradio"][aria-checke
 /* Compact actions share a square target; panel-header menus retain 30px. */
 :root :is(.batch-preset-row, .batch-version-row, .batch-version-tabs) .top-icon-button { width: var(--compact-action-size); min-width: var(--compact-action-size); height: var(--compact-action-size); min-height: var(--compact-action-size); flex-basis: var(--compact-action-size); }
 
-/* W6: header DOM and visual order agree: name, changed Reset, Presets, eye. */
+/* Header and keyboard order: name, changed Reset, SDR match, Presets, eye. */
 :root .control-group-header:has(.group-preset),
 :root .control-group.modified > .control-group-header:has(.group-preset),
 :root .color-grading-group.modified > .control-group-header:has(.group-preset) { grid-template-columns: minmax(0,max-content) auto 1fr var(--compact-action-size); }
 :root .control-group-header:has(.group-preset) .group-reset { grid-column: 2; order: 2; }
 :root .control-group-header:has(.group-preset) .group-preset { grid-column: 3; order: 3; opacity: 1; justify-self: end; }
+:root .control-group > .control-group-header:has(> [data-sdr-module-match]:not([hidden])) {
+  grid-template-columns: minmax(0, max-content) auto minmax(var(--compact-action-size), 1fr) repeat(2, var(--compact-action-size));
+  column-gap: var(--space-2);
+}
+:root .control-group-header > [data-sdr-module-match] {
+  grid-area: 1 / 3; order: 3; justify-self: end; padding: 0;
+  width: var(--compact-action-size); height: var(--compact-action-size); min-height: var(--compact-action-size);
+  font: var(--font-weight-bold) var(--font-size-lg)/var(--line-height-none) var(--font-body);
+}
+:root .control-group-header:has(> [data-sdr-module-match]:not([hidden])) > .group-preset { grid-column: 4; }
+:root .control-group-header:has(> [data-sdr-module-match]:not([hidden])) > .section-bypass { grid-column: 5; }
 :root .control-group.modified .group-reset::after { content: none; }
-:root .control-group.modified .group-reset::before,
-:root .tone-range-heading.modified .tone-range-name::before { content: ""; display: inline-block; vertical-align: middle; margin-right: var(--space-4); width: 5px; height: 5px; border-radius: var(--radius-pill); background: var(--muted); }
+:root .control-group.modified .group-reset::before { content: ""; display: inline-block; vertical-align: middle; margin-right: var(--space-4); width: 5px; height: 5px; border-radius: var(--radius-pill); background: var(--muted); }
 :root :is(.window-menu-popover button, .window-menu-trigger, .unified-menu-button):hover:not(:disabled) { background: var(--plate-up-hover); }
 
 /* W7: only the shared, viewport-bounded top-layer controller paints help. */
@@ -732,21 +742,41 @@ html.desktop-shell .window-menu-popover button[role="menuitemradio"][aria-checke
  :root select optgroup { color: var(--muted); font: inherit; }
 }
 
-/* Global Tone and Local Light use the same instrument rails and typography. */
+/* Align the next label with the bottom of the home marker. The rail keeps
+   its full hit area. Snap labels need their extra strip only while visible. */
+#grade-workflow-panel :where(.control-row:not(.compact-subrail, .local-adjustment-opacity)):has(> .range-shell) {
+  min-height: 0;
+  padding-block: 0;
+  row-gap: var(--instrument-control-stack-gap);
+}
+#grade-workflow-panel .control-row > .range-shell { margin-bottom: 0; }
+#grade-workflow-panel :is(.control-group-body, .control-pair, .film-print-controls, .film-stage-body,
+  .film-response-grid, .denoise-size-controls, .geometry-tool-settings):has(> :is(.control-row, .control-pair)),
+#grade-workflow-panel :is(.tone-zone, .slider-options, .slider-options-body) {
+  row-gap: var(--space-4);
+}
+/* Leave the same space between sliders in normal block layout. */
+#grade-workflow-panel :is(.local-grade-section .control-foldout, .hsl-sliders, .highlight-compression-advanced,
+  [data-sdr-manual-color], .retouch-content, #denoise-high-iso-controls, #denoise-clean-controls) >
+  :is(.control-row:has(> .range-shell), .tone-zone, .slider-options) {
+  margin-bottom: var(--space-4);
+}
+#grade-workflow-panel .control-row:has(> .range-shell[data-modifier="snap"]) {
+  padding-bottom: var(--instrument-scale-h);
+}
+
+/* Global and Local share the same instrument rails and typography. */
 :root .tone-primary .range-shell input[type="range"] {
   height: var(--instrument-slider-hit-h);
 }
-:root .tone-range-body .compact-subrail > .range-shell {
-  margin-bottom: 0;
-}
-:root .tone-range-body .compact-subrail > .control-heading label,
-:root .tone-range-body .compact-subrail > .control-heading output {
+:root .slider-options-body .compact-subrail > .control-heading label,
+:root .slider-options-body .compact-subrail > .control-heading output {
   font: var(--font-weight-regular) var(--font-size-min)/var(--line-height-tight) var(--font-body);
 }
-:root .tone-range-body .compact-subrail > .control-heading label {
+:root .slider-options-body .compact-subrail > .control-heading label {
   color: var(--muted);
 }
-:root .tone-range-body .compact-subrail .slider-fill {
+:root .slider-options-body .compact-subrail .slider-fill {
   top: calc((var(--instrument-slider-hit-h) - var(--instrument-compact-slider-track-h)) / 2 + 1px);
   height: calc(var(--instrument-compact-slider-track-h) - 2px);
 }

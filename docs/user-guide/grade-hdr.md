@@ -19,11 +19,17 @@ to see its allowed range and how to type a value. Press Escape to dismiss help.
 
 Turn on **Solo** in the Control Panel header to close other modules as
 you open one in Global or Local. Closing a module keeps its effect.
-Solo starts off each time you launch the app.
+Solo scrolls the panel when needed to keep the new title in view.
+It starts off each time you launch the app.
+
+When you move a slider, the triangle under its track marks the starting
+value. Click **+** beside Shadows, Midtones or Highlights to see **Center**
+and **Width**. Beside Sharpen it opens **Radius** and **Threshold**.
+Click **−** to hide those settings. Their effect stays on.
 
 Below RAW highlight recovery, Denoise, Crop & Rotate and Perspective, both grade
 lanes show: Highlight Compression → Tone → Exposure Bands → Curves → Color
-sliders → HSL → Color wheels → Black & White → Detail → Film Look → Vignette.
+sliders → HSL → Color wheels → Black & White → Detail → Film Look → Bloom → Vignette.
 This browsing order does not change the order in which the image is processed.
 
 Opening a section does not change the width of the controls. The vertical

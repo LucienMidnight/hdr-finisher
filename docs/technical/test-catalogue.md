@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 44 | 9.1337 | 23.2396 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 45 | 9.1337 | 24.1298 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
@@ -208,8 +208,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/scope-gpu-handoff.test.js | first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback | 6 | 0.1881 | 0.1746 |  |
 | tests/scope-peak-disclosure.test.js | a refused editing measurement cannot become an exact peak through CPU fallback | 3 | 0.0036 | 0.0035 |  |
 | tests/scope-readback.test.js | scope analysis unpacks padded half-float rows and releases its resource | 8 | 0.2292 | 0.0494 |  |
-| tests/scope-ui.test.js | scope quality and freshness policies are pure inputs | 5 | 0.0024 | 0.0027 |  |
-| tests/sdr-match-session.test.js | a truncated Match candidate response stops the GPU worker without rejecting | 7 | 0.0228 | 0.0086 |  |
+| tests/scope-ui.test.js | scope quality and freshness policies are pure inputs | 5 | 0.0024 | 0.0021 |  |
+| tests/sdr-match-session.test.js | module matches follow the SDR lane and current photo, restoring the normal tip after a match | 8 | 0.0228 | 0.0132 |  |
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0097 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0033 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0021 |  |
@@ -303,9 +303,9 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_focus_source_loading.py | Focus source loading preserves import pixels without a Grade document. | 10 | 0.1835 | 0.0408 |  |
 | tests/test_folder_picker.py | Checks folder picker behavior and regression contracts. | 6 | 0.0097 | 0.0047 |  |
 | tests/test_frontend_controls_contract.py | Checks frontend controls contract behavior and regression contracts. | 11 | 1.0393 | 0.29 |  |
-| tests/test_frontend_editor_layout_contract.py | Checks frontend editor layout contract behavior and regression contracts. | 11 | 0.5782 | 0.057 |  |
+| tests/test_frontend_editor_layout_contract.py | Checks frontend editor layout contract behavior and regression contracts. | 11 | 0.5782 | 0.0401 |  |
 | tests/test_frontend_inventory_contract.py | Checks frontend inventory contract behavior and regression contracts. | 1 | 0.191 | 0.014 |  |
-| tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0406 |  |
+| tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0317 |  |
 | tests/test_frontend_presentation_contract.py | Checks frontend presentation contract behavior and regression contracts. | 6 | 1.0737 | 0.5652 |  |
 | tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 14 | unknown | 0.2331 |  |
 | tests/test_frontend_source_workflow_contract.py | Checks frontend source workflow contract behavior and regression contracts. | 16 | 0.4283 | 0.1534 |  |
@@ -494,7 +494,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.0224 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0117 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0014 |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 85 | 27.3861 | 33.7549 |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 86 | 27.3861 | 41.8119 |  |
 
 ## Driver briefs
 
@@ -2530,7 +2530,7 @@ brush mask interaction. Runs assertions and captures in an isolated Electron app
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, slider default marks, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5130,7 +5130,7 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, slider default marks, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5148,7 +5148,7 @@ Curves small-drag precision and keyboard movement, HDR/SDR white guides, and edi
 
 #### `tests/grade-panel-order.js`
 
-HDR/SDR module and Peak ordering, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HDR/SDR module and Peak ordering, keyboard access to SDR header Match, independent Exposure Bands and Bloom copy and reset, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.145.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5337,7 +5337,7 @@ Clone and Heal source picking, source editing, opacity, history, native preview 
 
 #### `tests/scope-readout-layout.js`
 
-Checks HDR and SDR readouts at the minimum dock height in all three themes at normal and 1100px widths. Checks the plotted frame, labels, tooltips and fallback, and moves the disposable app across Windows displays with native peak readings. Pass --capture to save panel crops.
+Checks HDR and SDR readouts at the minimum dock height in all three themes at normal and 1100px widths. Checks the dashed vectorscope guide against the chroma axes, the plotted frame, labels, tooltips and fallback, and moves the disposable app across Windows displays with native peak readings. Pass --capture to save panel crops.
 
 - Expected minutes: Windows 0.295; Mac 0.073.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

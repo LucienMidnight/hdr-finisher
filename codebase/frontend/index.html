@@ -852,31 +852,22 @@
                 <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-contrast" data-tooltip="Expand or soften tonal separation inside the mask.">Contrast</label><output data-local-grade-output="contrast">0</output></div><input id="local-contrast" data-local-grade="contrast" type="range" min="-2" max="2" step="0.02" value="0"></div>
                 <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-blacks" data-tooltip="Deepen the darkest shadows or lift black.">Blacks</label><output data-local-grade-output="blacks">0</output></div><input id="local-blacks" data-local-grade="blacks" type="range" min="-100" max="100" step="1" value="0"></div>
                 <div class="tone-zone" data-zone-hover="shadows">
-                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><output data-local-grade-output="shadows">0</output></div><input id="local-shadows" data-local-grade="shadows" type="range" min="-100" max="100" step="1" value="0"></div>
-                  <button class="tone-range-heading" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="local-shadows-range" aria-describedby="local-shadows-range-summary">
-                    <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="local-shadows-range-summary"></span>
-                  </button>
-                  <div id="local-shadows-range" class="tone-range-body compact-subrails" hidden>
+                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><button class="tone-range-heading slider-options-toggle" data-slider-options="shadows" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="local-shadows-range" data-tooltip="Adjust the center and width of the shadows range.">+</button><output data-local-grade-output="shadows">0</output></div><input id="local-shadows" data-local-grade="shadows" type="range" min="-100" max="100" step="1" value="0"></div>
+                  <div id="local-shadows-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-shadows-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-local-grade-output="shadows_center">-1.5 EV</output></div><input id="local-shadows-center" data-local-grade="shadows_center" type="range" min="-8" max="8" step="0.25" value="-1.5"></div>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-shadows-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-local-grade-output="shadows_width">5 EV</output></div><input id="local-shadows-width" data-local-grade="shadows_width" type="range" min="0.5" max="12" step="0.25" value="5"></div>
                   </div>
                 </div>
                 <div class="tone-zone" data-zone-hover="midtones">
-                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><output data-local-grade-output="midtones">0</output></div><input id="local-midtones" data-local-grade="midtones" type="range" min="-100" max="100" step="1" value="0"></div>
-                  <button class="tone-range-heading" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="local-midtones-range" aria-describedby="local-midtones-range-summary">
-                    <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="local-midtones-range-summary"></span>
-                  </button>
-                  <div id="local-midtones-range" class="tone-range-body compact-subrails" hidden>
+                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><button class="tone-range-heading slider-options-toggle" data-slider-options="midtones" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="local-midtones-range" data-tooltip="Adjust the center and width of the midtones range.">+</button><output data-local-grade-output="midtones">0</output></div><input id="local-midtones" data-local-grade="midtones" type="range" min="-100" max="100" step="1" value="0"></div>
+                  <div id="local-midtones-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-midtones-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-local-grade-output="midtones_center">0 EV</output></div><input id="local-midtones-center" data-local-grade="midtones_center" type="range" min="-8" max="8" step="0.25" value="0"></div>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-midtones-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-local-grade-output="midtones_width">4 EV</output></div><input id="local-midtones-width" data-local-grade="midtones_width" type="range" min="0.5" max="12" step="0.25" value="4"></div>
                   </div>
                 </div>
                 <div class="tone-zone" data-zone-hover="highlights">
-                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><output data-local-grade-output="highlights">0</output></div><input id="local-highlights" data-local-grade="highlights" type="range" min="-100" max="100" step="1" value="0"></div>
-                  <button class="tone-range-heading" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="local-highlights-range" aria-describedby="local-highlights-range-summary">
-                    <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="local-highlights-range-summary"></span>
-                  </button>
-                  <div id="local-highlights-range" class="tone-range-body compact-subrails" hidden>
+                  <div class="control-row instrument-slider-control tone-primary"><div class="control-heading"><label for="local-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><button class="tone-range-heading slider-options-toggle" data-slider-options="highlights" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="local-highlights-range" data-tooltip="Adjust the center and width of the highlights range.">+</button><output data-local-grade-output="highlights">0</output></div><input id="local-highlights" data-local-grade="highlights" type="range" min="-100" max="100" step="1" value="0"></div>
+                  <div id="local-highlights-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-highlights-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-local-grade-output="highlights_center">2.25 EV</output></div><input id="local-highlights-center" data-local-grade="highlights_center" type="range" min="-8" max="8" step="0.25" value="2.25"></div>
                     <div class="control-row compact-subrail"><div class="control-heading"><label for="local-highlights-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-local-grade-output="highlights_width">4.5 EV</output></div><input id="local-highlights-width" data-local-grade="highlights_width" type="range" min="0.5" max="12" step="0.25" value="4.5"></div>
                   </div>
@@ -901,8 +892,13 @@
                 <div class="local-mask-subpanel-heading"><strong id="local-detail-heading">Detail · Local</strong><span>Runs last in this grade</span></div>
                 <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Enhance or smooth fine 2–10 px detail inside the mask.">Texture · 2–10 px</label><output data-local-grade-output="detail.texture_amount">0</output></div><input data-local-grade="detail.texture_amount" type="range" min="-100" max="100" step="1" value="0"></div>
                 <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Add or soften 10–100 px shape contrast inside the mask.">Clarity · 10–100 px</label><output data-local-grade-output="detail.clarity_amount">0</output></div><input data-local-grade="detail.clarity_amount" type="range" min="-100" max="100" step="1" value="0"></div>
-                <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Crisp edges inside the mask. Judge sharpening at 100% zoom.">Sharpen</label><output data-local-grade-output="detail.sharpen_amount">0</output></div><input data-local-grade="detail.sharpen_amount" type="range" min="0" max="200" step="1" value="0"></div>
-                <div class="control-pair"><div class="control-row instrument-slider-control"><div class="control-heading"><label data-tooltip="Width of sharpened edge halos in pixels. Judge at 100% zoom.">Radius</label><output data-local-grade-output="detail.sharpen_radius_px">0.80 px</output></div><input data-local-grade="detail.sharpen_radius_px" type="range" min="0.3" max="3" step="0.05" value="0.8"></div><div class="control-row instrument-slider-control"><div class="control-heading"><label data-tooltip="Minimum edge strength to sharpen. Higher protects smooth areas.">Threshold</label><output data-local-grade-output="detail.sharpen_threshold">1</output></div><input data-local-grade="detail.sharpen_threshold" type="range" min="0" max="100" step="1" value="1"></div></div>
+                <div class="slider-options">
+                  <div class="control-row instrument-slider-control"><div class="control-heading"><label for="local-sharpen" class="tooltip-trigger" data-tooltip="Crisp edges inside the mask. Judge sharpening at 100% zoom.">Sharpen</label><button class="slider-options-toggle" data-slider-options="sharpen" type="button" aria-label="Sharpen options" aria-expanded="false" aria-controls="local-sharpen-options" data-tooltip="Adjust the sharpening radius and edge threshold.">+</button><output data-local-grade-output="detail.sharpen_amount">0</output></div><input id="local-sharpen" data-local-grade="detail.sharpen_amount" type="range" min="0" max="200" step="1" value="0"></div>
+                  <div id="local-sharpen-options" class="slider-options-body compact-subrails" hidden>
+                    <div class="control-row compact-subrail"><div class="control-heading"><label for="local-sharpen-radius" data-tooltip="Width of sharpened edge halos in pixels. Judge at 100% zoom.">Radius</label><output data-local-grade-output="detail.sharpen_radius_px">0.80 px</output></div><input id="local-sharpen-radius" data-local-grade="detail.sharpen_radius_px" type="range" min="0.3" max="3" step="0.05" value="0.8"></div>
+                    <div class="control-row compact-subrail"><div class="control-heading"><label for="local-sharpen-threshold" data-tooltip="Minimum edge strength to sharpen. Higher protects smooth areas.">Threshold</label><output data-local-grade-output="detail.sharpen_threshold">1</output></div><input id="local-sharpen-threshold" data-local-grade="detail.sharpen_threshold" type="range" min="0" max="100" step="1" value="1"></div>
+                  </div>
+                </div>
               </section>
             </div>
             <div class="control-row instrument-slider-control local-adjustment-opacity">
@@ -1102,39 +1098,30 @@
             </div>
             <div class="tone-zone" data-zone-hover="shadows" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.shadows">
-                <div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><output data-value-path="hdr.shadows">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><button class="tone-range-heading slider-options-toggle" data-slider-options="shadows" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="hdr-shadows-range" data-tooltip="Adjust the center and width of the shadows range.">+</button><output data-value-path="hdr.shadows">0</output></div>
                 <input id="hdr-shadows" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.shadows">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="hdr-shadows-range" aria-describedby="hdr-shadows-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="hdr-shadows-range-summary"></span>
-              </button>
-              <div id="hdr-shadows-range" class="tone-range-body compact-subrails" hidden>
+              <div id="hdr-shadows-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.shadows_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="hdr.shadows_center">-1.50 EV</output></div><input id="hdr-shadows-center" type="range" min="-8" max="8" step="0.25" value="-1.5" data-path="hdr.shadows_center"></div>
                 <div class="control-row compact-subrail" data-control-path="hdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-shadows-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="hdr.shadows_width">5.00 EV</output></div><input id="hdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="hdr.shadows_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="midtones" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.midtones">
-                <div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><output data-value-path="hdr.midtones">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><button class="tone-range-heading slider-options-toggle" data-slider-options="midtones" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="hdr-midtones-range" data-tooltip="Adjust the center and width of the midtones range.">+</button><output data-value-path="hdr.midtones">0</output></div>
                 <input id="hdr-midtones" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.midtones">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="hdr-midtones-range" aria-describedby="hdr-midtones-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="hdr-midtones-range-summary"></span>
-              </button>
-              <div id="hdr-midtones-range" class="tone-range-body compact-subrails" hidden>
+              <div id="hdr-midtones-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.midtones_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="hdr.midtones_center">0.00 EV</output></div><input id="hdr-midtones-center" type="range" min="-8" max="8" step="0.25" value="0" data-path="hdr.midtones_center"></div>
                 <div class="control-row compact-subrail" data-control-path="hdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-midtones-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="hdr.midtones_width">4.00 EV</output></div><input id="hdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="hdr.midtones_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="highlights" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="hdr.highlights">
-                <div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><output data-value-path="hdr.highlights">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><button class="tone-range-heading slider-options-toggle" data-slider-options="highlights" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="hdr-highlights-range" data-tooltip="Adjust the center and width of the highlights range.">+</button><output data-value-path="hdr.highlights">0</output></div>
                 <input id="hdr-highlights" type="range" min="-100" max="100" step="1" value="0" data-path="hdr.highlights">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="hdr-highlights-range" aria-describedby="hdr-highlights-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="hdr-highlights-range-summary"></span>
-              </button>
-              <div id="hdr-highlights-range" class="tone-range-body compact-subrails" hidden>
+              <div id="hdr-highlights-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="hdr.highlights_center"><div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="hdr.highlights_center">2.25 EV</output></div><input id="hdr-highlights-center" type="range" min="-8" max="8" step="0.25" value="2.25" data-path="hdr.highlights_center"></div>
                 <div class="control-row compact-subrail" data-control-path="hdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="hdr-highlights-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="hdr.highlights_width">4.50 EV</output></div><input id="hdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="4.5" data-path="hdr.highlights_width"></div>
               </div>
@@ -1222,11 +1209,11 @@
         <section class="control-group collapsed" data-group="sdr-highlights">
           <div class="control-group-header">
             <button class="group-toggle" type="button" aria-expanded="false">Highlight Compression <span data-modified-count="sdr-highlights">Default</span></button>
+            <button id="highlight-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR highlight compression" data-tip="Fit HDR highlight compression once. Other SDR settings stay unchanged.">M</button>
             <button class="section-bypass text-button" type="button" data-section-path="sdr.highlight_section_enabled" aria-pressed="true" aria-label="Toggle SDR Highlight Compression preview">&#9673;</button>
             <button class="group-reset text-button" type="button" data-reset-group="sdr-highlights">Reset</button>
           </div>
           <div class="control-group-body">
-          <div class="film-look-actions hidden" data-sdr-module-match><button id="highlight-match-hdr" class="button-secondary" type="button" data-tooltip="Fits the compression mode and Start to the HDR picture. Leaves other SDR controls unchanged.">Match HDR highlight compression</button><span>Fits once; SDR remains independent.</span></div>
             <div class="control-row"><div class="control-heading"><span>Peak: SDR white (100%)</span></div></div>
             <div class="control-row select-control" data-control-path="sdr.highlight_compression_mode">
               <div class="control-heading"><label id="sdr-highlight-compression-summary" class="tooltip-trigger" for="sdr-compression-mode" data-tooltip="Peak Fit anchors the measured source peak at display white while preserving a smooth highlight gradient.">Mode</label></div>
@@ -1274,11 +1261,11 @@
         <section class="control-group collapsed" data-group="sdr-tone">
           <div class="control-group-header">
             <button class="group-toggle" type="button" aria-expanded="false">Tone <span data-modified-count="sdr-tone">Default</span></button>
+            <button id="tone-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR tone" data-tip="Fit HDR Tone and Exposure Bands once. This unlinks SDR.">M</button>
             <button class="section-bypass text-button" type="button" data-section-path="sdr.tone_section_enabled" aria-pressed="true" aria-label="Toggle SDR Tone preview">&#9673;</button>
             <button class="group-reset text-button" type="button" data-reset-group="sdr-tone">Reset</button>
           </div>
           <div class="control-group-body">
-          <div class="film-look-actions hidden" data-sdr-module-match><button id="tone-match-hdr" class="button-secondary" type="button" data-tooltip="Fits Exposure, SDR exposure comp, Contrast and Exposure Bands to the HDR picture. Leaves other SDR modules unchanged.">Match HDR tone</button><span>Fits once; SDR remains independent.</span></div>
             <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.exposure">
               <div class="control-heading"><label for="sdr-exposure" data-tooltip="Adjust overall light entering the grade, in stops.">Exposure</label><output data-value-path="sdr.exposure">0.00 EV</output></div>
               <input id="sdr-exposure" type="range" min="-4" max="4" step="0.05" value="0" data-path="sdr.exposure">
@@ -1303,39 +1290,30 @@
             </div>
             <div class="tone-zone" data-zone-hover="shadows" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.shadows">
-                <div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><output data-value-path="sdr.shadows">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows" data-tooltip="Adjust dark detail while keeping black at zero.">Shadows</label><button class="tone-range-heading slider-options-toggle" data-slider-options="shadows" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="sdr-shadows-range" data-tooltip="Adjust the center and width of the shadows range.">+</button><output data-value-path="sdr.shadows">0</output></div>
                 <input id="sdr-shadows" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.shadows">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Shadows range" aria-expanded="false" aria-controls="sdr-shadows-range" aria-describedby="sdr-shadows-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="sdr-shadows-range-summary"></span>
-              </button>
-              <div id="sdr-shadows-range" class="tone-range-body compact-subrails" hidden>
+              <div id="sdr-shadows-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.shadows_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="sdr.shadows_center">-1.50 EV</output></div><input id="sdr-shadows-center" type="range" min="-8" max="8" step="0.25" value="-1.5" data-path="sdr.shadows_center"></div>
                 <div class="control-row compact-subrail" data-control-path="sdr.shadows_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-shadows-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="sdr.shadows_width">5.00 EV</output></div><input id="sdr-shadows-width" type="range" min="0.5" max="12" step="0.25" value="5" data-path="sdr.shadows_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="midtones" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.midtones">
-                <div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><output data-value-path="sdr.midtones">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones" data-tooltip="Brighten or darken middle tones in the selected range.">Midtones</label><button class="tone-range-heading slider-options-toggle" data-slider-options="midtones" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="sdr-midtones-range" data-tooltip="Adjust the center and width of the midtones range.">+</button><output data-value-path="sdr.midtones">0</output></div>
                 <input id="sdr-midtones" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.midtones">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Midtones range" aria-expanded="false" aria-controls="sdr-midtones-range" aria-describedby="sdr-midtones-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="sdr-midtones-range-summary"></span>
-              </button>
-              <div id="sdr-midtones-range" class="tone-range-body compact-subrails" hidden>
+              <div id="sdr-midtones-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.midtones_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="sdr.midtones_center">0.00 EV</output></div><input id="sdr-midtones-center" type="range" min="-8" max="8" step="0.25" value="0" data-path="sdr.midtones_center"></div>
                 <div class="control-row compact-subrail" data-control-path="sdr.midtones_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-midtones-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="sdr.midtones_width">4.00 EV</output></div><input id="sdr-midtones-width" type="range" min="0.5" max="12" step="0.25" value="4" data-path="sdr.midtones_width"></div>
               </div>
             </div>
             <div class="tone-zone" data-zone-hover="highlights" tabindex="-1">
               <div class="control-row instrument-slider-control tone-primary" data-control-path="sdr.highlights">
-                <div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><output data-value-path="sdr.highlights">0</output></div>
+                <div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights" data-tooltip="Adjust bright detail like clouds and sunlit skin.">Highlights</label><button class="tone-range-heading slider-options-toggle" data-slider-options="highlights" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="sdr-highlights-range" data-tooltip="Adjust the center and width of the highlights range.">+</button><output data-value-path="sdr.highlights">0</output></div>
                 <input id="sdr-highlights" type="range" min="-100" max="100" step="1" value="0" data-path="sdr.highlights">
               </div>
-              <button class="tone-range-heading" type="button" aria-label="Highlights range" aria-expanded="false" aria-controls="sdr-highlights-range" aria-describedby="sdr-highlights-range-summary">
-                <span class="film-stage-triangle" aria-hidden="true"></span><span class="tone-range-name">Range</span><span class="tone-range-summary" id="sdr-highlights-range-summary"></span>
-              </button>
-              <div id="sdr-highlights-range" class="tone-range-body compact-subrails" hidden>
+              <div id="sdr-highlights-range" class="tone-range-body slider-options-body compact-subrails" hidden>
                 <div class="control-row compact-subrail" data-control-path="sdr.highlights_center"><div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights-center" data-tooltip="Set the center in stops from middle gray.">Center</label><output data-value-path="sdr.highlights_center">1.75 EV</output></div><input id="sdr-highlights-center" type="range" min="-8" max="8" step="0.25" value="1.75" data-path="sdr.highlights_center"></div>
                 <div class="control-row compact-subrail" data-control-path="sdr.highlights_width"><div class="control-heading"><label class="tooltip-trigger" for="sdr-highlights-width" data-tooltip="Widen or narrow the range in stops.">Width</label><output data-value-path="sdr.highlights_width">3.50 EV</output></div><input id="sdr-highlights-width" type="range" min="0.5" max="12" step="0.25" value="3.5" data-path="sdr.highlights_width"></div>
               </div>
@@ -1350,14 +1328,11 @@
         <section class="control-group collapsed" data-group="sdr-equalizer">
           <div class="control-group-header">
             <button class="group-toggle" type="button" aria-expanded="false" data-tooltip="Adjust the tone-mapped SDR image by brightness. Bands are relative to 18% display-linear gray; values above 100% are clipped by the SDR output.">Exposure Bands <span data-modified-count="sdr-equalizer">Default</span></button>
+            <button id="sdr-match-hdr-bands" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR exposure bands" data-tip="Copy HDR Exposure Bands once and enable them in SDR.">M</button>
             <button class="section-bypass text-button" type="button" data-section-path="sdr.tone_equalizer_section_enabled" aria-pressed="true" aria-label="Toggle SDR Exposure Bands preview">&#9673;</button>
             <button class="group-reset text-button" type="button" data-reset-group="sdr-equalizer">Reset</button>
           </div>
           <div class="control-group-body">
-            <div class="film-look-actions">
-              <button id="sdr-match-hdr-bands" class="button-secondary" type="button" title="Copy HDR Exposure Bands once. SDR stays independently editable.">Match HDR bands</button>
-              <span>Copies once; SDR remains independent.</span>
-            </div>
             <canvas id="sdr-tone-equalizer-editor" width="320" height="220" tabindex="0" aria-label="SDR exposure bands editor. Left-click the curve to add a band and keep holding to drag the new band immediately; right-click an interior band to remove it, or drag an existing band to adjust it. Hold Ctrl for fine movement; Ctrl or Command plus Left or Right moves the selected band horizontally. Shift keeps ordinary movement."></canvas>
             <div class="curve-actions tone-equalizer-actions">
               <button id="sdr-tone-equalizer-add" type="button" class="text-button" title="Add a brightness band. You can also click directly on the curve.">Add Band</button>
@@ -1376,14 +1351,11 @@
         <section class="control-group collapsed" data-group="sdr-color">
           <div class="control-group-header">
             <button class="group-toggle" type="button" aria-expanded="false">Color sliders <span data-modified-count="sdr-color"></span></button>
+            <button id="sdr-match-hdr-colors" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR color sliders" data-tip="Copy HDR color sliders once. SDR stays editable.">M</button>
             <button class="section-bypass text-button" type="button" data-section-path="sdr.color_section_enabled" aria-pressed="true" aria-label="Toggle SDR Color preview">&#9673;</button>
             <button id="sdr-reset-colors" class="group-reset text-button" type="button" data-reset-group="sdr-color" title="Reset only SDR Color sliders to neutral defaults.">Reset</button>
           </div>
           <div class="control-group-body">
-            <div class="sdr-color-actions" role="group" aria-label="SDR color actions">
-              <button id="sdr-match-hdr-colors" class="button-secondary" type="button" title="Copy HDR Color sliders once. Tone stays separate.">Match HDR colors</button>
-            </div>
-            <p class="helper">Copies the current HDR color slider positions once. SDR color remains fully editable afterward; tone and exposure stay independent.</p>
             <div data-sdr-manual-color>
               <div class="control-row" data-control-path="sdr.white_balance_kelvin"><div class="control-heading"><label for="sdr-wb" data-tooltip="Warm or cool overall color balance in Kelvin.">Temperature</label><output data-value-path="sdr.white_balance_kelvin">6500 K</output></div><input id="sdr-wb" type="range" min="2000" max="12000" step="50" value="6500" data-path="sdr.white_balance_kelvin"></div>
               <div class="control-row" data-control-path="sdr.tint"><div class="control-heading"><label for="sdr-tint" data-tooltip="Move left toward magenta or right toward green.">Magenta / Green Tint</label><output data-value-path="sdr.tint">0.00</output></div><input id="sdr-tint" type="range" min="-1" max="1" step="0.01" value="0" data-path="sdr.tint"></div>
@@ -1413,21 +1385,21 @@
       <section class="control-group collapsed" data-group="hsl">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">HSL</button>
+          <button id="hsl-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR HSL" data-tip="Copy HDR HSL once, including its on/off state.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.hsl_section_enabled" aria-pressed="true" aria-label="Toggle HSL preview" data-tooltip="Turn HSL on or off without changing its settings.">&#9673;</button>
           <button id="hsl-reset" class="group-reset text-button" type="button" data-tooltip="Restore all HSL channels to their starting settings.">Reset</button>
         </div>
         <div class="control-group-body">
-          <div class="film-look-actions hidden" data-sdr-module-match><button id="hsl-match-hdr" class="button-secondary" type="button" data-tooltip="Copies the current HDR HSL settings once, including on/off.">Match HDR HSL</button><span>Copies once; SDR remains independent.</span></div>
           <div id="hsl-global-panel"></div></div>
       </section>
       <section class="control-group collapsed" data-group="curves">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">Curves <span id="curve-group-state">Default</span></button>
+          <button id="curves-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR curves" data-tip="Copy HDR curves once, including their on/off state.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.curves_section_enabled" aria-pressed="true" aria-label="Toggle Curves preview">&#9673;</button>
           <button id="curve-reset" class="group-reset text-button" type="button" title="Reset all RGB and Luma curve channels for this rendition.">Reset</button>
         </div>
         <div class="control-group-body">
-          <div class="film-look-actions hidden" data-sdr-module-match><button id="curves-match-hdr" class="button-secondary" type="button" data-tooltip="Copies the current HDR curve points and on/off. HDR and SDR curves share the same scale.">Match HDR curves</button><span>Copies once; SDR remains independent.</span></div>
           <div class="curve-toolbar">
             <div class="channel-tabs">
               <button type="button" class="curve-channel active" data-curve-channel="luma" data-tooltip="Change brightness across all three channels.">Luma</button>
@@ -1447,11 +1419,11 @@
       <section class="control-group collapsed color-grading-group" data-group="color-grading">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">Color wheels <span id="color-grading-state">Default</span></button>
+          <button id="color-grading-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR color wheels" data-tip="Copy HDR color wheels once. SDR stays editable.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.color_grading_section_enabled" aria-pressed="true" aria-label="Toggle Color Grading preview">&#9673;</button>
           <button id="color-grading-reset" class="group-reset text-button" type="button" title="Reset Shadows, Midtones, Highlights wheels, Blending, and Balance.">Reset</button>
         </div>
         <div class="control-group-body">
-          <div id="color-grading-sdr-actions" class="film-look-actions hidden"><button id="color-grading-match-hdr" class="button-secondary" type="button" title="Copy HDR Color wheels once. SDR stays independently editable.">Match HDR color grading</button><span>Copies once; SDR remains independent.</span></div>
           <div class="grading-wheels">
             <fieldset class="grading-wheel" data-wheel="shadows"><legend>Shadows</legend><div class="color-wheel-pad" data-tooltip="Drag around to choose a hue and outward for more colour." tabindex="0" role="slider" aria-label="Shadow hue and saturation"><span class="color-wheel-puck"></span></div><div class="wheel-fields"><label>Hue <input type="number" min="0" max="360" step="1" value="0" data-path="current.color_grading.shadows.hue" data-tooltip="Hue angle of the tint added to shadows."></label><label>Saturation <input type="number" min="0" max="100" step="1" value="0" data-path="current.color_grading.shadows.saturation" data-tooltip="Color strength of the tint added to shadows."></label></div><div class="control-row"><div class="control-heading"><label data-tooltip="Brighten or darken the shadow wheel range, in stops.">Luminance</label><output data-value-path="current.color_grading.shadows.luminance_ev">0.00 EV</output></div><input type="range" min="-1" max="1" step="0.01" value="0" data-path="current.color_grading.shadows.luminance_ev"></div></fieldset>
             <fieldset class="grading-wheel" data-wheel="midtones"><legend>Midtones</legend><div class="color-wheel-pad" data-tooltip="Drag around to choose a hue and outward for more colour." tabindex="0" role="slider" aria-label="Midtone hue and saturation"><span class="color-wheel-puck"></span></div><div class="wheel-fields"><label>Hue <input type="number" min="0" max="360" step="1" value="0" data-path="current.color_grading.midtones.hue" data-tooltip="Hue angle of the tint added to midtones."></label><label>Saturation <input type="number" min="0" max="100" step="1" value="0" data-path="current.color_grading.midtones.saturation" data-tooltip="Color strength of the tint added to midtones."></label></div><div class="control-row"><div class="control-heading"><label data-tooltip="Brighten or darken the midtone wheel range, in stops.">Luminance</label><output data-value-path="current.color_grading.midtones.luminance_ev">0.00 EV</output></div><input type="range" min="-1" max="1" step="0.01" value="0" data-path="current.color_grading.midtones.luminance_ev"></div></fieldset>
@@ -1464,11 +1436,11 @@
       <section class="control-group collapsed black-and-white-group" data-group="black-and-white">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false" data-tooltip="Converts this rendition to black &amp; white. Turn it on with the eye; the sliders set how bright each colour becomes in grey. With every slider at 0 it matches Saturation -100.">Black &amp; White <span class="module-modified-marker" aria-hidden="true"></span></button>
+          <button id="black-and-white-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR black &amp; white" data-tip="Copy HDR Black &amp; White once, including its on/off state.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.black_and_white_section_enabled" aria-pressed="false" aria-label="Toggle Black &amp; White">&#9673;</button>
           <button class="group-reset text-button" type="button" data-reset-group="black-and-white">Reset</button>
         </div>
         <div class="control-group-body">
-          <div id="black-and-white-sdr-actions" class="film-look-actions hidden"><button id="black-and-white-match-hdr" class="button-secondary" type="button" title="Copy HDR Black &amp; White sliders and on/off once. SDR stays independent.">Match HDR black &amp; white</button><span>Copies once, including on/off; SDR remains independent.</span></div>
           <div class="control-pair">
             <div class="control-row bw-reds" data-control-path="current.black_and_white.reds"><div class="control-heading"><label for="bw-reds" data-tooltip="Brighten or darken source reds in black &amp; white.">Reds</label><output data-value-path="current.black_and_white.reds">0</output></div><input id="bw-reds" type="range" min="-100" max="100" step="1" value="0" data-path="current.black_and_white.reds"></div>
             <div class="control-row bw-oranges" data-control-path="current.black_and_white.oranges"><div class="control-heading"><label for="bw-oranges" data-tooltip="Brighten or darken source oranges in black &amp; white.">Oranges</label><output data-value-path="current.black_and_white.oranges">0</output></div><input id="bw-oranges" type="range" min="-100" max="100" step="1" value="0" data-path="current.black_and_white.oranges"></div>
@@ -1491,17 +1463,16 @@
       <section class="control-group collapsed detail-group" data-group="detail">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false" data-tooltip="Enhance or smooth fine texture and broader shapes. Sharpen controls edge crispness separately.">Detail <span class="module-modified-marker" aria-hidden="true"></span></button>
+          <button id="detail-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR detail" data-tip="Copy HDR detail settings once. SDR stays editable.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.detail_section_enabled" aria-pressed="true" aria-label="Toggle Detail preview">&#9673;</button>
           <button class="group-reset text-button" type="button" data-reset-group="detail">Reset</button>
         </div>
         <div class="control-group-body">
-          <div id="detail-sdr-actions" class="film-look-actions hidden"><button id="detail-match-hdr" class="button-secondary" type="button" title="Copy HDR Detail settings once. SDR stays independently editable.">Match HDR detail</button><span>Copies once; SDR remains independent.</span></div>
           <div class="control-row" data-control-path="current.detail.texture_amount"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Enhance or smooth fine 2–10 px detail like fabric and foliage." for="detail-texture">Texture · 2–10 px</label><output data-value-path="current.detail.texture_amount">0</output></div><input id="detail-texture" type="range" min="-100" max="100" step="1" value="0" data-path="current.detail.texture_amount"></div>
           <div class="control-row" data-control-path="current.detail.clarity_amount"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Add or soften 10–100 px shape contrast on faces, rocks, and clouds." for="detail-clarity">Clarity · 10–100 px</label><output data-value-path="current.detail.clarity_amount">0</output></div><input id="detail-clarity" type="range" min="-100" max="100" step="1" value="0" data-path="current.detail.clarity_amount"></div>
-          <div class="slider-group-tile" data-slider-relationship="targeting">
-            <div class="control-row slider-group-parent" data-control-path="current.detail.sharpen_amount"><div class="control-heading"><label class="tooltip-trigger" for="detail-sharpen" data-tooltip="Crisp fine edges across the photo. Judge sharpening at 100% zoom.">Sharpen</label><output data-value-path="current.detail.sharpen_amount">0</output></div><input id="detail-sharpen" type="range" min="0" max="200" step="1" value="0" data-path="current.detail.sharpen_amount"></div>
-            <div class="slider-group-relationship">Targeting</div>
-            <div class="control-pair zone-targeting compact-subrails" tabindex="0">
+          <div class="slider-options">
+            <div class="control-row instrument-slider-control" data-control-path="current.detail.sharpen_amount"><div class="control-heading"><label class="tooltip-trigger" for="detail-sharpen" data-tooltip="Crisp fine edges across the photo. Judge sharpening at 100% zoom.">Sharpen</label><button class="slider-options-toggle" data-slider-options="sharpen" type="button" aria-label="Sharpen options" aria-expanded="false" aria-controls="detail-sharpen-options" data-tooltip="Adjust the sharpening radius and edge threshold.">+</button><output data-value-path="current.detail.sharpen_amount">0</output></div><input id="detail-sharpen" type="range" min="0" max="200" step="1" value="0" data-path="current.detail.sharpen_amount"></div>
+            <div id="detail-sharpen-options" class="slider-options-body compact-subrails" hidden>
               <div class="control-row compact-subrail" data-control-path="current.detail.sharpen_radius_px"><div class="control-heading"><label for="detail-sharpen-radius" data-tooltip="Width of sharpened edge halos in pixels. Judge at 100% zoom.">Radius</label><output data-value-path="current.detail.sharpen_radius_px">0.80 px</output></div><input id="detail-sharpen-radius" type="range" min="0.3" max="3" step="0.05" value="0.8" data-path="current.detail.sharpen_radius_px"></div>
               <div class="control-row compact-subrail" data-control-path="current.detail.sharpen_threshold"><div class="control-heading"><label for="detail-sharpen-threshold" data-tooltip="Minimum edge strength to sharpen. Higher protects smooth areas.">Threshold</label><output data-value-path="current.detail.sharpen_threshold">1</output></div><input id="detail-sharpen-threshold" type="range" min="0" max="100" step="1" value="1" data-path="current.detail.sharpen_threshold"></div>
             </div>
@@ -1512,14 +1483,11 @@
       <section class="control-group collapsed film-look-group" data-group="film-look">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">Film Look <span id="film-look-state"></span></button>
+          <button id="film-look-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR film look" data-tip="Copy the HDR film look once. SDR stays editable.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.film_look_section_enabled" aria-pressed="true" aria-label="Toggle Film Look preview">&#9673;</button>
           <button id="film-look-reset" class="group-reset text-button" type="button" title="Reset Film Look back to Neutral with default stage values.">Reset</button>
         </div>
         <div class="control-group-body">
-          <div id="film-look-sdr-actions" class="film-look-actions hidden">
-            <button id="film-look-match-hdr" class="button-secondary" type="button" title="Copy HDR Film Look once. SDR stays independently editable.">Match HDR film look</button>
-            <span>Copies the HDR look once; SDR remains independently editable.</span>
-          </div>
           <div class="control-row" data-control-path="current.film_look.look_strength"><div class="control-heading"><label for="film-look-strength" data-tooltip="Blend the complete Film Look toward neutral without losing settings.">Look Strength</label><output data-value-path="current.film_look.look_strength">100%</output></div><input id="film-look-strength" type="range" min="0" max="100" step="1" value="100" data-path="current.film_look.look_strength"></div>
           <div class="film-stock-card"><label class="select-control"><span class="tooltip-trigger" data-tooltip="The stock supplies colour, tone, grain, halation and matching paper. Slide films scan directly without a print.">Film stock</span><select id="film-stock" data-path="current.film_look.film_stock" title="Supplies color, tone, grain, halation, and paper. Slides skip Print."><option value="none" selected>Neutral</option><option value="kodak_portra_400">Kodak Portra 400</option><option value="kodak_portra_160">Kodak Portra 160</option><option value="kodak_portra_800">Kodak Portra 800</option><option value="kodak_ektar_100">Kodak Ektar 100</option><option value="kodak_gold_200">Kodak Gold 200</option><option value="fujifilm_pro_400h">Fujifilm Pro 400H</option><option value="fujifilm_c200">Fujifilm C200</option><option value="fujifilm_provia_100f">Fujifilm Provia 100F</option><option value="fujifilm_velvia_100">Fujifilm Velvia 100</option><option value="fujifilm_xtra_400">Fujifilm Superia X-Tra 400</option><option value="kodak_ektachrome_100">Kodak Ektachrome 100</option><option value="kodak_kodachrome_64">Kodak Kodachrome 64</option><option value="kodak_ultramax_400">Kodak Ultramax 400</option><option value="kodak_verita_200d">Kodak Verita 200D</option><option value="kodak_vision3_200t">Kodak Vision3 200T</option><option value="kodak_vision3_250d">Kodak Vision3 250D</option><option value="kodak_vision3_500t">Kodak Vision3 500T</option><option value="kodak_vision3_50d">Kodak Vision3 50D</option></select></label><div id="film-stock-facts" class="film-stock-facts"></div><p class="film-stock-credit">Stock data: spektrafilm by Andrea Volpato · CC BY-SA 4.0</p></div>
           <section class="film-stage" data-film-section="camera"><button type="button" class="film-stage-heading" aria-expanded="false" aria-controls="film-stage-camera"><span class="film-stage-triangle" aria-hidden="true"></span><span class="film-stage-name">Camera</span><span class="film-stage-summary"></span><span class="film-stage-mod"></span></button><div id="film-stage-camera" class="film-stage-body" hidden>
@@ -1603,6 +1571,7 @@
       <section class="control-group collapsed bloom-group" data-group="bloom">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">Bloom</button>
+          <button id="bloom-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR bloom" data-tip="Copy HDR bloom settings once. SDR stays editable.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.bloom_section_enabled" aria-pressed="true" aria-label="Toggle Bloom preview">&#9673;</button>
           <button id="bloom-reset" class="group-reset text-button" type="button" title="Reset Bloom glow sliders to defaults.">Reset</button>
         </div>
@@ -1616,11 +1585,11 @@
       <section class="control-group collapsed vignette-group" data-group="vignette">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false">Vignette <span id="vignette-state">Default</span></button>
+          <button id="vignette-match-hdr" type="button" class="text-button" data-sdr-module-match hidden aria-label="Match HDR vignette" data-tip="Copy the HDR vignette once. SDR stays editable.">M</button>
           <button class="section-bypass text-button" type="button" data-section-path="current.vignette_section_enabled" aria-pressed="true" aria-label="Toggle Vignette preview">&#9673;</button>
           <button id="vignette-reset" class="group-reset text-button" type="button" title="Reset all Vignette sliders and center position to defaults.">Reset</button>
         </div>
         <div class="control-group-body">
-          <div id="vignette-sdr-actions" class="film-look-actions hidden"><button id="vignette-match-hdr" class="button-secondary" type="button" title="Copy HDR Vignette once. SDR stays independently editable.">Match HDR vignette</button><span>Copies once; SDR remains independent.</span></div>
           <div class="local-overlay-actions vignette-overlay-actions"><button id="vignette-show-overlay" class="local-overlay-toggle" type="button" aria-pressed="false" data-tooltip="Show vignette start and full-strength outlines. Preview only."><span class="local-overlay-icon" aria-hidden="true"></span><span>Show overlay</span></button></div>
           <button id="vignette-pick-center" class="button-secondary" type="button" aria-pressed="false" title="Click the photo to place the vignette center.">Pick Center in Preview</button>
           <div class="control-row" data-control-path="current.vignette.amount"><div class="control-heading"><label data-tooltip="Darken or brighten edges away from the vignette center.">Amount</label><output data-value-path="current.vignette.amount">0%</output></div><input type="range" min="-100" max="100" step="1" value="0" data-path="current.vignette.amount"></div>

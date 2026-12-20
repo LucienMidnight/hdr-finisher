@@ -1,3 +1,24 @@
+## December 20, 2026 — Compact Grade controls (V1-111)
+
+In Solo, finish folding the previous module before measuring the new one.
+Scroll the Grade panel only when the title would be obscured or the first
+controls would be below the viewport. Account for pinned rendition tabs.
+
+Keep the home triangle, value emphasis and module Reset. Omit passive
+dots on sliders. Use a small Reset action for a deliberate Film slider
+override, including a deliberate choice of the stock value. Keep room
+for snap labels when Shift is held. The + beside a slider opens the
+individual controls underneath. Tone exposes Center and Width and Sharpen
+exposes Radius and Threshold. Corresponding disclosures share session
+state across renditions and Global and Local. No disclosure edits a grade.
+
+In Global SDR, each of the 12 rendition modules has a one-time M action
+before presets and visibility. Keep its name and scope in hover and
+keyboard help. Tone also fits Exposure Bands. Bloom copies HDR settings
+without changing SDR bypass. Preserve the existing per-module rules for
+matching and linking. The full Match HDR and selected Local adjustment
+remain separate actions.
+
 ## December 20, 2026 — Vectorscope skin hue guide (V1-112)
 
 Draw one dashed radius from neutral toward the upper left in both grades.

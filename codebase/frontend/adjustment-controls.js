@@ -1,32 +1,21 @@
-function bindToneRangeDisclosures() {
-  // These views share three transient disclosure states. Nothing goes in a grade.
-  const byZone = new Map();
-  for (const zone of document.querySelectorAll(".tone-zone[data-zone-hover]")) {
-    const heading = zone.querySelector(".tone-range-heading");
-    const body = document.getElementById(heading.getAttribute("aria-controls"));
-    const matches = byZone.get(zone.dataset.zoneHover) || [];
-    matches.push({ heading, body });
-    byZone.set(zone.dataset.zoneHover, matches);
-    heading.addEventListener("click", () => {
-      const expand = heading.getAttribute("aria-expanded") === "false";
-      for (const peer of matches) {
-        peer.heading.setAttribute("aria-expanded", String(expand));
+function bindSliderOptions() {
+  // Keep each disclosure in sync across Global and Local without changing the grade.
+  const groups = new Map();
+  for (const button of document.querySelectorAll(".slider-options-toggle")) {
+    const key = button.dataset.sliderOptions;
+    const body = document.getElementById(button.getAttribute("aria-controls"));
+    if (!groups.has(key)) groups.set(key, []);
+    const peers = groups.get(key);
+    peers.push({ button, body });
+    button.addEventListener("click", () => {
+      const expand = button.getAttribute("aria-expanded") === "false";
+      for (const peer of peers) {
+        peer.button.setAttribute("aria-expanded", String(expand));
+        peer.button.textContent = expand ? "−" : "+";
         peer.body.hidden = !expand;
       }
     });
   }
-}
-
-function renderToneRange(zone, grade, defaults) {
-  const center = zone.dataset.zoneHover + "_center";
-  const width = zone.dataset.zoneHover + "_width";
-  const heading = zone.querySelector(".tone-range-heading");
-  const summary = heading.querySelector(".tone-range-summary");
-  const ev = (value) => Number(value).toFixed(2).replace("-", "−") + " EV";
-  const text = ev(grade[center]) + " · " + ev(grade[width]);
-  if (summary.textContent !== text) summary.textContent = text;
-  heading.classList.toggle("modified",
-    !valuesEqual(grade[center], defaults[center]) || !valuesEqual(grade[width], defaults[width]));
 }
 
 function bindRangeResetControls() {
@@ -253,11 +242,6 @@ function renderControlState({ highlightLanes = null } = {}) {
   els.controlRows.forEach((row) => {
     row.classList.toggle("modified", isPathModified(row.dataset.controlPath, defaults));
   });
-  for (const lane of ["hdr", "sdr"]) {
-    for (const zone of document.querySelectorAll(`[data-group="${lane}-tone"] .tone-zone`)) {
-      renderToneRange(zone, state.adjustments[lane], defaults[lane]);
-    }
-  }
   for (const [group, paths] of Object.entries(controlGroups)) {
     const count = paths.filter((path) => isPathModified(path, defaults)).length;
     const output = document.querySelector(`[data-modified-count="${group}"]`);
@@ -591,9 +575,11 @@ function renderFilmStockDots() {
       dot.type = "button";
       dot.dataset.stockReset = key;
       dot.className = "film-stock-reset";
-      dot.textContent = "●";
+      const sliderLabel = control.type === "range" && heading.querySelector("label");
+      dot.textContent = sliderLabel ? "Reset" : "●";
       dot.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); resetFilmStockControl(key); });
-      heading.prepend(dot);
+      if (sliderLabel) sliderLabel.after(dot);
+      else heading.prepend(dot);
     }
     const set = (film.stock_overrides || []).includes(key);
     dot.hidden = !set;

@@ -19,11 +19,15 @@ Shadows, Midtones, Highlights and Whites at zero. It chooses Soft Ceiling or
 Peak Fit for the highlights. Whole Match copies the HDR Curves without
 inventing new curves or colour corrections.
 
-To work on just one panel, use **Match HDR HSL** or **Match HDR curves** to
-copy it once. The same curve points can look different in HDR and SDR.
-**Match HDR tone** fits Exposure, Contrast and Exposure Bands. **Match HDR
-highlight compression** fits only the compression settings. Other SDR
-modules stay as they were. Undo restores the previous values in one step.
+For a one-time match, press **M** in the module header, just before the
+preset and eye buttons. You can do this even when the module is closed.
+Pause over **M** to see which settings it changes.
+
+- **Tone** fits Exposure, Contrast and Exposure Bands and unlinks SDR.
+- **Highlight compression** fits just the compression settings.
+- **HSL** and **Curves** each copy their own settings. The same curve
+  points can look different in HDR and SDR.
+- **Bloom** copies the settings and keeps the SDR eye button as you set it.
 
 Whole Match translates each local adjustment into SDR. The local
 **Match SDR** button separately checks how closely one adjustment can
@@ -76,9 +80,9 @@ Start with:
 1. Exposure for overall placement.
 2. Set tone and colour, then Film Look; finish with Highlight Compression for the bright-end shoulder and color rolloff.
 3. Contrast/Pivot and Exposure Bands for tonal refinement.
-4. Match HDR colors, then refine the SDR color controls if needed.
+4. Press **M** on Color sliders, then refine the SDR color controls if needed.
 5. Five-control Tone or Curves only when needed.
-6. Use **Match HDR film look** as a starting point, then refine for the SDR rendition.
+6. Use **M** on Film Look as a starting point, then refine for the SDR rendition.
 
 ## Tone
 
@@ -92,7 +96,7 @@ Brightens or darkens the finished SDR picture after Film Look and Vignette,
 before Highlight Compression. Use Exposure to change how the grade and film
 stock respond to light. Use SDR exposure comp when you like the look and only
 want to change its finished brightness. It defaults to 0 EV and stays active
-if you bypass the earlier Tone controls. Match HDR and Match HDR tone fit
+if you bypass the earlier Tone controls. Match HDR and the Tone module’s **M** both fit
 this slider to lift the main tones without re-exposing the film stock.
 
 ### Contrast and Pivot
@@ -147,13 +151,13 @@ For generated SDR, Highlight Compression is enabled by default with Peak Fit and
 
 SDR Exposure Bands reshape the uncompressed, placed display-linear fallback by brightness while preserving RGB ratios. The graph is centered on 18% display-linear gray and marks the 100% SDR boundary. Positive adjustments above that boundary can clip at final SDR output, so confirm the result in the SDR histogram or waveform.
 
-**Match HDR bands** is a one-shot starting point. It copies the HDR nodes, adjustments, influence, and smoothing into SDR, then leaves the two renditions independent. Because the SDR bands operate after fixed placement while HDR bands operate on scene-linear HDR, copied values preserve the authored curve shape but are not expected to produce pixel-identical tonal placement.
+**M** on Exposure Bands is a one-shot starting point. It copies the HDR nodes, adjustments, influence, and smoothing into SDR, then leaves the two renditions independent. Because the SDR bands operate after fixed placement while HDR bands operate on scene-linear HDR, copied values preserve the authored curve shape but are not expected to produce pixel-identical tonal placement.
 
 ## Match HDR colors
 
-**Match HDR colors** is a one-shot starting point. It copies the current HDR Temperature, Tint, Saturation, Vibrance, and RGB Primaries slider positions into the SDR Color panel. It does not link the branches, and it does not copy Exposure or any other tone control.
+**M** on Color sliders is a one-shot starting point. It copies the current HDR Temperature, Tint, Saturation, Vibrance, and RGB Primaries slider positions into the SDR Color panel. It does not link the branches, and it does not copy Exposure or any other tone control.
 
-After matching, every SDR color slider remains independently editable. Later HDR color changes do not affect SDR unless you press **Match HDR colors** again. Use **Reset** to return only the SDR color sliders to their neutral defaults; SDR Exposure and the other tone controls are preserved.
+After matching, every SDR color slider remains independently editable. Later HDR color changes do not affect SDR unless you press its **M** again. Use **Reset** to return only the SDR color sliders to their neutral defaults; SDR Exposure and the other tone controls are preserved.
 
 The SDR color controls operate through ACEScg for primary shaping, then convert back to display-linear sRGB.
 
@@ -172,7 +176,7 @@ SDR Curves work from 0 to 1 rather than the HDR logarithmic upper range. Luma ch
 
 ## Match HDR film look
 
-When SDR is active, **Match HDR film look** makes a one-time copy of the HDR Film Look preset identity, all continuous Film Look values, and the lens filter choice and the Halation and Grain enabled states. It deliberately preserves the SDR Film Look section's top-level bypass state. After the copy, every SDR value remains independent; later HDR changes are not linked. SDR also has its own Film Look preset browser; built-in models cannot be deleted, while user-created presets can be removed there.
+When SDR is active, **M** on Film Look makes a one-time copy of the HDR Film Look preset identity, all continuous Film Look values, and the lens filter choice and the Halation and Grain enabled states. It deliberately preserves the SDR Film Look section's top-level bypass state. After the copy, every SDR value remains independent; later HDR changes are not linked. SDR also has its own Film Look preset browser; built-in models cannot be deleted, while user-created presets can be removed there.
 
 Lens filters copy their physical family, commercial strength and size. Halation uses its fixed branch-relative threshold; no Sensitivity control remains. Both branches sample the same seeded grain field to keep gain-map reconstruction from mixing unrelated noise patterns.
 
@@ -215,8 +219,8 @@ Both paths then apply SDR exposure comp and finish with output resize/sharpening
 
 - Treating the fallback as an automatic tone-map by-product
 - Setting Start too low or Highlight Detail too flat until the image loses its intended highlight contrast
-- Expecting Match HDR colors to remain linked after the one-shot copy
-- Expecting Match HDR bands to produce identical HDR and SDR tonal placement
+- Expecting a Color sliders match to remain linked after the one-shot copy
+- Expecting an Exposure Bands match to produce identical HDR and SDR tonal placement
 - Expecting exact color identity between wide-gamut HDR and sRGB SDR
 - Correcting a wrong source interpretation independently in each branch
 

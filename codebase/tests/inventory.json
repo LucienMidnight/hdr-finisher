@@ -760,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 44,
+      "test_count": 45,
       "seconds": {
         "windows": 9.1337,
-        "mac": 23.2396
+        "mac": 24.1298
       },
       "markers": [],
       "requirements": [],
@@ -2531,7 +2531,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0024,
-        "mac": 0.0027
+        "mac": 0.0021
       },
       "markers": [],
       "requirements": [],
@@ -2541,11 +2541,11 @@
       "file": "tests/sdr-match-session.test.js",
       "suite": "node",
       "area": "sdr",
-      "purpose": "a truncated Match candidate response stops the GPU worker without rejecting",
-      "test_count": 7,
+      "purpose": "module matches follow the SDR lane and current photo, restoring the normal tip after a match",
+      "test_count": 8,
       "seconds": {
         "windows": 0.0228,
-        "mac": 0.0086
+        "mac": 0.0132
       },
       "markers": [],
       "requirements": [],
@@ -4141,7 +4141,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.5782,
-        "mac": 0.057
+        "mac": 0.0401
       },
       "markers": [],
       "requirements": [],
@@ -4169,7 +4169,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.036,
-        "mac": 0.0406
+        "mac": 0.0317
       },
       "markers": [],
       "requirements": [],
@@ -7330,10 +7330,10 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 85,
+      "test_count": 86,
       "seconds": {
         "windows": 27.3861,
-        "mac": 33.7549
+        "mac": 41.8119
       },
       "markers": [],
       "requirements": [],

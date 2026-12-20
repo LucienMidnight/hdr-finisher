@@ -7,28 +7,13 @@ The entire open/preview/close cycle produces at most one undo step, to the
 pre-open recipe, and no intermediate autosave, sidecar or changed-marker
 state. Latest preview generation wins. Other selects retain their behavior.
 
-## November 27: one changed marker per control heading
+## December 20 · Changed controls
 
-Top-level module changed dots remain. Complex modules may also summarize
-modified controls on subsection headings. A single heading/control line must
-never draw an adjacent pair of indicators. Film's clickable deliberate-override
-reset dot takes the place of the passive changed-from-default label dot when
-visible. When it is hidden, the ordinary passive dot still reports a changed
-value. Reset action, equal-value ownership, counts, bypass and inherited stock
-default semantics are unchanged. Do not hide a parent module marker merely
-because it contains changed controls on separate lines.
-
-Grade's adjustment-controls, Denoise, Geometry and HSL keep deciding their
-existing changed state; the shared CSS owns passive label markers. Film owns
-its reset buttons and subsection summaries. Colour-wheel/HSL tabs and HDR/SDR
-lane indicators keep their separate scope. Proof/Export have no second changed
-marker system; shared control-heading styling follows this same rule. Unsaved
-and status/conflict badges are different signals and are not changed.
-
-The shared passive selector excludes a control with a visible Film reset dot;
-its former duplicate size override is consolidated. No new indicator colour or
-size is introduced: existing accent/muted and spacing tokens continue to apply
-in Modern Dark, Default Light and Studio Gray.
+A slider uses its home triangle and emphasized value. Omit passive label
+dots on sliders, including compact rows. For a deliberate Film slider
+override, put Reset immediately after its name. Other Film inputs retain
+their reset dot. Keep at most one marker per heading. Module Reset,
+subsection, channel, rendition and unsaved indicators have distinct scopes.
 
 # HDR Finisher Design Guidelines
 
@@ -146,11 +131,11 @@ pairs. Use the real instrument sliders, switch material and segmented tokens.
 Halation and Grain may use raised tiles for their honest sub-control grouping;
 grain trims sit beneath the relationship label Tone response. Stock-owned,
 inherited controls carry a muted STOCK tag; deliberate settings carry the
-existing reset dot before the name, stronger value ink and accent slider fill.
+Reset action, stronger value ink and accent slider fill.
 This applies to selects, switches and segmented controls as well as sliders.
-Equal-value deliberate edits still count as modified. Dots restore the stock value
+Equal-value deliberate edits still count as modified. Resets restore the stock value
 or common baseline. Slide films retain Print settings but lock every Print
-action, including its reset dots and shortcuts, until a negative is selected.
+action, including its resets and shortcuts, until a negative is selected.
 
 ## Modified state
 
@@ -243,12 +228,13 @@ Runtime geometry is in `visual-tokens.css`: 9×20px ordinary satin thumb, 7×15p
 - Child rows use aligned fixed label and value columns around the compact rail. Default child values remain muted; modified values use primary ink plus structural modified state.
 - Visual hierarchy never invents data coupling. Child edits remain isolated unless the product model explicitly defines a coupled operation. Parent, child, and whole-group reset meanings remain distinct.
 
-### Tone Range disclosures
+### Slider options
 
 - Global HDR and SDR Tone and Local Light use ordinary, full-width instrument sliders for all main controls. No tile surrounds the zone sliders and Local Light has no Tone distribution heading.
-- Shadows, Midtones and Highlights each get a quiet, initially closed Range disclosure. Use the Film Look triangle, muted sentence-case minimum-size text, the current Center and Width on the right, and the standard changed dot when either value differs from default.
-- When opened, the two compact rows sit beneath an indented hairline, without a raised tile, tinted well or relationship label. Keep the same compact track and pointer target as other subordinate rails.
-- Range disclosure state is shared per zone across both renditions and Global/Local for the session only. The heading and sliders keep the histogram range preview available.
+- Use the space below a rail for its home triangle. Begin the next label and value at the bottom of that marker. Keep the pointer target and reserve room for snap labels while visible.
+- Put a + button immediately after Shadows, Midtones, Highlights and Sharpen. Change it to − when open. Use the setting name in its accessible label and expose its expanded state.
+- Indent Center and Width or Radius and Threshold under the parent slider. Show each value only on its own row. Use a hairline at the left. Omit the Range and Targeting strips.
+- Share disclosure state by setting across HDR, SDR and Local for the session. Keep the histogram preview on Tone controls.
 
 ### Toggle and segmented controls
 
@@ -274,7 +260,8 @@ November 4 follow-up: the v1 Control Panel section layout is implemented. The so
 
 - The Control Panel opens in Global and offers Global / Local / Retouch as a keyboard-operable tab list. Only the chosen mode is visible. Mode, rendition and fold-out state last for the session and are never saved in projects or presets.
 - Global shows shared Raw development, Highlight reconstruction, Crop & rotate and Perspective beneath **Both renditions**, followed by **Per rendition** and the underline rendition switch. Local holds masks and local grades; Retouch holds source repairs beneath **HDR + SDR · before crop**.
-- Put the session-only Solo toggle on the right of the Control Panel title row. Use the existing pressed button style.
+- Put the session-only Solo toggle on the right of the Control Panel title row. Use the existing pressed button style. After folding, scroll the panel just enough to reveal an obscured title and the start of its controls below pinned tabs.
+- In Global SDR put M, presets and visibility in that order after the name and Reset. Use compact action targets with the space-2 gap. Allow the name to truncate first. Hover and keyboard help describe the one-time match. Keep the main Match HDR action separate.
 - Group HSL sampling modes in a joined row under the wheel. Keep Show selection separate and put the channel reset beside the channel name.
 - Global and Local share one underline HDR grade / SDR grade switch, including the preview's rendition choice. It stays pinned beneath the mode header once reached, without folder borders. Global SDR shows a recessed Match HDR row below it. Stale matches add a 3 px attention rule and Rematch HDR.
 - Multiple top-level disclosures may remain open. Sections have no numbers. An open section keeps the hairline and full-width raised content surface. Long names truncate before the independent Preset, Reset, bypass and modified-dot controls. Display names are Color sliders and Color wheels; internal keys are unchanged.

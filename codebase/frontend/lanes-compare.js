@@ -282,18 +282,12 @@ function renderLaneChrome() {
   renderScopeControlAvailability();
   state.previewInfo = state.previewInfoByLane[lane];
   renderDenoiseControls();
-  els.filmLookSdrActions?.classList.toggle("hidden", lane !== "sdr");
-  els.colorGradingSdrActions?.classList.toggle("hidden", lane !== "sdr");
-  els.vignetteSdrActions?.classList.toggle("hidden", lane !== "sdr");
-  els.detailSdrActions?.classList.toggle("hidden", lane !== "sdr");
-  els.blackAndWhiteSdrActions?.classList.toggle("hidden", lane !== "sdr");
   const match = state.editDocument?.sdr_match;
   els.sdrMatchEntireActions?.classList.toggle("hidden", lane !== "sdr");
   if (els.sdrMatchEntire) {
     els.sdrMatchEntire.textContent = match?.rematch_required ? "↻ Rematch HDR" : "Match HDR";
     els.sdrMatchEntire.classList.toggle("rematch-required", Boolean(match?.rematch_required));
   }
-  els.sdrMatchModuleActions?.forEach(row => row.classList.toggle("hidden", lane !== "sdr"));
   refreshSdrMatchButtons();
   if (els.sdrMatchEntireStatus) {
     els.sdrMatchEntireStatus.textContent = state.adjustments?.sdr?.linked_to_hdr

@@ -200,7 +200,9 @@
   .hf-toggle-row { display: flex; align-items: center; gap: 10px; min-height: var(--panel-control-h); color: var(--body); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); cursor: pointer; }
 
   /* Instrument slider: label and value above a full-width rail. */
-  .hf-slider { display: grid; gap: var(--instrument-control-heading-gap); padding-block: 3px 4px; }
+  .demo.stack[data-css="hf-slider hf-rail"] { gap: var(--space-4); }
+  .hf-slider { display: grid; gap: var(--instrument-control-stack-gap); }
+  .hf-slider.modified .hf-rail::after { content: ""; position: absolute; left: calc(var(--home) * 100%); top: calc(100% + 1px); width: 7px; height: 5px; transform: translateX(-50%); background: var(--muted); clip-path: polygon(50% 0,100% 100%,0 100%); pointer-events: none; }
   .hf-slider-head { display: flex; justify-content: space-between; align-items: baseline; min-height: var(--instrument-control-heading-min-h); }
   .hf-slider-head label { color: var(--body); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); }
   .hf-slider-head output { padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-1); color: var(--muted); font: var(--font-weight-medium) var(--font-size-sm) var(--font-body); font-variant-numeric: tabular-nums; }
@@ -541,7 +543,7 @@
 <section id="sliders">
   <h2>Sliders, rails and handles</h2>
   <ul class="rules">
-    <li>Name at the left and value at the right on the first row; the rail takes the whole second row.</li>
+    <li>Place the name and optional + button on the left, the value on the right and the rail below. Open extra controls under the rail. The triangle marks the default on a changed slider.</li>
     <li>The rail is a recessed channel. The fill starts at home: neutral at home, accent once changed. A mid-rail home has a 1 px origin line.</li>
     <li>The handle is a satin bar (<code>--instrument-slider-thumb-w</code> × <code>-h</code>). It does not change size on hover. Drag these to try them.</li>
   </ul>
@@ -565,7 +567,7 @@
     <li>A section is a titled group inside a panel. Every section ends with a full-width hairline divider, including the last one, so the content never just stops.</li>
     <li>All section titles use one style (<code>--section-title-font</code>): Afacad medium, sentence case. Sub-sections inside a section use the same style one size down (<code>--subsection-title-font</code>). This replaces the small capitals ("FILE") and the larger title text ("Folders") used today.</li>
     <li>Small capitals are kept only for field labels.</li>
-    <li>Control Panel modules are disclosure groups: a 34 px header with chevron, name, then preset, Reset with its changed dot, and the eye. An open group shows its body on the raised surface.</li>
+    <li>A 34 px module header holds the chevron, name, Reset when changed, M in SDR, presets and the eye. Solo keeps the opened title visible. An open group shows its body on the raised surface.</li>
   </ul>
   <div class="specimens">
     <div class="specimen"><h3>Details panel <small>sections and dividers</small></h3>

@@ -98,13 +98,13 @@ parts of the edited photo. Bloom is applied after the Film Look, before
 Vignette, and works with or without a film stock. It is independent of
 Halation, which simulates light reflected inside the film.
 
-## Stock-owned values and reset dots
+## Stock-owned values and resets
 
 Many controls take their starting value from the stock. Pick a different stock and those controls change with it.
 
-When you change one of these controls yourself, a small reset dot appears before its name. The stage counts it as a **Mod**. Setting a control to the same value it already had also counts, because you chose it on purpose.
+When you change one of these controls yourself, **Reset** appears beside a slider name. Other controls show a reset dot. The stage counts it as a **Mod**. Setting a control to the same value it already had also counts, because you chose it on purpose.
 
-- Click the dot, or double-click the slider, to go back to the stock's value.
+- Click **Reset** or the dot to return to the stock value. Double-clicking a slider also works.
 - Switching stock updates only the controls you have not touched.
 - Your changes survive undo, redo and saving the project.
 
@@ -142,8 +142,8 @@ Click **Reset** at the top of the panel to return Film Look to Neutral.
 
 ## Film Look in SDR
 
-Film Look has the same controls in HDR and independent SDR. **Match HDR film
-look** copies those settings once; later HDR edits stay separate.
+Film Look has the same controls in HDR and independent SDR. **M** in the Film Look header
+copies those settings once. Later HDR edits stay separate.
 
 Whole-photo **Match HDR** first tries a live link. **Linked to HDR** means the
 HDR scene, local adjustments and Film are evaluated together once, with SDR

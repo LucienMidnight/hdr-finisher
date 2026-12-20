@@ -19,6 +19,24 @@ function initializeControlPanel() {
     return panel;
   };
   const global = makePanel("global"), local = makePanel("local"), retouch = makePanel("retouch");
+  // Measure after both the clicked disclosure and the previous module have
+  // changed height. Only the Grade rail should move, never the photo or page.
+  const revealSoloTitle = trigger => {
+    requestAnimationFrame(() => {
+      if (solo.getAttribute("aria-pressed") !== "true" || !trigger.getClientRects().length) return;
+      const expanded = trigger.matches("summary") ? trigger.parentElement.open : trigger.getAttribute("aria-expanded") === "true";
+      if (!expanded) return;
+      const scroller = rail.closest(".grade-rail");
+      const title = (trigger.closest(".control-group-header") || trigger).getBoundingClientRect();
+      const folder = trigger.closest(".lane-folder-shell, .local-lane-folder");
+      const tabs = folder?.querySelector(":scope > .grade-folder-tabs");
+      const top = header.getBoundingClientRect().bottom + (tabs?.offsetHeight || 0);
+      const bottom = scroller.getBoundingClientRect().bottom;
+      if (title.top < top || title.bottom + title.height > bottom) {
+        scroller.scrollTop += title.top - top;
+      }
+    });
+  };
   for (const selector of ["#raw-settings-section", '[data-group="raw-highlights"]', '[data-group="denoise"]', '[data-group="geometry"]', '[data-group="perspective"]', ".lane-folder-shell"]) {
     global.append(document.querySelector(selector));
   }
@@ -36,6 +54,7 @@ function initializeControlPanel() {
       state.rawSettingsOpen = false;
       renderRawImportControls(state.session);
     }
+    revealSoloTitle(button);
   }, true);
   local.addEventListener("click", event => {
     if (solo.getAttribute("aria-pressed") !== "true") return;
@@ -44,6 +63,7 @@ function initializeControlPanel() {
     for (const other of local.querySelectorAll(".control-foldout[open]")) {
       if (!other.contains(opening)) other.open = false;
     }
+    revealSoloTitle(opening.querySelector(":scope > summary"));
   });
   const label = text => {
     const node = document.createElement("div");

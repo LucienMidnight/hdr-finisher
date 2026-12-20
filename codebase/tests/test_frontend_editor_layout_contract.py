@@ -65,7 +65,7 @@ def test_sdr_exposure_bands_are_independent_and_offer_one_shot_hdr_match() -> No
     assert 'data-section-path="sdr.tone_equalizer_section_enabled"' in html
     assert 'id="sdr-tone-equalizer-editor"' in html
     assert 'id="sdr-match-hdr-bands"' in html
-    assert "Copies once; SDR remains independent." in html
+    # The Grade panel driver matches a real HDR curve, then edits SDR independently.
 
 
 def test_curve_panel_reset_is_visible_when_curves_are_modified() -> None:

@@ -52,7 +52,14 @@ function unlinkSdrCreativeDraft() {
 function refreshSdrMatchButtons() {
   const disabled = !state.session || state.sdrMatchInFlight === state.session.session_id;
   if (els.sdrMatchEntire) els.sdrMatchEntire.disabled = disabled;
-  els.sdrMatchModuleActions?.forEach(row => { row.querySelector("button").disabled = disabled; });
+  els.sdrMatchModuleActions?.forEach(button => {
+    button.hidden = state.currentView !== "sdr";
+    button.disabled = disabled;
+    // Temporary reasons take priority over the module's normal data-tip.
+    if (!state.session) button.dataset.tooltip = "Open a photo to match its HDR grade.";
+    else if (disabled) button.dataset.tooltip = "Wait for the current match to finish.";
+    else delete button.dataset.tooltip;
+  });
 }
 
 function copyHdrMatchModule(keys) {

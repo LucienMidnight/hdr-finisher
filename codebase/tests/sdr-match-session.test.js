@@ -2,6 +2,30 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
+test('module matches follow the SDR lane and current photo, restoring the normal tip after a match', () => {
+ const button = {dataset: {tip: 'Copy HDR bloom settings once.'}};
+ const state = {currentView: 'sdr'};
+ const context = vm.createContext({state, els: {sdrMatchModuleActions: [button]}});
+ vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/sdr-match-ui.js'), 'utf8'), context);
+ context.refreshSdrMatchButtons();
+ assert.equal(button.disabled, true);
+ assert.match(button.dataset.tooltip, /Open a photo/);
+ state.session = {session_id: 'old'};
+ state.sdrMatchInFlight = 'old';
+ context.refreshSdrMatchButtons();
+ assert.equal(button.disabled, true);
+ assert.match(button.dataset.tooltip, /Wait/);
+ state.session = {session_id: 'new'};
+ context.refreshSdrMatchButtons();
+ assert.equal(button.disabled, false);
+ assert.equal(button.hidden, false);
+ assert.equal(button.dataset.tooltip, undefined);
+ assert.equal(button.dataset.tip, 'Copy HDR bloom settings once.');
+ state.currentView = 'hdr';
+ context.refreshSdrMatchButtons();
+ assert.equal(button.hidden, true);
+});
+
 test('a truncated Match candidate response stops the GPU worker without rejecting', async () => {
  const calls = [], errors = [];
  const context = vm.createContext({

@@ -39,7 +39,8 @@ function initializeGroupPresetControls() {
   document.querySelectorAll(".control-group[data-group]").forEach((groupElement) => {
     const header = groupElement.querySelector(":scope > .control-group-header");
     const reset = header?.querySelector(".group-reset"), bypass = header?.querySelector(".section-bypass");
-    if (reset && bypass) header.insertBefore(reset, bypass);
+    // Match the visual order for keyboard navigation, even when Reset is hidden.
+    if (reset && bypass) header.insertBefore(reset, header.querySelector("[data-sdr-module-match]") || bypass);
     if (!groupPresetContextForElement(groupElement)) return;
     const button = document.createElement("button");
     button.type = "button";

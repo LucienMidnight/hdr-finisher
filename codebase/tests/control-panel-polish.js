@@ -118,6 +118,31 @@ async function verifyToneHierarchy(page) {
   element.dispatchEvent(new Event("change", {bubbles: true}));
  }, value);
 
+ // Exercise each group, including peers in inactive panels, without editing the photo.
+ const optionGroups = await page.evaluate(() => {
+  const before = JSON.stringify(state.adjustments);
+  const groups = {};
+  for (const button of document.querySelectorAll(".slider-options-toggle")) {
+   const key = button.dataset.sliderOptions;
+   const body = document.getElementById(button.getAttribute("aria-controls"));
+   const label = button.previousElementSibling;
+   if (!label?.control || !button.getAttribute("aria-label") || !HDRTooltips.textFor(button)
+    || !body?.hidden || !body.querySelectorAll('input[type="range"]').length
+    || button.getAttribute("aria-expanded") !== "false") throw Error("Invalid slider options for " + key);
+   (groups[key] ||= []).push({ button, body });
+  }
+  for (const peers of Object.values(groups)) {
+   for (const [expand, trigger] of [[true, peers[0]], [false, peers.at(-1)]]) {
+    trigger.button.click();
+    for (const {button, body} of peers) {
+     if (body.hidden === expand || button.getAttribute("aria-expanded") !== String(expand)) throw Error("Slider options out of sync");
+    }
+   }
+  }
+  if (before !== JSON.stringify(state.adjustments)) throw Error("Slider disclosure edited the grade");
+  return Object.fromEntries(Object.entries(groups).map(([key, peers]) => [key, peers.length]));
+ });
+ assert.deepEqual(optionGroups, { shadows: 3, midtones: 3, highlights: 3, sharpen: 2 });
  const hdr = globalTone("hdr");
  await page.locator("#grade-mode-global").click();
  if (await hdr.locator(".group-toggle").getAttribute("aria-expanded") === "false") await hdr.locator(".group-toggle").click();
@@ -140,19 +165,29 @@ async function verifyToneHierarchy(page) {
   await target.hover();
   await page.waitForFunction(() => HDRTonePreview.selection()?.zone === "shadows" && !HDRTonePreview.selection()?.local);
  }
- const defaultSummary = await trigger.locator(".tone-range-summary").textContent();
+ const widthValue = range.locator("output").last();
+ const defaultWidth = await widthValue.textContent();
+ assert(await trigger.evaluate(button => button.previousElementSibling?.matches("label") &&
+   button.closest(".control-heading")?.querySelector("output") && !button.textContent.includes("EV")),
+   "Advanced controls belong beside the parent label, without a second readout.");
  await change(hdr.locator("#hdr-shadows"), 10);
  await change(width, 6);
- assert.notEqual(await trigger.locator(".tone-range-summary").textContent(), defaultSummary);
- assert(await trigger.locator(".tone-range-name").evaluate(el => getComputedStyle(el, "::before").content !== "none"),
-  "A changed Range needs a visible dot.");
+ assert.notEqual(await widthValue.textContent(), defaultWidth);
+ for (const slider of [hdr.locator("#hdr-shadows"), width]) {
+  assert(await slider.evaluate(input => {
+   const row = input.closest(".control-row"), label = row.querySelector("label");
+   const dot = getComputedStyle(label, "::before");
+   const triangle = row.querySelector(".slider-home-index");
+   return (dot.content === "none" || dot.display === "none")
+    && triangle?.getClientRects().length && getComputedStyle(triangle).visibility === "visible";
+  }), "Moved sliders retain their home marker without a redundant blue dot.");
+ }
  await hdr.locator("#hdr-shadows").dblclick();
  assert.equal(Number(await hdr.locator("#hdr-shadows").inputValue()), 0);
  assert.equal(Number(await width.inputValue()), 6, "Resetting a main slider must leave its Range alone.");
  await width.dblclick();
  assert.equal(Number(await width.inputValue()), 5);
- assert.equal(await trigger.locator(".tone-range-summary").textContent(), defaultSummary);
- assert.equal(await trigger.locator(".tone-range-name").evaluate(el => getComputedStyle(el, "::before").content), "none");
+ assert.equal(await widthValue.textContent(), defaultWidth);
  await trigger.focus();
  await page.keyboard.press("Space");
  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
@@ -219,7 +254,21 @@ async function verifyToneHierarchy(page) {
   }
  }
  if (capture) fs.writeFileSync(path.join(review, "computed-tone-hierarchy.json"), JSON.stringify(measurement, null, 2) + "\n");
- console.log("PASS: Global/Local Tone rail alignment, keyboard disclosure, live Range summary, reset isolation and zone preview in light/dark.");
+ console.log("PASS: Global/Local Tone rail alignment, keyboard disclosure, live values, reset isolation and zone preview in light/dark.");
+}
+
+async function assertSoloTitleVisible(trigger) {
+ const bounds = await trigger.evaluate(async element => {
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const rail = element.closest(".grade-rail");
+  const header = rail.querySelector(".grade-header");
+  const tabs = element.closest(".lane-folder-shell, .local-lane-folder")?.querySelector(".grade-folder-tabs");
+  const title = (element.closest(".control-group-header") || element).getBoundingClientRect();
+  return { start: Math.max(header.getBoundingClientRect().bottom, tabs?.getBoundingClientRect().bottom || 0),
+   title: title.top, firstControl: title.bottom + title.height, end: rail.getBoundingClientRect().bottom };
+ });
+ assert(bounds.title >= bounds.start - 1 && bounds.firstControl <= bounds.end + 1,
+  "Solo should reveal the heading and first control below the sticky tabs: " + JSON.stringify(bounds));
 }
 
 // Steve's December 19 notes #07 and #08: the Tint spectrum stays visible, and
@@ -349,6 +398,16 @@ async function verifyTintRailAndHslGroups(page) {
   assert.equal(await tone.getAttribute("aria-expanded"), "true");
   await curves.click();
   assert.equal(await tone.getAttribute("aria-expanded"), "false");
+  await assertSoloTitleVisible(curves);
+  // Closing a tall section above Film Look used to leave its title offscreen.
+  const film = page.locator('[data-group="film-look"] .group-toggle');
+  await tone.click();
+  await assertSoloTitleVisible(tone);
+  await film.click();
+  await assertSoloTitleVisible(film);
+  await tone.click();
+  await assertSoloTitleVisible(tone);
+  await curves.click();
   await curves.click();
   await solo.click();
   assert.equal(await page.evaluate(() => JSON.stringify(state.adjustments)), beforeSolo);
@@ -368,8 +427,10 @@ async function verifyTintRailAndHslGroups(page) {
   const color = page.locator('[data-local-grade-section="color"] details.control-foldout');
   await color.locator("summary").first().click();
   assert.equal(await light.evaluate(el => el.open), false);
+  await assertSoloTitleVisible(color.locator("summary").first());
   await light.locator("summary").first().click();
   assert.equal(await color.evaluate(el => el.open), false);
+  await assertSoloTitleVisible(light.locator("summary").first());
   await solo.click();
   await gradeRail.evaluate(rail => { rail.scrollTop = 0; });
   const local=await page.evaluate(()=>{

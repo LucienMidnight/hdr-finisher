@@ -800,11 +800,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "HDR/SDR module and Peak ordering, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels.",
+      "protects": "HDR/SDR module and Peak ordering, keyboard access to SDR header Match, independent Exposure Bands and Bloom copy and reset, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels.",
       "launch": {
         "method": "electron"
       },
-      "brief": "HDR/SDR module and Peak ordering, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "HDR/SDR module and Peak ordering, keyboard access to SDR header Match, independent Exposure Bands and Bloom copy and reset, shared-section identity, mode visibility, presets, fold state, bypass, focus, sticky headers, advisory-only display peak with one-step Undo/Redo, and unchanged sampled GPU pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -2516,11 +2516,11 @@
         "masks"
       ],
       "tier": "area",
-      "protects": "Solo disclosure and edit retention, Tint spectra, HSL sampling and reset groups, Control Panel title tokens, permanent control-panel tracks, constant content widths, overflow-only thumbs and arrows, rendition tabs, brush actions and export fields.",
+      "protects": "Solo title visibility and edit retention, default marks and compact slider disclosures, Tint spectra, HSL sampling and reset groups, Control Panel title tokens, permanent control-panel tracks, constant content widths, overflow-only thumbs and arrows, rendition tabs, brush actions and export fields.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.",
+      "brief": "Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, slider default marks, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -12390,11 +12390,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Scopes row fit, plot alignment and current-display peak.",
+      "protects": "Scopes row fit, plot alignment, vectorscope skin hue direction and current-display peak.",
       "launch": {
         "method": "native"
       },
-      "brief": "Checks HDR and SDR readouts at the minimum dock height in all three themes at normal and 1100px widths. Checks the plotted frame, labels, tooltips and fallback, and moves the disposable app across Windows displays with native peak readings. Pass --capture to save panel crops.",
+      "brief": "Checks HDR and SDR readouts at the minimum dock height in all three themes at normal and 1100px widths. Checks the dashed vectorscope guide against the chroma axes, the plotted frame, labels, tooltips and fallback, and moves the disposable app across Windows displays with native peak readings. Pass --capture to save panel crops.",
       "expectedMinutes": {
         "win": null,
         "mac": null

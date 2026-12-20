@@ -1068,7 +1068,7 @@ function bindEvents() {
   });
   bindCurveEditor();
   bindToneEqualizerEditor();
-  bindToneRangeDisclosures();
+  bindSliderOptions();
   bindZoneScopeOverlays();
 
   els.exportConfirmButton.addEventListener("click", exportCurrentSession);
@@ -1130,6 +1130,7 @@ function bindEvents() {
   els.colorGradingReset?.addEventListener("click", () => resetLaneObject("color_grading", defaultColorGrading()));
   els.colorGradingMatchHdr?.addEventListener("click", () => matchLaneObject("color_grading"));
   els.bloomReset?.addEventListener("click", () => resetLaneObject("bloom", defaultBloom()));
+  els.bloomMatchHdr?.addEventListener("click", () => matchLaneObject("bloom"));
   els.vignetteReset?.addEventListener("click", () => resetLaneObject("vignette", defaultVignette()));
   els.vignetteMatchHdr?.addEventListener("click", () => matchLaneObject("vignette"));
   bindColorWheels();
