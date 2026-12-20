@@ -1,3 +1,10 @@
+## December 21 — Global slider feedback
+
+For individual Detail, Bloom, Vignette and Black & White slider edits
+update the readout, accessible value, row, module Reset and lane indicator
+immediately. Preserve typed values and full refreshes for changes affecting
+multiple controls.
+
 ## December 20 — Independent Bloom startup
 
 Bloom builds its light map on first use. Amount reuses the map.

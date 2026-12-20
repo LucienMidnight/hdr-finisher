@@ -157,3 +157,44 @@ test('Tone inputs update readouts and preview immediately but paint the affected
  assert.deepEqual(graphs,[['hdr',.2],['hdr',.3]]);
  assert.equal(frames.size,0);
 });
+
+test('a module slider keeps its readout, reset and lane in sync without touching unrelated panels', () => {
+ const c=context();
+ const noOp=()=>{};
+ for (const lane of ['hdr','sdr']) {
+  for (const [group,key] of [['detail','texture_amount'],['black_and_white','reds'],['bloom','amount'],['vignette','amount']]) {
+   const path='current.'+group+'.'+key;
+   const defaults=()=>({[lane]:{[group]:{[key]:0,other:0}}});
+   const adjustments=defaults(), previews=[];
+   const flags={};
+   const badge=name=>({classList:{toggle:(_cls,on)=>{flags[name]=on;}}});
+   const button={...badge('lane'),dataset:{kind:lane}};
+   const reset={closest:()=>badge('module')};
+   const output={dataset:{valuePath:path},textContent:'0'};
+   const control={getAttribute:()=>control.aria,setAttribute:(_attr,text)=>{control.aria=text;}};
+   const read=(source,p)=>source[lane][group][p.split('.').at(-1)];
+   Object.assign(c,{
+    state:{adjustments,currentView:lane},defaultAdjustments:defaults,
+    els:{controlRows:[{...badge('row'),dataset:{controlPath:path}}],valueOutputs:[output,{dataset:{valuePath:'unrelated'}}],
+     viewButtons:[button],bloomReset:reset,vignetteReset:reset},
+    document:{querySelector:sel=>sel.startsWith('.')?badge('module'):control},
+    getValueByPath:(source,p)=>{assert.equal(p,path);return read(source,p);},
+    setValueByPath:(source,p,v)=>{source[lane][group][key]=v;},
+    formatControlValue:(_path,value)=>String(value),syncRangeControlFromState:noOp,
+    syncDesktopDocumentState:noOp,filmStockUiContext:()=>null,laneCurvesModified:()=>false,
+    invalidatePreview:noOp,debouncePreview:target=>previews.push([target,read(adjustments,path)]),
+   });
+   c.commitAdjustmentValue(path,20);
+   assert.equal(output.textContent,'20');
+   assert.equal(control.aria,'20');
+   assert.deepEqual(flags,{row:true,module:true,lane:true});
+   adjustments[lane][group].other=1;
+   c.commitAdjustmentValue(path,0);
+   assert.deepEqual(flags,{row:false,module:true,lane:true});
+   adjustments[lane][group].other=0;
+   c.commitAdjustmentValue(path,0);
+   assert.deepEqual(flags,{row:false,module:false,lane:false});
+   assert.deepEqual(previews,[[lane,20],[lane,0],[lane,0]]);
+  }
+ }
+});

@@ -1,5 +1,12 @@
 # Realtime Grade drag ledger
 
+## December 21 — Slider input and presentation
+
+V1-117. [Timing on the Neo](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
+Each Texture input previously updated all readouts and recomputed
+unrelated panels. Scoped scalar changes cut median input cost to
+1.5 ms. Keep this separate from the GPU and presentation intervals.
+
 ## December 21 — Film finish and the whole draw
 
 V1-117. [Fixed-view breakdown and speed check](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo).

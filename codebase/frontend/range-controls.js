@@ -462,10 +462,11 @@ function adjacentRangeSnap(control, current, direction) {
   return [...profile].reverse().find((value) => value < current - epsilon) ?? profile[0] ?? current;
 }
 
-function updateControlReadouts() {
+function updateControlReadouts(changedPath = null) {
   els.valueOutputs.forEach((output) => {
     if (output.dataset.editing === "true") return;
     const path = output.dataset.valuePath;
+    if (changedPath && changedPath !== path) return;
     const value = getValueByPath(state.adjustments, path);
     if (value === undefined) return;
     const text = formatControlValue(path, value);
@@ -473,7 +474,7 @@ function updateControlReadouts() {
     const control = document.querySelector(`[data-path="${path}"]`);
     if (control && control.getAttribute("aria-valuetext") !== text) control.setAttribute("aria-valuetext", text);
   });
-  syncTintPurityVisuals();
+  if (!changedPath || changedPath.endsWith(".tint_hue")) syncTintPurityVisuals();
 }
 
 function syncTintPurityVisuals() {

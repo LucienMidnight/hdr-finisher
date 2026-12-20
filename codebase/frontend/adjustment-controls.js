@@ -94,8 +94,21 @@ function commitAdjustmentValue(path, value, { manual = false, deferToneUi = fals
   }
   if (resolvedPath.includes(".tone_equalizer_")) drawToneEqualizerEditor(resolvedPath.startsWith("sdr.") ? "sdr" : "hdr");
   syncRangeControlFromState(path);
-  updateControlReadouts();
-  if (deferToneUi) {
+  // A scalar edit inside these modules has one readout and one Reset.
+  // Presets, lane changes and edits that can move other controls still
+  // reconcile the whole panel, including any pending Tone work.
+  const module = path.startsWith("current.") ? path.split(".")[1] : null;
+  const isolated = !state.filmSelectDraft && toneControlStateFrame === null && Object.hasOwn(moduleResetGroups, module);
+  updateControlReadouts(isolated ? path : null);
+  if (isolated) {
+    const defaults = defaultAdjustments();
+    for (const row of els.controlRows) {
+      if (row.dataset.controlPath === path) row.classList.toggle("modified", isPathModified(path, defaults));
+    }
+    renderModuleReset(module, defaults);
+    renderLaneModified(state.currentView, defaults);
+    syncDesktopDocumentState();
+  } else if (deferToneUi) {
     // These values are used by the render, not just the graphs. Keep them
     // current before queuing preview work, even if the controls paint later.
     syncHighlightCompressionMinimum();
@@ -221,6 +234,28 @@ function flushToneControlState() {
   renderControlState({ highlightLanes: toneControlStateLanes });
 }
 
+function renderLaneModified(lane, defaults) {
+  const keys = Object.keys(defaults[lane]).filter((key) => !key.endsWith("_curve") && !key.endsWith("_section_enabled") && !["highlight_compression_source_peak_nits", "highlight_compression_source_peak_percent"].includes(key));
+  const modified = keys.some((key) => !valuesEqual(state.adjustments[lane]?.[key], defaults[lane][key]))
+    || laneCurvesModified(lane, defaults);
+  const button = els.viewButtons.find((item) => item.dataset.kind === lane);
+  button?.classList.toggle("modified", modified);
+}
+
+const moduleResetGroups = {
+  detail: () => document.querySelector(".detail-group"),
+  black_and_white: () => document.querySelector(".black-and-white-group"),
+  bloom: () => els.bloomReset?.closest(".control-group"),
+  vignette: () => els.vignetteReset?.closest(".control-group"),
+};
+
+function renderModuleReset(module, defaults) {
+  const lane = state.currentView;
+  const modified = (module === "black_and_white" && state.adjustments[lane]?.black_and_white_section_enabled === true)
+    || !valuesEqual(state.adjustments[lane]?.[module], defaults[lane][module]);
+  moduleResetGroups[module]()?.classList.toggle("modified", modified);
+}
+
 function renderControlState({ highlightLanes = null } = {}) {
   clearToneControlStateFrame();
   const draft=state.filmSelectDraft;
@@ -249,13 +284,7 @@ function renderControlState({ highlightLanes = null } = {}) {
     output?.closest(".control-group")?.classList.toggle("modified", count > 0);
   }
   renderGeometryResetState(defaults);
-  for (const lane of ["hdr", "sdr"]) {
-    const keys = Object.keys(defaults[lane]).filter((key) => !key.endsWith("_curve") && !key.endsWith("_section_enabled") && !["highlight_compression_source_peak_nits", "highlight_compression_source_peak_percent"].includes(key));
-    const modified = keys.some((key) => !valuesEqual(state.adjustments[lane]?.[key], defaults[lane][key]))
-      || laneCurvesModified(lane, defaults);
-    const button = els.viewButtons.find((item) => item.dataset.kind === lane);
-    button?.classList.toggle("modified", modified);
-  }
+  for (const lane of ["hdr", "sdr"]) renderLaneModified(lane, defaults);
   const currentLaneDefaults = defaults[state.currentView];
   els.gradeModifiedSummary.textContent = "";
   const curvesModified = laneCurvesModified(state.currentView, defaults);
@@ -267,16 +296,8 @@ function renderControlState({ highlightLanes = null } = {}) {
   const gradingModified = !valuesEqual(state.adjustments[state.currentView]?.color_grading, currentLaneDefaults.color_grading);
   if (els.colorGradingState) els.colorGradingState.textContent = "";
   els.colorGradingReset?.closest(".control-group")?.classList.toggle("modified", gradingModified);
-  const detailModified = !valuesEqual(state.adjustments[state.currentView]?.detail, currentLaneDefaults.detail);
-  document.querySelector(".detail-group")?.classList.toggle("modified", detailModified);
-  const blackAndWhiteModified = state.adjustments[state.currentView]?.black_and_white_section_enabled === true
-    || !valuesEqual(state.adjustments[state.currentView]?.black_and_white, currentLaneDefaults.black_and_white);
-  document.querySelector(".black-and-white-group")?.classList.toggle("modified", blackAndWhiteModified);
-  const bloomModified = !valuesEqual(state.adjustments[state.currentView]?.bloom, currentLaneDefaults.bloom);
-  els.bloomReset?.closest(".control-group")?.classList.toggle("modified", bloomModified);
-  const vignetteModified = !valuesEqual(state.adjustments[state.currentView]?.vignette, currentLaneDefaults.vignette);
   if (els.vignetteState) els.vignetteState.textContent = "";
-  els.vignetteReset?.closest(".control-group")?.classList.toggle("modified", vignetteModified);
+  for (const module of Object.keys(moduleResetGroups)) renderModuleReset(module, defaults);
   els.sectionBypasses.forEach((button) => {
     const path = resolveAdjustmentPath(button.dataset.sectionPath);
     const enabled = getValueByPath(state.adjustments, path) !== false;

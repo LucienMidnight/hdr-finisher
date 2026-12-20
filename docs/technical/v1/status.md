@@ -10,11 +10,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 0 · P1 16 · P2 5 · P3 0. 17 blocked across all phases.
 
-**Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
+**Next · V1-117** — Verify the display handoff separately from the faster input handler. Keep the original frame hashes and memory limits.
 
-**Finish when** — Keep at least 2 GB available and stay inside the app budget. Verify original-size Q100 16-bit HDR JPEG XL with default DSC00636.ARW, exact delivery and Proof identity, full validation and the approved Neo selection with unchanged admission limits. Include sustained queue evidence before closing.
+**Finish when** — Work toward 20–30 visible changes per second over the drag, with first response within 200 ms and exact completion. Keep current memory and quality limits.
 
-The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo) and both Proof comparisons passed. The earlier 1.089 GB reading remains unexplained. Capture both memory readings if it recurs. [Investigation history](../archive/briefs/v1-stabilization-2026-12-18.md#v1-083--sony-memory-history).
+[Heavy Grade replay](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo) · Exposure immediately after Fit, Halation at Fit and Texture at 100% delivered about 9–10 updates/s. Film Grain took 224 ms to respond once, with faster responses in the earlier trials. [Instrumented replay](../performance-table.md#instrumented-grade-replay-on-the-neo) · Zoom evicted Film Grain. Exposure back and Halation missed every lookup with median GPU waits of 89 ms. The adjacent Exposure drags hit every lookup. Texture sent 25 changes and had 268 ms input gaps. [First cache replay](../performance-table.md#december-20-2026--grade-fixes-on-the-neo) reached 25/s on Exposure back and 20.8/s on Halation without changing the cap. The integrated replay gave 20.4/s on Exposure back, 21.9/s on Halation and 10.3/s on Texture despite cache hits. Film Grain delivered 15.8/s. Offline check of the final trace found a 17.2/s input ceiling and 267–269 ms between changes during the reversal. Median tiled GPU wait was about 45 ms. [Native Texture drags](../performance-table.md#december-20-2026--native-texture-drags-on-the-neo) · Reuse through the Local neighbourhood raised wide Texture from 13.4–13.5 to 18.1–18.8/s. First response within 120 ms. Held and settled samples matched exactly. Both final replays passed memory limits. Keep the 20–30/s goal open. [Local and Film split](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo) · Film took 16.5 ms versus Local 6.2 ms during movement. Film finish and grain together took 13.2 ms. Work before Local took 30.8 ms on the first draw. Measurements only. [Film finish breakdown](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo) · Stock, including print and scan, cost more than grain. Bypassing both left median updates about 50 ms apart. Two candidates together moved ordinary cadence 2.7%. Neither kept. [Input trace](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo) on eae2ac20. Neo coordinator checking the handoff.
 
 ## Current work
 
@@ -24,7 +24,7 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
 - **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, open)
-- **V1-117 · Check slower drags after returning to Fit and at 100%** (P2, Neo, open)
+- **V1-117 · Check slower drags after returning to Fit and at 100%** (P2, Neo, active)
 
 ## Evidence and handoff
 

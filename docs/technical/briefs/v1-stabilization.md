@@ -2,6 +2,13 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Native slider feedback
+
+V1-117. [Whole-cycle measurements](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
+The input handler used most of its time updating unrelated controls.
+Narrow the update for independent module sliders. Verify the separate
+presentation work against the heavy workflow.
+
 ## December 21 · Film finish during Texture
 
 V1-117, app `6480e210`. [Neo timing and discarded changes](../performance-table.md#december-21-2026--film-finish-during-texture-drags-on-the-neo).

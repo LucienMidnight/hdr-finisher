@@ -1,3 +1,32 @@
+## December 21, 2026 — Texture from input to window on the Neo
+
+V1-117, local Electron on `eae2ac20`, 8 GB A18 Pro MacBook Neo,
+AC, ordinary desktop, 1408 × 794 at 2×. DSC05622.ARW, same heavy
+100% Grade and four 25→95→25 sweeps as the [native test](#december-20-2026--native-texture-drags-on-the-neo).
+About 40 different slider values/s. Separate first response, updates
+during movement, and release to the exact picture. Treat cadence
+differences below 15% as noise.
+
+**Where the time went.** The fixed-view [control](../../codebase/output/v1-117/cycle/ordinary/workflow.json)
+gave 18.47 accepted updates/s. The [timed run](../../codebase/output/v1-117/cycle/timing/workflow.json)
+gave 18.08. Over 104 warm updates the mean cycle was 52.7 ms. Preparation
+through first submit took 5.4 ms, first submit to queue completion
+callback 37.9 ms, acceptance and cleanup 2.6 ms and the next tick
+6.7 ms. GPU and CPU work overlap within the 37.9 ms. Never add shader
+times or validation to it. Every previous presentation notification
+shared its tick with the next render start. The median first submit
+to completion for the first picture was 71 ms versus 37 ms thereafter.
+
+**Controls.** In 17 of 18 four-refresh gaps an input ran on the starting
+tick. The [control trace](../../codebase/output/v1-117/cycle/crop/workflow.json)
+found 2.6 ms updating readouts and 3.0 ms updating the panel, including
+unrelated Film controls and two highlight graphs. Detail, Bloom,
+Vignette and Black & White scalar edits can update the affected row,
+module and lane immediately. Keep full synchronisation for coupled changes.
+[Scoped updates](../../codebase/output/v1-117/cycle/scoped/workflow.json)
+cut median input handling from 6.45 to 1.5 ms. 110 of 111 warm cycles
+used three refreshes. Full-drag rate was still 19.35/s.
+
 ## December 21, 2026 — Film finish during Texture drags on the Neo
 
 V1-117. Local Electron at `6480e210` on the 8 GB A18 Pro MacBook Neo,

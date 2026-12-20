@@ -326,7 +326,7 @@
       "suite": "node",
       "area": "control",
       "purpose": "fine slider markings use the latest value once and cannot reappear after pointer leave",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": 0.0334,
         "mac": 0.0192
