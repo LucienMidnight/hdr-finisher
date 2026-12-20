@@ -2,6 +2,14 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Desktop pressure reader
+
+V1-115 and V1-083. [Pressure and delivery checks](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks).
+The desktop now sees the same kernel signal as the reserve test.
+The three missed polls produce one trim in replay. The live workflow,
+two original-size deliveries and independent Proofs passed at normal
+pressure. Preserve both earlier warnings until recovery is observed.
+
 ## December 21 · Pressure reported to Grade
 
 V1-115 and V1-117. [Linear sweeps and pressure events](../performance-table.md#december-21-2026--timing-the-grade-test-input-on-the-neo).

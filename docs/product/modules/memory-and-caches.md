@@ -1,3 +1,12 @@
+## December 21 — macOS memory warnings
+
+At every existing desktop memory poll, take the stronger of current
+kernel VM pressure and the process dispatch notification. Use the
+same kernel reader as resource preflight. An unavailable or malformed
+reading leaves the notification in force. Keep the existing pressure
+levels, reserve calculation and trim cooldown. [Three missed polls](../../technical/performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
+would now request one trim. Confirm live recovery on recurrence.
+
 ## December 21 — Releasing the raw zoom region
 
 At 100% in Grade, reuse the packed Clean Grain tiles read by the

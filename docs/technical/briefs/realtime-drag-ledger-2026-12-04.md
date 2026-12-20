@@ -1,5 +1,12 @@
 # Realtime Grade drag ledger
 
+## December 21 — Pressure relay
+
+V1-115. [Neo replay](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
+reached 22.2–24.2 Texture updates/s after the kernel pressure check
+joined the existing census. Normal pressure only. Retain the earlier
+failure and check both clocks at the next natural warning.
+
 ## December 21 — Input density in linear sweeps
 
 V1-117. [Driver and pressure evidence](../performance-table.md#december-21-2026--timing-the-grade-test-input-on-the-neo).

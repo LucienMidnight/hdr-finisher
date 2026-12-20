@@ -109,6 +109,20 @@ class PreviewResourceEstimate:
     decides_gpu_viability: bool = False
 
 
+def mac_vm_pressure_level(libc=None) -> int | None:
+    """Current kernel pressure for both admission and the desktop memory relay."""
+    if libc is None:
+        libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    pressure = ctypes.c_int()
+    size = ctypes.c_size_t(ctypes.sizeof(pressure))
+    if libc.sysctlbyname(
+        b"kern.memorystatus_vm_pressure_level",
+        ctypes.byref(pressure), ctypes.byref(size), None, 0,
+    ) or size.value != ctypes.sizeof(pressure):
+        return None
+    return pressure.value
+
+
 def _native_memory_resources() -> ResourceSnapshot:
     if sys.platform == "darwin":
         libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
@@ -118,21 +132,14 @@ def _native_memory_resources() -> ResourceSnapshot:
             raise OSError("hw.memsize failed")
         level = ctypes.c_int()
         level_size = ctypes.c_size_t(ctypes.sizeof(level))
-        pressure = ctypes.c_int()
-        pressure_size = ctypes.c_size_t(ctypes.sizeof(pressure))
-        pressure_read = (
+        valid_level = (
             libc.sysctlbyname(
                 b"kern.memorystatus_level", ctypes.byref(level), ctypes.byref(level_size), None, 0
             ) == 0
             and level_size.value == ctypes.sizeof(level)
             and 0 <= level.value <= 100
-            and libc.sysctlbyname(
-                b"kern.memorystatus_vm_pressure_level",
-                ctypes.byref(pressure), ctypes.byref(pressure_size), None, 0
-            ) == 0
-            and pressure_size.value == ctypes.sizeof(pressure)
         )
-        pressure_level = pressure.value if pressure_read else None
+        pressure_level = mac_vm_pressure_level(libc) if valid_level else None
         if pressure_level == 1:
             return ResourceSnapshot(
                 total.value, total.value * level.value // 100, "sysctl/memorystatus", pressure_level

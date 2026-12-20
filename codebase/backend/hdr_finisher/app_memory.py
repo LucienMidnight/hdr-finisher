@@ -15,7 +15,7 @@ import weakref
 import tracemalloc
 
 from .diagnostics import log as diagnostic
-from .resource_preflight import windows_memory_status
+from .resource_preflight import mac_vm_pressure_level, windows_memory_status
 
 # Opt-in for the one-off diagnostic only: tracing allocations has overhead.
 if os.environ.get("HDR_FINISHER_TRACE_ALLOCATIONS") == "1":
@@ -275,7 +275,16 @@ def system_pressure():
     global _pressure_handle
     if sys.platform=='darwin':
         _start_mac_pressure()
-        return _mac_pressure
+        # A per-process dispatch notification can miss a system warning
+        # spanning several desktop samples. Check the same kernel signal
+        # as preflight, preserving stronger notifications on either path.
+        current = mac_vm_pressure_level()
+        notified = _mac_pressure
+        if current == 4 or notified == 'critical':
+            return 'critical'
+        if current == 2 or notified == 'moderate':
+            return 'moderate'
+        return 'none'
     if os.name=='nt':
         kernel=ctypes.WinDLL('kernel32',use_last_error=True)
         kernel.CreateMemoryResourceNotification.restype=wintypes.HANDLE

@@ -1,3 +1,39 @@
+## December 21, 2026 — Neo pressure relay and delivery checks
+
+V1-115 and V1-083, local changes on `19a37117`, 8 GB Neo on AC,
+1408 × 794, 2×, disposable Electron sessions. The desktop previously
+relied on dispatch notifications to the Python process. Read the
+kernel pressure level during the existing census as well. Use the
+stronger signal. The preflight calculation, pressure levels, trim
+cooldown, thresholds and delivery choices are unchanged.
+
+* [Offline replay](../../codebase/output/v1-117/cycle/replay.py) paired
+  the 134 desktop samples in the [missed warning](../../codebase/output/v1-117/cycle/pressure/workflow.json)
+  with the nearest recorded kernel observations. The new reader
+  [caught all three affected polls](../../codebase/output/v1-117/cycle/replay.log).
+  The desktop gates requested one moderate trim and one Grade reclaim
+  together at 38.08 s. This simulation checks the decision only.
+* [Heavy Grade](../../codebase/output/v1-117/cycle/relay/workflow.json)
+  passed all 25 steps. All six sweeps received 60 changes each.
+  Texture 22.2–24.2 updates/s, 84–87 ms first response, 94–102 ms
+  release to exact. First zoom sharp in 1.142 s, revisit 313 ms.
+  No uncovered frames, fallback or hidden graphs. 26 bounded peak
+  measurements. Peak app 2.724 GB and GPU allocator 773 MB.
+  Minimum available 3.178 GB, secondary Mach estimate 1.554 GB.
+  All 294 host and 133 desktop samples had normal pressure. Keep
+  V1-115 open for live warning recovery. A trim triggered by a
+  warning cannot prevent the first low sample.
+* [Default delivery pair](../../codebase/output/grain-native-readback/batch-queue-smoke-JBHapw/queue-smoke/delivery.json)
+  · Original-size 16-bit PQ JPEG XL, quality 100. Automatic CPU
+  strips, original hashes, full validation. DSC00636.ARW delivered
+  in 34.45 s and IMG_7723.CR3 in 15.74 s more. Independent full-size
+  [Sony](../../codebase/output/grain-native-readback/batch-queue-smoke-JBHapw/queue-smoke/proof-1.json)
+  and [Canon](../../codebase/output/grain-native-readback/batch-queue-smoke-JBHapw/queue-smoke/proof-2.json)
+  Proof matched in 34.63 and 15.67 s. [443 samples](../../codebase/output/grain-native-readback/batch-queue-smoke-JBHapw/memory.json)
+  at normal pressure, 1.933 GB peak app, 4.295 GB minimum available,
+  2.091 GB minimum Mach. This pair cannot explain the earlier Sony
+  warning or replace a sustained queue.
+
 ## December 21, 2026 — Timing the Grade test input on the Neo
 
 V1-117 and V1-115, product `b87eec8a`, same 8 GB Neo, 1408 × 794

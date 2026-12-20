@@ -303,3 +303,30 @@ def test_mac_pressure_or_unusable_sysctl_keeps_conservative_fallback(mac_memory_
         width=8_000, height=6_000, samples=3, bytes_per_sample=2, resources=resources
     )
     assert estimate.import_decision is ResourceDecision.REJECT
+
+
+def test_mac_relay_observes_kernel_warning_without_waiting_for_dispatch(mac_memory_reader, monkeypatch):
+    from hdr_finisher import app_memory
+    native, _ = mac_memory_reader()
+    monkeypatch.setattr(app_memory, "_start_mac_pressure", lambda: None)
+    monkeypatch.setattr(app_memory, "_mac_pressure", "none")
+    key = b"kern.memorystatus_vm_pressure_level"
+    for level, expected in [(1, "none"), (2, "moderate"), (4, "critical"), (1, "none")]:
+        native.values[key] = level
+        assert app_memory.system_pressure() == expected
+    assert native.vm_reads == 0
+
+
+def test_mac_relay_preserves_stronger_dispatch_and_handles_missing_readings(mac_memory_reader, monkeypatch):
+    from hdr_finisher import app_memory
+    native, _ = mac_memory_reader(pressure=2)
+    monkeypatch.setattr(app_memory, "_start_mac_pressure", lambda: None)
+    monkeypatch.setattr(app_memory, "_mac_pressure", "critical")
+    assert app_memory.system_pressure() == "critical"
+    native.missing = (b"kern.memorystatus_vm_pressure_level",)
+    monkeypatch.setattr(app_memory, "_mac_pressure", "moderate")
+    assert app_memory.system_pressure() == "moderate"
+    native.missing = ()
+    native.invalid_sizes = (b"kern.memorystatus_vm_pressure_level",)
+    monkeypatch.setattr(app_memory, "_mac_pressure", "none")
+    assert app_memory.system_pressure() == "none"

@@ -3581,7 +3581,7 @@
       "suite": "python",
       "area": "dng",
       "purpose": "Checks dng resource preflight behavior and regression contracts.",
-      "test_count": 31,
+      "test_count": 33,
       "seconds": {
         "windows": 0.0177,
         "mac": 0.0075

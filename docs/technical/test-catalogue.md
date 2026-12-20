@@ -271,7 +271,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_dng_gpu.py | Grade DNG correction hands bounded work to delivery without altering its source. | 12 | 0.1031 | 0.021 |  |
 | tests/test_dng_opcodes.py | Checks dng opcodes behavior and regression contracts. | 25 | 0.5292 | 0.2845 |  |
 | tests/test_dng_raw_routing.py | Checks dng raw routing behavior and regression contracts. | 6 | 0.0288 | 0.009 |  |
-| tests/test_dng_resource_preflight.py | Checks dng resource preflight behavior and regression contracts. | 31 | 0.0177 | 0.0075 |  |
+| tests/test_dng_resource_preflight.py | Checks dng resource preflight behavior and regression contracts. | 33 | 0.0177 | 0.0075 |  |
 | tests/test_docs_root.py | MINOR-11 -- the in-app Help documents must be the ones the app serves. | 3 | 0.0061 | 0.0016 |  |
 | tests/test_editor_overlays.py | Checks editor overlays behavior and regression contracts. | 1 | 0.0012 | 0.0008 |  |
 | tests/test_encoding_fidelity_options.py | Checks encoding fidelity options behavior and regression contracts. | 3 | 0.0254 | 0.0046 |  |
