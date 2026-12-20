@@ -2,6 +2,38 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Compare and Grade test app on the Neo
+
+[Open HDR Finisher 0.9.4](../../../codebase/output/v1-dec20/local/mac-arm64/HDR%20Finisher.app)
+at `0dbfa46e`. This local arm64 build includes V1-109 through V1-112.
+The [signature check](../../../codebase/output/v1-dec20/signature.log)
+passed and all 24 changed frontend files match the checkout. The installed
+copy and previous test app are untouched.
+
+- [Compare and Fit](../performance-table.md#december-20-2026--compare-and-fit-on-the-neo)
+  settled with Clean Grain at both custom zoom and Fit. Keep watching for
+  the original long pause in normal use. Cold Deep Clean remains separate.
+- Check the [SDR header actions](../../../codebase/output/review/panel-order/sdr-panel.png),
+  [compact Tone options](../../../codebase/output/review/tone-slider-hierarchy/modern-dark-global-hdr-tone-range-open.png)
+  and [vectorscope guide](../../../codebase/output/review/scopes-readout/modern-dark-hdr-vector.png).
+  The packaged [hover check](../../../codebase/output/v1-dec20/packed-help.log)
+  passed at both window sizes. Steve's next review covers Local adjustments,
+  Retouch, Proof and Export.
+- [JavaScript](../../../codebase/output/v1-dec20/all-node.log) passed 1,991
+  with one skip. [Python](../../../codebase/output/v1-dec20/all-python.log)
+  passed 5,725 with 117 skips and two failures from a removed caption and
+  a temporary extra source test. Moved the checks to live controls. All
+  [81 frontend checks](../../../codebase/output/v1-dec20/frontend-python.log)
+  then passed, including the two affected tests.
+- The [first panel check](../../../codebase/output/v1-dec20/first-packed-panel.log)
+  queried help on a hidden input. The [first order check](../../../codebase/output/v1-dec20/first-packed-order.log)
+  lost the live GPU readback. Check visible hover help and use a snapshot
+  of each submitted test draw after the viewer settles. The packaged
+  [panel](../../../codebase/output/v1-dec20/packed-panel.log) and
+  [order](../../../codebase/output/v1-dec20/packed-order.log) checks passed,
+  including the long title with Reset and [identical sampled pixels](../../../codebase/output/review/panel-order/results.json)
+  in each grade. The test changes after packaging affect no app files.
+
 ## December 20 · Photographic Tone on the Neo
 
 V1-057 · [Separate test app](../../../codebase/output/v1-057/local/mac-arm64/HDR%20Finisher.app)

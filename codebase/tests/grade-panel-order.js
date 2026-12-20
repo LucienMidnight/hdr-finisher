@@ -72,6 +72,19 @@ fs.mkdirSync(output, { recursive: true });
       const savedMode = await page.locator(`#${lane}-compression-mode`).inputValue();
       for (const mode of ["peak_fit", "fixed_cap", "soft_ceiling", "clip"]) {
         await page.locator(`#${lane}-compression-mode`).selectOption(mode);
+        if (lane === "sdr" && mode !== savedMode) {
+          const header = section.locator(".control-group-header");
+          assert.equal(await header.locator(".group-reset").isVisible(), true);
+          const actions = await header.evaluate(node => [...node.querySelectorAll("button")].map(button => {
+            const box = button.getBoundingClientRect();
+            return [box.left, box.right, box.width, box.top, box.bottom];
+          }));
+          for (let i = 1; i < actions.length; i++) {
+            const [left, , width, top, bottom] = actions[i];
+            assert.ok(width > 0 && left >= actions[i - 1][1] && bottom > actions[0][3] && top < actions[0][4],
+              "Reset and all SDR actions should fit beside the long title in tab order: " + JSON.stringify(actions));
+          }
+        }
         assert.equal(await page.locator(`#${lane}-compression-start`).isVisible(), mode !== "clip");
         assert.equal(await page.locator(`#${lane}-compression-softness`).isVisible(), mode === "soft_ceiling");
         assert.equal(await page.locator(`#${lane}-compression-detail`).isVisible(), mode === "peak_fit");
@@ -91,6 +104,7 @@ fs.mkdirSync(output, { recursive: true });
       await section.locator(".group-toggle").click();
       assert.equal(await section.locator(".group-toggle").getAttribute("aria-expanded"), "false");
       assert.equal(await page.locator(`#${lane}-compression-mode`).isVisible(), false);
+      await page.waitForFunction(() => previewIdleNow() && !state.zoomRefinementTimer && !state.zoomRefinementInFlight);
       const comparison = await page.evaluate(async lane => {
         const panel = document.querySelector(`[data-lane-panel="${lane}"]`);
         const read = async () => {
@@ -98,7 +112,9 @@ fs.mkdirSync(output, { recursive: true });
           while (state.gpuDraftInFlight) await state.gpuDraftInFlight.catch(() => null);
           await syncGlobalEditState();
           if (!await renderGpuDraft(lane, { longEdge: 512 })) throw Error(`GPU render failed: ${JSON.stringify(state.lastGpuDraftRefusal)}`);
-          const analysis = await state.gpuPreview.analyzeScope(els.previewCanvas, { width: 128, height: 64, tier: "picture", raw: true });
+          // Compare these exact submitted draws. A background scope refresh can
+          // replace the live source while the readback is mapping.
+          const analysis = await state.gpuPreview.analyzeScope(els.previewCanvas, { width: 128, height: 64, tier: "picture", raw: true, snapshot: true });
           if (!analysis?.halves) throw Error("No finished GPU picture readback");
           const hash = await crypto.subtle.digest("SHA-256", new Uint16Array(analysis.halves).buffer);
           return { hash: [...new Uint8Array(hash)].map(value => value.toString(16).padStart(2, "0")).join(""), width: 128, height: 64 };

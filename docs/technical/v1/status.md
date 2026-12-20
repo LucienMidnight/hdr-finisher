@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 4 · P3 0. 17 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 3 · P3 0. 17 blocked across all phases.
 
 **Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
 
@@ -22,14 +22,13 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — The [December 19 HDR zoom-out](../performance-table.md#december-19-2026--deep-clean-zoom-out-in-hdr-on-the-neo) passed in the separate Neo app at `45dbe9e1` with all 1,987 samples covered. The earlier SDR flicker remains unconfirmed. Steve to try the first Amount drag at 100% before further timing. It took 410 ms before the hybrid and 748 ms on its first version. The corrected hybrid on 2d56994d passed the Fit retest at 28.6–29.5 fps. Other zooms and the light grade still need a quiet Neo.
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
-- **V1-109 · Finish Fit after switching on Compare** (P2, Neo, open)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-024 · c967d2ae · Neo. Steve accepted the [revised Sony spot and brush controls](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint). Nine GPU cases, saved RAW Library and Proof, ten delivery cases and grouped checks passed. Clone and Heal images stayed identical.
-- V1-106 · 5fdeb872 · Neo [Curves](../../../codebase/output/v1-manual-dec19/curve.log) and [fine adjustment](../../../codebase/output/v1-manual-dec19/fine.log) passed in Electron. A 12 px drag moved 3 px in both lanes.
-- V1-107 · 84ed0180 · Neo [panel](../../../codebase/output/v1-manual-dec19/control-panel-polish.log), [HSL integration](../../../codebase/output/v1-manual-dec19/hsl-integration.log) and [SDR Match](../../../codebase/output/v1-manual-dec19/sdr-match-gpu-interaction.log) passed. Solo defaults off and lasts one session.
 - V1-108 · fc7804c5 · Neo [DSC00786 Fit and continuous zoom](../performance-table.md#december-19-2026--deep-clean-fit-adoption-on-the-neo) adopted the background reduction. The cold display reset replay sampled 1,971 frames with none missing. Separate cold cost in V1-030.
+- V1-109 · 0dbfa46e · Neo [Clean Grain replay](../../../codebase/output/v1-dec20/packed-compare.log) kept the exact 858 px picture through stacked, repeated and interrupted Compare. Both panes settled unaided at custom zoom and Fit. The [manual gap](../performance-table.md#december-20-2026--compare-and-fit-on-the-neo) did not recur.
 - V1-110 · c7edd286 · Neo [Electron hover check](../../../codebase/output/v1-tooltips/electron.log) passed at normal and minimum sizes, including distinct value help and disabled PNG Quality. All 188 static sliders have control or heading help. [Node](../../../codebase/output/v1-tooltips/all-node.log), [Python](../../../codebase/output/v1-tooltips/all-python.log) and [final frontend checks](../../../codebase/output/v1-tooltips/frontend-python.log) passed. [Wording catalogue](../../product/tooltips.md).
+- V1-111 · 0dbfa46e · Neo [Solo, Tone and Sharpen](../../../codebase/output/v1-dec20/packed-panel.log) and [SDR controls](../../../codebase/output/v1-dec20/packed-order.log) passed in the test app. Checked 12 header actions, independent Exposure Bands, Bloom and exact sampled pixels.
+- V1-112 · 0dbfa46e · Neo [native checks](../../../codebase/output/v1-dec20/scopes.log) passed in both grades in three themes. The [guide](../../../codebase/output/review/scopes-readout/modern-dark-hdr-vector.png) leaves the sample data unchanged.

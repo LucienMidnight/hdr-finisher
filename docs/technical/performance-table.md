@@ -13,7 +13,7 @@ and the identity of the superseding work.
 
 V1-109 replay on the same RAW with Clean Grain in a 1408 × 794 window.
 At 85% of single-view Fit (9.15% zoom), single to stacked Compare
-took 5.41 s on 1517b3dd and 1.38 s on the revised build from 50e82f8b.
+took 5.41 s on 1517b3dd and 1.38 s on the revised source (e4332c34).
 The latter kept the exact 858 px HDR picture instead of preparing a new
 729 px one. Both panes settled without another click. Repeated Compare
 took 0.25 s. The script waits 220 ms before checking and polls every
@@ -21,6 +21,13 @@ took 0.25 s. The script waits 220 ms before checking and polls every
 Rapid stacked/split/stacked changes also settled. The long gap in the
 manual session did not recur. [Earlier app](../../codebase/output/v1-dec20/before.log)
 and [revised source](../../codebase/output/v1-dec20/after.log).
+
+The [packaged 0dbfa46e replay](../../codebase/output/v1-dec20/packed-compare.log)
+took 1.53 s on first Compare and 0.25 s on repeat with the same conditions.
+With Fit selected, the zoom followed each pane from 10.77% to 5.38% and
+back, keeping the same 858 px frame. Both panes settled at Fit in 0.27 s.
+The rapid switch sequence includes 1.15 s of intentional waits.
+[Replay script](../../codebase/output/v1-dec20/compare.js).
 
 ## December 20, 2026 — Match after photographic Tone
 

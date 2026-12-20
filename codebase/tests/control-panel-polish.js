@@ -126,7 +126,7 @@ async function verifyToneHierarchy(page) {
    const key = button.dataset.sliderOptions;
    const body = document.getElementById(button.getAttribute("aria-controls"));
    const label = button.previousElementSibling;
-   if (!label?.control || !button.getAttribute("aria-label") || !HDRTooltips.textFor(button)
+   if (!label?.control || !button.getAttribute("aria-label") || !button.dataset.tooltip?.trim()
     || !body?.hidden || !body.querySelectorAll('input[type="range"]').length
     || button.getAttribute("aria-expanded") !== "false") throw Error("Invalid slider options for " + key);
    (groups[key] ||= []).push({ button, body });
@@ -148,6 +148,7 @@ async function verifyToneHierarchy(page) {
  if (await hdr.locator(".group-toggle").getAttribute("aria-expanded") === "false") await hdr.locator(".group-toggle").click();
  const trigger = heading(hdr);
  assert.equal(await trigger.getAttribute("aria-expanded"), "false", "Tone ranges should start closed.");
+ assert(await trigger.evaluate(button => HDRTooltips.textFor(button).length > 0));
  const rangeId = await trigger.getAttribute("aria-controls");
  const range = page.locator("#" + rangeId);
  const width = range.locator('input[id$="-width"]');
