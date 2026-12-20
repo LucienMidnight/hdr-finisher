@@ -1,3 +1,17 @@
+## December 20, 2026 — Grade fixes on the Neo
+
+8 GB Neo, local Electron 1408 × 794 at 2×, battery, Low Power Mode off.
+Same 19 steps and source as [the packaged run](#december-20-2026--heavy-grade-navigation-on-the-neo).
+Power and launch conditions differ. Use these results for diagnosis.
+
+**V1-115** · Working from `499f5bc2`. [Scope change](../../codebase/output/v1-115/scopes/run.log)
+and [events](../../codebase/output/v1-115/scopes/workflow.json).
+All 19 exact, no hidden graph requests, 47 peak calls. No 960 or 1,200 px
+Clean Grain rebuild. First zoom sharp in 1.49 s and idle in 2.93 s.
+Host reserve still failed during native zoom and pan work, minimum
+1.109 GB on the first pan. App and GPU peaks 3.276 and 1.462 GB.
+Track the independent process charges on subsequent runs.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

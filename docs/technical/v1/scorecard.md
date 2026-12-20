@@ -87,9 +87,9 @@ fewer changed values than the pointer path has positions. All these
 timestamps use renderer milliseconds. Subtract `timeOrigin` from the
 independent memory sample's `at` before correlating it with a draw.
 
-Use a separate output folder for `--peak-only`. This experiment skips the
-settled whole-picture graph with Scopes collapsed and keeps peak estimation.
-Region and refinement requests still run. Exclude it from app qualification.
+The normal replay now requires bounded peak evidence and no closed CPU
+or GPU graph dispatch. Old `--peak-only` runs altered the renderer and
+still included refinement graphs. Exclude them from app qualification.
 Compare, HDR matching, retouching and delivery remain outside this replay.
 
 ### Investigation and retest plan

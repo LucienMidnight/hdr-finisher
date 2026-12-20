@@ -2,6 +2,17 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Grade fixes
+
+V1-115. [Focused checks](../../../codebase/output/v1-115/scope.log) passed.
+The first [reopen](../../../codebase/output/v1-115/reopen/run.log) and
+[lane trace](../../../codebase/output/v1-115/check-lane/run.log) timed out.
+The [70 px fixture](../../../codebase/output/v1-115/peak-result/run.log)
+cannot supply native patches below the tile API minimum. Kept its preview
+case and verified the [new SDR lane and peak](../../../codebase/output/v1-115/reopen-current/run.log)
+with a 300 px fixture. The [replay](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+still failed the host reserve check. Retired the test-only peak bypass.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)

@@ -42,7 +42,7 @@ const scopeFrameTimes = new WeakMap();
 const LIVE_TILED_SCOPE_EDGE = 384;
 const liveTiledScopePacing = new WeakMap();
 
-function liveScopeVisible() {
+function scopeGraphVisible() {
   return !document.hidden && !state.dockCollapsed && !els.scopeView?.classList.contains("hidden");
 }
 
@@ -53,8 +53,22 @@ function liveTiledScopeSlot(renderer) {
     && !renderer.deliveryWaitingCount;
 }
 
+function scopeSurfaceChanged() {
+  if (state.activeWorkflow !== "grade") return;
+  state.scopeGeneration++;
+  cancelCpuScopeRequests();
+  cancelGpuScopeRequests();
+  state.lastScope = null;
+  state.scopeResultPresentation = null;
+  renderDockSummary();
+  if (scopeGraphVisible()) drawHistogram([]);
+  // Resolve against the current lane even when the dock changed during
+  // zoom. refreshScopes defers until the matching presentation arrives.
+  return refreshScopes(scopeLongEdge("settled"));
+}
+
 function gradeLiveScopeInterval(base) {
-  if (state.activeWorkflow !== "grade" || !liveScopeVisible()) return base;
+  if (state.activeWorkflow !== "grade" || !scopeGraphVisible()) return base;
   // Aim for 10 visible updates/s despite frame-boundary quantization.
   // Don't increase the shared overlay cadence while it is in use.
   const target = state.adjustments?.shared?.overlay_mode === "off" ? 65 : base;
@@ -102,7 +116,11 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   // waits for the save, and neither falls back to a parallel CPU grade.
   const live = tier === "interactive" && generation !== null;
   const useGpu = gpuScopeEligible(lane, live && Boolean(state.previewScheduler?.interacting));
-  if (live && (!useGpu || !liveScopeVisible())) return Promise.resolve(false);
+  // Histogram, waveform and vectorscope share a surface. Neither readout
+  // tab needs a graph. Keep the independent bounded editing measurement
+  // on the settled queue so edits and navigation can still interrupt it.
+  const peakOnly = state.activeWorkflow === "grade" && !scopeGraphVisible();
+  if ((live && !useGpu) || (peakOnly && tier !== "settled")) return Promise.resolve(false);
   const liveProxy = live && state.acceptedPresentation?.execution === "tiled";
   const interactionSignal = live ? state.previewScheduler?.interactionScope?.signal : null;
   if (liveProxy && (!interactionSignal || interactionSignal.aborted
@@ -152,6 +170,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     generation: requestGeneration,
     longEdge: effectiveLongEdge,
     retryAuxiliary,
+    peakOnly,
     live,
     liveProxy,
     interactionSignal,
@@ -189,7 +208,11 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   if (tier === "settled" && pending?.sessionId === request.sessionId && pending.lane === lane) {
     state.scopeAwaitingPresentation = null;
   }
-  if (useGpu) return enqueueGpuScopeRequest(request);
+  if (peakOnly) {
+    cancelCpuScopeRequests();
+    if (scopeRegion || !state.gpuPreview?.available || state.comparePeekActive) return Promise.resolve(false);
+  }
+  if (useGpu || peakOnly) return enqueueGpuScopeRequest(request);
   return new Promise((resolve) => {
     enqueueScopeRequest({ ...request, resolve });
   });
@@ -311,7 +334,7 @@ async function runGpuScopeRequest(request) {
     && request.sessionId === state.session?.session_id
     && lane === state.currentView && mode === state.scopeMode
     && !state.comparePeekActive
-    && (!live || liveScopeVisible());
+    && scopeGraphVisible();
   if (!isCurrent()) return false;
   if (liveProxy && (!scopePresentationMatches(request.presentation, lane) || !liveTiledScopeSlot(renderer))) return false;
   markScopeUpdating();
@@ -571,7 +594,17 @@ async function runQueuedGpuScopeRequest(request) {
   const started = liveRenderer ? performance.now() : 0;
   let applied = false;
   try {
-    applied = await runGpuScopeRequest(request);
+    if (request.peakOnly) {
+      // No canvas readback, whole-image proxy, fallback graph or publication.
+      // measureExactScopePeak owns the recipe checks and delivery evidence.
+      if (request.generation === state.scopeGeneration && !scopeGraphVisible()
+        && state.activeWorkflow === "grade" && !document.hidden
+        && scopePresentationMatches(request.presentation, request.lane)) {
+        await measureExactScopePeak({ lane: request.lane, signal: request.controller.signal });
+      }
+    } else {
+      applied = await runGpuScopeRequest(request);
+    }
   } catch (error) {
     if (!request.controller.signal.aborted) console.error("GPU scope refresh failed", error);
   } finally {
@@ -629,6 +662,7 @@ async function runScopeRequest(request) {
   let signal = request.signal;
   const isCurrentPresentation = () => !signal?.aborted && !state.zoomScopeTimer && !geometryDraftActive()
     && !["import", "export"].includes(state.activeWorkflow) && !document.hidden
+    && (state.activeWorkflow !== "grade" || scopeGraphVisible())
     && scopePresentationMatches(request.presentation, request.lane)
     && request.importGeneration === state.importGeneration
     && request.rawRedevelopGeneration === state.rawRedevelopGeneration

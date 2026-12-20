@@ -81,6 +81,17 @@ function installNavigation() {
     note('film publish', { slot, retained, bytes: entry.byteSize });
     return retained;
   };
+  const measure = measureExactScopePeak;
+  measureExactScopePeak = async function (...args) {
+    const peak = await measure(...args);
+    note('peak', { measured: Number.isFinite(peak?.peak), collapsed: state.dockCollapsed });
+    return peak;
+  };
+  const cpu = runScopeRequest;
+  runScopeRequest = function (request) {
+    note('scope', { tier: request.tier, edge: request.longEdge, collapsed: state.dockCollapsed, cpu: true });
+    return cpu(request);
+  };
   const scope = runGpuScopeRequest;
   runGpuScopeRequest = function (request) {
     note('scope', { tier: request.tier, edge: request.longEdge, collapsed: state.dockCollapsed });
@@ -198,22 +209,6 @@ async function run(page, report, save) {
   await ready(page, 90_000);
   report.cleanGrainMs = ms(performance.now() - start);
   assert.equal(await page.evaluate(() => state.acceptedPresentation.grainRoute?.method), 'clean_grain');
-  if (report.peakOnly) {
-    // Attribution experiment only. Run the normal peak estimate, omit the
-    // collapsed graph and its whole-picture render in this disposable window.
-    await page.evaluate(() => {
-      const original = runGpuScopeRequest;
-      const calls = __realtimeMatrix.peakOnly = [];
-      runGpuScopeRequest = async function (request) {
-        if (!state.dockCollapsed || request.tier !== 'settled' || request.scopeRegion) return original(request);
-        const { lane } = request, at = performance.now();
-        const cached = cachedExactScopePeak(lane);
-        const peak = cached ?? await measureExactScopePeak({ lane, signal: request.controller?.signal });
-        calls.push({ at, ms: performance.now() - at, cached: cached != null, measured: peak != null });
-        return false;
-      };
-    });
-  }
   const targets = await page.evaluate(() => {
     const center = el => {
       const box = el.getBoundingClientRect();
@@ -324,10 +319,10 @@ async function run(page, report, save) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    output: { type: 'string', default: 'output/grade-workflow' }, 'peak-only': { type: 'boolean', default: false },
+    output: { type: 'string', default: 'output/grade-workflow' },
   } });
   fs.mkdirSync(values.output, { recursive: true });
-  const report = { started: new Date(), peakOnly: values['peak-only'], rows: [], flags: [], errors: [], memory: [] };
+  const report = { started: new Date(), rows: [], flags: [], errors: [], memory: [] };
   const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -338,8 +333,9 @@ async function main() {
   observer.on('error', error => report.errors.push(error.message));
   observer.stderr.on('data', text => report.errors.push(String(text)));
   createInterface({ input: observer.stdout }).on('line', line => {
-    const { at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace } = JSON.parse(line);
-    report.memory.push({ at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace });
+    const { at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace, processes } = JSON.parse(line);
+    report.memory.push({ at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace,
+      processes: processes.map(({ name, chargedBytes, pid }) => ({ name: path.basename(name), chargedBytes, pid })) });
   });
   try {
     await run(page, report, save);
@@ -349,7 +345,7 @@ async function main() {
   } finally {
     Object.assign(report, await page.evaluate(() => {
       const lab = window.__realtimeMatrix;
-      return { timeOrigin: lab?.timeOrigin, activity: lab?.activity, peakExperiment: lab?.peakOnly, memoryObserver: lab?.memoryObserver, reductions: lab?.reductions, unfinished: lab?.nav,
+      return { timeOrigin: lab?.timeOrigin, activity: lab?.activity, memoryObserver: lab?.memoryObserver, reductions: lab?.reductions, unfinished: lab?.nav,
         last: lab?.evidence(), sources: performance.getEntriesByType('resource').flatMap(entry => {
           const url = new URL(entry.name);
           const route = url.pathname.match(/\/(source-tile|proxy|proxy-stream)\/hdr$/)?.[1];
@@ -378,10 +374,10 @@ function verifyRun(report) {
   console.log('Memory in bytes', { app: Math.max(...samples.map(s => s.totalBytes)), gpu: m.peakAllocatorBytes,
     minimumAvailable: Math.min(...samples.map(s => s.availableBytes)), settled: samples.at(-1)?.totalBytes });
   console.log('Response flags (no live draw or first change beyond 200 ms)', report.flags);
-  if (report.peakOnly) {
-    console.log('Diagnostic only. Skipped settled graphs while collapsed. Peak estimation and refinement retained.');
-    assert.ok(report.peakExperiment.length && report.peakExperiment.some(call => call.measured));
-  }
+  assert.ok(report.activity && !report.activity.some(event => event.kind === 'scope' && event.collapsed),
+    'Hidden scope graph dispatched');
+  assert.ok(report.activity.some(event => event.kind === 'peak' && event.collapsed && event.measured),
+    'Missing bounded peak evidence while collapsed');
   assert.deepEqual(report.errors, []);
   assert.ok(m.samples && m.peakBytes <= 4e9 && m.peakAllocatorBytes > 0 && m.peakAllocatorBytes <= 2 ** 31);
   assert.ok(samples.length && samples.every((s,i) => !i || s.at - samples[i-1].at < 2000), 'Missing memory samples');

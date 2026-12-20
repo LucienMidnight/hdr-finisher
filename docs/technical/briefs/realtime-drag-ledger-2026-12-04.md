@@ -1,5 +1,12 @@
 # Realtime Grade drag ledger
 
+## December 20 — Grade fixes
+
+[Neo measurements](../performance-table.md#december-20-2026--grade-fixes-on-the-neo).
+Suppressing closed graphs removed both extra Clean Grain levels. Native
+zoom and pans still crossed reserve. Exposure after Fit still missed the
+Film Grain cache. Investigate viewport cancellation and retained memory.
+
 ## December 20 — Continuous heavy Grade replay
 
 Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).

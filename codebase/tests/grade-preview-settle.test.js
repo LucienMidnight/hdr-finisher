@@ -163,7 +163,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
   vm.runInContext(frontendSource("preview-scheduler.js"), c);
   vm.runInContext('let zoomMotionTimer = 0;\n' + declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
     "settlePreview", "settlePreviewInner", "settlePreviewFrame", "holdingNativeDenoisePictureForFit", "refreshScopes", "cancelGpuScopeRequests",
-    "gpuScopeEligible", "liveScopeVisible", "gradeLiveScopeInterval", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
+    "gpuScopeEligible", "scopeGraphVisible", "gradeLiveScopeInterval", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "yieldGradeMeasurementsForEdit",
     "gradeSourceIdentity", "clearZoomScopeRefresh", "debouncePreview", "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
     "scheduleLocalPreview", "commitSelectedLocal"), c);

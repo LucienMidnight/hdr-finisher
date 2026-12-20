@@ -270,6 +270,7 @@ function toggleAnalysisDock() {
   els.analysisDock.classList.toggle("collapsed", state.dockCollapsed);
   renderDockCollapseControl();
   scheduleLayoutSettled();
+  void scopeSurfaceChanged();
 }
 
 function renderDockCollapseControl() {
@@ -299,12 +300,13 @@ async function activateDockTab(tab) {
   els.scopeMode.value = technical ? tab : tab === "parade" ? "waveform" : tab;
   [els.scopeChannelMode, els.scopeDetail, els.scopeZoom].forEach((control) => { if (control) control.disabled = technical; });
   scheduleLayoutSettled();
-  if (technical) return;
+  if (technical) return scopeSurfaceChanged();
   state.scopeMode = tab === "vectorscope" ? "vectorscope" : tab === "waveform" || tab === "parade" ? "waveform" : "histogram";
   if (tab === "parade") state.scopeChannelMode = "parade";
   els.scopeMode.value = state.scopeMode;
   els.scopeChannelMode.value = state.scopeChannelMode;
   renderScopeControlAvailability();
+  if (state.activeWorkflow === "grade") return scopeSurfaceChanged();
   await refreshScopes();
 }
 

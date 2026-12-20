@@ -82,7 +82,7 @@ function fixture() {
     "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
-    "liveScopeVisible", "liveTiledScopeSlot", "gradeLiveScopeInterval", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
+    "scopeGraphVisible", "liveTiledScopeSlot", "gradeLiveScopeInterval", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
     "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation",
     "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled",
@@ -908,6 +908,56 @@ test("failed auxiliary scope fallback is rescheduled once and then stops", async
   assert.equal(gpuCalls, 2);
   assert.equal(cpuCalls, 2);
   assert.equal(state.zoomScopeTimer, undefined);
+});
+
+test("closed Grade graphs retain peak measurements and reopening uses the current lane", async () => {
+  const f = fixture();
+  const { c, state, scopes, errors } = f;
+  useRealGpuScopes(f);
+  vm.runInContext(declarations("enqueueGpuScopeRequest", "scopeSurfaceChanged", "toggleAnalysisDock"), c);
+  const peaks = [];
+  const graphs = [];
+  let readout = false;
+  Object.assign(c, {
+    renderDockSummary() {}, drawHistogram() {}, scheduleLayoutSettled() {}, renderDockCollapseControl() {},
+    measureExactScopePeak: async ({ lane }) => { peaks.push(lane); return { peak: 2 }; },
+    enqueueScopeRequest: request => { graphs.push("cpu"); request.resolve(false); },
+  });
+  c.els.scopeView = { classList: { contains: () => readout } };
+  c.els.analysisDock = { classList: { toggle() {} } };
+  state.layout = {};
+  state.gpuPreview.analyzeScope = async () => {
+    graphs.push(state.currentView);
+    return { sessionId: "photo", sourceSerial: 12, applicationGeneration: 4, geometrySignature: "crop" };
+  };
+  const previous = new AbortController();
+  state.scopeRequestInFlight = { controller: previous, generation: 0 };
+  c.toggleAnalysisDock();
+  await new Promise(setImmediate);
+  assert.ok(previous.signal.aborted);
+  state.scopeRequestInFlight = null;
+  assert.equal(state.lastScope, null);
+  for (const tier of ["interactive", "refinement"]) await c.refreshScopes(1200, { tier, generation: 6 });
+  assert.deepEqual(peaks, ["sdr"]);
+  state.currentView = "hdr";
+  state.previewGeneration.hdr = 4;
+  Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("hdr"));
+  await c.refreshScopes();
+  assert.deepEqual(peaks, ["sdr", "hdr"]);
+  c.activeScopeRegion = () => ({ x: 0.2, y: 0.4 });
+  await c.refreshScopes();
+  assert.deepEqual(peaks, ["sdr", "hdr"]);
+  assert.deepEqual(graphs, []);
+  c.toggleAnalysisDock();
+  await new Promise(setImmediate);
+  assert.deepEqual(graphs, ["hdr"]);
+  assert.equal(scopes.length, 1);
+  readout = true;
+  state.gpuPreview.available = false;
+  await c.scopeSurfaceChanged();
+  await c.refreshScopes(1200, { tier: "refinement" });
+  assert.deepEqual(graphs, ["hdr"]);
+  assert.deepEqual(errors, []);
 });
 
 test("the Grade Histogram updates during a drag but measures the exact peak only on release", async () => {

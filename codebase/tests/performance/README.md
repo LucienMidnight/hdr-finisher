@@ -17,8 +17,8 @@ It runs separately from the everyday tests and the focused release selection.
 
 Use a fresh output directory per run. Keep `workflow.json` and the launcher
 log together, including failures. Preserve the first run when repeating.
-The optional `--peak-only` control changes the disposable renderer and
-cannot qualify a fix. It leaves the later refinement path active.
+The replay requires bounded peak evidence and rejects hidden graph
+dispatch. The older `--peak-only` experiment is retired.
 
 ## High ISO Grade matrix
 

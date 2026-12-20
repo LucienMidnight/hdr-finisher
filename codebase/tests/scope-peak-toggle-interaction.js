@@ -44,6 +44,39 @@ const { chromium } = require('playwright');
     });
     await page.waitForFunction(() => !state.scopeAwaitingPresentation && !state.gpuScopeRequestInFlight
       && !els.scopeFreshness.classList.contains('updating') && els.scopeFreshness.textContent === 'Settled', null, { timeout: 30000 });
+    // The 70 px TIFF above is smaller than the 256 px tile API minimum.
+    // Keep its preview-only case and use a tile-capable source for evidence.
+    const larger = await page.request.post(new URL('/api/session', page.url()).href, {
+      multipart: { file: { name: 'library_photo.png', mimeType: 'image/png',
+        buffer: fs.readFileSync(path.join(__dirname, 'fixtures/library_photo.png')) } },
+    });
+    assert.ok(larger.ok());
+    await page.evaluate(session => activateDesktopSession(session, ''), (await larger.json()).session);
+    await page.waitForFunction(() => viewerState().status === 'ready' && !state.gpuDraftInFlight
+      && !state.gpuScopeRequestInFlight && !state.scopeRequestInFlight);
+    await page.locator('#dock-collapse').click();
+    await page.evaluate(async () => {
+      if (!state.dockCollapsed) throw Error('Expected a closed graph');
+      exactScopePeakCache.clear();
+      window.hiddenPeaks = [];
+      const measure = measureExactScopePeak;
+      measureExactScopePeak = async options => {
+        const result = await measure(options);
+        hiddenPeaks.push([options.lane, result, state.gpuRenderSerial, state.previewGeneration.sdr]);
+        return result;
+      };
+      await switchLane('sdr');
+      await refreshScopes(scopeLongEdge('refinement'), { tier: 'refinement' });
+    });
+    const peaks = await page.evaluate(() => hiddenPeaks);
+    assert.ok(peaks.some(([lane, result]) => lane === 'sdr' && Number.isFinite(result?.peak)), JSON.stringify(peaks));
+    assert.equal(await page.evaluate(() => state.lastScope), null);
+    await page.locator('#dock-collapse').click();
+    await page.waitForFunction(() => state.lastScope?.preview_kind === 'sdr' && !state.lastScope.peak_pending
+      && scopePresentationMatches(state.scopeResultPresentation, 'sdr')
+      && els.scopeFreshness.textContent === 'Settled', null, { timeout: 30000 });
+    assert.ok(await page.evaluate(() =>
+      state.lastScope.peak_value === cachedExactScopePeak('sdr').peak));
     assert.deepEqual(errors, []);
     console.log('PASS: Automatic editing peak settles and resumes after preview replacement.');
   } finally { await browser.close(); }

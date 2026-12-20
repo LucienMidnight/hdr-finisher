@@ -1,3 +1,13 @@
+## December 20 — Scope demand in Grade
+
+With the graph closed or a readout selected, Grade keeps the settled
+whole-picture peak measurement outside a selected region. It skips graph
+rendering, readback and CPU fallback at every quality tier. The peak
+measurement owns its recipe and cancellation checks. A refused measurement
+has no hidden proxy reading to report. Visible graph fallback is unchanged.
+Closing retires stale graph work. Reopening requests the current lane and
+selection. Keep overlays, highlight anchors and picture refinement independent.
+
 ## December 20, 2026 — Compare at Fit (V1-109)
 
 In automatic Grade preview, size the whole-picture working frame against
