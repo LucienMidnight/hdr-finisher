@@ -451,6 +451,28 @@ test("Film Grain cache shares the 96 MiB Film checkpoint allowance and yields to
   preview.releaseFilmInput(preFilm, false);
   assert.ok(preview.filmCheckpointBytes() <= cap);
   assert.ok(destroyed.some(label => String(label).startsWith("film-grain-cache:")));
+  // Never retire a submitted input while its owner still holds it.
+  allocator.pin(preFilm.allocatorEntry);
+  preview.retireIdleFilmCheckpoint("tiled");
+  assert.equal(preview.filmCheckpoints.get("tiled"), preFilm);
+  allocator.unpin(preFilm.allocatorEntry);
+  preview.retireIdleFilmCheckpoint("tiled");
+  const next = 41_000_000;
+  const available = preview.grainCacheCapacity("tiled-grain", next);
+  assert.equal(available.maxBytes, cap - next);
+  const view = { x: 50, y: 20, width: 2054, height: 1282 };
+  const zoom = preview.allocateGrainCache("tiled-grain", "view", view, 0, next, false, true);
+  assert.equal(zoom.partial, false);
+  assert.ok(preview.publishFilmCheckpoint("tiled-grain", "view", zoom));
+  preview.releaseFilmInput(zoom, false);
+  const room = preview.grainCacheCapacity("direct-grain", next + 8_820_240);
+  assert.ok(fitGrain.byteSize > room.sharedBytes && fitGrain.byteSize <= room.maxBytes);
+  const memo = preview.allocateGrainCache("direct-grain", "fit", fitRegion, 0, next + 8_820_240, false, true);
+  assert.equal(memo.partial, false);
+  assert.ok(preview.publishFilmCheckpoint("direct-grain", "fit", memo));
+  preview.releaseFilmInput(memo, false);
+  assert.equal(preview.filmCheckpoints.get("tiled-grain"), zoom);
+  assert.ok(preview.filmCheckpointBytes() + next + 8_820_240 <= cap);
 });
 
 test("encodePreparedDenoiseBatch packs multiple packed cores into one compute pass and one uniform buffer", () => {

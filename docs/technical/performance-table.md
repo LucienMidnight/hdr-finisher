@@ -25,6 +25,15 @@ period and explicit Navigator release alongside Film cache replacement.
 Both pan runs used a locked display. They measure submitted work and
 surface identity only. Check user-visible smoothness separately.
 
+**V1-117** · Working from `8d709e5f`, screen locked, [cache replay](../../codebase/output/v1-117/cache/run.log)
+and [events](../../codebase/output/v1-117/cache/workflow.json).
+All 19 exact. Exposure after Fit hit 37 of 38 lookups and delivered
+25 changes/s, Halation 33 of 33 and 20.8/s. Every tiled memo published
+at 31.6 MB. Both Texture pans reached the current base in 87–134 ms
+and sharp coverage in 0.97–1.20 s after release. No superseded detail
+requests there. Minimum available 1.279 GB, still below reserve on
+native pans. GPU helper charged 1.92 GB at the first pan low.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

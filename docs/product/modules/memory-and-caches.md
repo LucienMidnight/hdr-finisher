@@ -1,3 +1,11 @@
+## December 20 — Fit and tiled Film Grain
+
+Within the same 96 MiB Film cap, drop idle checkpoints when their
+replacements are committed to preparation. Keep pinned work charged.
+Prefer a full grain atlas only if it fits alongside the other view.
+A missed interactive Fit draw can populate the same compact knot memo
+as a tiled draw. Use the normal validation and queue fence before reuse.
+
 ## December 18 — Releasing native Library buffers
 
 [V1-103](../../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-18--native-gpu-buffer-release).

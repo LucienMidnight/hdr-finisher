@@ -19,6 +19,12 @@ and [release](../../../codebase/output/v1-116/release.log) unit checks passed.
 The [two Neo replays](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
 finished all pictures but failed reserve. Recheck release in the next group.
 
+V1-117. The [allocator tests](../../../codebase/output/v1-117/cache.log)
+passed, including pinned replacement and the two-view memory cap.
+[Exposure and Halation](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+both exceeded 20 changes/s on the first post-Fit drag. Native pans still
+crossed reserve. No shader changes.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)

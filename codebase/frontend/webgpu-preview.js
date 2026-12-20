@@ -6178,14 +6178,19 @@
       // allocator and the whole-app admission check.
       const pendingCheckpointBytes = (seedInput ? filmSpatialInput.byteSize : 0)
         + (filmFinishInput && !finishHit ? filmFinishInput.byteSize : 0);
+      // Capacity describes the retained set after this draw. A missed
+      // checkpoint being replaced must not also occupy its old slot while
+      // choosing the grain rectangle. The allocator still owns retirement.
+      if (seedInput) this.retireIdleFilmCheckpoint("tiled");
+      if (filmFinishInput && !finishHit) this.retireIdleFilmCheckpoint("tiled-finish");
       const tiledGrainKey = finishHit ? null : grainKey;
       let tiledGrainCacheHit = false;
       if (tiledGrainKey) {
-        if (pendingCheckpointBytes && this.filmCheckpointBytes("tiled") + pendingCheckpointBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
+        if (pendingCheckpointBytes && this.filmCheckpointBytes() + pendingCheckpointBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
           for (const idleSlot of ["tiled-finish", "tiled-grain", "direct-grain"]) {
             const idle = this.filmCheckpoints.get(idleSlot);
             if (idle && !idle.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", idleSlot, true);
-            if (this.filmCheckpointBytes("tiled") + pendingCheckpointBytes <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
+            if (this.filmCheckpointBytes() + pendingCheckpointBytes <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
           }
         }
         // Padded refinement may paint offscreen pixels. Warm the visible
@@ -6193,7 +6198,7 @@
         const region = grainRegion;
         const atlasBytes = region.width * region.height * (silver ? 8 : 24);
         const capacity = this.grainCacheCapacity("tiled-grain", pendingCheckpointBytes);
-        const preferAtlas = !interactive && atlasBytes <= capacity.maxBytes;
+        const preferAtlas = !interactive && atlasBytes <= capacity.sharedBytes;
         const retained = this.filmCheckpoints.get("tiled-grain");
         // A Scan-only drag can leave a short memo behind when it borrows
         // room for Finish. Grow that clipped memo once the room returns.
@@ -8376,6 +8381,7 @@
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
         && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
       const pendingDirectPreFilm = seedCheckpoint ? checkpointRegion.width * checkpointRegion.height * 8 : 0;
+      if (seedCheckpoint) this.retireIdleFilmCheckpoint("direct");
       const directGrainKey = gradeMemory && foregroundGrade && sourceOptions?.gradePreview
         && !noiseView && !hslOverlay && !sourceOptions?.delivery
         && !sourceOptions?.measureOnly && !sourceOptions?.underlayerOnly && !liveScopeProxy
@@ -8385,10 +8391,18 @@
       if (directGrainKey) {
         directGrainCache = this.acquireGrainCache("direct-grain", directGrainKey, checkpointRegion);
         directGrainCacheHit = Boolean(directGrainCache);
-        if (!directGrainCache && sourceOptions?.tier !== "interactive") {
+        if (!directGrainCache) {
+          // Returning to a retained Fit picture can skip a settled draw.
+          // Populate the same on-demand knot memo used by tiled edits, with
+          // no atlas bake in the input path. Settled misses can bake an atlas
+          // only if it fits beside the other view's reusable grain.
           const swap = this.gradeCanvasSwapGrowth(canvas, proxy.width, proxy.height, surface.format);
+          const silver = params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5;
+          const capacity = this.grainCacheCapacity("direct-grain", pendingDirectPreFilm);
+          const atlasBytes = checkpointRegion.width * checkpointRegion.height * (silver ? 8 : 24);
+          const memo = sourceOptions?.tier === "interactive" || atlasBytes > capacity.sharedBytes;
           directGrainCache = this.allocateGrainCache("direct-grain", directGrainKey, checkpointRegion,
-            swap, pendingDirectPreFilm, params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5);
+            swap, pendingDirectPreFilm, silver, memo);
         }
       }
       const seedGrainCache = Boolean(directGrainCache && !directGrainCacheHit);
@@ -13069,6 +13083,11 @@
       return entry;
     }
 
+    retireIdleFilmCheckpoint(slot) {
+      const previous = this.filmCheckpoints.get(slot);
+      if (previous && !previous.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", slot, true);
+    }
+
     grainCacheCapacity(slot, reservedCheckpointBytes) {
       const otherGrainSlot = slot === "direct-grain" ? "tiled-grain" : "direct-grain";
       const otherGrain = this.filmCheckpoints.get(otherGrainSlot);
@@ -13078,8 +13097,10 @@
         this.device?.limits?.maxStorageBufferBindingSize || 128 * 1024 * 1024,
         this.device?.limits?.maxBufferSize || 256 * 1024 * 1024,
       );
-      const maxBytes = Math.min(FILM_SPATIAL_INPUT_MAX_BYTES - keptBytes - reservedCheckpointBytes, maxBinding);
-      return { maxBytes, otherGrainSlot, evictableOther };
+      const available = FILM_SPATIAL_INPUT_MAX_BYTES - keptBytes - reservedCheckpointBytes;
+      const maxBytes = Math.min(available, maxBinding);
+      const sharedBytes = Math.min(available - evictableOther, maxBinding);
+      return { maxBytes, sharedBytes, otherGrainSlot, evictableOther };
     }
 
     allocateGrainCache(slot, key, region, otherGrowth = 0, reservedCheckpointBytes = 0, silver = false, memo = false) {
