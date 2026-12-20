@@ -4,7 +4,8 @@ In Solo, finish folding the previous module before measuring the new one.
 Scroll the Grade panel only when the title would be obscured or the first
 controls would be below the viewport. Account for pinned rendition tabs.
 
-Keep the home triangle, value emphasis and module Reset. Omit passive
+Touch the tip of the home triangle to the lower edge of the rail, including
+compact controls. Keep row spacing, value emphasis and module Reset. Omit passive
 dots on sliders. Use a small Reset action for a deliberate Film slider
 override, including a deliberate choice of the stock value. Keep room
 for snap labels when Shift is held. The + beside a slider opens the

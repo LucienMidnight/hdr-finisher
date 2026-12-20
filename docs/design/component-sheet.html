@@ -202,7 +202,7 @@
   /* Instrument slider: label and value above a full-width rail. */
   .demo.stack[data-css="hf-slider hf-rail"] { gap: var(--space-4); }
   .hf-slider { display: grid; gap: var(--instrument-control-stack-gap); }
-  .hf-slider.modified .hf-rail::after { content: ""; position: absolute; left: calc(var(--home) * 100%); top: calc(100% + 1px); width: 7px; height: 5px; transform: translateX(-50%); background: var(--muted); clip-path: polygon(50% 0,100% 100%,0 100%); pointer-events: none; }
+  .hf-slider.modified .hf-rail::after { content: ""; position: absolute; left: calc(var(--home) * 100%); top: calc(var(--instrument-slider-track-top) + var(--instrument-slider-track-h)); width: 7px; height: 5px; transform: translateX(-50%); background: var(--muted); clip-path: polygon(50% 0,100% 100%,0 100%); pointer-events: none; }
   .hf-slider-head { display: flex; justify-content: space-between; align-items: baseline; min-height: var(--instrument-control-heading-min-h); }
   .hf-slider-head label { color: var(--body); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); }
   .hf-slider-head output { padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-1); color: var(--muted); font: var(--font-weight-medium) var(--font-size-sm) var(--font-body); font-variant-numeric: tabular-nums; }

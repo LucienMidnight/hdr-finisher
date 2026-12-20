@@ -35,6 +35,9 @@ function enhanceRangeControl(control) {
   shell.className = "range-shell";
   const track = document.createElement("span");
   track.className = "slider-track";
+  const index = document.createElement("span");
+  index.className = "slider-home-index";
+  track.append(index);
   const fill = document.createElement("span");
   fill.className = "slider-fill";
   control.before(shell);
@@ -554,8 +557,7 @@ const sliderOrdinaryReadouts = new WeakMap();
 function installSliderMarkings(control, shell) {
   const origin = document.createElement("span"); origin.className = "slider-origin";
   const scale = document.createElement("span"); scale.className = "slider-scale";
-  const index = document.createElement("span"); index.className = "slider-home-index";
-  scale.append(index); shell.append(origin, scale);
+  shell.append(origin, scale);
   origin.setAttribute("aria-hidden","true"); scale.setAttribute("aria-hidden","true");
   shell.addEventListener("pointerenter", event => {
     hoveredInstrumentSlider = control; sliderModifierKeys = event;

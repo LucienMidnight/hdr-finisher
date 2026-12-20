@@ -171,17 +171,25 @@ async function verifyToneHierarchy(page) {
  assert(await trigger.evaluate(button => button.previousElementSibling?.matches("label") &&
    button.closest(".control-heading")?.querySelector("output") && !button.textContent.includes("EV")),
    "Advanced controls belong beside the parent label, without a second readout.");
+ const nextRowOffsets = () => hdr.evaluate(panel => {
+  const rail = panel.querySelector("#hdr-shadows").closest(".range-shell").querySelector(".slider-track");
+  const heading = panel.querySelector("#hdr-midtones").closest(".control-row").querySelector(".control-heading");
+  return ["label", "output"].map(selector => heading.querySelector(selector).getBoundingClientRect().top - rail.getBoundingClientRect().bottom);
+ });
+ const initialOffsets = await nextRowOffsets();
  await change(hdr.locator("#hdr-shadows"), 10);
  await change(width, 6);
  assert.notEqual(await widthValue.textContent(), defaultWidth);
+ assert.deepEqual(await nextRowOffsets(), initialOffsets, "Showing the markers must leave the next label and value in place.");
  for (const slider of [hdr.locator("#hdr-shadows"), width]) {
   assert(await slider.evaluate(input => {
    const row = input.closest(".control-row"), label = row.querySelector("label");
    const dot = getComputedStyle(label, "::before");
    const triangle = row.querySelector(".slider-home-index");
    return (dot.content === "none" || dot.display === "none")
-    && triangle?.getClientRects().length && getComputedStyle(triangle).visibility === "visible";
-  }), "Moved sliders retain their home marker without a redundant blue dot.");
+    && triangle?.getClientRects().length && getComputedStyle(triangle).visibility === "visible"
+    && triangle.getBoundingClientRect().top === row.querySelector(".slider-track").getBoundingClientRect().bottom;
+  }), "The home marker must touch the bottom of each rail without a redundant blue dot.");
  }
  await hdr.locator("#hdr-shadows").dblclick();
  assert.equal(Number(await hdr.locator("#hdr-shadows").inputValue()), 0);

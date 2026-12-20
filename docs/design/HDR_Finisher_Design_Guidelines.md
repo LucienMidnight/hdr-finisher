@@ -231,7 +231,7 @@ Runtime geometry is in `visual-tokens.css`: 9×20px ordinary satin thumb, 7×15p
 ### Slider options
 
 - Global HDR and SDR Tone and Local Light use ordinary, full-width instrument sliders for all main controls. No tile surrounds the zone sliders and Local Light has no Tone distribution heading.
-- Use the space below a rail for its home triangle. Begin the next label and value at the bottom of that marker. Keep the pointer target and reserve room for snap labels while visible.
+- Place the tip of the home triangle against the bottom of the rail. Leave the next label and value in their usual positions. Keep the pointer target and reserve room for snap labels while visible.
 - Put a + button immediately after Shadows, Midtones, Highlights and Sharpen. Change it to − when open. Use the setting name in its accessible label and expose its expanded state.
 - Indent Center and Width or Radius and Threshold under the parent slider. Show each value only on its own row. Use a hairline at the left. Omit the Range and Targeting strips.
 - Share disclosure state by setting across HDR, SDR and Local for the session. Keep the histogram preview on Tone controls.
