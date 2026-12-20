@@ -534,13 +534,18 @@ async function setCompareLayout(layout) {
   const restore = resetLaneCompareHold();
   state.compareLayout = layout;
   renderCompareLayout();
-  if (layout === "single") {
+  if (restore || (layout === "single" && state.activeWorkflow !== "grade")) {
     await restoreActiveLane();
-    return;
+  } else if (state.session && state.activeWorkflow === "grade") {
+    // Changing panes need not resize the dropzone. Reconcile the visible
+    // patch here, including when a switch back uncovers more of the photo.
+    refreshPictureForViewerSize();
+    renderViewerStatus();
+    scheduleNavigationThumbnail();
   }
-  if (restore) await restoreActiveLane();
+  if (layout === "single" || layout !== state.compareLayout) return;
   const other = state.currentView === "hdr" ? "sdr" : "hdr";
-  await renderComparisonPreview(other, { force: true });
+  await renderComparisonPreview(other);
 }
 
 function renderCompareLayout() {
@@ -629,7 +634,7 @@ async function renderComparisonPreview(lane, { force = false } = {}) {
     renderCompareStatus();
     return true;
   }
-  if (!force && alreadyRendered) return true;
+  if (!force && alreadyRendered && presentation?.longEdge === settledProxyLongEdge()) return true;
 
   els.previewSecondaryPane.dataset.lane = lane;
   if (!alreadyRendered) clearComparisonPreview();

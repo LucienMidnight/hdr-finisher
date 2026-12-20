@@ -898,6 +898,57 @@ test("a held zoom stops when Before is requested, and replacing the photo forget
   assert.equal(c.pendingCustomZoom(), null);
 });
 
+test("Compare crops a custom Grade view without rebuilding the full Fit picture at a smaller scale", async () => {
+  const { context: c, state, els, accepted, box } = fixture();
+  const source = { width: 5320, height: 7968 };
+  state.session.source = source;
+  state.previewGeneration.sdr = 4;
+  state.previewCache = { sdr: { generation: 4, geometrySignature: c.geometrySignature(), raw: true } };
+  els.previewSecondaryPane = { dataset: {} };
+  Object.assign(state, { compareLayout: "single", previewResolutionOverride: false, zoomPercent: 13.58,
+    denoise: { enabled: true, controls: { method: "clean_grain" } } });
+  Object.assign(accepted, { requestedTier: "display", processedLongEdge: 1396 });
+  Object.assign(els.dropzone, { clientHeight: 698, getBoundingClientRect: () => box(0, 0, 800, 698) });
+  c.window.devicePixelRatio = 2;
+  let draws = 0, comparisons = 0;
+  const noop = () => {};
+  Object.assign(c, { sourcePixelFrameDimensions: () => source, previewTargetLongEdge: () => source.height,
+    gradeGrainGpuEnabled: () => true, gradeZoomMoving: () => false,
+    cancelGeometryUnderlayer: noop, endBeforePeek: noop, resetLaneCompareHold: () => false,
+    renderCompareLayout: () => c.applyZoomGeometry(), scheduleNavigationThumbnail: noop,
+    scheduleZoomRefinement: () => { draws++; }, renderCompareStatus: noop, renderComparisonLabels: noop,
+    gradeSourceIdentity: () => "source", clearComparisonPreview: noop,
+    settledProxyLongEdge: () => c.requiredProcessingLongEdge(),
+    applyRawComparisonPreview: () => { comparisons++; } });
+  vm.runInContext(declarations("COMPARE_LAYOUTS", "setCompareLayout", "refreshPictureForViewerSize",
+    "renderComparisonPreview", "comparisonNeedsDenoise", "comparisonDenoiseNotice",
+    "navigationWindowWanted", "gradeFitProcessingEdge", "displayedLongEdge", "requiredProcessingLongEdge",
+    "gradeDisplayViewportActive", "grainZoomMethod", "grainZoomPolicy", "residentGrainZoomEdge"), c);
+  c.applyZoomGeometry();
+  assert.equal(c.viewerState().status, "ready");
+  for (const layout of ["side-vertical", "split-horizontal", "side-vertical", "single"]) {
+    await c.setCompareLayout(layout);
+    assert.equal(c.navigationWindowWanted(), layout === "side-vertical", "navigation follows the visible pane");
+    assert.equal(c.requiredProcessingLongEdge(), 1396);
+    assert.equal(c.gradeDisplayViewportActive(), false);
+    assert.equal(c.grainZoomPolicy("hdr"), null);
+    assert.equal(c.viewerState().status, "ready");
+    assert.equal(state.acceptedPresentation, accepted);
+    assert.equal(state.comparisonRenderedLane, "sdr");
+    assert.equal(state.comparisonPresentation.longEdge, 1396);
+  }
+  assert.equal(comparisons, 1, "moving between layouts reuses the same SDR picture");
+  assert.equal(draws, 0);
+  state.zoomPercent = 27;
+  await c.setCompareLayout("side-vertical");
+  assert.equal(c.gradeDisplayViewportActive(), true);
+  assert.equal(c.requiredProcessingLongEdge(), Math.round(source.height * .27));
+  assert.equal(draws, 1, "a real scale gap still dispatches even without a resize event");
+  state.zoomMode = "fit";
+  c.applyZoomGeometry();
+  assert.equal(state.zoomPercent, 698 / source.height * 100, "Fit still shows the whole photo in each pane");
+});
+
 test("a viewer that grows past the sharp picture requests a new viewport", () => {
   const { c, els, state, region } = mountPartialPicture(true);
   vm.runInContext(declarations("refreshPictureForViewerSize"), c);

@@ -78,7 +78,8 @@ function fixture() {
     },
   });
   vm.runInContext('let zoomMotionTimer = 0;\n' + declarations(
-    "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
+    "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "reconcileCancelledCompareZoom", "refineZoomView",
+    "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
     "liveScopeVisible", "liveTiledScopeSlot", "gradeLiveScopeInterval", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
@@ -162,6 +163,39 @@ test("the Navigator starts at settled zoom even when the picture already covers 
   assert.equal(requests.length, 1);
   assert.match(requests[0], /purpose=navigation/);
   assert.equal(c.els.navigationThumbImage.src, "blob:navigator");
+});
+
+test("Compare hands off an orphaned cancelled encode once and only while the scale is missing", async () => {
+  for (const outcome of ["orphan", "cancelled twice", "already covered", "pan", "edit", "single", "other lane", "GPU failure"]) {
+    const { c, state, viewer, tick } = fixture();
+    vm.runInContext(declarations("transientGpuRefusal"), c);
+    Object.assign(state, { compareLayout: outcome === "single" ? "single" : "side-vertical",
+      previewResolutionOverride: false, zoomMode: "custom", zoomPercent: 34, fitZoomPercent: 20 });
+    let draws = 0, visible;
+    c.renderViewerStatus = () => visible = state.acceptedPresentation.processedLongEdge === viewer.target
+      ? { status: "ready" } : { status: "updating", detail: "scale" };
+    c.renderGpuDraft = async (_lane, { longEdge }) => {
+      draws++;
+      assert.ok(draws <= 2, "a cancellation must not start a retry loop");
+      if (draws === 2 && outcome === "orphan") {
+        state.acceptedPresentation.processedLongEdge = longEdge;
+        c.renderViewerStatus();
+        return true;
+      }
+      if (outcome === "already covered") state.acceptedPresentation.processedLongEdge = longEdge;
+      if (outcome === "pan") viewer.work.panTimerPending = true;
+      if (outcome === "edit") state.previewGeneration.sdr++;
+      state.lastGpuDraftRefusal = { lane: outcome === "other lane" ? "hdr" : "sdr", tier: "refinement", reason: outcome === "GPU failure"
+        ? "tiled-encode-failed:allocation" : "tiled-encode-failed:superseded-during-encode" };
+      return false;
+    };
+    c.scheduleZoomRefinement();
+    await tick(0);
+    assert.equal(draws, outcome === "orphan" || outcome === "cancelled twice" ? 2 : 1, outcome);
+    if (outcome === "orphan" || outcome === "already covered") assert.equal(visible.status, "ready", outcome);
+    assert.equal(state.zoomRefinementInFlight, null);
+    assert.equal(state.zoomRefinementTimer, 0);
+  }
 });
 
 test("five rapid zooms produce one scope refresh for the final exact picture", async () => {

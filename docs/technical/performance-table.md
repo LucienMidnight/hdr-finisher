@@ -9,8 +9,18 @@ logged HDR request at that size, 64.18 s after cancellation, hit the
 cache and presented in 42 ms. Source is the December 20 backend.log,
 renderer events 680–695. The gap measures neither rendering time nor
 the duration of the loading message. The log omits the layout switch
-and the identity of the superseding work. Reproduce with Clean Grain
-and check that both panes settle without further input (V1-109).
+and the identity of the superseding work.
+
+V1-109 replay on the same RAW with Clean Grain in a 1408 × 794 window.
+At 85% of single-view Fit (9.15% zoom), single to stacked Compare
+took 5.41 s on 1517b3dd and 1.38 s on the revised build from 50e82f8b.
+The latter kept the exact 858 px HDR picture instead of preparing a new
+729 px one. Both panes settled without another click. Repeated Compare
+took 0.25 s. The script waits 220 ms before checking and polls every
+100 ms. These are single observations through Ready with SDR visible.
+Rapid stacked/split/stacked changes also settled. The long gap in the
+manual session did not recur. [Earlier app](../../codebase/output/v1-dec20/before.log)
+and [revised source](../../codebase/output/v1-dec20/after.log).
 
 ## December 20, 2026 — Match after photographic Tone
 

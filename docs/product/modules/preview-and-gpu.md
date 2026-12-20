@@ -1,3 +1,17 @@
+## December 20, 2026 — Compare at Fit (V1-109)
+
+In automatic Grade preview, size the whole-picture working frame against
+the single viewer. Fit, panning and the wheel stop still follow the visible
+pane. Moving between layouts at the same custom zoom can expose a different
+part of the picture. Check coverage immediately, even when the viewer's
+outer dimensions stayed the same. Reuse the second rendition only while
+its picture and requested size still match.
+
+If a layout change interrupts a refinement, refresh the status and request
+a missing view once when no newer edit, navigation or render owns it.
+A superseded encode is a cancelled request. Actual GPU failures retain the
+existing fallback policy. Keep the mounted frame while work finishes.
+
 ## December 19, 2026 — Keep the whole picture during zoom-out
 
 Tiled Grade work checks the display format on a private one-pixel canvas.

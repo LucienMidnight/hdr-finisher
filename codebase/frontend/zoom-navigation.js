@@ -19,7 +19,7 @@ function discardQueuedZoom() {
 
 function requestedZoomPercent() {
   const held = pendingCustomZoom()?.intent;
-  return queuedContinuousZoom?.percent ?? (held?.mode === "fit" ? state.fitZoomPercent : held?.percent)
+  return queuedContinuousZoom?.percent ?? (held?.mode === "fit" ? state.paneFitZoomPercent : held?.percent)
     ?? state.zoomPercent ?? 100;
 }
 
@@ -325,7 +325,7 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
   const initialPercent = state.zoomPercent;
   if (changed) {
     if (!replay) {
-      window.HDRGradeGesture?.zoomStep(initialPercent, state.fitZoomPercent, continuous);
+      window.HDRGradeGesture?.zoomStep(initialPercent, state.paneFitZoomPercent, continuous);
       if (holdZoomForWholePicture({ mode: "fit", continuous })) return;
     }
     cancelGeometryUnderlayer();
@@ -390,7 +390,7 @@ let navigationWindowPosition = null;
 function navigationWindowWanted() {
   if (!state.session || state.activeWorkflow === "import" || state.navigationWindowMode === "off") return false;
   if (state.navigationWindowMode === "always") return true;
-  return state.zoomMode === "custom" && state.zoomPercent > (state.fitZoomPercent || 100) * 1.001;
+  return state.zoomMode === "custom" && state.zoomPercent > (state.paneFitZoomPercent || 100) * 1.001;
 }
 
 /**
@@ -717,7 +717,30 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
   }, 200);
 }
 
-function scheduleZoomRefinement({ continuous = false } = {}) {
+// A layout change can retire a viewport during encode without submitting
+// another draw. Update stale progress even if the mounted picture now fits.
+function reconcileCancelledCompareZoom(flight, refusal, recovering) {
+  const { lane, target } = flight;
+  if (state.zoomRefinementInFlight !== flight || state.zoomRefinementTimer || gradeZoomMoving()
+    || state.activeWorkflow !== "grade" || state.previewResolutionOverride !== false
+    || state.comparePeekActive || state.beforePeekWanted || pendingCustomZoom() || geometryDraftActive()) return;
+  const viewer = renderViewerStatus();
+  if (recovering || (viewer.detail !== "scale" && !viewer.coarse)) return;
+  const cancelledEncode = refusal === "tiled-encode-failed:superseded-during-encode"
+    && state.lastGpuDraftRefusal.lane === lane && state.lastGpuDraftRefusal.tier === "refinement";
+  if (!cancelledEncode && requiredProcessingLongEdge() === target) return;
+
+  // Only reclaim a missing scale if no edit, pan or renderer owns it.
+  const work = state.renderCoordinator?.state(lane);
+  const scheduler = state.previewScheduler;
+  if (work?.inFlight || work?.pending || work?.panTimerPending || work?.catchUpTimerPending
+    || state.cpuPreviewInflight?.has(lane) || scheduler?.interacting || scheduler?.framePending
+    || scheduler?.frameInFlight || scheduler?.frame != null || scheduler?.settleTimer != null
+    || scheduler?.settleInFlight) return;
+  scheduleZoomRefinement({ recovering: true });
+}
+
+function scheduleZoomRefinement({ continuous = false, recovering = false } = {}) {
   clearZoomScopeRefresh();
   if (!state.session || ((!gpuPreviewEligible(state.currentView))
     && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom())) return;
@@ -770,6 +793,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
       return;
     }
     const generation = state.previewGeneration[lane];
+    const layout = state.compareLayout;
     const current = () => currentScale() && generation === state.previewGeneration[lane];
     const action = globalThis.HDRDiagnostics?.start("grade", "zoom", gradeDiagnosticPhoto(), {
       lane, requested_edge_px: target,
@@ -788,6 +812,10 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
         && accepted.generation === generation && !presentationCoversView(lane, accepted);
       if (!current() || (rendered === false && refusal && transientGpuRefusal(refusal))) {
         action?.finish("cancelled", { route: "refused", reason: "superseded", render_reason: refusal });
+        if ((layout !== "single" || state.compareLayout !== "single")
+          && ownsZoom() && generation === state.previewGeneration[lane]) {
+          reconcileCancelledCompareZoom(flight, refusal, recovering);
+        }
       } else if (rendered === false || missingCoverage) {
         action?.finish("refused", { route: "refused", reason: "zoom_render_refused", render_reason: refusal });
       } else {
@@ -886,6 +914,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const previousPercent = state.zoomPercent;
   const previousFit = state.fitZoomPercent;
+  const previousPaneFit = state.paneFitZoomPercent;
   const previousMode = state.zoomMode;
   const changed = previousMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   if (changed) globalThis.cancelGradeDenoiseSliderWork?.();
@@ -967,6 +996,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
     // Measuring the discarded layout can hide its scrollbars. Restore the
     // mounted view's Fit threshold along with its scroll and zoom.
     state.fitZoomPercent = previousFit;
+    state.paneFitZoomPercent = previousPaneFit;
     syncOverlayPlacement();
     holdZoomForWholePicture(intent);
     return;
@@ -1090,7 +1120,13 @@ function applyZoomGeometry() {
   const deviceRatio = Math.max(1, Number(window.devicePixelRatio) || 1);
   const fitPercent = Math.min(paneWidth * deviceRatio / fitSourceWidth,
     paneHeight * deviceRatio / fitSourceHeight) * 100;
-  state.fitZoomPercent = fitPercent;
+  // Compare can crop the displayed photo without changing its pixel
+  // scale. Keep Grade's processing threshold on the same single-view
+  // basis as gradeFitProcessingEdge. Navigation still fits each pane.
+  state.paneFitZoomPercent = fitPercent;
+  state.fitZoomPercent = state.activeWorkflow === "grade" && state.previewResolutionOverride === false
+    ? Math.min(frameWidth * deviceRatio / fitSourceWidth, frameHeight * deviceRatio / fitSourceHeight) * 100
+    : fitPercent;
   const percent = state.zoomMode === "fit" ? fitPercent : state.zoomPercent;
   const displayWidth = Math.max(1, sourceWidth * percent / (100 * deviceRatio));
   const displayHeight = Math.max(1, sourceHeight * percent / (100 * deviceRatio));
@@ -1238,7 +1274,7 @@ function handleViewerWheel(event) {
   const requested = requestedZoomPercent();
   const nextPercent = clamp(requested * Math.exp(-delta * 0.0022), MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   if (Math.abs(nextPercent - requested) <= 0.001) return;
-  const fit = state.fitZoomPercent;
+  const fit = state.paneFitZoomPercent;
   if (delta > 0 && requested > fit && nextPercent <= fit && state.activeWorkflow === "grade"
     && (pendingCustomZoom() || zoomNeedsWholePicture(lane))) {
     wheelFitStop = { lane, session, at: now };
