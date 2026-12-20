@@ -2,6 +2,22 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Slider marker and Bloom follow-up
+
+[HDR Finisher 0.9.4 · 55c953f8](../../../codebase/output/v1-marker/local/mac-arm64/HDR%20Finisher.app)
+is a separate arm64 [verified local build](../../../codebase/output/v1-marker/signature.log).
+The [layout comparison](../../../codebase/output/v1-marker/layout.log)
+using [the slider fixture](../../../codebase/output/v1-marker/layout.cjs)
+and [packaged check](../../../codebase/output/v1-marker/markers.log)
+confirm the default triangle touches each rail. Label and value positions
+are unchanged. [Node](../../../codebase/output/v1-marker/all-node.log) and
+[Python](../../../codebase/output/v1-marker/all-python.log) passed 7,717
+checks with 118 skips. No grade or pixel changes.
+
+V1-113 remains open. The [Bloom replay](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
+confirmed that preparing a separate Clean Grain image stalls the first
+adjustment even on a quiet machine.
+
 ## December 20 · Compare and Grade test app on the Neo
 
 [Open HDR Finisher 0.9.4](../../../codebase/output/v1-dec20/local/mac-arm64/HDR%20Finisher.app)

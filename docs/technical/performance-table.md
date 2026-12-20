@@ -1,3 +1,32 @@
+## December 20, 2026 — First Bloom with Clean Grain on the Neo
+
+MacBook Neo, 8 GB, 0dbfa46e, DSC05293.ARW, HDR at 25.8%. Manual log
+events 274–299. The 1,456 px Fit image was cached at 11:30:49 WIB.
+The first logged Bloom Amount input at 11:30:56.547 was followed by a miss
+for the 1,024 px Clean Grain image that supplies Bloom. Two requests stopped
+after 1.53 s and 1.50 s as edits continued. During the first Amount and
+Threshold drags the renderer recorded zero changed frames shown.
+
+The request after Threshold release took 5.53 s, including 5.51 s to
+prepare the missing image. The 1,456 px Fit image was a hit again and
+displayed at 11:31:10.917. The 14.37 s interval includes the edits.
+The exact duration of the loading message is unknown. The JavaScript
+and Python suites had started at 11:30:52–53 and overlapped the report.
+Exclude these timings from performance comparisons. V1-113 tracks the
+first-use cost separately from Compare and Deep Clean.
+
+[Quiet packaged replay](../../codebase/output/v1-marker/bloom.log) with
+[the test driver](../../codebase/output/v1-marker/bloom.js), 55c953f8,
+1408 × 794, curated DSC05293.ARW, HDR, Clean Grain, scopes folded.
+The unedited test copy fit at 24.1% and 1,920 px. This replay used
+single clicks and waited for the exact new generation and Ready.
+First Bloom Amount from 0 to 32 took 6.53 s. Of that, 5.29 s was the
+1,024 px reduction. The 1,920 px reduction returned immediately.
+Amount to 45 took 138 ms and Threshold to 65 took 50 ms. Neither
+repeated the 1,024 px reduction. These are individual observations.
+The test reproduces the cold cost independently of suite load. It
+does not recreate the user's preceding edits or interrupted drags.
+
 ## December 20, 2026 — Compare and Fit on the Neo
 
 MacBook Neo, 8 GB, 1517b3dd, DSC00264.ARW, manual Grade session.
