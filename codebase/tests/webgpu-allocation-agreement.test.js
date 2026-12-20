@@ -141,6 +141,44 @@ function createPreview(overrides) {
   return { preview, ledger, Hsl };
 }
 
+test("a pan releases its previous source before drawing but charges it until submitted copies finish", async () => {
+  for (const reader of ["none", "render", "scope", "upload", "pin", "alias"]) {
+    const { preview, ledger } = createPreview();
+    const allocator = preview.gpuAllocator;
+    const current = { sessionId: "s", lane: "hdr", geometrySignature: "{}", sourceIdentity: "src" };
+    const region = (x) => {
+      const identity = `s:hdr:512:{}:src:region:${x},0,128,64`;
+      const entry = { ...current, ...cacheTexture(preview, 128, 64), identity, regionTransport: true };
+      preview.proxies.set(identity, entry);
+      return entry;
+    };
+    const old = region(0);
+    const next = region(64);
+    let finish;
+    const done = new Promise(resolve => { finish = resolve; });
+    preview.device.queue = { onSubmittedWorkDone: () => done };
+    preview.activeRenderCount = reader === "render" ? 2 : 1;
+    if (reader === "scope") preview.activeScopeCount = 1;
+    if (reader === "upload") preview.proxyInflight.set("other", {});
+    if (reader === "alias") preview.aliasSourceProxy(old, "sdr", "job:sdr:source");
+    const pin = reader === "pin" && allocator.pin(old.allocatorEntry);
+    preview.evictStaleProxies({ ...current, keep: next.identity });
+    assert.equal(ledger.liveBytes, next.byteSize + (reader === "none" ? 0 : old.byteSize), reader);
+    assert.equal(allocator.usedBytes(), next.byteSize + old.byteSize, reader);
+    assert.equal(preview.proxies.get(next.identity), next);
+    if (pin) allocator.unpin(pin);
+    preview.proxyInflight.clear();
+    preview.activeScopeCount = 0;
+    while (preview.activeRenderCount) preview.finishActiveRender();
+    await Promise.resolve();
+    assert.equal(ledger.liveBytes, next.byteSize, reader);
+    assert.equal(allocator.snapshot().pendingRetireBytes, old.byteSize, reader);
+    finish();
+    await Promise.resolve();
+    assert.equal(allocator.usedBytes(), next.byteSize, reader);
+  }
+});
+
 test("delivery source alias shares the charge and pin, not texture ownership", () => {
   for (const removeAliasFirst of [true, false]) {
     const { preview } = createPreview();

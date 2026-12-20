@@ -847,6 +847,12 @@
     evictStaleProxies({ sessionId, lane, geometrySignature, sourceIdentity, keep = null } = {}) {
       let evicted = 0;
       const protectedProxy = this.denoiseSourceSelector?.original || null;
+      // A regional upload (including any overlap copy) is submitted before
+      // publication. The sole render now owns the new region, and has not
+      // encoded its graph yet. Other readers still need the usual idle fence.
+      const replacement = keep && this.proxies.get(keep);
+      const canReleaseRegion = replacement?.regionTransport && replacement.texture
+        && this.resourceRenderCount === 1 && !this.activeScopeCount && !this.proxyInflight.size;
       for (const [key, proxy] of [...this.proxies.entries()]) {
         if (key === keep || proxy === protectedProxy) continue;
         const otherSession = proxy.sessionId !== sessionId;
@@ -858,7 +864,10 @@
         const oldRegion = sameLane && String(keep || "").includes(":region:")
           && String(proxy.identity || key).includes(":region:");
         if (!otherSession && !outdated && !oldRegion) continue;
-        this.evictGpuCacheEntry("source-proxy", key);
+        const unused = canReleaseRegion && oldRegion && proxy.regionTransport
+          && proxy.texture !== replacement.texture && proxy.allocatorEntry?.pins === 0
+          && !proxy.sourceProxyOwner && !proxy.sourceProxyAliases?.size;
+        this.evictGpuCacheEntry("source-proxy", key, unused);
         evicted += 1;
       }
       return evicted;

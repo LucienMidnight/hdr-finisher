@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 20 — First native pan on the Neo
+
+V1-115. [Source retirement measurements](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo).
+After upload the old 117 MB region stayed alive into the next draw.
+Releasing it once there are no other readers saved 118 MB on the GPU
+process in the first pan. Time to sharp detail held at 947–965 ms.
+All four pans followed every input. The whole session peaked on the
+Texture pan with Bloom. Check both host readings on a pressure warning.
+Keep Texture drag cadence separate in V1-117.
+
 ## December 20 — First Bloom on the Neo
 
 V1-113. [GPU timing](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)

@@ -490,7 +490,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0046 | 0.004 |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0137 | 0.0072 |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0079 | 0.0051 |  |
-| tests/webgpu-allocation-agreement.test.js | delivery source alias shares the charge and pin, not texture ownership | 25 | 0.8755 | 0.3384 |  |
+| tests/webgpu-allocation-agreement.test.js | a pan releases its previous source before drawing but charges it until submitted copies finish | 26 | 0.8755 | 0.2335 |  |
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.0224 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0117 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0014 |  |

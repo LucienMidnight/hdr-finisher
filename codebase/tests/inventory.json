@@ -7273,11 +7273,11 @@
       "file": "tests/webgpu-allocation-agreement.test.js",
       "suite": "node",
       "area": "webgpu",
-      "purpose": "delivery source alias shares the charge and pin, not texture ownership",
-      "test_count": 25,
+      "purpose": "a pan releases its previous source before drawing but charges it until submitted copies finish",
+      "test_count": 26,
       "seconds": {
         "windows": 0.8755,
-        "mac": 0.3384
+        "mac": 0.2335
       },
       "markers": [],
       "requirements": [],

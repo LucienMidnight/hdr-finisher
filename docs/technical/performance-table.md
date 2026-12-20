@@ -1,3 +1,61 @@
+## December 20, 2026 — Native pan memory on the Neo
+
+V1-115. 8 GB Neo on AC, Low Power Mode off, unlocked desktop with
+T3 Code, Codex and Creative Cloud running. Local Electron 1408 × 794
+at 2×. DSC05622.ARW, standard 19-step Grade replay, Scopes collapsed.
+One [baseline](../../codebase/output/v1-115/current/workflow.json)
+at `92af1d8e` and one [verification](../../codebase/output/v1-115/verify/workflow.json)
+with earlier source retirement. [Baseline log](../../codebase/output/v1-115/current/run.log)
+and [verification log](../../codebase/output/v1-115/verify/run.log).
+
+During the first pan the GPU process peaked at **1.567 GB**, down
+118 MB. The whole app peaked at 2.633 GB during that pan, down 99 MB.
+The largest app sample across the session moved to the Texture pan
+with Bloom, 2.786 GB versus 2.739 GB for the earlier session peak.
+The allocator peaked at 0.850 GB. The app settled at 2.500 GB.
+
+First zoom, first pan, repeat zoom and revisit reached sharp detail
+in 1110, 965, 440 and 364 ms after input. First movement took 6–14 ms
+on the four pans, each with 61/61 moves and no gaps in mounted coverage.
+All 19 final pictures exact via WebGPU, 20 successful bounded peak
+events and no hidden scope graphs. This checks presentation state.
+Physical pixels during motion remain V1-116.
+
+**Why the process charge is larger than the allocator.** Two separate
+diagnostic runs sampled live WebGPU objects every 160 ms and queried
+the owned GPU helper with macOS `footprint`. Compare like measurements
+only. The allocator, JS allocations and macOS charges overlap.
+
+* [Before](../../codebase/output/v1-115/attribution/workflow.json)
+  at the first pan sample, the allocator held 827 MB, live WebGPU
+  objects about 1128 MB excluding canvas surfaces. The render model
+  counted 1079 MB resident including 90 MB estimated canvas swaps,
+  plus 117 MB awaiting destruction. Mapped transfer buffers peaked at
+  68 MB during upload and had fallen to 1.2 MB at this sample.
+  [Process](../../codebase/output/v1-115/attribution/pan.txt) charged
+  1687 MB including 1184 MB unmapped graphics, 205 MB IOSurface,
+  145 MB IOAccelerator and about 154 MB elsewhere. These categories
+  do not identify individual Metal allocations.
+* [After](../../codebase/output/v1-115/release-trace/workflow.json)
+  the same draw held 709 MB in the allocator and about 1010 MB in
+  live objects. The earlier 4096 × 3584 half-float source had been
+  removed from the cache but survived about half a second through the
+  next draw. Once the replacement is published and the old region
+  has no readers, release it and keep charging it through the GPU
+  completion fence. [Unmapped graphics](../../codebase/output/v1-115/release-trace/pan.txt)
+  fell by 116 MB. Both regions can still coexist during upload.
+  [Original probe](../../codebase/output/v1-115/gpu-trace.js) and
+  [adjusted capture trigger](../../codebase/output/v1-115/gpu-trace-release.js).
+
+**Reserve.** All four runs had normal pressure only. The standard
+runs kept 2.835 and 3.006 GB available over 241 and 239 samples.
+The lower Mach estimates reached 1.357 and 1.513 GB respectively.
+They apply if macOS reports pressure or its status is unknown.
+The [earlier warning](#december-20-2026--grade-fixes-on-the-neo)
+remains relevant. Retain both readings and per-process charges on
+the next warning. No change to memory limits, pressure policy, shader
+math or the replay.
+
 ## December 20, 2026 — Shared Clean Grain image for Bloom and HSL
 
 V1-113 on the 8 GB Neo, AC power, Low Power Mode off. Integrated
