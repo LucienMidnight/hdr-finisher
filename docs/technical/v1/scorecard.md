@@ -37,10 +37,12 @@ first correct picture and to the exact settled result separately.
 ## Neo grading replay · V1-114
 
 [December 20 measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
-show a reserve breach after zoom and an older image during pans after
-Texture. The normal run failed memory qualification. Keep these open
-in V1-115 and V1-116. V1-117 tracks slower drags. [Cold Bloom](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
-on DSC05293 remains a separate first-use case.
+showed a reserve breach after zoom and an older image during pans
+after Texture. The [latest replay](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo)
+passed at normal pressure. Recheck V1-115 at the next macOS warning.
+V1-116 covers visible pixels and V1-117 tracks slower drags.
+[Cold Bloom on DSC05293](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
+has a separate first-use check.
 
 Run [one continuous Grade session](../../../codebase/tests/performance/grade-workflow.js)
 alongside the [fixed matrix](../../../codebase/tests/performance/grade-realtime-matrix.js).

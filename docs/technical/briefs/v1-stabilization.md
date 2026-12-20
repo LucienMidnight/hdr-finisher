@@ -2,6 +2,22 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Native pan memory
+
+V1-115, `63d6406d`. [Neo results](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo)
+separate GPU process memory from WebGPU resources and upload buffers.
+The previous source region stayed alive throughout the next draw.
+Releasing it after the replacement arrived saved 118 MB on the first
+pan. The standard replay passed under normal pressure. Keep V1-115
+open for the next natural warning. V1-116 still needs visible pixel
+checks. The earlier Sony delivery warning belongs to V1-083.
+
+[Focused tests](../../../codebase/output/v1-115/charges/target.log)
+passed 126. [Node](../../../codebase/output/v1-115/charges/all-node.log)
+passed 1,996 with one skip. [Python](../../../codebase/output/v1-115/charges/all-python.log)
+passed 5,726 with 117 skips and the existing FastAPI test client
+deprecation warning. All 466 inventory counts matched. No package.
+
 ## December 20 · Exact shared Clean Grain image
 
 V1-113 verified on `c7e491b0`. [Cold breakdown](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)

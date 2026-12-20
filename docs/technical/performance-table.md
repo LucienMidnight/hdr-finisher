@@ -5,7 +5,7 @@ T3 Code, Codex and Creative Cloud running. Local Electron 1408 × 794
 at 2×. DSC05622.ARW, standard 19-step Grade replay, Scopes collapsed.
 One [baseline](../../codebase/output/v1-115/current/workflow.json)
 at `92af1d8e` and one [verification](../../codebase/output/v1-115/verify/workflow.json)
-with earlier source retirement. [Baseline log](../../codebase/output/v1-115/current/run.log)
+with earlier source retirement at `63d6406d`. [Baseline log](../../codebase/output/v1-115/current/run.log)
 and [verification log](../../codebase/output/v1-115/verify/run.log).
 
 During the first pan the GPU process peaked at **1.567 GB**, down

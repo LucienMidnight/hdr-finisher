@@ -20,7 +20,8 @@ no edits or tests” for advice alone.
 
 For V1-113 or V1-115 through V1-117, read the [test chooser](../../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
 and [replay plan](scorecard.md#neo-grading-replay--v1-114) before scheduling a run.
-V1-114 verified the measurement tool. The app still failed the reserve check.
+V1-114 verified the measurement tool. The [latest normal-pressure run](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo)
+passed. Preserve the earlier reserve failure under warning.
 The issue register owns progress on each finding. Keep the unrelated Sony
 delivery warning in V1-083 separate.
 
