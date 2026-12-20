@@ -1,7 +1,7 @@
 ## December 20, 2026 — Shared Clean Grain image for Bloom and HSL
 
-V1-113 on the 8 GB Neo, AC power, Low Power Mode off. Base
-`34138db2`, local Electron, 1408 × 794 at 2×, isolated sessions
+V1-113 on the 8 GB Neo, AC power, Low Power Mode off. Integrated
+`c7e491b0` against `34138db2`, local Electron, 1408 × 794 at 2×, isolated sessions
 and GPU lock. HDR, 42 MP Sony RAW, Clean Grain at Fit 1920 × 1282,
 Scopes closed, HSL Feather unused. One run per condition per photo.
 Timing starts at the first Amount click and ends at the accepted

@@ -4,7 +4,7 @@
 
 ## December 20 · Exact shared Clean Grain image
 
-V1-113 on `34138db2`. [Cold breakdown](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)
+V1-113 verified on `c7e491b0`. [Cold breakdown](../performance-table.md#december-20-2026--cold-bloom-breakdown-on-the-neo)
 isolated repeated native filtering. Steve approved sharing that work
 and keeping each effect on demand. Discarded the untreated and
 double-resize trials. [Integrated results](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
