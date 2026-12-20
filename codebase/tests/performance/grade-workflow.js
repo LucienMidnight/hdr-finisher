@@ -60,6 +60,23 @@ function installNavigation() {
   // presentation times. Never retain textures, grade keys or photo contents.
   const activity = lab.activity = [];
   const note = (kind, fields) => activity.push({ at: performance.now(), kind, ...fields });
+  // Same clock as the visible events. Compare the desktop's pressure
+  // notifications and actual cache releases with the independent host
+  // samples, even when a trim has to wait for a render to finish.
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.data?.type !== 'hdr-memory-pressure' || !event.data.value) return;
+    const { pressure, gradePressure, grainReclaim, reclaimLevel, totalBytes } = event.data.value;
+    note('memory sample', { pressure, gradePressure, grainReclaim, reclaimLevel, totalBytes });
+  });
+  const grainEvent = renderer.grainEvent;
+  renderer.grainEvent = function (event, route, reason, context, fields) {
+    if (event === 'grain_eviction') {
+      note('cache reclaim', { reason, bytes: fields.evicted_bytes, count: fields.evicted_count,
+        byKind: fields.evicted_bytes_by_kind, pressure: fields.snapshot?.pressure_level,
+        requestedBytes: fields.snapshot?.requested_bytes });
+    }
+    return grainEvent.apply(this, arguments);
+  };
   const acquire = renderer.acquireGrainCache;
   renderer.acquireGrainCache = function (slot, key, ...rest) {
     const entry = this.filmCheckpoints.get(slot);

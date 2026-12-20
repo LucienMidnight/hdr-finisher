@@ -2,6 +2,13 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Pressure reported to Grade
+
+V1-115 and V1-117. [Linear sweeps and pressure events](../performance-table.md#december-21-2026--timing-the-grade-test-input-on-the-neo).
+The ordinary wide run passed. The desktop trace caught six macOS
+warnings across three normal relay samples. Check the pressure
+reader before changing cache policy.
+
 ## December 21 · Native zoom memory
 
 V1-115. [Reconstructed tile reuse](../performance-table.md#december-21-2026--native-source-reuse-on-the-neo)

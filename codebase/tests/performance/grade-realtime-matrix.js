@@ -357,17 +357,32 @@ async function gesture(page, locator, control, beforeRelease) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   const start = performance.now();
-  // Fixed points on an absolute clock. If the renderer applies backpressure,
-  // keep the points and report the achieved rate instead of hiding missed ticks.
+  // Waiting for each Playwright acknowledgement can pace the linear
+  // probe at every other refresh. Allow the next point to be sent on
+  // time, with at most two moves outstanding. The workflow still checks
+  // distinct inputs received by the slider. Keep ordinary drags serial.
+  let pending, failure;
   try {
     for (let i = 1; i <= TICKS; i++) {
       await delay(Math.max(0, start + i * TICK_MS - performance.now()));
+      if (failure) throw failure;
       const progress = i / TICKS;
       const f = control.linearSweep ? progress : .75 * progress + .25 * (1 - Math.cos(progress * Math.PI * 3)) / 2;
-      await page.mouse.move(x + dx * f, y + dy * f);
+      const move = page.mouse.move(x + dx * f, y + dy * f);
+      if (!control.linearSweep) await move;
+      else {
+        const previous = pending;
+        pending = move.catch(error => { failure ??= error; });
+        await previous;
+      }
     }
+    await pending;
+    if (failure) throw failure;
     await beforeRelease?.();
-  } finally { await page.mouse.up(); }
+  } finally {
+    await pending;
+    await page.mouse.up();
+  }
 }
 
 async function releaseSample(page, output, stem, side, previous = null) {

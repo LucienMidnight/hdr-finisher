@@ -1,3 +1,38 @@
+## December 21, 2026 — Timing the Grade test input on the Neo
+
+V1-117 and V1-115, product `b87eec8a`, same 8 GB Neo, 1408 × 794
+and heavy Sony grade as [native source reuse](#december-21-2026--native-source-reuse-on-the-neo).
+The linear sweeps request 60 points at 25 ms intervals. Waiting for
+each Playwright response before dispatching the next move often
+spaced Film Grain changes two refreshes apart. That puts the driver
+on the 30 inputs/s minimum even before a stall.
+
+The [probe](../../codebase/output/v1-117/cycle/input-probe.js) allows
+the next scheduled point while one acknowledgement is pending.
+[Result](../../codebase/output/v1-117/cycle/input/workflow.json) ·
+59–60 distinct inputs per sweep at 39.2–40.7/s, exact held and
+settled hashes, 3.006 GB minimum available. Keep the same endpoint,
+direction and density checks. Only `--wide-drags` uses this timing.
+Ordinary gestures still wait for every move.
+
+The [ordinary wide run](../../codebase/output/v1-117/cycle/wide-paced/workflow.json)
+received all 360 changes. Film Grain reached 23.3–26.0 updates/s at
+40 inputs/s. Texture reached 22.33/s overall, 83–86 ms to first
+response and 94–99 ms from release to exact. All 25 steps passed
+with 3.006 GB minimum available and no fallback. Compare Film Grain
+only at matched input rates. The previous slower input gave the app
+more time per change.
+
+**Pressure observation.** The [replay with desktop events](../../codebase/output/v1-117/cycle/pressure/workflow.json)
+failed reserve on the second zoom and revisit. At 37.99–39.21 s,
+six independent samples saw a kernel warning. Desktop reported
+normal pressure at 38.08, 38.57 and 39.08 s. No Grade eviction fired.
+The low at 38.17 s was 1.433 GB Mach, 2.749 GB by kernel percentage,
+2.377 GB charged to the app and 792 MB to Codex. Keep the failure
+even though other apps contributed. Exclude it from speed comparisons.
+Use the workflow's memory events and eviction counts alongside the
+host samples on subsequent runs.
+
 ## December 21, 2026 — Native source reuse on the Neo
 
 V1-115, `20cfc533`, 8 GB A18 Pro MacBook Neo, AC, ordinary desktop,

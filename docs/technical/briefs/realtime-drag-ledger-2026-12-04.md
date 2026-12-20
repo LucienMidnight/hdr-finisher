@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 21 — Input density in linear sweeps
+
+V1-117. [Driver and pressure evidence](../performance-table.md#december-21-2026--timing-the-grade-test-input-on-the-neo).
+Permit the next point while one mouse acknowledgement is pending.
+All six sweeps received 60 distinct changes in the ordinary run.
+Texture reached 22.33/s. Keep the 30 inputs/s floor. Count the
+received values when comparing with previous measurements.
+
 ## December 21 — Source memory while dragging
 
 V1-115. [Packed Clean Grain reads](../performance-table.md#december-21-2026--native-source-reuse-on-the-neo)

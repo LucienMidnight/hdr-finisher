@@ -67,3 +67,23 @@ test("Texture timestamps use queue order and include shared spatial passes insid
     [[true, 2, 3, 3, 1], [false, 2, 3, 3, 1]]);
   assert.throws(() => textureStages(row, records.slice(1)), /Incomplete Film/);
 });
+
+test("a wide drag drains the last mouse move before releasing a failed sweep", async () => {
+  const { gesture } = require("./performance/grade-realtime-matrix.js");
+  let rejectFirst;
+  const events = [];
+  const mouse = {
+    down() { events.push("down"); },
+    move(x) {
+      if (!x) return;
+      events.push("move");
+      if (!rejectFirst) return new Promise((_, reject) => { rejectFirst = reject; });
+      rejectFirst(new Error("first move failed"));
+      return new Promise(resolve => setImmediate(() => { events.push("drained"); resolve(); }));
+    },
+    up() { events.push("up"); },
+  };
+  const locator = { evaluate: (_, arg) => Array.isArray(arg) ? true : [0, 0, 60, 0] };
+  await assert.rejects(gesture({ mouse }, locator, { linearSweep: true }), /first move failed/);
+  assert.deepEqual(events, ["down", "move", "move", "drained", "up"]);
+});
