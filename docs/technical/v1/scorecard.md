@@ -80,6 +80,29 @@ settled whole-picture graph with Scopes collapsed and keeps peak estimation.
 Region and refinement requests still run. Exclude it from app qualification.
 Compare, HDR matching, retouching and delivery remain outside this replay.
 
+### Investigation and retest plan
+
+Use the [test chooser](../../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
+to select a focused check. One coordinator runs it on a quiet Neo, under
+the shared lock, with the user's app closed. Keep the first attempt and
+record the package revision separately from the driver revision. For a
+packaged replay pass `--packaged` after the driver path and point
+`HDR_FINISHER_PACKAGED_EXECUTABLE` at the intended executable. Use the
+normal run for verification. A shorter background wait is useful only
+when reported separately from the time to a correct, sharp picture.
+
+| Issue | What to check on the next relevant change |
+| --- | --- |
+| V1-115 · Scopes | Correlate host pressure with the 960 px settled and 1,200 px refinement requests on first zoom and revisit. Keep both memory readings, 2 GB reserve, app and GPU limits. Separately reopen Scopes, switch lanes and check peak data, overlays and graph freshness. The replay keeps Scopes closed. |
+| V1-116 · Pan | Compare the two Texture pans. Measure old-grade coverage while moving and after release, cancelled work and sharp detail. Separate gaps in pointer delivery from gaps in movement. Check for blank pixels separately if reported. |
+| V1-117 · Drag | Compare the first Exposure change back at Fit, Halation, Film Grain and Texture. Keep the input count, first change, whole-drag rate and longest gap. Use individual matrix controls to isolate repeatable misses. |
+| V1-113 · Bloom | Keep DSC05293 with Clean Grain ready and HSL Feather unused. Compare first Amount, repeated Amount and Threshold. Check an interrupted first adjustment and watch for restarted work or a delay shifted to photo opening. |
+
+Steve requested one continuous replay for the main grading tools first.
+Consider separate realistic Match HDR, local mask, retouch, Proof or export
+journeys later. These are candidates for discussion. Existing coverage
+and release checks for those workflows still apply.
+
 ## Other platforms
 
 | Machine | Evidence still needed |

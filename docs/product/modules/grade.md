@@ -3351,6 +3351,16 @@ expect the old panel layout are repaired under the prerelease remediation
 plan (`docs/technical/briefs/prerelease-remediation-plan-2026-10-24.md`,
 groups U1 to U3), not here.
 
+## December 20, 2026 — Testing a heavy Grade session
+
+The [Neo replay](../../technical/v1/scorecard.md#neo-grading-replay--v1-114)
+keeps edits through zoom, pan and Fit. Use it to check whether the latest
+grade stays visible during navigation and whether controls stay responsive
+after returning to Fit. A correct final image can follow a long stretch
+showing the previous edit. V1-116 and V1-117 track those issues. Keep
+the [first Bloom case](../../technical/performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
+separate because the heavy grade already uses HSL Feather.
+
 ## 5. Open work, in order
 
 - **Informative Denoise measurement GPU validation pending (November 17).**

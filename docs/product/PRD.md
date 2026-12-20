@@ -380,7 +380,12 @@ section 3; the October 18 list below is kept as history.
 
 ### Next performance round: heavy Film looks with Denoise (Steve, November 14, 2026)
 
-The focus of the next round of performance work. On the MacBook Neo
+December 20 update. The [Neo Grade replay](../technical/v1/scorecard.md#neo-grading-replay--v1-114)
+now covers edits followed by zoom, pan and Fit. Use the [test chooser](../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
+to distinguish that workflow from individual slider checks. Other realistic
+workflows remain proposals.
+
+November 14 report. On the MacBook Neo
 (minimum hardware), editing works with many Film look adjustments stacked
 together with Denoise, but it is slow. In Steve's November 14 manual test,
 Tone changes took about 2–3.7 s at 100% zoom; Fit was faster but still

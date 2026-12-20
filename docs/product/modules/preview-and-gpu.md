@@ -895,6 +895,17 @@ pixels are unchanged. The overnight timeouts had no trace, but both live Mac
 reproductions now finish with tiles. The driver reports the unmet condition
 after a two-minute wait and has a six-minute attempt cap of its own.
 
+## December 20, 2026 — Grade navigation and closed Scopes
+
+Use the [continuous replay](../../technical/v1/scorecard.md#neo-grading-replay--v1-114)
+for V1-115 and V1-116. Track first movement, the current grade, sharp
+coverage and background completion separately. The collapsed panel can
+still request a whole-picture graph after the image is sharp. Check both
+settled and refinement work, the system reserve and fresh graph data on
+reopen. The peak experiment is confined to the test window. The
+[normal app run](../../technical/performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
+failed the reserve check.
+
 ## 5. Open work, in order
 
 1. **Completed; stale entry reconciled November 13:** export, Proof and

@@ -16,6 +16,22 @@ Use that same prompt after each handoff. For a narrower assignment,
 replace “the next eligible task” with an issue ID. Add “review only,
 no edits or tests” for advice alone.
 
+## Investigating Grade performance
+
+For V1-113 or V1-115 through V1-117, read the [test chooser](../../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
+and [replay plan](scorecard.md#neo-grading-replay--v1-114) before scheduling a run.
+V1-114 verified the measurement tool. The app still failed the reserve check.
+The issue register owns progress on each finding. Keep the unrelated Sony
+delivery warning in V1-083 separate.
+
+For parallel review, give each investigator one issue and the same app
+revision and trace. Ask which interval the evidence explains, what remains
+uncertain and which focused check could disprove the explanation. The
+coordinator owns new runs, production edits and handoff updates. Raw traces
+live under ignored `codebase/output` on the Neo. If missing, use the
+[tracked measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
+and state what could not be checked.
+
 ## When to switch
 
 - **Continue here** while reproducing a bug, iterating on one fix, waiting

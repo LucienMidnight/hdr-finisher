@@ -1,5 +1,25 @@
 # Preview performance harness
 
+## Choosing a Grade test on the Neo
+
+For a slowdown that appears as edits accumulate, start with the
+[continuous Grade replay and investigation plan](../../../docs/technical/v1/scorecard.md#neo-grading-replay--v1-114).
+It owns the command, photo, gesture order, timing definitions and limits.
+The Mac diagnostic is registered in [the catalogue](../../../docs/technical/test-catalogue.md).
+It runs separately from the everyday tests and the focused release selection.
+
+| Question | Use |
+| --- | --- |
+| What happens if I change Exposure and zoom immediately, pan after Texture, or go back to Fit? | [grade-workflow.js](grade-workflow.js) keeps one 19-step edit history including each first attempt. |
+| Which control is slow at a fixed zoom? | [grade-realtime-matrix.js](grade-realtime-matrix.js) isolates controls. Its positioning and recipe resets change the starting conditions. |
+| Do the graphs keep up while visible? | [Live-scope replay](#grade-live-scope-replay). Collapsed graph work after navigation needs the continuous replay too. |
+| Does the first Bloom adjustment stall before the compact image exists? | [DSC05293 cold case](../../../docs/technical/performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo). The heavy replay has already used HSL Feather. |
+
+Use a fresh output directory per run. Keep `workflow.json` and the launcher
+log together, including failures. Preserve the first run when repeating.
+The optional `--peak-only` control changes the disposable renderer and
+cannot qualify a fix. It leaves the later refinement path active.
+
 ## High ISO Grade matrix
 
 From `codebase`, on the 1408 × 794 MacBook Neo test window:
