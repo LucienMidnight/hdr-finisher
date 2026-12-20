@@ -36,6 +36,15 @@ and [frame size](../../../codebase/output/v1-115/owners.log) fixtures.
 failed the host reserve. Keep the measured limits. Check the GPU
 process footprint outside the allocator before changing cache policy.
 
+V1-113. [Guide checks](../../../codebase/output/v1-113/guide.log),
+[missing fixture cache](../../../codebase/output/v1-113/resume.log),
+[corrected fixture](../../../codebase/output/v1-113/resume2.log)
+and [upload cancellation](../../../codebase/output/v1-113/upload.log).
+The final targeted run passed 105 tests. Retired the speculative Fit
+experiment. The [interrupted first use](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+kept completed work and matched the control pixels. The full-image
+calculation on a miss remains open.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)

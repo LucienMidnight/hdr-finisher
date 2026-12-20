@@ -60,6 +60,29 @@ with 2.749 GB by percentage and 1.367 GB by Mach. Codex, T3, Creative
 Cloud and the test runner were present. On warning the guard uses
 Mach. Surface coverage cannot establish pixel colour.
 
+**V1-113** · Working from `a7ae06e8`, same Neo, DSC05293.ARW,
+Clean Grain at Fit, HSL Feather unused. [First trial](../../codebase/output/v1-113/first/run.log)
+and [paired driver](../../codebase/output/v1-113/bloom.js).
+Preparing the compact image in advance cost 707 ms on Clean Grain
+enable in the [control](../../codebase/output/v1-113/control/run.log)
+and [trial](../../codebase/output/v1-113/paired/run.log).
+[Reassigning boundary pixels](../../codebase/output/v1-113/centres/run.log)
+still cost 474 ms against the [adjacent control](../../codebase/output/v1-113/adjacent/run.log).
+Bloom took 36–37 ms. Both optimisations removed. Steve chose independent startup.
+
+[On-demand driver](../../codebase/output/v1-113/ondemand.js).
+[Interrupted](../../codebase/output/v1-113/interrupt/run.log) and
+[resume](../../codebase/output/v1-113/progress/run.log) re-encoded
+four strips. [Trace](../../codebase/output/v1-113/trace/run.log)
+caught the source upload superseding a render before its signal aborted.
+[After handling both cancellation paths](../../codebase/output/v1-113/upload/run.log),
+the guide resumed at strips 3 and 4. Sixteen strips total.
+Clean Grain enable 6.443 s. First Bloom including movements 4.530 s.
+Next Amount 38 ms and Threshold 42 ms. Fit and Bloom finish textures
+matched the control hashes. The warm DSC05622 replay above reached
+first Bloom in 20.7 ms and 26.1 updates/s. A genuine miss still
+requires full native Clean Grain reconstruction.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

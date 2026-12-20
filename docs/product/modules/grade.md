@@ -1,3 +1,15 @@
+## December 20 — Independent Bloom startup
+
+Steve wants each module to prepare its own expensive inputs on first
+use and retain them for live edits. Enabling Clean Grain alone must
+not prepare Bloom. An exact existing guide from HSL Feather can be
+reused. Amount reuses the prepared light map. Threshold and Radius
+reuse the input to that map. Upstream edits can invalidate either one.
+Keep the same picture definition in Preview, Proof and export.
+
+V1-113 remains open for first use with no prepared guide. See the
+[interrupted slider replay](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo).
+
 ## December 20, 2026 — Compact Grade controls (V1-111)
 
 In Solo, finish folding the previous module before measuring the new one.

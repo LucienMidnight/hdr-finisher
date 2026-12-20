@@ -24,6 +24,12 @@ superseded refinements on four pans. Texture still delivered 10.3/s
 with every Film Grain lookup warm. Profile the 25 input events and
 the Detail passes separately. System reserve still failed.
 
+V1-113. Removed speculative Bloom preparation after a 474–707 ms
+Clean Grain enable cost. With a warm HSL guide Bloom reached 26.1/s.
+Independent first use resumed twice, with no repeated native strips.
+The 4.53 s cold pass still dominates. Separate native transfer, filtering
+and reduction before proposing a different guide definition.
+
 ## December 20 — Continuous heavy Grade replay
 
 Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).

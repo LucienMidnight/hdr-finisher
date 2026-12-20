@@ -691,7 +691,16 @@ test("a reduced Clean Grain frame needs exact native preparation metadata, not a
   assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 2817, "{}", "source", size), null);
   assert.equal(renderer.reducedCleanGrainFrame("photo", "sdr", 3984, "{}", "authored-sdr", size), null);
   assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", null), null);
+  vm.runInContext(frontendSource("geometry-math.js"), context);
+  const selector = renderer.denoiseSourceSelector;
+  const guide = (source = frame, lane = "hdr") => renderer.cleanGrainGuideFrame(
+    source, lane, "source", "{}", {}, grain, selector);
+  assert.deepEqual([guide().width, guide().height], [1024, 684]);
+  assert.equal(guide({ ...frame, sourceEpoch: 4 }), null);
+  assert.equal(guide({ ...frame, workingSpace: "srgb" }), null);
+  assert.equal(guide(frame, "sdr"), null);
   grain.stale = true;
+  assert.equal(guide(), null);
   assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", size), null);
 });
 
@@ -1070,6 +1079,7 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _epoch, region) => {
     if (preempt && strips.length === 2) {
       current = false;
+      if (preempt === "upload") throw Object.assign(new Error("Upload superseded"), { superseded: true });
       throw new DOMException("Zoom changed.", "AbortError");
     }
     return { width: regionWidth, height: regionHeight, region };
@@ -1131,6 +1141,19 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   }
   assert.ok(coverage.every(count => count === 1), "a different layout must fill the whole Fit picture");
   assert.notEqual(withoutCompanion.texture, withCompanion, "a mismatched partial picture is discarded");
+
+  renderer.releaseDenoiseGrainReduced();
+  strips.length = 0;
+  const guide = revision => renderer.ensureDenoiseGrainReduced(proxy, revision, () => current, false,
+    undefined, undefined, () => true, undefined, undefined, renderer.denoiseSourceSelector,
+    { guideControls: { method: "clean_grain", amount: .6 } });
+  preempt = "upload";
+  await assert.rejects(guide(7), { superseded: true });
+  const interruptedGuide = picture;
+  current = true;
+  preempt = false;
+  assert.equal((await guide(8)).texture, interruptedGuide);
+  assert.equal(new Set(strips).size, strips.length, "changing Bloom resumes the same native reconstruction");
 
   renderer.releaseDenoiseGrainReduced();
   let release;

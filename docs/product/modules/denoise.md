@@ -1,3 +1,22 @@
+## December 20 — On-demand Grade guides
+
+On an untransformed matching GPU Clean Grain source, use the known
+native dimensions, colour space and source epoch to request the small
+Bloom or HSL image. Both use native strips. Skip the unfiltered preview
+download. Preserve the source-backed paths for transforms, other source
+lanes, CPU preparation and delivery.
+
+Only interrupted Bloom guide work can resume across grade revisions.
+It must still match the photo, lane, original source, epoch, geometry,
+calibration, guide controls, device generation and strip layout. Keep
+completed strips in the existing bounded cache. A partial entry cannot
+be displayed. An interrupted Fit calculation still requires the same edit.
+
+Also tried making the small image whenever Clean Grain starts. The
+[pair](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+matched pixels but added time to Clean Grain. Removed the trial at
+Steve’s request. Keep the existing combined pass when HSL needs both.
+
 ## December 19 — Deep Clean Fit during a zoomed switch
 
 The existing background job can finish when a Fit click or continuous

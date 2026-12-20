@@ -44,7 +44,7 @@ function rendererHarness() {
   const context = vm.createContext({ window: {}, HDRHslSelectionGpu: HslSelectionGpu, GPUTextureUsage, performance,
     GPUBufferUsage: { STORAGE: 1, COPY_SRC: 2, COPY_DST: 4, MAP_READ: 8 }, GPUMapMode: { READ: 1 },
     HDRTone: require("../frontend/tone-engine.js") });
-  for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "graph-scale.js", "mask-loader.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+  for (const file of ["geometry-math.js", "gpu-allocator.js", "mask-request-coordinator.js", "graph-scale.js", "mask-loader.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
     vm.runInContext(frontendSource(file), context);
   }
   const renderer = new context.window.HDRWebGPUPreview(null);
@@ -236,7 +236,9 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   renderer.prepareLibraryPipelines = async () => {};
   renderer.hslSelectionChannels = () => [{ edge_feather: 48 }];
   renderer.adaptiveDenoiseSelected = () => true;
+  let downloads = 0;
   renderer.loadProxy = async (_id, _lane, edge) => {
+    downloads++;
     assert.equal(edge, original.width);
     return original;
   };
@@ -268,7 +270,8 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
       detailRecovery: .5, finestNoise: .5, fineNoise: .5, mediumNoise: .5, coarseNoise: .5,
       grainEvenness: 1, colorSplotches: 1 },
     cache: { preparedFrame: JSON.stringify(["photo", "hdr", "{}", "source"]),
-      grain: { gpu: true, fitKey: "calibration-1" } },
+      grain: { ...native, gpu: true, fitKey: "calibration-1",
+        sourceEpoch: 4, workingSpace: "acescg", pixelFormat: "rgba16float" } },
   };
   const adjustments = { hdr: {}, sdr: {}, shared: { geometry: {} } };
   const map = (width, options = {}) => renderer.prepareHslFrameMap({
@@ -289,8 +292,10 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
     gpuBytes: 0, receivedAt: performance.now() };
   const zoom = { gradePreview: true, viewport: { x: 0, y: 0, width: 1024, height: 683 } };
   assert.equal(await map(6000, zoom), exposed, "Amount must keep the calibrated guide");
+  const beforeZoom = downloads;
   selector.controls = { ...selector.controls, splotchSize: "large" };
   assert.notEqual(await map(6000, zoom), exposed, "a different cleanup radius changes the reference");
+  assert.equal(downloads, beforeZoom, "the native GPU reduction already supplies the pixels");
   compact = null;
   selector.cache.grain = { ...selector.cache.grain, fitKey: "calibration-2" };
   const recalibrated = await map(1280, { gradeFitBase: true });

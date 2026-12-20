@@ -7570,6 +7570,11 @@
     }
 
     reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size) {
+      const frame = this.cleanGrainFrameMetadata(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size);
+      return frame && this.adaptiveDenoiseFor(frame) ? frame : null;
+    }
+
+    cleanGrainFrameMetadata(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size) {
       const selector = this.denoiseSourceSelector;
       const grain = selector?.cache?.grain;
       if (!grain?.gpu || grain.highIso || grain.stale || selector.controls?.method !== "clean_grain"
@@ -7581,7 +7586,20 @@
       const frame = { width: size.width, height: size.height, sessionId, lane, longEdge, geometrySignature,
         sourceIdentity, identity, workingSpace: grain.workingSpace, sourceEpoch: grain.sourceEpoch,
         nativeFrameSize: { width: grain.width, height: grain.height }, pixelFormat: grain.pixelFormat, byteSize: 0 };
-      return this.adaptiveDenoiseFor(frame) ? frame : null;
+      return frame;
+    }
+
+    // A creative guide and the viewer use different resolutions. Only the
+    // viewer must match selector.identity's display edge. The guide still
+    // needs exactly the same native source, selector, crop and working space.
+    cleanGrainGuideFrame(proxy, lane, identity, geometry, transform, native, selector) {
+      if (!selector || selector !== this.denoiseSourceSelector || !this.adaptiveDenoiseSelected()
+        || !window.HDRGeometryMath.geometryTransformIsNeutral(transform)) return null;
+      const grain = selector.cache.grain;
+      if (!grain || grain.sourceEpoch !== proxy.sourceEpoch || grain.workingSpace !== proxy.workingSpace
+        || grain.width !== native?.width || grain.height !== native.height) return null;
+      const size = window.HDRGeometryMath.frameSizeAtEdge(native, transform, BLOOM_EDGE);
+      return this.cleanGrainFrameMetadata(proxy.sessionId, lane, BLOOM_EDGE, geometry, identity, size);
     }
 
     async renderToFrame(canvas, sessionId, lane, adjustments, curveSampler, longEdge, localAdjustments, editRevision, maskOverlay, referenceWhiteNits, sourceSize, sourceOptions) {
@@ -9635,10 +9653,12 @@
       const current = () => !signal?.aborted && isCurrent()
         && this.device === device && !this.deviceLost && this.resourceGeneration === resourceGeneration
         && selector === this.denoiseSourceSelector && selector.controls === liveControls && selector.selected !== "original";
-      // Completed pixel caches can survive a grade edit. Incomplete work is
-      // narrower: only a return to the same Fit source and edit may adopt it.
+      // Fit must resume the same edit. A creative guide reconstructs native
+      // data upstream of the grade, so another Amount can resume those strips.
+      // Never share a partial guide with Fit or expose it as a finished level.
       const checkpointKey = canCheckpoint && `partial:${JSON.stringify(
-        [key, proxy.lane, proxy.sourceIdentity, proxy.sourceEpoch, revision, controls])}`;
+        [key, proxy.lane, proxy.sourceIdentity, proxy.sourceEpoch, guideControls
+          ? ["guide", proxy.sessionId, proxy.geometrySignature] : revision, controls])}`;
       this.denoiseGrainReductionFlights ||= new Map();
       const flights = this.denoiseGrainReductionFlights;
       while (!cacheOnly() && current() && flights.has(key)) {
@@ -9693,7 +9713,7 @@
         const levels = !displayRegion && clean && zoomLevels ? await zoomLevels(proxy.longEdge).catch(() => []) : [];
         if (cacheOnly() || !current()) return null;
         return this.resizeNativeDenoiseGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile,
+          { checkpointKey, canCheckpoint, controls, liveControls, device, resourceGeneration, levels, beforeSubmit, allowWideTile,
             displayRegion, displayGrid, levelKey, measurementOnly, hslGuide });
       })();
       flights.set(key, work);
@@ -10147,7 +10167,7 @@
     }
 
     async resizeNativeDenoiseGrain(proxy, revision, selector, current, key, signal, action,
-      { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
+      { checkpointKey, canCheckpoint, controls = selector.controls, liveControls = controls, device = this.device,
         resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid,
         levelKey, measurementOnly = false, hslGuide = false } = {}) {
       const start = performance.now();
@@ -10297,7 +10317,7 @@
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
         if (checkpoint?.wideTile) this.releaseDenoiseGrainReduced(checkpointKey);
         return this.resizeNativeDenoiseGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit,
+          { checkpointKey, canCheckpoint, controls, liveControls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit,
             displayRegion, displayGrid, levelKey, measurementOnly, hslGuide });
       }
       const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
@@ -10559,11 +10579,15 @@
         });
         return { ...proxy, ...entry, bindGroups: new Map() };
       } catch (error) {
-        if (error.name === "AbortError" && checkpointKey && nextChunk > 0 && canCheckpoint()
+        // Source transport can notice a replaced render while mapping a
+        // strip, before the request signal aborts. A stale response on a
+        // still-current request must never be treated as a cancellation.
+        const replaced = error.name === "AbortError" || (error.superseded === true && !current());
+        if (replaced && checkpointKey && nextChunk > 0 && canCheckpoint()
           && (await Promise.all(inFlight)).every(fault => !fault) && canCheckpoint()
           && device === this.device && !this.deviceLost && this.sessionId === proxy.sessionId
           && resourceGeneration === this.resourceGeneration && selector === this.denoiseSourceSelector
-          && controls === selector.controls && selector.selected !== "original"
+          && liveControls === selector.controls && selector.selected !== "original"
           && this.denoiseGrainReduced.size < DENOISE_GRAIN_REDUCED_CACHE_SIZE
           && this.denoiseGrainReducedBytes() + result.byteSize <= this.denoiseTileBudget()) {
           const partial = { ...outputEntry(result), nextChunk, chunkLayout, ...(grain.split ? { wideTile: Boolean(fitTile) } : {}) };
@@ -13404,7 +13428,11 @@
           if (!valid()) return null;
           // Use the bounded resize even without a geometry transform. A cold
           // ordinary proxy can hold three native-size float channel copies.
-          const source = reusable || (!compactReference && options?.deliveryGuide)
+          const guide = !reusable && grain?.gpu && nativeEdge > HSL_MAP_EDGE && !compactReference
+            && sourceLane === lane && options?.gradePreview && !options.beforeDeliverySubmit
+            && !options.deliveryGuide && HSL_MAP_EDGE === BLOOM_EDGE
+            && this.cleanGrainGuideFrame(proxy, lane, identity, geometry, adjustments.shared?.geometry, native, selector);
+          const source = reusable || (!compactReference && options?.deliveryGuide) || guide
             || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
             editRevision, identity, { hslFrameSource: !compactReference,
               bloomFrameSource: compactReference ? { controls: compactGuideControls(guideControls) } : undefined,
@@ -13603,17 +13631,24 @@
           const denoise = controls && !useGpuGrain ? compactGuideControls(controls) : null;
           const geometryFixed = !window.HDRGeometryMath.geometryTransformIsNeutral(recipe.shared?.geometry);
           const compact = geometryFixed || denoise ? { controls: denoise } : undefined;
-          const source = options?.deliveryGuide || await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
+          // GPU Clean Grain reconstructs from native strips. Downloading a
+          // resized source solely for its metadata can stall the first drag.
+          const guide = useGpuGrain && sourceLane === rendition && options?.gradePreview
+            && !options.beforeDeliverySubmit && !options.deliveryGuide && !geometryFixed
+            && this.cleanGrainGuideFrame(proxy, rendition, identity, geometry, recipe.shared?.geometry, nativeSize, selector);
+          const source = options?.deliveryGuide || guide || await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
             bloomFrameSource: compact, signal: options?.signal,
             isCurrent: current, beforeSubmit: options?.beforeDeliverySubmit,
           });
           if (!source || !current() || (proxy.sourceEpoch != null && source.sourceEpoch !== proxy.sourceEpoch)) return null;
-          rawPin = this.gpuAllocator?.pin(source.allocatorEntry);
+          if (source.allocatorEntry) rawPin = this.gpuAllocator?.pin(source.allocatorEntry);
           let prepared = source;
           if (useGpuGrain) {
             reduced = await this.ensureDenoiseGrainReduced({ ...source, lane: rendition }, revision, current, false,
-              options?.signal, options?.action, undefined, undefined, undefined, selector,
-              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport, highIsoGuide: true, guideControls: controls });
+              options?.signal, options?.action, guide ? () => selector.cache.grain === grain && !grain.stale : undefined,
+              undefined, undefined, selector,
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport, highIsoGuide: true,
+                hslGuide: Boolean(guide), guideControls: controls });
             if (!reduced || !current()) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             prepared = { ...source, ...reduced };
