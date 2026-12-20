@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 4 · P3 0. 17 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 5 · P3 0. 17 blocked across all phases.
 
 **Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
 
@@ -23,6 +23,7 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-113 · Avoid stalling the first Bloom adjustment with Clean Grain** (P2, Neo, open)
+- **V1-114 · Measure zoom after edits and continuous panning on a heavy grade** (P2, Neo, open)
 
 ## Evidence and handoff
 

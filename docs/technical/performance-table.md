@@ -27,6 +27,26 @@ repeated the 1,024 px reduction. These are individual observations.
 The test reproduces the cold cost independently of suite load. It
 does not recreate the user's preceding edits or interrupted drags.
 
+### Historical Bloom warning in the Neo matrix
+
+Review on December 20 at `bdc731e0`. Both the [December 5 run](../../codebase/output/review-realtime-matrix-integration-dec5/matrix.json)
+at `53828da5` and the [December 10–11 quiet recheck](../../codebase/output/speed-round-2026-12-10/clean-grain-recheck/matrix.json)
+at `5d704454` recorded 90 exact results. On the same heavy DSC05622
+recipe with scopes closed, Bloom Amount at Fit took 2,156 ms and 889 ms
+respectively from first input to first changed picture. The former
+showed zero changes in 1,497 ms of dragging. The latter recorded 31.6 fps
+between live frames and 44 ms from release to the exact picture. Across
+the full drag, 20 updates in 1.477 s averaged 13.5 per second. In each
+run eight of 72 range gestures exceeded 200 ms to first change. These
+historical counts predate later Clean Grain work.
+
+The [comparison](../../codebase/output/speed-round-2026-12-10/matrix-comparison.json)
+flagged Fit Bloom on the intervening pass, which overlapped other CPU work.
+The original stalls were unattributed. The heavy recipe already exercised
+HSL Feather, which can share Bloom's compact image. The records establish
+a symptom, not an identical cause. Keep the DSC05293 click-to-Ready
+replay separate from these drag measurements.
+
 ## December 20, 2026 — Compare and Fit on the Neo
 
 MacBook Neo, 8 GB, 1517b3dd, DSC00264.ARW, manual Grade session.
