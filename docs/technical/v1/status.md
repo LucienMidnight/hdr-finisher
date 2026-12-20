@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 5 · P3 0. 17 blocked across all phases.
+**Outstanding** — P0 0 · P1 15 · P2 4 · P3 0. 17 blocked across all phases.
 
-**Next · V1-110** — Fill gaps across workflows and review long explanations. Keep warnings, keyboard help and the existing hover delay.
+**Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
 
-**Finish when** — Useful one or two line help where possible on controls and their labels. Keep dynamic guidance, clipped names and shortcuts. Check the source catalogue and app.
+**Finish when** — Keep at least 2 GB available and stay inside the app budget. Verify original-size Q100 16-bit HDR JPEG XL with default DSC00636.ARW, exact delivery and Proof identity, full validation and the approved Neo selection with unchanged admission limits. Include sustained queue evidence before closing.
 
-Codex on 8eb0604f. Astra reviewed controls and documentation. Neon is drafting copy.
+The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo) and both Proof comparisons passed. The earlier 1.089 GB reading remains unexplained. Capture both memory readings if it recurs. [Investigation history](../archive/briefs/v1-stabilization-2026-12-18.md#v1-083--sony-memory-history).
 
 ## Current work
 
@@ -23,14 +23,13 @@ Codex on 8eb0604f. Astra reviewed controls and documentation. Neon is drafting c
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-109 · Finish Fit after switching on Compare** (P2, Neo, open)
-- **V1-110 · Complete concise hover help across v1** (P2, Neo, active)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-104 · 8b1d5d07 · Neo. [Perspective after typed edits](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--perspective-after-typed-edits) passed GPU draft reuse, cancellation, edits in flight, Reset and intentional recovery. The tagged viewer required a GPU draft after rapid typing. All 77 focused checks passed.
 - V1-024 · c967d2ae · Neo. Steve accepted the [revised Sony spot and brush controls](../archive/briefs/v1-stabilization-2026-12-18.md#december-18--content-aware-inpaint). Nine GPU cases, saved RAW Library and Proof, ten delivery cases and grouped checks passed. Clone and Heal images stayed identical.
 - V1-106 · 5fdeb872 · Neo [Curves](../../../codebase/output/v1-manual-dec19/curve.log) and [fine adjustment](../../../codebase/output/v1-manual-dec19/fine.log) passed in Electron. A 12 px drag moved 3 px in both lanes.
 - V1-107 · 84ed0180 · Neo [panel](../../../codebase/output/v1-manual-dec19/control-panel-polish.log), [HSL integration](../../../codebase/output/v1-manual-dec19/hsl-integration.log) and [SDR Match](../../../codebase/output/v1-manual-dec19/sdr-match-gpu-interaction.log) passed. Solo defaults off and lasts one session.
 - V1-108 · fc7804c5 · Neo [DSC00786 Fit and continuous zoom](../performance-table.md#december-19-2026--deep-clean-fit-adoption-on-the-neo) adopted the background reduction. The cold display reset replay sampled 1,971 frames with none missing. Separate cold cost in V1-030.
+- V1-110 · c7edd286 · Neo [Electron hover check](../../../codebase/output/v1-tooltips/electron.log) passed at normal and minimum sizes, including distinct value help and disabled PNG Quality. All 188 static sliders have control or heading help. [Node](../../../codebase/output/v1-tooltips/all-node.log), [Python](../../../codebase/output/v1-tooltips/all-python.log) and [final frontend checks](../../../codebase/output/v1-tooltips/frontend-python.log) passed. [Wording catalogue](../../product/tooltips.md).
