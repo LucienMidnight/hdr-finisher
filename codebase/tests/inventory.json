@@ -760,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 45,
+      "test_count": 47,
       "seconds": {
         "windows": 9.1337,
-        "mac": 24.1298
+        "mac": 21.86
       },
       "markers": [],
       "requirements": [],
@@ -7330,10 +7330,10 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 86,
+      "test_count": 88,
       "seconds": {
         "windows": 27.3861,
-        "mac": 41.8119
+        "mac": 33.6479
       },
       "markers": [],
       "requirements": [],

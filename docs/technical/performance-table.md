@@ -83,6 +83,16 @@ matched the control hashes. The warm DSC05622 replay above reached
 first Bloom in 20.7 ms and 26.1 updates/s. A genuine miss still
 requires full native Clean Grain reconstruction.
 
+**V1-117 · Texture input rate.** Offline read of the same
+[final trace](../../codebase/output/v1-115/unified/workflow.json),
+`c2abf55f` navigation and the on-demand guide. Both 25→48 drags gave
+25 input events in 1.45 s, at most 17.2 distinct updates/s. The
+[matrix gesture](../../codebase/tests/performance/grade-realtime-matrix.js#L330)
+reverses near the middle of the drag. Input gaps reached 267–269 ms
+then 232–233 ms. Tiled median queue waits were 44.6–45.0 ms.
+Fifteen live draws still leave room for improvement. Keep the real
+gesture and isolate render throughput with a separate control.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

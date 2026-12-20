@@ -30,6 +30,12 @@ Independent first use resumed twice, with no repeated native strips.
 The 4.53 s cold pass still dominates. Separate native transfer, filtering
 and reduction before proposing a different guide definition.
 
+Offline check of the last trace showed a 17.2/s ceiling from the
+integer Texture inputs. The longest input gap was 269 ms around the
+gesture reversal. The median GPU wait was about 45 ms. Keep the 25→48
+sequence intact and use a wider continuous move as a separate diagnostic
+before attributing gaps to Bloom or the GPU.
+
 ## December 20 — Continuous heavy Grade replay
 
 Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).

@@ -45,6 +45,16 @@ experiment. The [interrupted first use](../performance-table.md#december-20-2026
 kept completed work and matched the control pixels. The full-image
 calculation on a miss remains open.
 
+Grouped verification through `bf1e25e5`. [First Node run](../../../codebase/output/v1-113/all-node.log)
+found five failures. Loaded geometry and graph visibility in the isolated
+harnesses and refreshed only source references in the tooltip catalogue.
+[Focused rerun](../../../codebase/output/v1-113/fixtures.log) 18 passed.
+[Node](../../../codebase/output/v1-113/verified-node.log) 1,995 passed,
+one skipped. [Python](../../../codebase/output/v1-113/all-python.log)
+5,726 passed, 117 skipped, FastAPI test client deprecation warning.
+Refreshed inventory for the two files with new cases. The ordinary
+suites do not qualify the host reserve or physical display. No package.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)
