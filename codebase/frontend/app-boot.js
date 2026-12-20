@@ -373,7 +373,9 @@ function initializePreviewScheduler() {
       present: (request) => (state.acceptedPresentation?.lane === request.lane
         ? state.acceptedPresentation
         : null),
-      canPanRefine: () => Boolean(state.session)
+      // The navigation timer owns the final viewport. An older frame
+      // finishing during motion must not arm a competing pan follow-up.
+      canPanRefine: () => Boolean(state.session) && !state.zoomRefinementTimer
         && !geometryDraftActive()
         && state.acceptedPresentation?.geometrySignature === geometrySignature(),
       onRefusal: (refusal) => {
@@ -1218,7 +1220,17 @@ function bindEvents() {
     } else if (event.pointerId === navigationDragPointer) panFromNavigationPointer(event);
   });
   const endNavigationDrag = (event) => {
-    if (event.pointerId === navigationDragPointer) navigationDragPointer = null;
+    if (event.pointerId === navigationDragPointer) {
+      navigationDragPointer = null;
+      const lane = state.currentView;
+      // Finish the pending owner only. A release must not supersede a new
+      // zoom, create a second pass or launch work for a covered viewport.
+      if (state.zoomRefinementTimer && state.panRefinement?.timer === state.zoomRefinementTimer) {
+        state.panRefinement.rearm(0);
+      } else if (state.renderCoordinator?.cancelPan(lane)) {
+        void requestRoiPanRefinement();
+      }
+    }
     if (event.pointerId === navigationWindowDrag?.pointerId) {
       navigationWindowDrag = null;
       els.navigationThumb.classList.remove("dragging-window");

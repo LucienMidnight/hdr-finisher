@@ -7,6 +7,11 @@ Suppressing closed graphs removed both extra Clean Grain levels. Native
 zoom and pans still crossed reserve. Exposure after Fit still missed the
 Film Grain cache. Investigate viewport cancellation and retained memory.
 
+The first post-edit pan test exposed a competing follow-up after the last
+slider frame. Making the pending viewport request the only owner reduced
+previous-grade coverage to 100 ms with Bloom off and on. Check explicit
+Navigator release and native GPU growth on the next replay.
+
 ## December 20 — Continuous heavy Grade replay
 
 Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).

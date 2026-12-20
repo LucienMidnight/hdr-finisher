@@ -518,6 +518,7 @@ const state = {
   groupPresetContext: null,
   previewCache: { hdr: null, sdr: null },
   zoomRefinementTimer: 0,
+  panRefinement: null,
   zoomRefinementInFlight: null,
   zoomScopeTimer: 0,
   // Lost-wake-up safety net (see initializePreviewScheduler): the number of

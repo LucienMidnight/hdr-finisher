@@ -13,6 +13,12 @@ case and verified the [new SDR lane and peak](../../../codebase/output/v1-115/re
 with a 300 px fixture. The [replay](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
 still failed the host reserve check. Retired the test-only peak bypass.
 
+V1-116. The [initial timer](../../../codebase/output/v1-116/pan.log),
+[base](../../../codebase/output/v1-116/cover.log), [owner](../../../codebase/output/v1-116/owner.log)
+and [release](../../../codebase/output/v1-116/release.log) unit checks passed.
+The [two Neo replays](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+finished all pictures but failed reserve. Recheck release in the next group.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)

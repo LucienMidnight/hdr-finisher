@@ -130,6 +130,38 @@ for (const continuous of [false, true]) {
   });
 }
 
+test("same-scale motion coalesces uncovered detail without cancelling the lane", async () => {
+  const { c, state, tick } = fixture();
+  let position = 0;
+  const draws = [], bases = [], retired = [];
+  state.renderCoordinator.cancelFollowUps = lane => retired.push(lane);
+  c.scheduleGradeUnderlayer = (lane, { pan }) => bases.push([lane, pan]);
+  Object.assign(state, { zoomMode: "custom", zoomPercent: 100 });
+  state.renderCoordinator.cancelLane = () => assert.fail("pan cancelled a same-scale render");
+  c.refineZoomView = async () => { draws.push(position); return true; };
+  c.scheduleZoomRefinement({ continuous: true, pan: true });
+  for (let n = 1; n <= 15; n++) {
+    await tick(80);
+    position = n;
+    state.panRefinement.rearm();
+  }
+  await tick(199);
+  assert.deepEqual(draws, []);
+  await tick(1);
+  assert.deepEqual(draws, [15]);
+  assert.deepEqual(bases, [["sdr", true]]);
+  assert.deepEqual(retired, ["sdr"]);
+  c.scheduleZoomRefinement({ continuous: true, pan: true });
+  position++;
+  state.panRefinement.rearm(0);
+  await tick(0);
+  assert.deepEqual(draws, [15, 16]);
+  c.scheduleZoomRefinement({ continuous: true, pan: true });
+  state.previewGeneration.sdr++;
+  await tick(300);
+  assert.deepEqual(draws, [15, 16], "an edit retires the trailing request");
+});
+
 test("the Navigator starts at settled zoom even when the picture already covers it", async () => {
   const { c, state, viewer, tick } = fixture();
   viewer.target = state.acceptedPresentation.processedLongEdge;

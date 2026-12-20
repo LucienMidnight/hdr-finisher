@@ -134,7 +134,7 @@ function mountPartialPicture(readyBase = false) {
     gpuPreviewEligible: () => true, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
     MIN_ZOOM_PERCENT: 1, MAX_ZOOM_PERCENT: 400,
     cancelGeometryUnderlayer: noop, clearZoomScopeRefresh: noop, scheduleZoomScopeRefresh: noop,
-    drawResidentGradeUnderlayer: async () => false, adoptGradeWholePicture: () => false,
+    scheduleGradeUnderlayer() {}, drawResidentGradeUnderlayer: async () => false, adoptGradeWholePicture: () => false,
     scopePresentationIdentity: noop, previewCanvasFrameSize: () => ({ width: region.frameWidth, height: region.frameHeight }),
   });
   vm.runInContext(frontendSource("zoom-navigation.js") + declarations("syncSharpPatchVisibility", "sharpPatchCoversViewport",

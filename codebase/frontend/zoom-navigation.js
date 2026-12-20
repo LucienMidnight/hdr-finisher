@@ -56,6 +56,7 @@ function resetZoomNavigation() {
   window.clearTimeout(state.zoomRefinementTimer);
   state.zoomRefinementTimer = 0;
   zoomMotionTimer = 0;
+  state.panRefinement = null;
 }
 
 function rememberZoomScroll() {
@@ -740,7 +741,7 @@ function reconcileCancelledCompareZoom(flight, refusal, recovering) {
   scheduleZoomRefinement({ recovering: true });
 }
 
-function scheduleZoomRefinement({ continuous = false, recovering = false } = {}) {
+function scheduleZoomRefinement({ continuous = false, recovering = false, pan = false } = {}) {
   clearZoomScopeRefresh();
   if (!state.session || ((!gpuPreviewEligible(state.currentView))
     && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom())) return;
@@ -755,6 +756,7 @@ function scheduleZoomRefinement({ continuous = false, recovering = false } = {})
   // this zoom and start a whole-frame CPU fallback at the new edge.
   // Drop its live-scope signal too, but keep the current slider drag active.
   state.previewScheduler?.cancel({ keepInteraction: true });
+  state.panRefinement = null;
   // A zoom owns a new scale even before its deferred dispatch runs. Retire
   // the previous scale's catch-up/pan now, rather than letting that work
   // supersede the new viewport or fill the device queue in the meantime.
@@ -764,9 +766,10 @@ function scheduleZoomRefinement({ continuous = false, recovering = false } = {})
   const previous = state.zoomRefinementInFlight;
   const sameScale = mode === "custom" && previous?.mode === mode && previous.target === target
     && previous.sessionId === sessionId && previous.lane === lane
-    && previous.generation === state.previewGeneration[lane] && previous.region
-    && zoomRenderCoversNewView(previous.region, zoomRefinementViewport(target));
-  if (!sameScale) state.renderCoordinator?.cancelLane(lane, "superseded-by-zoom", { detach: true });
+    && previous.generation === state.previewGeneration[lane]
+    && (pan || (previous.region && zoomRenderCoversNewView(previous.region, zoomRefinementViewport(target))));
+  if (pan) state.renderCoordinator?.cancelFollowUps?.(lane);
+  else if (!sameScale) state.renderCoordinator?.cancelLane(lane, "superseded-by-zoom", { detach: true });
   state.inactiveSourceController?.abort();
   state.inactiveSourceController = null;
   // Zoom changes the requested processing scale without changing the edit
@@ -781,12 +784,15 @@ function scheduleZoomRefinement({ continuous = false, recovering = false } = {})
   const ownsZoom = () => state.session?.session_id === sessionId && state.currentView === lane
     && state.zoomMode === mode && (mode === "fit" || state.zoomPercent === percent);
   const currentScale = () => ownsZoom() && requiredProcessingLongEdge() === target;
-  const timer = window.setTimeout(async () => {
+  const scheduledGeneration = state.previewGeneration[lane];
+  const dispatch = async timer => {
     // Keep the timer identity until the prior flight unwinds. A newer zoom
     // can still replace this queued intent, including at the very same edge.
     if (sameScale) await previous.done.catch(() => false);
     if (state.zoomRefinementTimer !== timer) return;
     state.zoomRefinementTimer = 0;
+    state.panRefinement = null;
+    if (pan && (scheduledGeneration !== state.previewGeneration[lane] || state.activeWorkflow !== "grade")) return;
     if (pendingCustomZoom() || !ownsZoom()) { globalThis.wakeNavigationThumbnail?.(); return; }
     if (!currentScale()) {
       scheduleZoomRefinement();
@@ -831,12 +837,25 @@ function scheduleZoomRefinement({ continuous = false, recovering = false } = {})
         globalThis.wakeNavigationThumbnail?.();
       }
     }
-  // A prepared level is just a viewport draw. Give a wheel burst one
-  // short coalescing interval without adding the cold reconstruction delay.
-  }, continuous ? (state.denoise?.controls?.method === "high_iso"
-    && residentGrainZoomEdge() === target ? 40 : CONTINUOUS_ZOOM_SETTLE_MS) : 0);
-  state.zoomRefinementTimer = timer;
-  zoomMotionTimer = continuous ? timer : 0;
+  };
+  // Re-arm only the timer, never the whole zoom transaction. The callback
+  // reads the viewport at dispatch. A new edit or scale retires this owner.
+  const delay = continuous ? (state.denoise?.controls?.method === "high_iso"
+    && residentGrainZoomEdge() === target ? 40 : CONTINUOUS_ZOOM_SETTLE_MS) : 0;
+  const arm = (wait = delay) => {
+    const timer = window.setTimeout(() => dispatch(timer), wait);
+    state.zoomRefinementTimer = timer;
+    zoomMotionTimer = continuous ? timer : 0;
+    if (pan) state.panRefinement = { timer, rearm(wait) {
+      if (state.zoomRefinementTimer !== timer) return;
+      window.clearTimeout(timer);
+      arm(wait);
+    } };
+  };
+  arm();
+  if (pan && mode === "custom" && !state.previewScheduler?.interacting) {
+    scheduleGradeUnderlayer(lane, { pan: true });
+  }
 }
 
 function zoomRefinementViewport(edge) {

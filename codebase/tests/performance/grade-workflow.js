@@ -97,6 +97,13 @@ function installNavigation() {
     note('scope', { tier: request.tier, edge: request.longEdge, collapsed: state.dockCollapsed });
     return scope(request);
   };
+  const drawBase = drawResidentGradeUnderlayer;
+  drawResidentGradeUnderlayer = async function (...args) {
+    const start = performance.now();
+    const drawn = await drawBase(...args);
+    note('base finished', { drawn, start, current: hasValidWholeBase(els.previewCanvas, args[0]) });
+    return drawn;
+  };
   const schedule = scheduleGradeUnderlayer, cancel = cancelGeometryUnderlayer;
   scheduleGradeUnderlayer = function (...args) {
     const previous = geometryUnderlayerTask;

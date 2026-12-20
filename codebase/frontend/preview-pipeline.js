@@ -204,21 +204,27 @@ function drawResidentGradeUnderlayer(lane, edge, generation, isCurrent) {
   });
 }
 
-function scheduleGradeUnderlayer(lane) {
+function scheduleGradeUnderlayer(lane, { pan = false } = {}) {
   const canvas = els.previewCanvas;
   const accepted = state.acceptedPresentation;
   if ((state.activeWorkflow !== "grade" || lane !== state.currentView || state.zoomMode !== "custom"
     || !canvas.hdrFrameRegion || regionCoversWholeFrame(canvas.hdrFrameRegion)) || hasValidWholeBase(canvas, lane)
     || pendingCustomZoom() || state.previewScheduler?.interacting || denoiseNoiseViewActive(lane)
-    || accepted?.lane !== lane || accepted?.generation !== state.previewGeneration[lane]) return;
+    || accepted?.lane !== lane || (!pan && accepted.generation !== state.previewGeneration[lane])) return;
+  // The newly exposed area needs the current grade before the sharp patch
+  // can be accepted. Reuse only a mounted base from this photo and geometry.
+  if (pan && (!hasMountedWholeBase(canvas, lane) || highIsoZoomActive(lane)
+    || (state.denoise?.enabled && (state.denoiseRuntime[lane]?.dirty
+      || state.denoiseRuntime[lane]?.analysisInFlight)))) return;
   if (geometryUnderlayerTask?.key === currentWholeFrameKey(lane)) return;
   cancelGeometryUnderlayer();
   const generation = state.previewGeneration[lane];
   const key = currentWholeFrameKey(lane);
   const task = geometryUnderlayerTask = { lane, key, timer: null };
+  const zoom = state.zoomPercent;
   const isCurrent = () => geometryUnderlayerTask === task && state.activeWorkflow === "grade"
     && state.currentView === lane && state.zoomMode === "custom"
-    && currentWholeFrameKey(lane) === key && !geometryDraftActive() && !state.comparePeekActive
+    && state.zoomPercent === zoom && currentWholeFrameKey(lane) === key && !geometryDraftActive() && !state.comparePeekActive
     && !state.beforePeekWanted && !state.comparePendingPeek && !state.previewScheduler?.interacting;
   const deadline = performance.now() + 380;
   const dispatch = async () => {
@@ -229,7 +235,8 @@ function scheduleGradeUnderlayer(lane) {
         return;
       }
       const renderer = state.gpuPreview;
-      if (renderer?.activeRenderCount || renderer?.activeScopeCount || state.zoomRefinementTimer
+      const panWaiting = pan && state.panRefinement?.timer === state.zoomRefinementTimer;
+      if (renderer?.activeRenderCount || renderer?.activeScopeCount || (state.zoomRefinementTimer && !panWaiting)
         || state.zoomRefinementInFlight || state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest
         || state.scopeRequestInFlight || state.pendingScopeRequest || navigationThumbnail.controller
         || !state.renderCoordinator?.canStartUnderlayer(lane)) {
@@ -237,13 +244,16 @@ function scheduleGradeUnderlayer(lane) {
           task.timer = window.setTimeout(dispatch, 35);
           return;
         }
-      } else await drawResidentGradeUnderlayer(lane, denoiseUnderlayerEdge(), generation, isCurrent);
+      } else {
+        const drawn = await drawResidentGradeUnderlayer(lane, denoiseUnderlayerEdge(), generation, isCurrent);
+        if (drawn && isCurrent()) syncSharpPatchVisibility(lane);
+      }
     } catch {
       // Optional work; an explicit zoom-out can request a normal whole picture.
     }
     if (geometryUnderlayerTask === task) geometryUnderlayerTask = null;
   };
-  task.timer = window.setTimeout(dispatch, 175);
+  task.timer = window.setTimeout(dispatch, pan ? 0 : 175);
 }
 
 let previewCapacityRecovery = null;
@@ -1644,7 +1654,7 @@ async function renderGpuDraftForView(lane, request) {
         // A newer zoom may already be waiting for this same-scale pass to
         // unwind. Only uncovered panning without that owner needs follow-up.
         if (!state.zoomRefinementTimer && !state.renderCoordinator?.notePan(lane)) {
-          scheduleZoomRefinement({ continuous: true });
+          scheduleZoomRefinement({ continuous: true, pan: true });
         }
         return refuse("superseded-viewport-changed");
       }

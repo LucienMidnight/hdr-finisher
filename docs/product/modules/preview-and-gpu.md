@@ -8,6 +8,16 @@ has no hidden proxy reading to report. Visible graph fallback is unchanged.
 Closing retires stale graph work. Reopening requests the current lane and
 selection. Keep overlays, highlight anchors and picture refinement independent.
 
+## December 20 — Panning after an edit
+
+Same-scale movement keeps one trailing detail request for an uncovered
+pan. The existing whole-picture update can use resident inputs during
+the pan while waiting for sharp detail. Keep the mounted picture until
+the GPU fence, then apply the existing single-grade coverage rule.
+The coordinator must not add an independent follow-up during this wait.
+Navigator release advances the pending request. Ordinary scroll stops
+use the coordinator quiet period for Clean Grain.
+
 ## December 20, 2026 — Compare at Fit (V1-109)
 
 In automatic Grade preview, size the whole-picture working frame against

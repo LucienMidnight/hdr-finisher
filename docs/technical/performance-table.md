@@ -12,6 +12,19 @@ Host reserve still failed during native zoom and pan work, minimum
 1.109 GB on the first pan. App and GPU peaks 3.276 and 1.462 GB.
 Track the independent process charges on subsequent runs.
 
+**V1-116** · Working from `dafebf3d`. [First attempt](../../codebase/output/v1-116/pan/workflow.json)
+([log](../../codebase/output/v1-116/pan/run.log)). A second pan timer
+preempted the resident base with Bloom on. [Single owner](../../codebase/output/v1-116/owner/workflow.json)
+([log](../../codebase/output/v1-116/owner/run.log)). In both Texture pans
+the older key lasted 100 ms and the resident redraw finished in 98–103 ms
+from movement. Sharp in 1.15–1.43 s after release. No coverage gaps.
+Both runs failed reserve. The second reached 1.256 GB available with
+the GPU helper charged 2.118 GB. Ordinary pans started native fetches
+during motion after a 33 ms pause. Check the coordinator's normal quiet
+period and explicit Navigator release alongside Film cache replacement.
+Both pan runs used a locked display. They measure submitted work and
+surface identity only. Check user-visible smoothness separately.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

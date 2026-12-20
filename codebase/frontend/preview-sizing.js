@@ -287,7 +287,13 @@ function noteViewerPan() {
   }
   // An applied zoom already has a refinement timer that measures the latest
   // viewport when it runs. An unchanged scroll must not interrupt a hold.
-  if (gradeZoomMoving() || pendingCustomZoom()) return true;
+  if (gradeZoomMoving() || pendingCustomZoom()) {
+    // Panning at the same scale changes only the destination. Keep the
+    // current work and give the final viewport a full quiet interval.
+    if (userPan && state.zoomRefinementTimer
+      && state.panRefinement?.timer === state.zoomRefinementTimer) state.panRefinement.rearm();
+    return true;
+  }
   const accepted = state.acceptedPresentation;
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
@@ -310,17 +316,19 @@ function noteViewerPan() {
     return true;
   }
   cancelGeometryUnderlayer();
-  const cleanGrain = state.denoise?.controls?.method === "clean_grain";
+  // A Clean Grain viewport can take a second to reconstruct. A single
+  // missed 30 Hz scroll event isn't a stop. Use the coordinator's normal
+  // quiet period, with explicit release advancing the pending request.
   const target = requiredProcessingLongEdge();
   if ((!region || (accepted?.processedLongEdge === target && accepted?.generation === state.previewGeneration[lane]))
-    && state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined)) return true;
+    && state.renderCoordinator?.notePan(lane, liveGpuGrain && state.denoise?.controls?.method === "high_iso" ? 70 : undefined)) return true;
   // The coordinator's tile follow-up requires an accepted current tiled pass.
   // A hidden, superseded or direct patch is not such a pass, but its newly
   // exposed viewport still needs a render at the current scale.
   if (userPan && state.zoomMode === "custom" && !geometryDraftActive()
     && !state.comparePeekActive && !state.beforePeekWanted
     && (cancelledZoom || (region && (!covered || zoomNeedsWholePicture(lane))))) {
-    scheduleZoomRefinement({ continuous: true });
+    scheduleZoomRefinement({ continuous: true, pan: true });
     return true;
   }
   return false;
