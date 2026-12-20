@@ -65,7 +65,10 @@ def test_local_adjustments_use_mode_folder_and_new_tool_toolbar() -> None:
     assert 'class="local-stack-surface control-panel-scroll"' in html
     assert 'role="toolbar" aria-label="Choose a local mask tool"' in html
     assert 'data-local-tool="linear_gradient"' in html
-    assert 'title="New linear gradient adjustment"' in html
+    gradient = re.search(r'<button [^>]*data-local-tool="linear_gradient"[^>]*>', html)
+    assert gradient and 'aria-label="New linear gradient adjustment"' in gradient[0]
+    tip = re.search(r'title="([^"]+)"', gradient[0])
+    assert tip and tip[1] != "New linear gradient adjustment"
     assert 'data-local-tool="brush"' in html and 'data-local-tool="path"' in html
     assert 'body[data-grade-mode="local"] #grade-workflow-panel > :not(.grade-header):not(.local-adjustments-group)' not in css
     assert 'if (response.status === 409)' in javascript

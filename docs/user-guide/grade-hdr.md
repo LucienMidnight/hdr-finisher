@@ -13,6 +13,10 @@ and enable Highlight Compression when you need a guaranteed delivery peak.
 
 ## Panel order and Peak
 
+For help with a slider, pause over its label or track for 2.5 seconds.
+You can also use Tab to focus the slider. Pause over an editable number
+to see its allowed range and how to type a value. Press Escape to dismiss help.
+
 Turn on **Solo** in the Control Panel header to close other modules as
 you open one in Global or Local. Closing a module keeps its effect.
 Solo starts off each time you launch the app.

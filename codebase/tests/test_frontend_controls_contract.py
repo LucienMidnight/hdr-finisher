@@ -193,17 +193,18 @@ def test_explanatory_copy_uses_title_hover_without_persistent_helper_rows() -> N
     class TargetingTooltips(HTMLParser):
         def __init__(self):
             super().__init__()
-            self.targeting = []
+            self.targeting = {}
 
         def handle_starttag(self, tag, attrs):
             fields = dict(attrs)
             if tag == "label" and fields.get("for", "").endswith("-center") and "data-tooltip" in fields:
-                self.targeting.append(fields["data-tooltip"])
+                self.targeting[fields["for"]] = fields["data-tooltip"]
 
     targeting = TargetingTooltips()
     targeting.feed(html)
-    assert len(targeting.targeting) == 6
-    assert all(targeting.targeting)
+    for scope in ("hdr", "sdr", "local"):
+        for zone in ("shadows", "midtones", "highlights"):
+            assert targeting.targeting[f"{scope}-{zone}-center"].strip()
     detail_header = html.split('data-group="detail"', 1)[1].split('data-section-path="current.detail_section_enabled"', 1)[0]
     assert 'class="group-toggle"' in detail_header and 'data-tooltip=' in detail_header
     assert 'data-tooltip="Controls physical enlargement for halation, resolution, and grain.' in html

@@ -82,6 +82,16 @@ const out=path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{re
  await page.evaluate(()=>{document.querySelector('[data-group="hdr-tone"]').classList.remove('collapsed');});
  const highlight='[data-control-path="hdr.highlights"] label';
  await tooltip(page,highlight,'highlights');
+ const exposure=page.locator('#hdr-exposure');
+ await exposure.scrollIntoViewIfNeeded();
+ const help=await exposure.evaluate(slider=>{
+  const row=slider.closest('.control-row');
+  return [row.querySelector('label'),slider,row.querySelector('output')].map(el=>HDRTooltips.textFor(el));
+ });
+ assert.ok(help[0]&&help[2],'Exposure and its editable number have help');
+ assert.equal(help[1],help[0],'slider explains the same adjustment as the label');
+ assert.notEqual(help[2],help[0],'number retains typing instructions');
+ await tooltip(page,'#hdr-exposure','exposure-slider');
  const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setDeviceMetricsOverride',{width:1100,height:720,deviceScaleFactor:2,mobile:false});
  await tooltip(page,highlight,'highlights-minimum');await popup(page,'#film-stock','grade-minimum');await popup(page,'#'+await scope.getAttribute('id'),'scopes-minimum');
  await page.evaluate(()=>activateWorkflowTab('proof'));
@@ -95,6 +105,15 @@ const out=path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{re
  await page.evaluate(()=>activateWorkflowTab('export'));
  await popup(page,'#export-format','export-minimum');
  await tooltip(page,'#export-preset','export-minimum');
+ const format=page.locator('#export-format'),previousFormat=await format.inputValue();
+ await format.selectOption('sdr_png');
+ await page.waitForFunction(()=>document.querySelector('#export-quality:disabled')?.closest('.disabled-setting')?.dataset.nativeTooltip);
+ const quality=await page.locator('#export-quality').evaluate(slider=>{
+  const row=slider.closest('.disabled-setting');
+  return [row,slider,row.querySelector('label')].map(el=>HDRTooltips.textFor(el));
+ });
+ assert.ok(quality[0]&&quality.every(value=>value===quality[0]),'disabled Quality explains the unavailable setting on both the slider and label');
+ await format.selectOption(previousFormat);
  await page.evaluate(()=>HDRApplicationShell.openSettings('performance'));
  await popup(page,'#settings-rendering-mode','dialog-minimum');
  await page.locator('#settings-close').click();

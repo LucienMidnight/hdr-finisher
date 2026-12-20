@@ -4127,7 +4127,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 1.0393,
-        "mac": 0.4303
+        "mac": 0.29
       },
       "markers": [],
       "requirements": [],
@@ -4141,7 +4141,7 @@
       "test_count": 11,
       "seconds": {
         "windows": 0.5782,
-        "mac": 0.0459
+        "mac": 0.057
       },
       "markers": [],
       "requirements": [],
@@ -4169,7 +4169,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.036,
-        "mac": 0.0371
+        "mac": 0.0406
       },
       "markers": [],
       "requirements": [],
@@ -4197,7 +4197,7 @@
       "test_count": 14,
       "seconds": {
         "windows": null,
-        "mac": 0.2335
+        "mac": 0.2331
       },
       "markers": [],
       "requirements": [],
@@ -7207,7 +7207,7 @@
       "test_count": 3,
       "seconds": {
         "windows": 1.5022,
-        "mac": 0.9033
+        "mac": 0.9114
       },
       "markers": [],
       "requirements": [],
@@ -7217,11 +7217,11 @@
       "file": "tests/tooltips.test.js",
       "suite": "node",
       "area": "tooltips",
-      "purpose": "Escape cancels pending help but still reaches the dialog",
-      "test_count": 5,
+      "purpose": "range help follows the current heading and keeps live control warnings",
+      "test_count": 6,
       "seconds": {
         "windows": 0.0075,
-        "mac": 0.0066
+        "mac": 0.0076
       },
       "markers": [],
       "requirements": [],

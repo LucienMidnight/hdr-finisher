@@ -191,7 +191,8 @@ def test_linear_workflow_uses_tab_specific_rails_and_reports_export_readiness() 
     assert html.index('id="chrome-proof-refresh"') < html.index('id="chrome-proof-status"')
     assert 'class="proof-explainer"' not in html
     assert 'data-tooltip="Renders the actual delivered file through this app\'s Chromium HDR pipeline."' in html
-    assert 'data-tooltip="Proofs refresh on demand. Grading changes mark the result stale without interrupting editing."' in html
+    refresh = re.search(r'<button [^>]*id="chrome-proof-refresh"[^>]*data-tooltip="([^"]+)"', html)
+    assert refresh and "proof" in refresh[1].lower() and "stale" in refresh[1].lower()
     assert 'id="chrome-proof-popover"' not in html
     assert 'id="chrome-proof-image"' in html
     assert 'id="review-chrome-proof"' not in html

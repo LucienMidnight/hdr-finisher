@@ -5,7 +5,7 @@
   // Steve's neighbour decision is pending. Zero means every target waits.
   const NEIGHBOUR_WINDOW_MS = 0;
   const KEEP_SHORTCUT_ONLY = true; // Steve can remove labelled shortcut help here.
-  const selector = '[data-tooltip], [data-tip], [data-native-tooltip], [title], button[aria-label], [role="separator"][aria-label], select, .lane-switch button, .scope-title-wrap, .preview-title-wrap, .source-filename-wrap';
+  const selector = '[data-tooltip], [data-tip], [data-native-tooltip], [title], button[aria-label], [role="separator"][aria-label], select, input[type="range"], .lane-switch button, .scope-title-wrap, .preview-title-wrap, .source-filename-wrap';
   function install() {
     if (window.HDRTooltips) return;
     const tooltip = document.createElement('div');
@@ -64,16 +64,27 @@
     const normalized = text => text.toLowerCase().replace(/[.…:]+$/g, '').trim();
     function textFor(trigger) {
       if (!trigger.getClientRects().length) return "";
+      // Export puts the reason on the whole row, including its label.
+      const disabledRow = trigger.closest('.disabled-setting');
+      if (disabledRow !== trigger && disabledRow?.dataset.nativeTooltip) return disabledRow.dataset.nativeTooltip;
       const authored = trigger.querySelector('.title-tooltip');
       if (trigger.matches('.source-filename-wrap')) return trigger.classList.contains('has-overflow') ? authored?.textContent.trim() || '' : '';
       if (trigger.matches('select') && !trigger.dataset.tooltip && !trigger.dataset.tip && !trigger.dataset.nativeTooltip) return clipped(trigger) ? trigger.selectedOptions[0]?.textContent || '' : '';
-      const text = trigger.dataset.tooltip || trigger.dataset.tip || trigger.dataset.nativeTooltip || authored?.textContent.trim() || trigger.getAttribute('aria-label') || '';
-      const label = trigger.matches('input[type="range"]')
-        ? visibleLabel(trigger.closest('.control-row')?.querySelector('.control-heading label') || trigger)
-        : visibleLabel(trigger);
+      // Read the current label on demand. Tone and peak limits can change
+      // after setup, and a control's own warning must still take priority.
+      const heading = trigger.matches('input[type="range"]')
+        ? trigger.closest('.control-row')?.querySelector('.control-heading label, .instrument-control-label') || trigger.labels?.[0]
+        : null;
+      const text = trigger.dataset.tooltip || trigger.dataset.tip || trigger.dataset.nativeTooltip || authored?.textContent.trim()
+        || heading?.dataset.tooltip || heading?.dataset.tip || heading?.dataset.nativeTooltip || trigger.getAttribute('aria-label') || '';
+      const label = visibleLabel(heading || trigger);
       // Explanation, warnings and disabled reasons always survive. Only names
       // and repeated values are conditional on visible ink / actual overflow.
       if (trigger.matches('input, select') && text === (trigger.matches('select') ? trigger.selectedOptions[0]?.textContent : trigger.value)) return clipped(trigger) ? text : '';
+      if (trigger.matches('select') && clipped(trigger)) {
+        const option = trigger.selectedOptions[0]?.textContent.trim();
+        if (option && !text.includes(option)) return `${option} · ${text}`;
+      }
       if (trigger.matches('.directory-browser-entry, .folder-name, .library-file-name, .picker-tile-name, .directory-browser-entry-name, .name, #place-title, #picker-preview-name') && (text === trigger.dataset.path || text === label)) return clipped(trigger) ? text : '';
       const namedOnly = trigger.matches('#index-status') && normalized(text) === 'library activity';
       const [name, ...keys] = text.split(/\s*·\s*/);

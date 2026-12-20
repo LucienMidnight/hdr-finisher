@@ -29,10 +29,14 @@ test('inventory reads windows, templates, fallback names and helper text without
       'control.title = note.textContent;',
       'const markup = `<button title="Embedded help">Embedded</button>`;',
       'const exportOptionTooltips = { precision: { full: "All detail" } };',
+      'const localMaskTips = { brush_flow: "Build up the mask." };',
+      'const hslSliderTips = { width: "Select more colours." };',
       'help(node, "Export version explanation");',
       '// fake.title = "Not a tooltip";',
     ].join('\n'));
     const entries=extract(root);
+    assert.ok(entries.some(e=>e.text==='Build up the mask.'&&e.name==='localMaskTips / brush_flow'));
+    assert.ok(entries.some(e=>e.text==='Select more colours.'&&e.name==='hslSliderTips / width'));
     for(const text of ['Black & white','Reset','Full size','Extra help','Close dialog','A; comma, and ) in text','Embedded help','All detail','Export version explanation','filename'])assert.ok(entries.some(e=>e.text===text),text);
     assert.ok(entries.some(e=>e.text.includes('Ready to export')&&e.name==='note.textContent'));
     assert.ok(entries.some(e=>e.text.includes('Hover.${gesture}')&&e.kind.includes('dynamic')));

@@ -223,10 +223,10 @@
       const label = input.closest(".control-row")?.querySelector("label");
       if (!label || label.dataset.tonePreviewTip) continue;
       label.dataset.tonePreviewTip = "true";
-      const gesture = ["blacks", "whites"].includes(selected.zone) && selected.dimension === "amount"
-        ? ` ${window.HDRShortcuts.isMac() ? "Option" : "Alt"}-drag to inspect finished clipping. Whites: black background, white where all channels clip. Blacks: white background, black where all channels crush. RGB and mixed colours show which channels reach the endpoint.`
-        : "";
-      label.dataset.tooltip = `${label.dataset.tooltip || ""} Hover or drag to see the affected brightness range on the histogram.${gesture}`.trim();
+      const hint = ["blacks", "whites"].includes(selected.zone) && selected.dimension === "amount"
+        ? `${window.HDRShortcuts.isMac() ? "Option" : "Alt"}-drag to see clipping.`
+        : "See the range on the histogram.";
+      label.dataset.tooltip = `${label.dataset.tooltip || ""} ${hint}`.trim();
       label.classList.add("tooltip-trigger");
     }
   }

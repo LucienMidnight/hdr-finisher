@@ -1,6 +1,6 @@
 # HDR Finisher Tooltip Copy
 
-This file is the reviewable copy registry for explanatory tooltips. Copy strings from here into application markup or script without rewriting them in place. Interaction rules live in `../product/archive/HDR_Finisher_PRD_v1.2.md` (archived; current requirements are in the module PRDs under `../product/modules/`).
+Use the [editing catalogue](../product/tooltips.md) for current text and source locations. This registry records reviewed examples. The [design guidelines](HDR_Finisher_Design_Guidelines.md) cover interaction and placement.
 
 Timing validation allows 2.4–2.9 seconds on the MacBook Neo (timer and frame
 scheduling); no early tooltip at 2.2 seconds.
@@ -66,12 +66,12 @@ Trigger delay: 2.5 seconds on the PREVIEW WINDOW title hover. The same tooltip a
 
 | ID | Trigger | Copy-ready tooltip text |
 |---|---|---|
-| `local.new_brush` | Brush tool | New brush adjustment |
-| `local.new_gradient` | Linear gradient tool | New linear gradient adjustment |
-| `local.new_luma` | Luma range tool | New luma range adjustment |
-| `local.new_path` | Path tool | New path adjustment |
-| `retouch.heal_soon` | Heal · Soon | Not built yet |
-| `retouch.clone_soon` | Clone · Soon | Not built yet |
+| `local.new_brush` | Brush tool | Brush · Drag to paint. Use [ and ] to resize, Alt to erase. |
+| `local.new_gradient` | Linear gradient tool | Linear gradient · Drag from full strength to zero. |
+| `local.new_luma` | Luma range tool | Luma range · Sample brightness. Hold Alt to remove tones. |
+| `local.new_path` | Path tool | Path · Click for corners or drag for curves. Use at least three points. |
+| `retouch.heal` | Heal | Heal · Blend sampled detail into the surrounding color and light. |
+| `retouch.clone` | Clone | Clone · Copy pixels directly from a chosen source. |
 | `retouch.retry` | Selected repair Retry | Retry with next seed |
 
 
@@ -102,24 +102,25 @@ full text only when actually clipped; accessible names stay available.
 | `hdr.highlight_compression.fixed_cap` | Mode: Fixed cap | Fixed cap leaves values below Start unchanged and smoothly compresses brighter colours toward Target Peak, preserving colour ratios without measuring the image peak. |
 | `sdr.highlight_compression.fixed_cap` | Mode: Fixed cap | Fixed cap leaves values below Start unchanged and smoothly compresses brighter colours toward display white, preserving colour ratios without measuring the image peak. |
 
-## Five-control Tone (November 15, 2026)
+## Photographic Tone (December 20, 2026)
 
 | ID | Trigger | Copy-ready tooltip text |
 |---|---|---|
-| `tone.blacks` | Blacks | Lifts or clips the narrow black floor. Tones above the floor are unchanged. Tone ranges are selected before any of the five controls. |
-| `tone.whites` | Whites | Adjusts the top stop below Target Peak (display white in SDR). Positive values overdrive Film Look; final Highlight Compression still owns the delivery ceiling. |
-| `tone.center` | Center | Where the zone sits, in stops from photographic mid-grey: 18% of reference white. Exposure runs first. |
-| `tone.width` | Width | How many stops the zone covers. Its effect fades smoothly at both ends and is gated away from the black floor and white peak. |
-| `tone.range-preview` | All five Tone labels, Center and Width (global/local) | Hover or drag to see the effective, endpoint-protected range and limiter. |
-| `tone.clipping-preview` | Blacks and Whites labels (global/local), appended to range copy | Alt/Option-drag to inspect finished clipping. Pale dots mean endpoint only; RGB marks lost channels; dashed RGB marks channels newly reaching an endpoint. |
+| `tone.blacks` | Blacks | Deepen the darkest shadows or lift black. |
+| `tone.whites` | Whites | Brighten or dim white surfaces and reflections. |
+| `tone.center` | Center | Set the center in stops from middle gray. |
+| `tone.width` | Width | Widen or narrow the range in stops. |
+| `tone.range-preview` | Shadows, Midtones, Highlights, Center and Width | See the range on the histogram. |
+| `tone.clipping-preview` | Blacks and Whites, after the explanation | Option-drag to see clipping. (Windows and Linux use Alt-drag.) |
 
-The range key says **Pre-look neutral-ray range**, with **before spatial mask**
-and opacity for locals. The clipping key says **Finished, post-cap**. HDR adds
-100-nit SDR-white, primary-display overrange (or unknown), and HC-target-guide
-keys. Those two states must not be presented as the same measurement.
+The histogram shows the selected range before the look and any spatial mask.
+The clipping overlay shows the finished picture after the cap. Its on-screen
+key identifies the channels that reach black or white.
 
-Vignette Midpoint: Sets where the vignette starts. 100% reaches near the corners of a 3:2 frame; values up to 200% push it beyond the frame. Roundness and Scale also change its reach.
+## Vignette Midpoint
 
-## December 11: Denoise method
+> Move right to start the vignette farther from the center.
 
-> Clean Grain evens out grain and reduces colour splotches. Deep Clean cleans noise in the RAW sensor data before colour is built. Ordinary Bayer RAWs only.
+## Denoise method
+
+> Clean Grain evens out grain. Deep Clean works on supported Bayer RAWs.

@@ -1,3 +1,11 @@
+## December 20, 2026 — Slider help (V1-110)
+
+Show the same explanation on a slider and its heading after the usual
+2.5 seconds. Read the current heading when help opens so changes to the
+control, platform gesture or peak limit appear immediately. Preserve
+control-specific warnings and the separate typing help on editable values.
+Keep the channel key on the clipping preview itself.
+
 ## December 20, 2026 — Photographic Tone (V1-057)
 
 Steve approved keeping five controls and separating white surfaces from the

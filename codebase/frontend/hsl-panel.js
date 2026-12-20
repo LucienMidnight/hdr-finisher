@@ -37,7 +37,7 @@ const hslSliderTips = {
   width: 'Widen the band of colours that get the full adjustment.',
   feather: 'Higher values blend the adjustment into more neighbouring hues.',
   edge_feather: 'Soften the selection across nearby pixels without removing fine colour edges.',
-  hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.',
+  hue: 'Shift the selected colours around the wheel.',
   saturation: 'Raise to make selected colours richer. Lower to mute them.',
   luminance: 'Raise to brighten selected colours. Lower to darken them.',
   uniformity: 'Raise to pull selected colours closer to the middle of their hue range.',
@@ -68,7 +68,7 @@ function initializeHslPanels() {
       row.innerHTML = `<div class="control-heading"><label>${label}</label><output></output></div><input type="range" aria-label="HSL ${label}" data-hsl-key="${key}" min="${min}" max="${max}" step="${step}" value="${value}">`;
       host.querySelector('.hsl-sliders').append(row);
       const input = row.querySelector('input');
-      input.dataset.tooltip = hslSliderTips[key];
+      row.querySelector('label').dataset.tooltip = hslSliderTips[key];
       input.addEventListener('pointerdown',()=>hslBegin(ui));
       input.addEventListener('input',()=>{
         const channel = hslChannel(ui); if (!channel) return;

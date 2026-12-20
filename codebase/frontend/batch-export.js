@@ -344,6 +344,7 @@
     const field=(label,control)=>{const l=node("label","","batch-setting-row");l.append(node("span",label),control);return l;};
     const editor=section("Output version","batch-preset-editor"),tabs=node("div","","batch-version-row");tabs.id="batch-versions";
     const select=node("select");select.id="batch-version-select";select.setAttribute("aria-label","Output version");select.onchange=()=>{capture();model.version=Number(select.value);applyVersion();};
+    select.dataset.tooltip="Choose which output version to edit. Export writes all versions.";
     const versionName=node("input");versionName.id="batch-version-name";versionName.hidden=true;
     help(editor.parentElement.querySelector("summary"),"Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions.");
     tabs.append(select,menuButton("Output version actions",versionActions));editor.append(tabs,versionName);
@@ -352,7 +353,9 @@
     els.exportFormat.setAttribute("aria-label","Format");els.exportFormat.removeAttribute("aria-labelledby");els.exportPreset.setAttribute("aria-label","Quality profile");els.exportPreset.removeAttribute("aria-labelledby");
     const finishing=section("Size & sharpening");
     els.exportResizeMode.addEventListener("change",()=>{els.exportResizeMode.title=els.exportResizeMode.selectedOptions[0]?.textContent || "";});
-    finishing.append(field("Resize",els.exportResizeMode));
+    const resizeField=field("Resize",els.exportResizeMode);
+    resizeField.firstElementChild.dataset.tooltip="Keep cropped size, set longest edge, or fit within width and height.";
+    finishing.append(resizeField);
     const dimensionInputs=new Map(["export-long-edge","export-width","export-height"].map(id=>[id,$(id)]));
     for(const [id,label] of [["export-long-edge","Long edge"],["export-width","Width"],["export-height","Height"]]){
       const input=dimensionInputs.get(id),unit=node("span","","batch-unit-field"),suffix=node("span","px");suffix.setAttribute("aria-hidden","true");unit.append(input,suffix);
@@ -373,7 +376,9 @@
     }
     watermarkSection.append(watermarkFields.querySelector(".helper"));
     const naming=section("File naming"),pattern=node("input");pattern.id="batch-pattern";pattern.value="{filename}_{version}";pattern.setAttribute("aria-label","File name pattern");
+    pattern.dataset.tooltip="Filename template for this version. Hover the label for a live example.";
     const patternRow=node("div","","batch-pattern-row"),tokens=node("select");tokens.setAttribute("aria-label","Insert filename token");tokens.append(new Option("Insert token…",""));
+    tokens.dataset.tooltip="Insert a photo detail or sequence number into the file name.";
     for(const token of ["filename","copy","sequence:3","date:YYYYMMDD","rating","version","preset"])tokens.append(new Option(`{${token}}`,token));
     tokens.onchange=()=>{if(!tokens.value)return;pattern.setRangeText(`{${tokens.value}}`,pattern.selectionStart,pattern.selectionEnd,"end");tokens.value="";pattern.focus();capture();};
     const patternLabel=help(node("label","File name pattern"),"Filename preview");patternLabel.id="batch-pattern-help";patternLabel.htmlFor=pattern.id;
@@ -383,24 +388,36 @@
     const codecBody=node("div","","batch-advanced-body");for(const child of [...body.children])if(child.id!=="export-metadata-policy-field"&&child.id!=="export-reference-white")codecBody.append(child);codec.append(codecBody);
     const subgroup=(title,...children)=>{const d=node("details","","batch-advanced-group"),b=node("div","","batch-advanced-body");d.append(node("summary",title));b.append(...children);d.append(b);return d;};
     const white=node("select");white.id="batch-white";white.append(new Option("Photo's saved reference white",""),new Option("100 nits","100"),new Option("203 nits","203"));
+    white.dataset.tooltip="Keep each photo's saved HDR reference white or override for this version.";
     const subfolder=node("input");subfolder.id="batch-subfolder";subfolder.value="";
+    subfolder.dataset.tooltip="Optional subfolder inside the destination for this output version.";
     body.replaceChildren(codec,subgroup("Metadata",$("export-metadata-policy-field")),subgroup("Reference white",field("Reference white",white),$("export-reference-white")),subgroup("Subfolder",field("Subfolder",subfolder)));
     const footer=node("section","","batch-export-footer");footer.append(node("h2","Destination","export-section-title"));const dest=node("input");dest.id="batch-directory";dest.readOnly=!!desktop;dest.setAttribute("aria-label","Destination folder");dest.onchange=()=>{dest.title=dest.value;model.directory=dest.value;model.grant=null;};
     const destRow=node("div","","directory-picker-row");destRow.append(dest,button("Browse…",folder));const footerCount=node("p","","helper");footerCount.id="batch-footer-count";const summary=node("p","","helper");summary.id="batch-summary";
     const runButton=button("Export files",()=>run());runButton.id="batch-run";runButton.className="button-primary";footer.append(destRow,footerCount,summary,runButton);sheet.append(footer);
+    runButton.dataset.tooltip="Export every listed photo from saved edits only. SDR-only photos skip HDR versions.";
     sheet.querySelector(".export-settings").remove();sheet.querySelector(".sheet-actions").remove();
     const panel=node("section","","batch-grid-panel panel");panel.id="batch-grid-panel";
     const header=node("div","","batch-header"),title=node("div","","batch-heading"),count=node("span","","helper");count.id="batch-count";title.append(node("h2","Export Batch","panel-title"),count);
+    const batchActionTips = {
+      "Add Library selection": "Add currently selected Library photos to this export batch.",
+      "Select all": "Select every photo in the batch list.",
+      "Remove": "Remove selected photos from the batch list. Keeps files on disk.",
+      "Clear": "Clear the batch list. Photos and grades on disk stay untouched.",
+      "pause": "Pause or resume the active batch export.",
+      "cancel": "Cancel remaining exports. Already finished files stay saved.",
+      "reveal": "Show exported files in your system file manager.",
+    };
     const tools=node("div","","batch-tools");
     for(const [kind,icon] of [["grid","M4 4h6v6h-6z M14 4h6v6h-6z M4 14h6v6h-6z M14 14h6v6h-6z"],["preview","M4 4h16v11h-16z M4 19h3 M10.5 19h3 M17 19h3"]]){const b=button("",()=>view(kind==="grid"));b.id="batch-view-"+kind;b.className="tool-button";b.setAttribute("aria-label",kind==="grid"?"Grid":"Preview");b.title=kind==="grid"?"Grid":"Preview";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS(svg.namespaceURI,"path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d",icon);svg.append(path);b.append(svg);tools.append(b);}
-    for(const [label,fn] of [["Add Library selection",()=>window.dispatchEvent(new CustomEvent("batch-export-add-selection"))],["Select all",()=>{model.selected=new Set(model.photos.map(p=>p.path));renderGrid();}],["Remove",()=>setPhotos(model.paths.filter(p=>!model.selected.has(p)))],["Clear",()=>setPhotos([])]]){const b=button(label,fn);b.className="tool-button";b.title=label;b.setAttribute("aria-label",label);if(label==="Add Library selection")b.classList.add("batch-add-selection");tools.append(b);}
+    for(const [label,fn] of [["Add Library selection",()=>window.dispatchEvent(new CustomEvent("batch-export-add-selection"))],["Select all",()=>{model.selected=new Set(model.photos.map(p=>p.path));renderGrid();}],["Remove",()=>setPhotos(model.paths.filter(p=>!model.selected.has(p)))],["Clear",()=>setPhotos([])]]){const b=button(label,fn);b.className="tool-button";b.title=batchActionTips[label];b.setAttribute("aria-label",label);if(label==="Add Library selection")b.classList.add("batch-add-selection");tools.append(b);}
     header.append(tools);const statusbar=node("div","","batch-statusbar");statusbar.append(title);const notice=node("p","","batch-notice");notice.id="batch-notice";notice.hidden=true;
     const grid=node("div");grid.id="batch-grid";grid.setAttribute("role","listbox");grid.setAttribute("aria-label","Photos in this batch");grid.setAttribute("aria-multiselectable","true");
     grid.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){e.preventDefault();model.selected=new Set(model.paths);renderGrid();}};
     const empty=node("p","Add a Library selection, or open a photo in Grade to add it here.","helper batch-empty");empty.id="batch-empty";
     const strip=node("section","","batch-run-strip");strip.id="batch-run-strip";strip.hidden=true;
     const line=node("div","","batch-run-line"),progress=node("strong"),eta=node("span","","helper"),actions=node("div","","batch-tools");progress.id="batch-progress";progress.setAttribute("aria-live","polite");eta.id="batch-eta";
-    for(const [id,label,fn] of [["pause","Pause",()=>control(model.job?.state==="paused"?"resume":"pause")],["cancel","Cancel",()=>control("cancel")],["reveal","Show in Explorer",()=>desktop?.revealPath?.(model.job?.results.find(r=>r.output_path)?.output_path)],["close","Close",()=>{model.closedJob=model.job?.id;renderJob();}]]){const b=button(label,fn);b.id="batch-"+id;actions.append(b);}
+    for(const [id,label,fn] of [["pause","Pause",()=>control(model.job?.state==="paused"?"resume":"pause")],["cancel","Cancel",()=>control("cancel")],["reveal","Show in Explorer",()=>desktop?.revealPath?.(model.job?.results.find(r=>r.output_path)?.output_path)],["close","Close",()=>{model.closedJob=model.job?.id;renderJob();}]]){const b=button(label,fn);b.id="batch-"+id;if(batchActionTips[id])b.title=batchActionTips[id];actions.append(b);}
     line.append(progress,eta,actions);const meter=node("progress","","status-entry-progress");meter.id="batch-meter";meter.setAttribute("aria-label","Overall export progress");const results=node("ul");results.id="batch-results";strip.append(line,meter,results);scroll.append(strip);panel.append(header,notice,grid,empty,statusbar);document.body.append(panel);view(true);
     $("export-sheet").addEventListener("change",()=>capture());$("export-sheet").addEventListener("input",()=>capture());placeStatusDock();await loadPresets();}
   // Keep one live dock. Library reserves its row inside the iframe; the parent

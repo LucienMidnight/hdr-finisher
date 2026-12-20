@@ -214,6 +214,7 @@ function createPathFeatherControl(local, leaf) {
   const heading = document.createElement("span");
   heading.className = "instrument-control-label";
   heading.textContent = "Feather";
+  heading.dataset.tooltip = "Move the outer feather outline away from or closer to the path.";
   const output = document.createElement("output");
   output.textContent = `${Math.round(Number(leaf.feather || 0) * 200)}%`;
   const input = document.createElement("input");
@@ -312,6 +313,7 @@ function createLuminanceRangeControl(local, leaf) {
     Object.assign(input, { type: "range", min: String(minEv), max: String(maxEv), step: "0.01", value: String(clamp(Number(leaf[field]), minEv, maxEv)) });
     input.dataset.rangeHandle = String(index);
     input.setAttribute("aria-label", labels[index]);
+    input.dataset.tooltip = "Set the scene brightness range. Samples and presets reset refinement.";
     input.addEventListener("input", () => {
       const gap = 0.01;
       let start = Number(inputs[0].value);
@@ -361,6 +363,7 @@ function createLuminanceRangeControl(local, leaf) {
     Object.assign(input, { type: "range", min: "0", max: "1", step: "0.001", value: index ? "1" : "0" });
     input.dataset.rangeHandle = String(index);
     input.setAttribute("aria-label", label);
+    input.dataset.tooltip = "Narrow the selected brightness band inside the reference range.";
     input.addEventListener("input", () => {
       const gap = 0.001;
       let start = Number(refineInputs[0].value);
@@ -505,6 +508,7 @@ function createGradientLuminanceRange(local, leaf) {
   heading.className = "gradient-luma-heading";
   const title = document.createElement("span");
   title.textContent = "Luminance range";
+  title.dataset.tooltip = "Limit this gradient mask to a chosen scene brightness range.";
   const toggleLabel = document.createElement("label");
   toggleLabel.className = "gradient-luma-toggle";
   const toggle = document.createElement("input");
@@ -537,6 +541,7 @@ function createGradientLuminanceRange(local, leaf) {
     input.dataset.defaultValue = String(defaults[index]);
     input.dataset.rangeHandle = String(index);
     input.setAttribute("aria-label", handleLabels[index]);
+    input.dataset.tooltip = `${handleLabels[index]} · ${title.dataset.tooltip}`;
     input.addEventListener("input", () => {
       const lower = index === 0 ? -24 : Number(leaf[fields[index - 1]]);
       const upper = index === fields.length - 1 ? 24 : Number(leaf[fields[index + 1]]);
@@ -601,6 +606,25 @@ function createLocalMaskSubpanel(title, note) {
   return panel;
 }
 
+const localMaskTips = {
+  hue_center: "Center hue of the color selection, around the color wheel.",
+  hue_width: "Width of colors receiving full mask strength around the hue.",
+  hue_smoothness: "How gradually the selection fades into neighboring hues.",
+  edge: "Grow or shrink the hue mask boundary in pixels.",
+  edge_feather: "Fade the hue mask softly into nearby unselected colors and grays.",
+  edge_detail: "Smooth across texture or follow light and dark edges tightly.",
+  saturation_floor: "Raise to exclude grays and faint colors from the hue mask.",
+  mask_opacity: "Overall strength of this mask across the photo.",
+  mask_feather: "Smooth the finished mask edge softly across nearby pixels.",
+  brush_radius: "Brush width as a share of the photo. Use [ and ] to resize.",
+  brush_hardness: "Softness of each brush stroke edge. Higher values fade wider.",
+  brush_flow: "How quickly paint builds up as you pass over the same spot.",
+  brush_opacity: "Maximum mask strength a single stroke can reach.",
+  mask_shift_edge: "Expand or contract the painted mask edge before feathering.",
+  feather_softness: "Smooth the falloff between the path and its feather outline.",
+  gradient_fan: "Bow the gradient fade into a curve in either direction.",
+};
+
 function appendLocalMaskSlider(panel, leaf, definition, options = {}) {
   const { name, label: labelText, min, max, step, value, defaultValue = value, display, store = (next) => next } = definition;
   const label = document.createElement("label");
@@ -612,7 +636,8 @@ function appendLocalMaskSlider(panel, leaf, definition, options = {}) {
   output.textContent = display(value);
   const input = document.createElement("input");
   Object.assign(input, { type: "range", min: String(min), max: String(max), step: String(step), value: String(value), disabled: Boolean(options.disabled) });
-  input.title = ({edge: "Grow or shrink the selected area.", edge_feather: "Spread the fade into nearby unselected colours and neutrals.", edge_detail: "Smooth across texture or follow light and dark edges."})[name] || labelText;
+  input.setAttribute("aria-label", labelText);
+  heading.dataset.tooltip = localMaskTips[name];
   input.dataset.localMaskParam = name;
   input.dataset.defaultValue = String(defaultValue);
   if (options.previewBrush) {

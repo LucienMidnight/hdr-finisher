@@ -10,7 +10,7 @@ function syncHighlightCompressionMinimum() {
   const control = document.getElementById("hdr-compression-target");
   if (control) control.min = String(minimum);
   const label = document.querySelector('label[for="hdr-compression-target"]');
-  if (label) label.dataset.tooltip = `Sets the final peak after grading and finishing. Minimum ${minimum} nit keeps HDR headroom above project reference white and the gain-map format's 203-nit white (rounded to 25 nit). Dark pictures may still have no HDR rendition.`;
+  if (label) label.dataset.tooltip = `The ${minimum} nit minimum keeps HDR headroom above project white and 203-nit white.`;
   if (Number(hdr.highlight_compression_target_nits) < minimum) {
     hdr.highlight_compression_target_nits = minimum;
     hdr.highlight_compression_start_nits = Math.min(hdr.highlight_compression_start_nits, minimum - 1);

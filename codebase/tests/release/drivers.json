@@ -875,11 +875,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Photo picker cursor lifecycle, nearby delayed tooltips, customizable select popups and keyboard behaviour across workflows and minimum-size windows.",
+      "protects": "Photo picker cursor lifecycle, delayed help on labels and sliders, separate value-entry help, customizable select popups and keyboard behaviour across workflows and minimum-size windows.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Photo picker cursor lifecycle, nearby delayed tooltips, customizable select popups and keyboard behaviour across workflows and minimum-size windows. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Check nearby delayed help across workflows at normal and minimum window sizes, including matching Exposure label and slider help and separate typing instructions on the value. Check photo picker cursors, select popups and keyboard operation in an isolated Electron app. Inspect the first assertion and run log on failure.",
       "expectedMinutes": {
         "win": null,
         "mac": null

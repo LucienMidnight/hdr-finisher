@@ -302,12 +302,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_focus_camera_source.py | Checks focus camera source behavior and regression contracts. | 6 | 1.3488 | 0.9217 |  |
 | tests/test_focus_source_loading.py | Focus source loading preserves import pixels without a Grade document. | 10 | 0.1835 | 0.0408 |  |
 | tests/test_folder_picker.py | Checks folder picker behavior and regression contracts. | 6 | 0.0097 | 0.0047 |  |
-| tests/test_frontend_controls_contract.py | Checks frontend controls contract behavior and regression contracts. | 11 | 1.0393 | 0.4303 |  |
-| tests/test_frontend_editor_layout_contract.py | Checks frontend editor layout contract behavior and regression contracts. | 11 | 0.5782 | 0.0459 |  |
+| tests/test_frontend_controls_contract.py | Checks frontend controls contract behavior and regression contracts. | 11 | 1.0393 | 0.29 |  |
+| tests/test_frontend_editor_layout_contract.py | Checks frontend editor layout contract behavior and regression contracts. | 11 | 0.5782 | 0.057 |  |
 | tests/test_frontend_inventory_contract.py | Checks frontend inventory contract behavior and regression contracts. | 1 | 0.191 | 0.014 |  |
-| tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0371 |  |
+| tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0406 |  |
 | tests/test_frontend_presentation_contract.py | Checks frontend presentation contract behavior and regression contracts. | 6 | 1.0737 | 0.5652 |  |
-| tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 14 | unknown | 0.2335 |  |
+| tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 14 | unknown | 0.2331 |  |
 | tests/test_frontend_source_workflow_contract.py | Checks frontend source workflow contract behavior and regression contracts. | 16 | 0.4283 | 0.1534 |  |
 | tests/test_frontend_status_contract.py | Checks frontend status contract behavior and regression contracts. | 2 | 0.003 | 0.0036 |  |
 | tests/test_gainmap_import.py | Checks gainmap import behavior and regression contracts. | 20 | 7.7812 | 2.1002 | mac_only; needs_native_helper; Conditional skip: capabilities[capability_name].status != CapabilityStatus.AVAILABLE; Conditional skip: not native.is_file(); Conditional skip: resolve('hdrf-avif-decode') is None; pytest.mark.skipif(     probe_capabilities()["avif_decoder"].status != CapabilityStatus.AVAILABLE,     reason="avifdec is unavailable", ); pytest.mark.skipif(     probe_capabilities()["avif_gain_map_decoder"].status != CapabilityStatus.AVAILABLE,     reason="AVIF gain-map decoder tools are unavailable", ); pytest.mark.skipif(sys.platform != "darwin", reason="Mac Library decoder"); pytest.skip("Mac Library AVIF decoder is not installed"); pytest.skip("Native AVIF handoff is not built on this platform"); pytest.skip(capabilities[capability_name].detail) |
@@ -485,8 +485,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 7 | 0.0631 | 0.0577 |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0111 |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, endpoints and extreme ranges | 3 | 3.4948 | 0.6363 |  |
-| tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9033 |  |
-| tests/tooltips.test.js | Escape cancels pending help but still reaches the dialog | 5 | 0.0075 | 0.0066 |  |
+| tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9114 |  |
+| tests/tooltips.test.js | range help follows the current heading and keeps live control warnings | 6 | 0.0075 | 0.0076 |  |
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0046 | 0.004 |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0137 | 0.0072 |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0079 | 0.0051 |  |
@@ -5373,7 +5373,7 @@ Solid HDR/SDR endpoint-channel pixels, global/local Option/Alt gestures, current
 
 #### `tests/ui-picker-help-selects.js`
 
-Photo picker cursor lifecycle, nearby delayed tooltips, customizable select popups and keyboard behaviour across workflows and minimum-size windows. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Check nearby delayed help across workflows at normal and minimum window sizes, including matching Exposure label and slider help and separate typing instructions on the value. Check photo picker cursors, select popups and keyboard operation in an isolated Electron app. Inspect the first assertion and run log on failure.
 
 - Expected minutes: Windows 1.263; Mac 0.436.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

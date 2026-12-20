@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from frontend_source import frontend_declaration, frontend_scripts
@@ -180,7 +181,7 @@ def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:
     assert "center * smoothRange(0.004, 0.12, relativeEdge)" in shader
     assert "let edgeRadius = clamp(halationRadius / 4, 1, 16)" in shader
     assert "let edgeProtection = smoothRange(0.025, 0.20, relativeDetail)" in shader
-    assert 'for="film-halation-radius">Spread</label>' in html
+    assert re.search(r'<label [^>]*for="film-halation-radius"[^>]*>Spread</label>', html)
     assert "exp2(0.55 * p[81] * p[79])" not in shader
     assert "mapped -= p[82] * p[79]" not in shader
     assert "mapped -= p[83] * p[79]" not in shader

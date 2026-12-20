@@ -19,6 +19,13 @@ function setup(text, options = {}){
     hidePopover(){this.open=false;}
   }
   const tooltip=new Element(),trigger=new Element();trigger.dataset.tooltip=text;
+  const heading=new Element();
+  if(options.slider){
+    trigger.matches=selector=>selector==='input[type="range"]'||selector==='input, select';
+    heading.dataset.tooltip=options.slider;
+    trigger.querySelector=selector=>selector.includes('.control-heading')?heading:null;
+    trigger.value='1';
+  }
   if(options.trigger)trigger.getBoundingClientRect=()=>options.trigger;
   if(options.tooltip)tooltip.getBoundingClientRect=()=>options.tooltip;
   // A trigger can live in a wide rail without its help moving to that rail's edge.
@@ -29,8 +36,29 @@ function setup(text, options = {}){
     getComputedStyle:()=>({fontSize:'12px'}),setTimeout:fn=>{timers.set(++sequence,fn);return sequence;},clearTimeout:id=>timers.delete(id)};
   vm.runInNewContext(fs.readFileSync('frontend/tooltips.js','utf8'),context);
   const escape=()=>{const event={key:'Escape',preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}};events.keydown(event);return event;};
-  return {hover:()=>events.pointerover({target:trigger}),escape,tooltip,timers};
+  return {hover:()=>events.pointerover({target:trigger}),escape,tooltip,timers,trigger,heading,help:context.window.HDRTooltips};
 }
+test('range help follows the current heading and keeps live control warnings',()=>{
+  const ui=setup('',{slider:'Lift dark tones.'});
+  assert.equal(ui.help.delay,2500);
+  ui.hover();
+  assert.equal(ui.timers.size,1);
+  ui.heading.dataset.tooltip='Lift shadows without changing black.';
+  [...ui.timers.values()][0]();
+  assert.equal(ui.tooltip.textContent,ui.heading.dataset.tooltip);
+  ui.trigger.dataset.nativeTooltip='Unavailable at this size.';
+  assert.equal(ui.help.textFor(ui.trigger),ui.trigger.dataset.nativeTooltip);
+  ui.trigger.dataset.tooltip='Use the selected channel.';
+  assert.equal(ui.help.textFor(ui.trigger),ui.trigger.dataset.tooltip);
+  const row={dataset:{nativeTooltip:'Quality is unavailable for lossless files.'}};
+  ui.trigger.closest=selector=>selector==='.disabled-setting'?row:null;
+  assert.equal(ui.help.textFor(ui.trigger),row.dataset.nativeTooltip);
+  ui.trigger.matches=selector=>selector==='select'||selector==='input, select';
+  ui.trigger.selectedOptions=[{textContent:'A long option name'}];
+  ui.trigger.scrollWidth=125;ui.trigger.clientWidth=75;
+  ui.trigger.closest=()=>null;
+  assert.equal(ui.help.textFor(ui.trigger),'A long option name · Use the selected channel.');
+});
 test('Escape cancels pending help but still reaches the dialog',()=>{
   const help=setup('Explains the action');help.hover();assert.equal(help.timers.size,1);
   const event=help.escape();assert.equal(help.timers.size,0);assert.equal(event.prevented,undefined);assert.equal(event.stopped,undefined);assert.equal(help.tooltip.hidden,true);
