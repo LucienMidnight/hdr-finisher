@@ -469,7 +469,7 @@
       "test_count": 50,
       "seconds": {
         "windows": 3.2857,
-        "mac": 2.9341
+        "mac": 2.3617
       },
       "markers": [],
       "requirements": [],
@@ -760,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 47,
+      "test_count": 49,
       "seconds": {
         "windows": 9.1337,
-        "mac": 21.86
+        "mac": 14.5176
       },
       "markers": [],
       "requirements": [],

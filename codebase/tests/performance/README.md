@@ -15,6 +15,15 @@ It runs separately from the everyday tests and the focused release selection.
 | Do the graphs keep up while visible? | [Live-scope replay](#grade-live-scope-replay). Collapsed graph work after navigation needs the continuous replay too. |
 | Does the first Bloom adjustment stall before the compact image exists? | [DSC05293 cold case](../../../docs/technical/performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo). The heavy replay has already used HSL Feather. |
 
+For a flash on a small pan after an edit, run the same driver separately
+with `--short-pans`. It keeps the first two wide pans, replaces the two
+Texture pans with two short round trips each, and repeats those gestures
+after lowering and restoring Exposure with Bloom off and on. Check for
+movement on an old whole image, all reversals and the centred finish.
+First movement times the photo. The Navigator outline can move earlier.
+Use independent window capture to verify actual pixels. Keep this 23-step
+diagnostic separate from the standard 19-step comparison.
+
 Use a fresh output directory per run. Keep `workflow.json` and the launcher
 log together, including failures. Preserve the first run when repeating.
 The replay requires bounded peak evidence and rejects hidden graph

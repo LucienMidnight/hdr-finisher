@@ -38,9 +38,10 @@ first correct picture and to the exact settled result separately.
 
 [December 20 measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
 showed a reserve breach after zoom and an older image during pans
-after Texture. The [latest replay](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo)
-passed at normal pressure. Recheck V1-115 at the next macOS warning.
-V1-116 covers visible pixels and V1-117 tracks slower drags.
+after Texture. The [Navigator replay](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo)
+passed all 19 steps at normal pressure. V1-115 still fails the
+2 GB reserve during macOS warnings. V1-116 tracks a window capture
+discrepancy after release and V1-117 tracks slower drags.
 [Cold Bloom on DSC05293](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)
 has a separate first-use check.
 
@@ -64,6 +65,15 @@ HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 .venv/bin/python tools/gpu-run-lock.p
 3. Change Film Grain and return to Fit, then adjust Halation and zoom.
    Pan immediately after Texture, return to Fit, enable Bloom and repeat
    the same Texture change and pan. No photo reopen between steps.
+
+Use `--short-pans` with a separate output directory for the 23-step
+V1-116 diagnostic. It replaces the two wide Texture pans with short
+round trips and adds four Exposure reversals, with and without Bloom.
+Measure the photo's first move, not the Navigator outline. Check for
+movement over an older base separately from time spent stationary.
+Allow the outline to lead while the photo holds the edit. Confirm
+brightness and scale in independent captures. Leave capture off for
+timing and keep the standard replay for comparisons.
 
 `workflow.json` records trusted input times, animation-frame samples,
 source requests, GPU waits and memory. First movement is relative to the

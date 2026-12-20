@@ -156,6 +156,55 @@ function mountPartialPicture(readyBase = false) {
   return { c, els, state, attributes, canvas, region, retry };
 }
 
+test("Navigator tracks the latest point while the edited Fit image catches up", async () => {
+  const { c, els, state, canvas, retry } = mountPartialPicture(true);
+  state.compareLayout = "single";
+  Object.assign(els.dropzone, { scrollWidth: 2100, scrollHeight: 1350 });
+  c.denoiseNoiseViewActive = () => false;
+  c.denoiseUnderlayerEdge = () => 800;
+  c.updateNavigationViewport = () => {};
+  let finish;
+  c.drawResidentGradeUnderlayer = () => new Promise(resolve => { finish = resolve; });
+  c.panFromNavigation(.5, .5);
+  assert.equal(els.dropzone.scrollLeft, 650, "the current patch can move immediately");
+  assert.equal(c.pendingCustomZoom(), null);
+  c.panFromNavigation(.8, .8);
+  const waiting = retry().fn();
+  c.panFromNavigation(.2, .3);
+  assert.equal(c.pendingCustomZoom().intent.pan.x, .2);
+  assert.equal(els.dropzone.scrollLeft, 650);
+  assert.equal(els.previewDenoiseDetail.hidden, false);
+  canvas.hdrWholeFrame.key = "current";
+  finish(true);
+  await waiting;
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(els.dropzone.scrollLeft, 20);
+  assert.equal(els.dropzone.scrollTop, 105);
+  assert.equal(els.previewDenoiseDetail.hidden, true);
+  c.panFromNavigation(.8, .5);
+  assert.equal(els.dropzone.scrollLeft, 1280, "the matching base covers the next move");
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
+test("a pending Navigator move cannot scroll a different picture", async () => {
+  const { c, els, state, retry } = mountPartialPicture(true);
+  state.compareLayout = "single";
+  Object.assign(els.dropzone, { scrollWidth: 2100, scrollHeight: 1350 });
+  c.denoiseNoiseViewActive = () => false;
+  c.denoiseUnderlayerEdge = () => 800;
+  c.updateNavigationViewport = () => {};
+  let finish;
+  c.drawResidentGradeUnderlayer = () => new Promise(resolve => { finish = resolve; });
+  c.panFromNavigation(.2, .3);
+  const waiting = retry().fn();
+  state.session = { session_id: "replacement" };
+  finish(true);
+  await waiting;
+  assert.equal(els.dropzone.scrollLeft, 600);
+  assert.equal(els.dropzone.scrollTop, 345);
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
 test("Fit waits for the new grade and a failed GPU and CPU render return to the intact zoom", async () => {
   for (const validBase of [true, false]) {
     const { c, els, state, canvas, region, retry } = mountPartialPicture(validBase);

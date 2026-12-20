@@ -275,11 +275,15 @@ function holdZoomForWholePicture(intent) {
       heldZoom = null;
       // Live Denoise edits change the picture without a new edit generation.
       if (generation !== state.previewGeneration[lane] || wholeKey !== currentWholeFrameKey(lane)) {
+        if (latest.pan) return;
         holdZoomForWholePicture(latest);
         return;
       }
       if (!drawn || zoomNeedsWholePicture(lane)) return;
-      if (latest.mode === "fit") setZoomMode("fit", { replay: true });
+      if (latest.pan) {
+        applyNavigationPan(latest.pan);
+        syncSharpPatchVisibility(lane);
+      } else if (latest.mode === "fit") setZoomMode("fit", { replay: true });
       else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
     } catch (error) {
       if (inSession() && !task.restart) console.warn("Could not refresh the whole Grade picture for zoom", error);
@@ -296,6 +300,7 @@ function holdZoomForWholePicture(intent) {
         task.schedule(0);
       } else {
         if (heldZoom === task) heldZoom = null;
+        if (task.intent.pan && !pendingCustomZoom()) updateNavigationViewport();
         if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
       }
     }
@@ -422,6 +427,50 @@ function setNavigationWindowMode(mode) {
   scheduleNavigationThumbnail();
 }
 
+function applyNavigationPan({ x, y }) {
+  const pane = els.dropzone;
+  pane.scrollLeft = x * pane.scrollWidth - pane.clientWidth / 2;
+  pane.scrollTop = y * pane.scrollHeight - pane.clientHeight / 2;
+  updateNavigationViewport();
+}
+
+function panFromNavigation(x, y) {
+  const lane = state.currentView;
+  const canvas = els.previewCanvas;
+  const region = canvas.hdrFrameRegion;
+  const pending = pendingCustomZoom();
+  const pan = { x, y };
+  // A gesture can outrun the sharp patch before the latest edit reaches
+  // Fit. Share the zoom handoff and replace only the destination during
+  // the wait. Never move the actual viewport across a previous grade.
+  if (pending?.intent.pan) {
+    pending.intent.pan = pan;
+    noteHeldZoomMotion(pending);
+    updateNavigationViewport();
+    return;
+  }
+  if (!pending && region && state.activeWorkflow === "grade" && state.zoomMode === "custom"
+      && state.compareLayout === "single" && !state.comparePeekActive && !state.beforePeekWanted
+      && !geometryDraftActive() && !denoiseNoiseViewActive(lane) && hasMountedWholeBase(canvas, lane)
+      && !hasValidWholeBase(canvas, lane) && !highIsoZoomActive(lane)) {
+    const pane = els.dropzone;
+    const left = clamp(x * pane.scrollWidth - pane.clientWidth / 2, 0, pane.scrollWidth - pane.clientWidth);
+    const top = clamp(y * pane.scrollHeight - pane.clientHeight / 2, 0, pane.scrollHeight - pane.clientHeight);
+    const box = canvas.parentElement.getBoundingClientRect();
+    const dx = pane.scrollLeft - left, dy = pane.scrollTop - top;
+    const target = visibleOutputRect(region.frameWidth, region.frameHeight, {
+      includeWhole: true, box: { left: box.left + dx, right: box.right + dx, width: box.width,
+        top: box.top + dy, bottom: box.bottom + dy, height: box.height },
+    });
+    if (target && !window.HDRViewportRequest.covers(region, target)
+        && holdZoomForWholePicture({ mode: "custom", percent: state.zoomPercent, continuous: true, pan })) {
+      updateNavigationViewport();
+      return;
+    }
+  }
+  applyNavigationPan(pan);
+}
+
 function updateNavigationViewport() {
   const visible = navigationWindowWanted() && Boolean(els.navigationThumbImage.src);
   els.navigationThumb.classList.toggle("hidden", !visible);
@@ -447,6 +496,11 @@ function updateNavigationViewport() {
   els.navigationThumb.style.bottom = `${panel.bottom - (frame.top + els.dropzone.clientTop + els.dropzone.clientHeight) + bottom}px`;
   const rect = visibleOutputRect(frameWidth, frameHeight)
     || { x: 0, y: 0, width: frameWidth, height: frameHeight };
+  const pan = pendingCustomZoom()?.intent.pan;
+  if (pan) {
+    rect.x = clamp(pan.x * frameWidth - rect.width / 2, 0, frameWidth - rect.width);
+    rect.y = clamp(pan.y * frameHeight - rect.height / 2, 0, frameHeight - rect.height);
+  }
   const outline = els.navigationThumbViewport.style;
   outline.left = `${rect.x / frameWidth * 100}%`;
   outline.top = `${rect.y / frameHeight * 100}%`;
@@ -893,7 +947,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     const frame = els.previewCanvas.hdrSharpDetail.presentation;
     if (frame?.exact && frame.processedLongEdge === target) {
       acceptPresentation(lane, frame.schedulerTier, frame.width, frame.height, frame.transport, frame.fallbackReason,
-        frame.sourceSerial, frame.generation, frame.execution, target, frame.scopePeak, false, false, "", frame.grainRoute);
+        frame.sourceSerial, frame.generation, frame.execution, target, frame.scopePeak, false, false, "", frame.grainRoute, frame.gradeKey);
       return true;
     }
   }

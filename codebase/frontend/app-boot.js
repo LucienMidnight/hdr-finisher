@@ -1177,11 +1177,6 @@ function bindEvents() {
     if (!resumeOffscreenGeometryPreview(state.currentView)) noteViewerPan();
   }, { passive: true });
   // Press and drag pans continuously; keyboard activation centres the view.
-  const panFromNavigation = (x, y) => {
-    els.dropzone.scrollLeft = x * els.dropzone.scrollWidth - els.dropzone.clientWidth / 2;
-    els.dropzone.scrollTop = y * els.dropzone.scrollHeight - els.dropzone.clientHeight / 2;
-    updateNavigationViewport();
-  };
   const panFromNavigationPointer = (event) => {
     const imageBox = els.navigationThumbImage.getBoundingClientRect();
     panFromNavigation(

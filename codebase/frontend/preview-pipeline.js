@@ -1093,7 +1093,10 @@ function adoptCachedCleanGrainPatch(lane) {
   if (state.zoomMode !== "custom" || !base.hdrSharpLayers?.length || !state.gpuPreview?.available
     || state.comparePeekActive || denoiseNoiseViewActive(lane) || !gradeGrainGpuEnabled(lane)) return false;
   const key = cleanGrainLayerIdentity(lane, requiredProcessingLongEdge());
-  const covered = layer => layer?.region && layer.key === key && sharpPatchCoversViewport(layer.region);
+  // Live Denoise controls and overlays can change without a new generation.
+  // Reuse only the pixels drawn for the same whole-picture grade.
+  const gradeKey = currentWholeFrameKey(lane);
+  const covered = layer => layer?.region?.gradeKey === gradeKey && layer.key === key && sharpPatchCoversViewport(layer.region);
   const current = base.hdrSharpDetail;
   if (covered(current)) return true;
   const cached = base.hdrSharpLayers.find(covered);

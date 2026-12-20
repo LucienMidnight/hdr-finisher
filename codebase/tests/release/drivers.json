@@ -16464,7 +16464,7 @@
         "ui"
       ],
       "tier": "diagnostic",
-      "protects": "Retained heavy HDR edits, delayed first response, interrupted zoom, continuous pan and return to Fit on the Neo.",
+      "protects": "Retained heavy HDR edits, delayed first response, interrupted zoom, continuous pan and return to Fit on the Neo. Optional short reversals check movement after Texture and Exposure.",
       "launch": {
         "method": "electron",
         "args": [
@@ -16472,7 +16472,7 @@
           "{output}/grade-workflow"
         ]
       },
-      "brief": "One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.",
+      "brief": "One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.",
       "expectedMinutes": {
         "win": null,
         "mac": null

@@ -61,7 +61,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 1.4528 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0083 |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 40 | 1.4031 | 1.1864 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 50 | 3.2857 | 2.9341 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 50 | 3.2857 | 2.3617 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.001 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 16 | 0.0773 | 0.0512 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0009 |  |
@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 47 | 9.1337 | 21.86 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 49 | 9.1337 | 14.5176 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
@@ -1299,7 +1299,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2948,7 +2948,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3494,7 +3494,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4730,7 +4730,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5647,7 +5647,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/performance/grade-workflow.js`
 
-One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU.
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Inspect input changes, Film Grain cache activity, whole-image updates and scope requests alongside the navigation trace. Require bounded peak measurement while collapsed and reject hidden graph dispatch on either CPU or GPU. Use --short-pans separately to reverse twice near centre after Texture and paired Exposure edits. Reject movement on an older whole-image grade. This checks mounted layers, not physical display pixels.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

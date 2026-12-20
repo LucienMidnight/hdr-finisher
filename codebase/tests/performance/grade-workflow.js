@@ -161,7 +161,7 @@ function navigation(nav, release) {
     readyAfterInputMs: stable('ready'), idleAfterInputMs: ms(last.at - end) };
 }
 
-async function navigate(page, kind, targets) {
+async function navigate(page, kind, targets, shortPan) {
   const { mouse } = page;
   if (kind === 'zoom') {
     await mouse.move(...targets.center);
@@ -183,6 +183,13 @@ async function navigate(page, kind, targets) {
       // Continuous motion to new detail, reverse and revisit the first end.
       for (let i = 1; i <= 60; i++) {
         await delay(Math.max(0, start + i * 25 - performance.now()));
+        if (shortPan) {
+          // Two short reversals around the original subject, ending at the
+          // Navigator centre. The previous zoom may be off-centre.
+          const f = Math.sin(i * Math.PI / 15);
+          await move(.5 + .021 * f, .5 - .016 * f);
+          continue;
+        }
         const f = Math.sin(i * Math.PI / 24);
         await move(.5 + .28 * f, .5 - .18 * f);
       }
@@ -243,7 +250,8 @@ async function run(page, report, save) {
         await ready(page, 60_000);
       }
     }
-    if (kind) await navigate(page, kind, targets);
+    const shortPan = report.shortPans && kind === 'pan' && Boolean(id);
+    if (kind) await navigate(page, kind, targets, shortPan);
     const { raw, nav } = await page.evaluate(() => {
       const lab = __realtimeMatrix, nav = lab.nav;
       lab.nav = null;
@@ -289,8 +297,26 @@ async function run(page, report, save) {
       if (kind === 'pan') {
         const xs = nav.frames.map(f => f.x);
         const high = Math.max(...xs), low = Math.min(...xs);
-        assert.ok(n.liveMoves > 1 && high - low > report.viewport.w
-          && xs.indexOf(high) < xs.indexOf(low) && xs.at(-1) > low + report.viewport.w, 'Pan did not reverse and revisit');
+        if (shortPan) {
+          const pane = await page.evaluate(() => {
+            const el = els.dropzone;
+            return { x: (el.scrollWidth - el.clientWidth) / 2, y: (el.scrollHeight - el.clientHeight) / 2 };
+          });
+          const last = nav.frames.at(-1);
+          const direction = xs.map(x => x > pane.x + 50 ? 1 : x < pane.x - 50 ? -1 : 0).filter(Boolean);
+          assert.deepEqual(direction.filter((v, i) => !i || direction[i - 1] !== v), [1, -1, 1, -1],
+            'Expected two short round trips');
+          assert.ok(high - low < report.viewport.w / 4 && Math.abs(last.x - pane.x) <= 1
+            && Math.abs(last.y - pane.y) <= 1, 'Pan did not return to centre');
+          assert.ok(nav.frames.every((frame, i) => {
+            const previous = nav.frames[i - 1] || nav.from;
+            return frame.current || frame.coverage !== 'whole GPU base'
+              || (frame.x === previous.x && frame.y === previous.y);
+          }), 'Pan moved across an older whole picture');
+        } else {
+          assert.ok(n.liveMoves > 1 && high - low > report.viewport.w
+            && xs.indexOf(high) < xs.indexOf(low) && xs.at(-1) > low + report.viewport.w, 'Pan did not reverse and revisit');
+        }
       }
       if (kind === 'zoom') assert.ok(nav.events.some(e => e.type === 'wheel'), 'Missing wheel input');
       if (wait) assert.ok(n.readyAtInput);
@@ -312,10 +338,18 @@ async function run(page, report, save) {
   await step('Film Grain → Fit', 'film-grain', 'fit');
   await step('Halation → zoom', 'halation', 'zoom');
   await step('Texture → pan without Bloom', 'texture', 'pan');
+  if (report.shortPans) {
+    await step('Exposure down → short pan without Bloom', 'exposure', 'pan', -.45);
+    await step('Exposure up → short pan without Bloom', 'exposure', 'pan', .95);
+  }
   await step('Texture back → Fit', 'texture', 'fit', 25);
   await step('Bloom first', 'bloom');
   await step('Bloom repeat → zoom', 'bloom', 'zoom', 22);
   await step('Texture → pan with Bloom', 'texture', 'pan');
+  if (report.shortPans) {
+    await step('Exposure down → short pan with Bloom', 'exposure', 'pan', -.45);
+    await step('Exposure up → short pan with Bloom', 'exposure', 'pan', .95);
+  }
   await step('Final Fit', null, 'fit');
   const [first, repeated] = report.rows.filter(row => row.key.startsWith('Exposure →')).map(row => row.slider);
   assert.deepEqual([first.before, first.after], [repeated.before, repeated.after], 'Exposure paths diverged');
@@ -327,9 +361,10 @@ async function run(page, report, save) {
 async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/grade-workflow' },
+    'short-pans': { type: 'boolean', default: false },
   } });
   fs.mkdirSync(values.output, { recursive: true });
-  const report = { started: new Date(), rows: [], flags: [], errors: [], memory: [] };
+  const report = { started: new Date(), shortPans: values['short-pans'], rows: [], flags: [], errors: [], memory: [] };
   const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
   const browser = await chromium.launch();
   const page = await browser.newPage();

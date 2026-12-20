@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 20 — Navigator after an edit
+
+V1-116. [Neo handoff](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo).
+Moving off the sharp patch exposed the earlier exposure in four of
+four short pans. Holding the photo for the current Fit draw cleared
+that reversal. First movement took 30–111 ms after edits and 9–14 ms
+in ordinary pans in the same session. No extra per-drag render pass.
+Check the isolated window capture against the physical panel. Keep
+the warning-level reserve failures under V1-115.
+
 ## December 20 — First native pan on the Neo
 
 V1-115. [Source retirement measurements](../performance-table.md#december-20-2026--native-pan-memory-on-the-neo).

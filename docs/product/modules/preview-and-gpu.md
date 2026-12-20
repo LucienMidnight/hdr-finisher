@@ -10,6 +10,18 @@ selection. Keep overlays, highlight anchors and picture refinement independent.
 
 ## December 20 — Panning after an edit
 
+V1-116. Steve approved keeping the latest edit visible when a Navigator
+drag would expose an older whole image. In the single Grade view the
+outline follows the pointer immediately. If the destination leaves the
+sharp patch, hold the photo until the current Fit image finishes on the
+GPU. Apply only the latest destination, including reversals. Discard a
+pending move if the photo or edit changes. Reuse sharp detail only for
+the same grade and carry that identity through to Ready.
+
+A current base or sufficient sharp coverage still allows immediate
+movement. This uses the existing warm Fit path. Keep separate handling
+for cold Clean Grain, High ISO, Compare and direct scrollbar movement.
+
 Same-scale movement keeps one trailing detail request for an uncovered
 pan. The existing whole-picture update can use resident inputs during
 the pan while waiting for sharp detail. Keep the mounted picture until

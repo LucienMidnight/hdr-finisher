@@ -41,7 +41,7 @@ test("zoom diagnostics find the actual new picture even if animation callbacks d
 });
 
 test("a cached Clean Grain patch covers a return to zoom, but not a different viewport, scale or grade", async () => {
-  const frame = { frameWidth: 5202, frameHeight: 3464, y: 0, width: 100, height: 100 };
+  const frame = { frameWidth: 5202, frameHeight: 3464, y: 0, width: 100, height: 100, gradeKey: "1" };
   const accepted = { ...frame, x: 0 };
   const other = { ...frame, x: 200 };
   const element = () => ({
@@ -88,11 +88,15 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   assert.equal(layouts, 1);
   assert.equal(second.element.hidden, true);
   first.presentation = { exact: true, processedLongEdge: edge, generation: versions.hdr,
-    sourceSerial: 54, schedulerTier: "refinement", execution: "tiled" };
+    sourceSerial: 54, schedulerTier: "refinement", execution: "tiled", gradeKey: accepted.gradeKey };
   state.acceptedPresentation = { ...first.presentation, lane: "hdr", processedLongEdge: 1600 };
   assert.equal(await context.refineZoomView(null, edge, "hdr", "photo"), true);
   assert.equal(reused[6], 54);
   assert.equal(reused[9], edge);
+  assert.equal(reused[15], accepted.gradeKey, "a cached patch keeps its original grade identity");
+  context.currentWholeFrameKey = () => "live-denoise-change";
+  assert.equal(context.adoptCachedCleanGrainPatch("hdr"), false, "same generation, different pixels");
+  context.currentWholeFrameKey = () => String(versions.hdr);
   visible = { ...frame, x: 400 };
   assert.equal(context.adoptCachedCleanGrainPatch("hdr"), false);
   assert.equal(first.element.hidden, false, "a cache miss does not alter visibility");

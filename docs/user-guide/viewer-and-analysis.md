@@ -56,6 +56,10 @@ Drag the **Navigate** window by the solid strip with two grip lines above its pr
 move it out of your way. Drag inside its thumbnail to pan the photo. Its
 position stays while the app is open and resets on the next launch.
 
+If you pan just after an edit, the outline can move slightly ahead of
+the photo. The photo holds your edit in place until the new area is
+ready, then follows the outline. Fine detail fills in when you stop.
+
 ## Crop editor
 
 Choose **Crop**, then open the crop editor to keep composition controls beside the image. Aspect presets include freeform, original, common photo/video ratios, square, portrait ratios, and a custom width/height ratio. Selecting a ratio fits a centered crop inside the current bounds; dragging an edge or corner then preserves that ratio.

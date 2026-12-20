@@ -1,3 +1,97 @@
+## December 20, 2026 — Post-edit Navigator handoff on the Neo
+
+V1-116. 8 GB MacBook Neo on AC, Low Power Mode off, unlocked, ordinary
+desktop including T3 Code, Codex and Creative Cloud. Local Electron
+1408 × 794 at 2×, DSC05622.ARW, heavy Grade with Scopes collapsed.
+One session per link. Keep capture runs separate from speed comparisons.
+
+**What the user could see.** The first [short reversals](../../codebase/output/v1-116/display/reversals/pixels.json)
+showed a return to the previous exposure in all four Exposure gestures
+at 100%, with Bloom off and on. After the sharp patch stopped covering
+the view, the app immediately revealed a complete image of the wrong
+grade. The new Fit image arrived 33–65 ms after the first old sample.
+These are sample intervals, not exact flash durations. Texture alone
+was too similar to distinguish reliably by brightness.
+
+Steve approved holding the photo while the Navigator outline moves.
+The [first hold](../../codebase/output/v1-116/display/held/pixels.json)
+removed all four exposure reversals. The [display check](../../codebase/output/v1-116/display/screen/pixels.json)
+also had no exposure reversals, black frames or sudden change of scale
+in the sampled image area across 613 frames.
+First movement with display capture ranged from 31 to 201 ms.
+The 100% view stayed mounted through the
+GPU wait. The latest destination won. Cached sharp patches now require
+the current grade and carry it through reacceptance.
+
+**Capture limits.** A separate [paired run](../../codebase/output/v1-116/display/paired/both.json)
+showed two single-frame wider views in the window-only feed, at about
+54 and 488 ms after release. The display stream looked normal on
+either side of both but skipped the exact samples. A [layer trace](../../codebase/output/v1-116/display/layers/workflow.json)
+showed unchanged zoom and layout during a similar event. This run
+also found a 60 s timeout when the cache dropped the accepted grade
+key. Layer ordering, opacity and delaying thumbnail work did not
+consistently remove the window-only event. Discarded those trials.
+Check the panel itself at high frame rate before attributing it to
+a visible display fault.
+
+[Window](../../codebase/output/v1-116/display/capture.swift) and
+[display](../../codebase/output/v1-116/display/display.swift) ScreenCaptureKit
+probes were restricted to the owned app. [Analysis](../../codebase/output/v1-116/display/check.py)
+sampled brightness on a grid of 32-point squares outside the Navigator,
+and matched a moving central crop against the old and final positions.
+Use the large ±1.4 EV change to distinguish grades, never small Texture
+differences. [Paired comparison](../../codebase/output/v1-116/display/both-check.py).
+Raw image buffers were removed. No screenshot or reference photo in Git.
+
+**Delay without capture.** [Control](../../codebase/output/v1-116/display/control/workflow.json)
+at `4a30e37c`, [standard](../../codebase/output/v1-116/display/standard/workflow.json)
+and [short pans](../../codebase/output/v1-116/display/short-check/workflow.json)
+with the hold. One run each. First movement starts at the first Navigator
+input. Sharp time starts at the last input. Keep those clocks separate.
+
+- Standard 19 steps, Texture with Bloom off then on. Before the fix
+  motion began in 12 ms both times, with six and five moving samples
+  on the older whole picture. Older coverage lasted 134 and 135 ms.
+  With the hold, motion began in 31 and 113 ms with zero older coverage.
+  Sharp detail followed release in 364 and 397 ms versus 384 and 365 ms
+  before. Ordinary pans began in 6 and 16 ms.
+- Optional `--short-pans`, 23 steps. The two ordinary pans moved in
+  9 and 14 ms. The six short pans after Texture or Exposure moved in
+  30–111 ms, within the estimated 200 ms for this handoff.
+  All six made two round trips and finished on centre.
+  No movement on a previous whole image. The first Texture gesture
+  recorded 100 ms on a stationary older surface. Sharp detail followed
+  release in 83–500 ms. All three sessions finished every step on the
+  exact grade without missing coverage or fallback.
+
+**Reserve check (V1-115).** The [standard run](../../codebase/output/v1-116/display/standard/run.log)
+passed at normal pressure with 2.835 GB minimum available, 2.710 GB
+app peak and 850 MB allocator peak across 247 samples. Two sessions
+failed the unchanged 2 GB reserve under macOS warnings.
+
+- [Control](../../codebase/output/v1-116/display/control/run.log),
+  14 of 238 samples on warning. Pressure started in the Texture pan
+  without Bloom. The low was during the next Texture drag, 911 ms
+  before release to Fit. Available fell to 1.543 GB. The percentage
+  estimate was 3.264 GB,
+  the app held 2.669 GB and the GPU helper held 1.512 GB of that.
+- [Short pans](../../codebase/output/v1-116/display/short-check/run.log),
+  9 of 306 samples on warning. The first wide pan, before the added
+  gestures, reached 1.406 GB available. The percentage estimate was
+  2.835 GB, the app held 2.583 GB and the GPU helper held 1.562 GB.
+  The low was 343 ms after release. Seven source requests had
+  finished by 245 ms. The tiled draw ran from 272 to 923 ms.
+  The passing run had similar GPU usage (1.555 GB at 428 ms).
+  Check what the draw keeps resident through completion and what
+  remains during the next edit. Keep both host readings.
+
+Completed capture trials also failed reserve (1.136–1.329 GB).
+The [trial directory](../../codebase/output/v1-116/display/) keeps
+the launcher logs and flags. Exclude the initial capture startup
+failure (`small`), off-centre starting position (`short`) and wrong
+viewport width (`center`) from timing. The diagnostic now measures
+the actual scrolled pane at 100%. The standard protocol is unchanged.
+
 ## December 20, 2026 — Native pan memory on the Neo
 
 V1-115. 8 GB Neo on AC, Low Power Mode off, unlocked desktop with
