@@ -1,6 +1,6 @@
 ## December 20, 2026 — Native Texture drags on the Neo
 
-V1-117. 8 GB MacBook Neo, A18 Pro, AC, Low Power Mode off. Ordinary
+V1-117, `4ccbfcd3`. 8 GB MacBook Neo, A18 Pro, AC, Low Power Mode off. Ordinary
 desktop with T3 Code and Codex. Electron 1408 × 794 at 2×, DSC05622.ARW,
 heavy Grade, Scopes collapsed. Same 100% viewport and Local Clarity.
 Each linked run used a separate session. Rates count accepted preview

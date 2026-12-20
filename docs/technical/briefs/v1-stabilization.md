@@ -2,6 +2,21 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Texture at 100%
+
+V1-117, `4ccbfcd3`. [Neo results](../performance-table.md#december-20-2026--native-texture-drags-on-the-neo).
+Use [wide sweeps](../v1/scorecard.md#neo-grading-replay--v1-114)
+for throughput. The standard 19 steps still cover ordinary use.
+Reusing the complete inputs to Global Detail raised continuous Texture
+from about 13 to 18–19 updates/s. All six settled samples and four
+held Texture samples matched. Both final runs passed. One discarded
+trial crossed the reserve on a macOS warning during a pan, tracked in
+V1-115. Keep V1-117 open for the remaining Local and Film timing.
+[Node](../../../codebase/output/v1-117/all-node.log) and
+[Python](../../../codebase/output/v1-117/all-python.log) passed
+with 2,000 and 5,726 tests respectively, 118 total skips and the
+existing Starlette deprecation warning.
+
 ## December 20 · Navigator after an edit
 
 V1-116, `8ffcc2fe`. [Neo results](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo).
