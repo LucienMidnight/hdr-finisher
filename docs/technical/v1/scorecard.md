@@ -74,6 +74,12 @@ across the entire drag. Check first response and gaps separately.
 The standard 25→48 Texture gesture can send only about 17 changes/s.
 Keep it for ordinary use and navigation. Avoid capture during timing.
 
+For V1-117 add `--texture-stages` to `--wide-drags` in a separate run.
+[Local and Film timing](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo)
+separates each sweep's first draw from subsequent draws. Compare medians
+across both directions with Bloom off and on. The timing probe adds
+readbacks. Use an ordinary wide run on the same power source for speed.
+
 Use `--short-pans` with a separate output directory for the 23-step
 V1-116 diagnostic. It replaces the two wide Texture pans with short
 round trips and adds four Exposure reversals, with and without Bloom.

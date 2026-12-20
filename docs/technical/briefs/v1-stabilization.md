@@ -2,6 +2,19 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Local and Film timing
+
+V1-117, app `bbb2cd9d`. [Neo measurements](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo).
+Use [the optional stage measurements](../v1/scorecard.md#neo-grading-replay--v1-114)
+for a breakdown and a separate ordinary run for responsiveness.
+Both successful captures show Film leading Local during the drag.
+Separate the combined Film finish and grain calculation next.
+V1-115 retains the pressure warnings from excluded attempts.
+[Node](../../../codebase/output/v1-117/stages/all-node.log) and
+[Python](../../../codebase/output/v1-117/stages/all-python.log) passed
+with 2,001 and 5,726 tests, 118 total skips and the existing Starlette
+deprecation warning.
+
 ## December 20 · Texture at 100%
 
 V1-117, `4ccbfcd3`. [Neo results](../performance-table.md#december-20-2026--native-texture-drags-on-the-neo).

@@ -1,5 +1,19 @@
 # Realtime Grade drag ledger
 
+## December 20 — Local and Film at 100%
+
+V1-117. [Two AC captures and control](../performance-table.md#december-20-2026--local-and-film-during-texture-drags-on-the-neo).
+Across eight sweeps on the Neo, first-draw work before Local was 30.8 ms.
+During movement, Local took 6.2 ms and Film 16.5 ms, including 13.2 ms
+in the combined film finish and grain calculation. Bloom did not change
+the ordering. The [earlier Exposure split](#film-finish-measurement)
+put about 8 ms in stock, print and scanner colour at 100%. Check that
+split for Texture before changing the cache. Even a quarter off it would save only
+about 3.3 ms of GPU work, so check the effect on whole-drag cadence.
+Time the initial eight input batches separately if first response becomes
+the priority. The probe now reuses timestamp storage to avoid exhausting
+Metal counter buffers.
+
 ## December 20 — Texture at native zoom
 
 V1-117. [Neo measurements and discarded trials](../performance-table.md#december-20-2026--native-texture-drags-on-the-neo).

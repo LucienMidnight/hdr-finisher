@@ -42,3 +42,28 @@ test("a picture drawn during the release capture hold does not pass the live dra
     memoryObserver: { samples: 4, peakBytes: 2e9, peakAllocatorBytes: 2 ** 30 } };
   assert.equal(baselineEligible(report), false);
 });
+
+test("Texture timestamps use queue order and include shared spatial passes inside Local", () => {
+  const { textureStages } = require("./performance/grade-workflow.js");
+  const route = { batches: 1, upstreamBatches: 1, pairHits: 0 };
+  const row = { release: 40, spans: [], draws: [] };
+  const records = [];
+  for (const generation of [1, 2]) {
+    const start = generation * 10;
+    row.spans.push({ kind: "tiled generation", start, end: start + 9, generation });
+    row.draws.push({ generation, at: start + 9, tier: "interactive", route });
+    const pass = (entryPoint, offset, durationMs) => ({ entryPoint, startMs: start + offset, durationMs });
+    records.unshift({ order: 1, submittedAt: start + 1, passes: [
+      pass("detailCompositeFragmentMain", 0, 2), pass("localCandidateFragmentMain", 1, 2),
+      pass("detailQuarterPoolFragmentMain", 1, 3), pass("localDetailMixFragmentMain", 2, 3),
+    ] });
+    records.unshift({ order: 2, submittedAt: start + 2, passes: [
+      pass("spatialExtractFragmentMain", 2, 2), pass("grainFinishComputeMain", 4, 3),
+      pass("scanFragmentMain", 4, 4), pass("fragmentMain", 6, 3),
+    ] });
+  }
+  const frames = textureStages(row, records);
+  assert.deepEqual(frames.map(f => [f.first, f.upstream, f.local, f.film, f.display]),
+    [[true, 2, 3, 3, 1], [false, 2, 3, 3, 1]]);
+  assert.throws(() => textureStages(row, records.slice(1)), /Incomplete Film/);
+});

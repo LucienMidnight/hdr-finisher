@@ -31,6 +31,16 @@ distinct values/s in each direction before interpreting throughput.
 All six wait for exact completion. The original gestures still run,
 now with warm caches. Use the standard run to assess first use.
 
+Add `--texture-stages` to `--wide-drags` for a separate GPU timing run.
+The adapter must support timestamp queries. Each Texture row saves its
+raw passes and reports `stageMs` for accepted interactive draws in order.
+Separate `first` from subsequent draws. Compare medians in both directions.
+Local includes spatial analysis between candidate and mask mix. Film
+includes Halation, the combined finish and grain pass, and Scan.
+Do not add Film to its components. Each pass receives only the advance
+of the latest completion time in queue order. These are estimates on
+overlapping hardware. Keep uninstrumented runs for user-visible waits.
+
 Use a fresh output directory per run. Keep `workflow.json` and the launcher
 log together, including failures. Preserve the first run when repeating.
 The replay requires bounded peak evidence and rejects hidden graph

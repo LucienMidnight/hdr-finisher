@@ -1,6 +1,8 @@
 function installGpuPassProbe() {
   const pipelines = new WeakMap();
   const commands = new WeakMap();
+  const querySets = new Map();
+  let submission = 0;
   const views = new WeakMap();
   const bindings = new WeakMap();
   const addresses = new WeakMap();
@@ -54,7 +56,11 @@ function installGpuPassProbe() {
     const encoder = createEncoder.apply(this, args);
     if (!enabled || !this.features.has('timestamp-query')) return encoder;
     const device = this;
-    const querySet = device.createQuerySet({ type: 'timestamp', count: 512 });
+    // Metal can exhaust its counter sample buffers over a long drag.
+    // Each command resolves into its own buffer before the queue executes
+    // the next command, so the same timestamp indices can be written again.
+    if (!querySets.has(device)) querySets.set(device, device.createQuerySet({ type: 'timestamp', count: 512 }));
+    const querySet = querySets.get(device);
     const resolve = device.createBuffer({ size: 4096, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
     const read = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const passes = [];
@@ -123,12 +129,13 @@ function installGpuPassProbe() {
     for (const buffer of list) {
       const record = commands.get(buffer);
       if (!record) continue;
+      const order = submission++;
       const observation = (async () => {
         try {
           if (record.passes.length) {
             await record.read.mapAsync(GPUMapMode.READ);
             const timestamps = new BigUint64Array(record.read.getMappedRange());
-            rows.push({ encodedAt: record.encodedAt, submittedAt, label: record.label, copies: record.copies,
+            rows.push({ order, encodedAt: record.encodedAt, submittedAt, label: record.label, copies: record.copies,
               readbackReadyAt: performance.now(),
               passes: record.passes.map((pass, index) => ({ ...pass,
                 startMs: Number(timestamps[index * 2]) / 1e6,
@@ -136,7 +143,7 @@ function installGpuPassProbe() {
             record.read.unmap();
           } else if (record.copies?.length) rows.push({ encodedAt: record.encodedAt, submittedAt,
             label: record.label, copies: record.copies, passes: [] });
-        } finally { record.read.destroy(); record.resolve.destroy(); record.querySet.destroy(); }
+        } finally { record.read.destroy(); record.resolve.destroy(); }
       })().catch(error => errors.push(String(error)));
       pending.add(observation);
       observation.finally(() => pending.delete(observation));
@@ -158,7 +165,12 @@ function installGpuPassProbe() {
   window.__gpuPassProbe = { rows, errors, fences, start: (options = {}) => {
     extents = Boolean(options.extents);
     enabled = true;
-  }, stop: async () => { enabled = false; await Promise.all(pending); } };
+  }, pause: () => { enabled = false; }, stop: async () => {
+    enabled = false;
+    await Promise.all(pending);
+    for (const set of querySets.values()) set.destroy();
+    querySets.clear();
+  } };
 }
 
 module.exports = { installGpuPassProbe };

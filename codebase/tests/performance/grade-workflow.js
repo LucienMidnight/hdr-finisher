@@ -205,10 +205,53 @@ async function navigate(page, kind, targets, shortPan) {
   }, kind, { timeout: 60_000 });
 }
 
-async function run(page, report, save) {
+// A tile GPU can overlap pass intervals. Count only the advance of the
+// latest completion in queue order. The Local grade runs the same spatial
+// kernels as Global, so attribute them by their position inside the mask.
+function textureStages(row, records) {
+  const live = row.draws.filter(d => d.at <= row.release && d.tier === 'interactive');
+  assert.ok(live.length > 1, 'Missing first or subsequent Texture draw');
+  return live.map(({ generation, route }, index) => {
+    const spans = row.spans.filter(s => s.kind === 'tiled generation' && s.generation === generation);
+    assert.equal(spans.length, 1, 'Ambiguous tiled draw');
+    const { start, end } = spans[0];
+    const commands = records.filter(c => c.submittedAt >= start && c.submittedAt <= end)
+      .sort((a, b) => a.order - b.order);
+    const ms = { upstream: 0, local: 0, halation: 0, grainFinish: 0, scan: 0, display: 0 };
+    let latest, local = false, mixes = 0, finishes = 0, composites = 0;
+    for (const { passes } of commands) {
+      for (const { entryPoint: name, startMs, durationMs } of passes) {
+        assert.ok(startMs > 0 && durationMs >= 0 && name && !['unknown','unlabelled'].includes(name),
+          'Incomplete GPU timestamps');
+        latest ??= startMs;
+        const advance = Math.max(0, startMs + durationMs - latest);
+        latest += advance;
+        if (name === 'localCandidateFragmentMain') local = true;
+        if (local) ms.local += advance;
+        else if (name.startsWith('spatial')) ms.halation += advance;
+        else if (name === 'grainFinishComputeMain') { ms.grainFinish += advance; finishes++; }
+        else if (name === 'scanFragmentMain') ms.scan += advance;
+        else if (name === 'fragmentMain') { ms.display += advance; composites++; }
+        else ms.upstream += advance;
+        if (name === 'localDetailMixFragmentMain') {
+          assert.ok(local, 'Missing Local candidate');
+          local = false;
+          mixes++;
+        }
+      }
+    }
+    assert.ok(!local && mixes > 0 && mixes === route.upstreamBatches, 'Incomplete Local timing');
+    assert.ok(finishes > 0 && finishes === route.batches && composites === finishes, 'Incomplete Film timing');
+    return { generation, first: index === 0, pairHits: route.pairHits, ...ms,
+      film: ms.halation + ms.grainFinish + ms.scan };
+  });
+}
+
+async function run(page, report, save, output) {
   const { copy, photoHash } = matrixSource();
   report.photoHash = photoHash;
   await page.addInitScript(installOpenMemoryObserver);
+  if (report.textureStages) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
   await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
   report.recipe = await openAndAuthor(page, copy, false, false, 5678);
   report.machine = await page.evaluate(() => ({ window: [outerWidth, outerHeight], dpr: devicePixelRatio,
@@ -238,12 +281,18 @@ async function run(page, report, save) {
       key, linearSweep, target: target ?? control?.target, scopes: 'collapsed', inputSamples: [] };
     const locator = id && await prepare(page, descriptor);
     const before = locator && await locator.inputValue();
-    await page.evaluate(({ descriptor, kind }) => {
+    const measure = report.textureStages && linearSweep && id === 'texture';
+    await page.evaluate(({ descriptor, kind, measure }) => {
+      if (measure) {
+        if (!state.gpuPreview.device.features.has('timestamp-query')) throw Error('No timestamp-query support');
+        __gpuPassProbe.start();
+        window.addEventListener('pointerup', __gpuPassProbe.pause, { once: true, capture: true });
+      }
       const lab = __realtimeMatrix;
       lab.profile = descriptor.linearSweep;
       lab.start({ ...descriptor, zoom: state.zoomMode === 'fit' ? 'Fit' : state.zoomPercent });
       if (kind) lab.arm(kind);
-    }, { descriptor, kind });
+    }, { descriptor, kind, measure });
     if (id) {
       await gesture(page, locator, descriptor);
       if (!kind || wait) {
@@ -277,6 +326,16 @@ async function run(page, report, save) {
         exactMs: cell.finalPictureMs, settleMs: cell.settleMs, hitches: cell.hitches };
       row.fallbacks = cell.fallbacks;
       if (!cell.liveDraws || cell.firstMs == null || cell.firstMs > 200) report.flags.push(key);
+    }
+    if (measure) {
+      const data = await page.evaluate(async () => {
+        await __gpuPassProbe.stop();
+        return { records: __gpuPassProbe.rows.splice(0), errors: __gpuPassProbe.errors.splice(0) };
+      });
+      row.probe = `passes-${report.rows.length}.json`;
+      fs.writeFileSync(path.join(output, row.probe), JSON.stringify(data));
+      assert.deepEqual(data.errors, []);
+      row.stageMs = textureStages(row, data.records);
     }
     if (nav) {
       row.navigation = navigation(nav, raw.release);
@@ -385,11 +444,14 @@ async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/grade-workflow' },
     'wide-drags': { type: 'boolean', default: false },
+    'texture-stages': { type: 'boolean', default: false },
     'short-pans': { type: 'boolean', default: false },
   } });
   assert.ok(!(values['short-pans'] && values['wide-drags']), 'Run diagnostics separately');
+  assert.ok(!values['texture-stages'] || values['wide-drags'], 'Texture timestamps require --wide-drags');
   fs.mkdirSync(values.output, { recursive: true });
   const report = { started: new Date(), shortPans: values['short-pans'], wideDrags: values['wide-drags'], rows: [], flags: [], errors: [], memory: [] };
+  if (values['texture-stages']) report.textureStages = true;
   const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -405,7 +467,7 @@ async function main() {
       processes: processes.map(({ name, chargedBytes, pid }) => ({ name: path.basename(name), chargedBytes, pid })) });
   });
   try {
-    await run(page, report, save);
+    await run(page, report, save, values.output);
   } catch (error) {
     report.errors.push(String(error));
     throw error;
@@ -435,6 +497,7 @@ async function main() {
 }
 
 function verifyRun(report) {
+  if (report.textureStages) assert.equal(report.rows.filter(r => r.stageMs).length, 4);
   const m = report.memoryObserver;
   assert.ok(m && !report.captureError, report.captureError || 'Missing memory observer');
   const samples = report.memory;
@@ -453,5 +516,5 @@ function verifyRun(report) {
     'Host reserve breached');
   assert.ok(samples.at(-1).totalBytes <= 3.4e9, 'App did not settle under target');
 }
-module.exports = { navigation, verifyRun };
+module.exports = { navigation, verifyRun, textureStages };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,3 +1,56 @@
+## December 20, 2026 — Local and Film during Texture drags on the Neo
+
+V1-117, app `bbb2cd9d`, test-only instrumentation. MacBook Neo A18 Pro,
+8 GB, Low Power Mode off, Electron 1408 × 794 at 2×, DSC05622.ARW at 100%.
+Ordinary desktop including T3 Code and Codex. Same heavy Grade, collapsed
+Scopes, one linear gradient with Exposure and Clarity, Clean Grain, Film
+and Grain. Texture 25→95→25, first without Bloom and then with it.
+Use [wide drags](v1/scorecard.md#neo-grading-replay--v1-114) for this check.
+
+**What the slider showed.** The ordinary [AC control](../../codebase/output/v1-117/stages/ac-control/workflow.json)
+gave 17.4–18.7 accepted changes/s. First response was 89–107 ms and the
+exact image arrived 80–90 ms after release. The earlier [battery control](../../codebase/output/v1-117/stages/control/workflow.json)
+also passed. Keep the two power conditions separate.
+
+**What occupied the GPU.** The [AC capture](../../codebase/output/v1-117/stages/ac/workflow.json)
+and [integrated repeat](../../codebase/output/v1-117/stages/integrated/workflow.json)
+both passed 25 steps. Across 205 live updates after the first in each sweep,
+Film took a median 16.5 ms versus Local 6.2 ms. Film led in all 205.
+The combined Film finish and grain calculation took 13.2 ms even with
+all grain lookups hitting. This includes film development and colour work.
+It cannot tell us the cost of grain synthesis alone. Scan took 2.0 ms and
+Halation extraction and blur 1.3 ms. Bloom on and off gave the same Local
+and Film medians to one decimal place.
+
+The first eight draws had to populate eight batches each. Across those
+draws, work before Local took a median 30.8 ms versus 5.9 ms on subsequent
+updates. Local took 12.2 ms and Film 15.6 ms on the first draw. The whole
+measured GPU interval went from a median 59.8 ms to 29.8 ms. The earlier
+passes include colour, Clean Grain, Detail analysis and their dependencies.
+These are two different targets for first response and sustained speed.
+
+**Method.** Match commands to the tiled generation of each accepted live
+draw. Assign only the advance of the latest completion in submission order.
+Overlapping passes, copies between passes and CPU scheduling prevent
+interpreting these estimates as isolated costs or adding them to the queue
+wait. Keep first draws separate. Treat differences under 15% across sweeps
+as noise given timing overhead. Raw passes sit next to each workflow.
+The two AC captures and AC control stayed above 3.00 GB available, with
+at most 2.825 GB app and 0.858 GB allocator peaks. No fallback or missed
+first-response check. No app or shader change.
+
+**Excluded attempts.** The [first probe](../../codebase/output/v1-117/stages/probe/run.log)
+timed out on release. The [held-only probe](../../codebase/output/v1-117/stages/held/run.log)
+exposed Metal counter allocation errors. A [bounded pool](../../codebase/output/v1-117/stages/pooled/run.log)
+also stalled. Reuse one query set per device during capture, resolve it
+into each command's own buffer and release it after the run. Warnings
+followed the stalls in the first and pooled attempts, reaching 1.557 and
+1.554 GB available. During a [power transition](../../codebase/output/v1-117/stages/shared/workflow.json)
+a warning on the revisit pan left 1.144 GB available with the app at
+2.393 GB. The next Film Grain sweep fell below 30 distinct inputs/s
+before any Texture timing began. Keep these reserve failures with V1-115.
+The two accepted AC captures and their control ran after pressure cleared.
+
 ## December 20, 2026 — Native Texture drags on the Neo
 
 V1-117, `4ccbfcd3`. 8 GB MacBook Neo, A18 Pro, AC, Low Power Mode off. Ordinary
