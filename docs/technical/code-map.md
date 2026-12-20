@@ -875,6 +875,13 @@ same-protocol baseline diffs. The renderer's optional `HDRGradeMatrixSpan`
 records existing tiled queue and encode boundaries only for this disposable
 test. No workload or timing query is added.
 
+[`tests/performance/grade-workflow.js`](../../codebase/tests/performance/grade-workflow.js)
+shares the heavy recipe, pointer gestures and observer. It retains the edits,
+wheels toward 100%, drags the Navigator across new and previously seen areas
+and measures mounted coverage at animation frames. The [Neo replay](v1/scorecard.md#neo-grading-replay--v1-114)
+separates the last input, current grade, sharp frame, Ready and background
+completion. The optional peak experiment changes only the disposable renderer.
+
 ### November 17: optional RAW Pixel cleanup
 
 `backend/hdr_finisher/raw_pixel_cleanup.py` owns the provisional per-phase noise

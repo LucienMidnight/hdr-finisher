@@ -1,3 +1,100 @@
+## December 20, 2026 — Heavy Grade navigation on the Neo
+
+V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged
+0.9.4 from `55c953f8`, test work based on `f3e48b01`. Isolated profiles
+under the shared GPU lock. Ordinary T3 and system services, no other
+app tests, builds or suites. The [continuous replay](v1/scorecard.md#neo-grading-replay--v1-114)
+uses the matrix's 42 MP DSC05622.ARW, 1,027 × 641 point viewport, HDR,
+Clean Grain, Portra, HSL Feather, curves, Detail, local gradient and
+collapsed Scopes. Same session throughout. These are observations on one
+machine. The failed reserve checks disqualify the runs as baselines.
+
+[Normal run](../../codebase/output/v1-114/standard/run.log) ·
+[Frame, work and memory records](../../codebase/output/v1-114/standard/workflow.json).
+All 19 steps reached the current exact WebGPU picture. No sampled
+navigation frame lacked mounted coverage. This does not test pixel colour.
+First movement starts at the first input. Sharp and idle times start
+at the final zoom click or pan release. Idle includes background work.
+
+- Clean Grain enabled to idle took 7.37 s before testing any sliders.
+  At Fit, Shadows, HSL Saturation, Edge Feather, Clarity and Print Contrast
+  showed their first change in 17–33 ms, then 15–18 changes/s over the drag.
+  Exposure gave 18.5 changes/s on the first pass, 9.2 on the first drag
+  back after returning to Fit and 20.3 on the repeat. Halation delivered
+  9.0/s. Film Grain first response was 224 ms in this run, 118–126 ms
+  in the two earlier normal runs. First Bloom took 1.30 s, then 16 ms
+  on repeat. The first drag averaged 4.3/s despite 30.5 fps between draws.
+  No long 1,024 px reduction here. Keep the [different cold case](#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
+  on DSC05293 separate.
+- Exposure 0.45 → 0.95 EV, wheel after 40 ms, second wheel and 100%.
+  Movement in 17 ms, sharp in 1.516 s including a 1.066 s tiled GPU wait.
+  A later repeat with the same slider values waited 357 ms after release
+  and reached sharp detail in 790 ms. First-use work and cache warmth
+  changed too. This cannot assign the difference to edit timing alone.
+- First pan and revisit moved in 8–11 ms and reached sharp detail in
+  1.52 and 2.57 s after release. The longest gap between movements was
+  324 ms with a 326 ms gap between delivered pointer events. A delayed
+  driver or event dispatch could contribute. A 1.08 s scope read overlapped
+  the revisit before two tiled GPU waits of 638 and 653 ms.
+- Texture 25 → 48 at 100%, then the same Navigator path before and after
+  Bloom. Movement began at 11 ms in both. Earlier full-image grades
+  covered the viewport for 2.783 and 2.753 s including the drag. The
+  current grade reached the final position 1.279 and 1.251 s after release.
+  Both recorded six superseded refinements and 779–839 ms in the final
+  tiled GPU wait. Texture delivered 9.5–9.6 changes/s. Ordinary Fit
+  returns were sharp after 3 ms, or 114–123 ms immediately after Texture
+  or Film Grain.
+
+**V1-115 · Memory and hidden work.** The first zoom was already sharp
+when the collapsed graph requested a whole-picture render. Its 5.49 s
+scope request included 4.40 s for a 960 px Clean Grain image. Idle came
+at 7.949 s. All nine host reserve misses fell inside that reduction.
+Minimum available 1.228 GB at warning pressure against 2 GB required.
+Kernel percentage and Mach estimates bottomed at 2.491 and 1.223 GB.
+The app peaked at 3.737 GB and settled at 2.787 GB. GPU allocation peaked
+at 1.466 GB. App and GPU ceilings held. The revisit requested another
+1,200 px reduction lasting 4.57 s. Overlapping spans are not additive.
+
+[First investigation](../../codebase/output/v1-114/initial/workflow.json)
+and [repeat with host trace](../../codebase/output/v1-114/trace/workflow.json)
+used 17 steps before pairing the Texture pans. Minimum available 0.787 and
+1.250 GB. The first experienced critical host pressure and concurrent
+system inference activity. Exclude its timings from comparisons. The
+repeat again crossed reserve in the 960 px scope work after the picture
+was sharp. Both showed zero live draws on first Bloom. The initial trace
+called full idle `readyAfterInputMs`. Subsequent traces split these times.
+
+[Attribution experiment](../../codebase/output/v1-114/peak-control/run.log) ·
+[Trace](../../codebase/output/v1-114/peak-control/workflow.json). Same 19
+steps with `--peak-only` in the disposable window. The settled whole-photo
+graph was omitted while collapsed. The first zoom still measured the peak.
+Sharp in 1.561 s, idle at 2.929 s, minimum available 3.006 GB under normal
+pressure. App peak 3.751 GB and GPU peak 1.446 GB. Skipping this work
+freed about five seconds of background time without an established gain
+to first sharp detail. The 1,200 px refinement still took 4.49 s on the
+revisit. An [earlier experiment](../../codebase/output/v1-114/peak-only/workflow.json)
+that skipped only tiled settled graphs moved the 960 px work to Fit
+and still missed reserve on revisit. Keep the interactive, settled and
+refinement paths distinct. No production change or memory waiver.
+
+**V1-116 · Panning.** With the settled graph omitted, Texture still took
+1.26–1.32 s to sharpen, with 1.93–1.95 s showing older grades. Investigate
+the latest full-image grade during motion separately from final detail.
+A moving image alone cannot certify current edits.
+
+**Code paths to check.** [Pan handling](../../codebase/frontend/preview-sizing.js#L277)
+adopts a cached patch when it covers the new area. Otherwise it can
+cancel the pending whole-image update and request detail for the new
+position. The [whole-image update](../../codebase/frontend/preview-pipeline.js#L207)
+starts on a 175 ms timer and can give up while scope or foreground work
+is active. [Patch visibility](../../codebase/frontend/preview-pipeline.js#L1097)
+keeps one covering image during the handoff. Preserve that protection.
+These are candidate causes of the older base, not a measured breakdown.
+The [scope visibility check](../../codebase/frontend/scope-requests.js#L87)
+applies to live updates. [Later refinement](../../codebase/frontend/preview-scheduler.js#L342)
+can request its own graph after a settled measurement. Verify the graph
+on reopening Scopes and keep peak-dependent controls up to date.
+
 ## December 20, 2026 — First Bloom with Clean Grain on the Neo
 
 MacBook Neo, 8 GB, 0dbfa46e, DSC05293.ARW, HDR at 25.8%. Manual log

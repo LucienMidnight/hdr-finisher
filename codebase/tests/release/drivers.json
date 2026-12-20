@@ -16455,6 +16455,47 @@
       }
     },
     {
+      "path": "tests/performance/grade-workflow.js",
+      "areas": [
+        "preview",
+        "detail",
+        "film",
+        "masks",
+        "ui"
+      ],
+      "tier": "diagnostic",
+      "protects": "Retained heavy HDR edits, delayed first response, interrupted zoom, continuous pan and return to Fit on the Neo.",
+      "launch": {
+        "method": "electron",
+        "args": [
+          "--output",
+          "{output}/grade-workflow"
+        ]
+      },
+      "brief": "One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, backend virtual environment and native tools.",
+        "Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR.",
+        "Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256.",
+        "WebGPU, disposable test profile and optional --output directory."
+      ],
+      "platforms": {
+        "os": [
+          "mac"
+        ],
+        "notes": [
+          "MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons.",
+          "Windows is not calibrated and has no estimate. No user sidecar is opened or saved."
+        ]
+      }
+    },
+    {
       "path": "tests/performance/grade-realtime-observe.cjs",
       "areas": [
         "preview"
@@ -16464,6 +16505,7 @@
       "launch": {
         "method": "helper",
         "via": [
+          "tests/performance/grade-workflow.js",
           "tests/performance/grade-realtime-matrix.js",
           "tests/grade-peak-fit-parity.js",
           "tests/performance/grade-peak-fit-speed.js"
@@ -16498,6 +16540,7 @@
       "launch": {
         "method": "helper",
         "via": [
+          "tests/performance/grade-workflow.js",
           "tests/performance/grade-realtime-matrix.js",
           "tests/performance/grade-peak-fit-speed.js"
         ]

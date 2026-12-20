@@ -1297,6 +1297,15 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Reusable output/test-photos/grade-24mp.tiff; --input accepts another source. Pair before/after on the same machine.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
+#### `tests/performance/grade-workflow.js`
+
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU, disposable test profile and optional --output directory.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
 #### `tests/performance/grain-sample-reference.py`
 
 Bounded photo preparation and perceptual/texture analysis for grain-sample-sweep.js. Runs the Python recipe in the configured virtual environment and checks numerical or file results. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -2937,6 +2946,15 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 - Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
 - Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
 
+#### `tests/performance/grade-workflow.js`
+
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU, disposable test profile and optional --output directory.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
 #### `tests/performance/hsl-picker-speed.js`
 
 HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection whole-wait and backend stage timings on plain and optional stacked grades. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -3472,6 +3490,15 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
+#### `tests/performance/grade-workflow.js`
+
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU, disposable test profile and optional --output directory.
 - Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
 
 #### `tests/performance/grain-native-readback.js`
@@ -4701,6 +4728,15 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Reusable output/test-photos/grade-24mp.tiff; --input accepts another source. Pair before/after on the same machine.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
+#### `tests/performance/grade-workflow.js`
+
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU, disposable test profile and optional --output directory.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
 #### `tests/performance/grain-sample-sweep.js`
 
 Real-photo grain sample-count colour, texture and GPU-cost comparison; prepares inputs with grain-sample-reference.py. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -5608,6 +5644,15 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Reusable output/test-photos/grade-24mp.tiff; --input accepts another source. Pair before/after on the same machine.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/grade-workflow.js`
+
+One continuous heavy Sony grade. Measure whole-drag feedback, immediate and settled navigation, movement, older grades, sharp viewport coverage and exact completion separately. Retain slow and interrupted work. Verify mounted coverage, WebGPU and memory limits. Timing flags are diagnostic. Repeat the same Texture pan before and after Bloom. Optional --peak-only omits settled whole-picture graphs with Scopes collapsed in the disposable renderer. Peak estimates and refinement still run. Never qualify that variant as normal app performance.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU, disposable test profile and optional --output directory.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
 
 #### `tests/performance/hsl-picker-speed.js`
 

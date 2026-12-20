@@ -1,5 +1,23 @@
 # Realtime Grade drag ledger
 
+## December 20 — Continuous heavy Grade replay
+
+Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).
+At Fit the first five controls responded in 17–33 ms but delivered 15–18
+changes/s across the drag. Halation and the first Exposure adjustment
+after Fit were near 9/s. Texture at 100% was near 10/s with or without
+Bloom. Panning immediately after Texture left the old grade visible for
+about 2.8 s despite prompt movement. Inspect superseded refinements and
+the current full-image base. First Bloom still showed a 1.30 s initial
+gap despite a 30.5 fps median cadence thereafter.
+
+The collapsed scope graph incurred a 960 px Clean Grain reduction and
+a host reserve breach. Omitting settled graphs while retaining peak
+measurement in the test removed about 5 s of background work on the first
+zoom. It did not shorten the wait for sharp detail or cover the later
+1,200 px refinement. Investigate both graph paths and keep peak estimates,
+freshness on reopen and the existing memory limits. No app changes.
+
 ## December 19 — HSL selection while dragging
 
 Neo, working changes from e84ac073. Before any colour adjustment a channel

@@ -1,0 +1,343 @@
+'use strict';
+
+// V1-114. Run once under gpu-run-lock.py with tests/run-in-electron.js.
+// Preserve the grade, device, cache contents and first-use timings throughout.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+const { spawn } = require('node:child_process');
+const { createInterface } = require('node:readline');
+const { setTimeout: delay } = require('node:timers/promises');
+const { chromium } = require('playwright');
+const { pythonExecutable } = require('../../tools/lib/platform.cjs');
+const { CONTROLS, matrixSource, openAndAuthor, position, prepare, gesture, ready } = require('./grade-realtime-matrix.js');
+const { installOpenMemoryObserver } = require('./grade-realtime-observe.cjs');
+const { summarize } = require('./grade-realtime-report.cjs');
+
+function installNavigation() {
+  performance.setResourceTimingBufferSize(5000);
+  const lab = window.__realtimeMatrix;
+  const view = () => {
+    const pane = els.dropzone;
+    return { zoom: state.zoomMode === 'fit' ? 'Fit' : state.zoomPercent,
+      x: pane.scrollLeft, y: pane.scrollTop, width: activePreviewElement()?.getBoundingClientRect().width };
+  };
+  const sample = () => {
+    const e = lab.evidence(), canvas = els.previewCanvas;
+    const current = !!e.coverage && e.visibleKey === e.key;
+    const edge = e.coverage === 'viewport patch' ? canvas.hdrFrameRegion.processingEdge
+      : e.coverage === 'whole GPU base' ? canvas.hdrWholeFrame.edge : e.edge;
+    const sharp = current && edge === e.requiredEdge && e.exact && e.acceptedKey === e.key
+      && e.generation === e.wantedGeneration && presentationCoversView('hdr', state.acceptedPresentation);
+    return { at: e.at, ...view(), current, sharp, edge, coverage: e.coverage,
+      generation: e.generation, pending: e.pending, ready: e.viewer === 'ready', transport: e.transport, fallback: e.fallback };
+  };
+  lab.arm = kind => { lab.nav = { kind, from: view(), frames: [], events: [] }; };
+  for (const type of ['wheel', 'click', 'pointerdown', 'pointermove', 'pointerup']) {
+    document.addEventListener(type, event => {
+      const nav = lab.nav;
+      if (!nav || !event.isTrusted) return;
+      const match = nav.kind === 'pan' ? type.startsWith('pointer') && event.target.closest('#navigation-thumb')
+          && (type !== 'pointermove' || event.buttons === 1)
+        : nav.kind === 'zoom' ? type === 'wheel' || type === 'click' && event.target.closest('#zoom-actual')
+        : type === 'click' && event.target.closest('#zoom-fit');
+      if (!match) return;
+      nav.events.push({ type, at: performance.now() });
+      if (nav.events.length === 1) {
+        nav.readyAtInput = lab.ready();
+        requestAnimationFrame(function tick() {
+          if (lab.nav !== nav) return;
+          nav.frames.push(sample());
+          requestAnimationFrame(tick);
+        });
+      }
+    }, true);
+  }
+  // Observe compact Clean Grain preparation even if a later gesture supersedes it.
+  const renderer = state.gpuPreview, reduce = renderer.ensureDenoiseGrainReduced;
+  lab.reductions = [];
+  lab.timeOrigin = performance.timeOrigin;
+  renderer.ensureDenoiseGrainReduced = function (...args) {
+    const call = { start: performance.now(), edge: args[0].longEdge };
+    lab.reductions.push(call);
+    const result = reduce.apply(this, args);
+    const end = () => { call.ms = performance.now() - call.start; };
+    void result.then(end, end);
+    return result;
+  };
+}
+
+const ms = n => n == null ? null : Math.round(n);
+function navigation(nav, release) {
+  const { kind, frames, events, from } = nav;
+  const start = events[0].at, end = events.at(-1).at;
+  const moves = frames.filter((f, i) => {
+    const previous = frames[i - 1] || from;
+    return kind === 'pan' ? f.x !== previous.x || f.y !== previous.y : f.width !== previous.width;
+  });
+  const live = moves.filter(f => f.at <= end);
+  const ticks = [start, ...live.map(f => f.at), end];
+  const last = frames.at(-1);
+  // Count only uninterrupted coverage of the final viewport. A previously sharp
+  // patch at pointerdown says nothing about the area exposed during the drag.
+  const stable = key => {
+    const index = frames.findLastIndex(f => !f[key] || f.x !== last.x || f.y !== last.y || f.width !== last.width);
+    return frames[index + 1] ? ms(Math.max(0, frames[index + 1].at - end)) : null;
+  };
+  let older = 0;
+  frames.forEach((f, i) => {
+    if (f.coverage && !f.current) older += (frames[i + 1]?.at ?? f.at) - f.at;
+  });
+  return { kind, readyAtInput: nav.readyAtInput, releaseToInputMs: release == null ? null : ms(start - release),
+    inputMs: ms(end - start), firstMoveMs: moves.length ? ms(moves[0].at - start) : null,
+    moves: moves.length, liveMoves: live.length,
+    // A pause can include delayed pointer delivery from the test driver.
+    longestInputGapMs: kind === 'pan' ? ms(Math.max(...events.slice(1).map((e,i) => e.at - events[i].at))) : null,
+    longestPauseMs: kind === 'pan' ? ms(Math.max(...ticks.slice(1).map((at,i) => at - ticks[i]))) : null,
+    olderMs: ms(older), uncoveredFrames: frames.filter(f => !f.coverage).length,
+    currentAfterInputMs: stable('current'), sharpAfterInputMs: stable('sharp'),
+    readyAfterInputMs: stable('ready'), idleAfterInputMs: ms(last.at - end) };
+}
+
+async function navigate(page, kind, targets) {
+  const { mouse } = page;
+  if (kind === 'zoom') {
+    await mouse.move(...targets.center);
+    await mouse.wheel(0, -270);
+    await delay(70);
+    await mouse.wheel(0, -270);
+    await delay(70);
+    await mouse.click(...targets.actual);
+  } else if (kind === 'fit') {
+    await mouse.click(...targets.fit);
+  } else {
+    const box = await page.locator('#navigation-thumb-image').boundingBox();
+    assert.ok(box?.width > 0 && box.height > 0, 'Missing navigator');
+    const move = (x,y) => mouse.move(box.x + x * box.width, box.y + y * box.height);
+    await move(.5, .5);
+    await mouse.down();
+    const start = performance.now();
+    try {
+      // Continuous motion to new detail, reverse and revisit the first end.
+      for (let i = 1; i <= 60; i++) {
+        await delay(Math.max(0, start + i * 25 - performance.now()));
+        const f = Math.sin(i * Math.PI / 24);
+        await move(.5 + .28 * f, .5 - .18 * f);
+      }
+    } finally { await mouse.up(); }
+  }
+  await page.waitForFunction(kind => {
+    const nav = __realtimeMatrix.nav;
+    const lastInput = nav.events.at(-1);
+    return lastInput?.type === (kind === 'pan' ? 'pointerup' : 'click')
+      && nav.frames.at(-2)?.at > lastInput.at
+      && (kind === 'fit' ? state.zoomMode === 'fit' : state.zoomPercent === 100)
+      && __realtimeMatrix.ready();
+  }, kind, { timeout: 60_000 });
+}
+
+async function run(page, report, save) {
+  const { copy, photoHash } = matrixSource();
+  report.photoHash = photoHash;
+  await page.addInitScript(installOpenMemoryObserver);
+  await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
+  report.recipe = await openAndAuthor(page, copy, false, false, 5678);
+  report.machine = await page.evaluate(() => ({ window: [outerWidth, outerHeight], dpr: devicePixelRatio,
+    budget: state.gpuPreview.memoryBudgetBytes(), adapter: state.gpuPreview.diagnosticsSnapshot().adapter }));
+  assert.deepEqual(report.machine.window, [1408,794]);
+  assert.equal(report.machine.dpr, 2);
+  assert.ok(report.machine.budget <= 2 ** 31);
+  report.viewport = await position(page, 'Fit', 'collapsed');
+  await page.evaluate(installNavigation);
+  const start = performance.now();
+  await page.evaluate(() => setDenoiseEnabled(true));
+  await ready(page, 90_000);
+  report.cleanGrainMs = ms(performance.now() - start);
+  assert.equal(await page.evaluate(() => state.acceptedPresentation.grainRoute?.method), 'clean_grain');
+  if (report.peakOnly) {
+    // Attribution experiment only. Run the normal peak estimate, omit the
+    // collapsed graph and its whole-picture render in this disposable window.
+    await page.evaluate(() => {
+      const original = runGpuScopeRequest;
+      const calls = __realtimeMatrix.peakOnly = [];
+      runGpuScopeRequest = async function (request) {
+        if (!state.dockCollapsed || request.tier !== 'settled' || request.scopeRegion) return original(request);
+        const { lane } = request, at = performance.now();
+        const cached = cachedExactScopePeak(lane);
+        const peak = cached ?? await measureExactScopePeak({ lane, signal: request.controller?.signal });
+        calls.push({ at, ms: performance.now() - at, cached: cached != null, measured: peak != null });
+        return false;
+      };
+    });
+  }
+  const targets = await page.evaluate(() => {
+    const center = el => {
+      const box = el.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    return { center: center(els.dropzone), actual: center(els.zoomActual), fit: center(els.zoomFit) };
+  });
+  async function step(key, id, kind, target, wait = false) {
+    report.active = key;
+    const control = id && CONTROLS.find(c => c.id === id);
+    if (id) assert.ok(control, id);
+    const descriptor = { ...(control || { type: 'navigation', selector: '#dropzone' }),
+      key, target: target ?? control?.target, scopes: 'collapsed', profile: true };
+    const locator = id && await prepare(page, descriptor);
+    const before = locator && await locator.inputValue();
+    await page.evaluate(({ descriptor, kind }) => {
+      const lab = __realtimeMatrix;
+      lab.start({ ...descriptor, zoom: state.zoomMode === 'fit' ? 'Fit' : state.zoomPercent });
+      if (kind) lab.arm(kind);
+    }, { descriptor, kind });
+    if (id) {
+      await gesture(page, locator, descriptor);
+      if (!kind || wait) {
+        await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: 60_000 });
+        await ready(page, 60_000);
+      }
+    }
+    if (kind) await navigate(page, kind, targets);
+    const { raw, nav } = await page.evaluate(() => {
+      const lab = __realtimeMatrix, nav = lab.nav;
+      lab.nav = null;
+      return { raw: lab.finish(), nav };
+    });
+    const row = { key, start: raw.start, end: raw.end, edge: raw.last.edge, exact: raw.last.exact,
+      spans: raw.spans, fallbacks: [], refusals: raw.refusals };
+    report.rows.push(row);
+    if (id) {
+      const cell = summarize(raw);
+      row.slider = { before, after: await locator.inputValue(), inputs: cell.inputs, live: cell.liveDraws,
+        dragMs: cell.dragMs, firstMs: cell.firstMs, worstMs: cell.worstMs,
+        wholeDragFps: Math.round(10000 * cell.liveDraws / cell.dragMs) / 10, medianFps: cell.fps,
+        exactMs: cell.finalPictureMs, settleMs: cell.settleMs, hitches: cell.hitches };
+      row.fallbacks = cell.fallbacks;
+      if (!cell.liveDraws || cell.firstMs == null || cell.firstMs > 200) report.flags.push(key);
+    }
+    if (nav) {
+      row.navigation = navigation(nav, raw.release);
+      row.trace = nav;
+    }
+    console.log(JSON.stringify({ key, slider: row.slider && { ...row.slider, hitches: undefined }, nav: row.navigation }));
+    save();
+    assert.ok(raw.last.exact && raw.last.transport === 'WebGPU' && !raw.last.fallback && !row.fallbacks.length);
+    if (id) {
+      assert.ok(raw.inputs && raw.release && raw.last.key !== raw.beforeKey && row.slider.after !== before);
+      if (!kind || wait) assert.ok(Number.isFinite(row.slider.exactMs), 'Missing final edit draw');
+    }
+    if (nav) {
+      const n = row.navigation;
+      assert.ok(!raw.draws.some(f => f.fallback || f.grain?.reason || f.transport !== 'WebGPU'));
+      assert.ok(!raw.droppedSpans, 'Incomplete timing evidence');
+      assert.ok(n.moves && n.sharpAfterInputMs !== null && !n.uncoveredFrames, 'Incomplete navigation');
+      assert.ok(nav.frames.every(f => !f.fallback && f.transport === 'WebGPU'));
+      if (kind === 'pan') {
+        const xs = nav.frames.map(f => f.x);
+        const high = Math.max(...xs), low = Math.min(...xs);
+        assert.ok(n.liveMoves > 1 && high - low > report.viewport.w
+          && xs.indexOf(high) < xs.indexOf(low) && xs.at(-1) > low + report.viewport.w, 'Pan did not reverse and revisit');
+      }
+      if (kind === 'zoom') assert.ok(nav.events.some(e => e.type === 'wheel'), 'Missing wheel input');
+      if (wait) assert.ok(n.readyAtInput);
+      if (key === 'Exposure → zoom') assert.ok(!n.readyAtInput, 'Missed the unsettled edit');
+    }
+  }
+
+  await step('Shadows', 'shadows');
+  await step('HSL Saturation', 'hsl-saturation');
+  await step('HSL Edge Feather', 'hsl-feather');
+  await step('Clarity', 'clarity');
+  await step('Print Contrast', 'print');
+  await step('Exposure → zoom', 'exposure', 'zoom');
+  await step('Pan new area', null, 'pan');
+  await step('Return to Fit', null, 'fit');
+  await step('Exposure back', 'exposure', null, .45);
+  await step('Exposure → Ready → zoom', 'exposure', 'zoom', undefined, true);
+  await step('Pan revisit', null, 'pan');
+  await step('Film Grain → Fit', 'film-grain', 'fit');
+  await step('Halation → zoom', 'halation', 'zoom');
+  await step('Texture → pan without Bloom', 'texture', 'pan');
+  await step('Texture back → Fit', 'texture', 'fit', 25);
+  await step('Bloom first', 'bloom');
+  await step('Bloom repeat → zoom', 'bloom', 'zoom', 22);
+  await step('Texture → pan with Bloom', 'texture', 'pan');
+  await step('Final Fit', null, 'fit');
+  const [first, repeated] = report.rows.filter(row => row.key.startsWith('Exposure →')).map(row => row.slider);
+  assert.deepEqual([first.before, first.after], [repeated.before, repeated.after], 'Exposure paths diverged');
+  const textures = report.rows.filter(row => row.key.startsWith('Texture →'));
+  assert.deepEqual(textures.map(r => [r.slider.before, r.slider.after]), [['25','48'], ['25','48']]);
+  report.active = null;
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    output: { type: 'string', default: 'output/grade-workflow' }, 'peak-only': { type: 'boolean', default: false },
+  } });
+  fs.mkdirSync(values.output, { recursive: true });
+  const report = { started: new Date(), peakOnly: values['peak-only'], rows: [], flags: [], errors: [], memory: [] };
+  const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.on('pageerror', error => report.errors.push(error.message));
+  const observer = spawn(pythonExecutable(), ['tools/measure-library-processes.py',
+    process.env.HDR_FINISHER_ELECTRON_MAIN_PID, '.25', '--mac-host-trace']);
+  const stopped = new Promise(resolve => observer.once('close', resolve));
+  observer.on('error', error => report.errors.push(error.message));
+  observer.stderr.on('data', text => report.errors.push(String(text)));
+  createInterface({ input: observer.stdout }).on('line', line => {
+    const { at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace } = JSON.parse(line);
+    report.memory.push({ at, totalBytes, availableBytes, systemReserveBytes, macPressureLevel, hostTrace });
+  });
+  try {
+    await run(page, report, save);
+  } catch (error) {
+    report.errors.push(String(error));
+    throw error;
+  } finally {
+    Object.assign(report, await page.evaluate(() => {
+      const lab = window.__realtimeMatrix;
+      return { timeOrigin: lab?.timeOrigin, peakExperiment: lab?.peakOnly, memoryObserver: lab?.memoryObserver, reductions: lab?.reductions, unfinished: lab?.nav,
+        last: lab?.evidence(), sources: performance.getEntriesByType('resource').flatMap(entry => {
+          const url = new URL(entry.name);
+          const route = url.pathname.match(/\/(source-tile|proxy|proxy-stream)\/hdr$/)?.[1];
+          return route ? [{ route, edge: url.searchParams.get('long_edge'), start: entry.startTime, ms: entry.duration }] : [];
+        }) };
+    }).catch(error => ({ captureError: error.message })));
+    observer.kill();
+    await stopped;
+    save();
+    await browser.close();
+  }
+  try {
+    verifyRun(report);
+    report.checks = 'passed';
+  } catch (error) {
+    report.checks = 'failed';
+    report.errors.push(error.message);
+    throw error;
+  } finally { save(); }
+}
+
+function verifyRun(report) {
+  const m = report.memoryObserver;
+  assert.ok(m && !report.captureError, report.captureError || 'Missing memory observer');
+  const samples = report.memory;
+  console.log('Memory in bytes', { app: Math.max(...samples.map(s => s.totalBytes)), gpu: m.peakAllocatorBytes,
+    minimumAvailable: Math.min(...samples.map(s => s.availableBytes)), settled: samples.at(-1)?.totalBytes });
+  console.log('Response flags (no live draw or first change beyond 200 ms)', report.flags);
+  if (report.peakOnly) {
+    console.log('Diagnostic only. Skipped settled graphs while collapsed. Peak estimation and refinement retained.');
+    assert.ok(report.peakExperiment.length && report.peakExperiment.some(call => call.measured));
+  }
+  assert.deepEqual(report.errors, []);
+  assert.ok(m.samples && m.peakBytes <= 4e9 && m.peakAllocatorBytes > 0 && m.peakAllocatorBytes <= 2 ** 31);
+  assert.ok(samples.length && samples.every((s,i) => !i || s.at - samples[i-1].at < 2000), 'Missing memory samples');
+  assert.ok(samples.every(s => s.totalBytes <= 4e9), 'App memory ceiling exceeded');
+  assert.ok(samples.every(s => s.systemReserveBytes >= 2e9 && s.availableBytes >= s.systemReserveBytes),
+    'Host reserve breached');
+  assert.ok(samples.at(-1).totalBytes <= 3.4e9, 'App did not settle under target');
+}
+module.exports = { navigation, verifyRun };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

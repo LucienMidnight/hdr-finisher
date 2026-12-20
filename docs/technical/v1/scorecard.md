@@ -34,40 +34,51 @@ first correct picture and to the exact settled result separately.
 | Batch progress | V1-082. At most 2 s between updates while tiles complete. At halfway, estimate within 25% on the stock CPU Sony. No early 100%. | [Dec 15](../performance-table.md#december-15-2026--batch-progress-on-macbook-neo) `6a429f09` verified. 1.04 s longest gap, 86 s estimated with 82.43 s remaining. Cancellation stopped at 13.41% without publishing. |
 | Long editing | Repeated Library → heavy edit → save → 50 MP export. Check reserve, settled memory, pending jobs and responsiveness. | [Both Sony returns](../performance-table.md#december-14-2026--integrated-sony-delivery-on-macbook-neo) at `6fbc23f3` passed after requiring both fresh preview captures. Peak 2.451 GB, settled 1.794 and 1.813 GB. Minimum available 3.522 GB, normal pressure throughout. Endurance remains separate. |
 
-## Proposed Neo grading replay · V1-114
+## Neo grading replay · V1-114
 
-Keep the fixed matrix for individual controls. Report responsiveness
-separately from exact completion. The [matrix](../../../codebase/tests/performance/grade-realtime-matrix.js)
-waits for zoom and recentering before timing a gesture and usually
-restores the recipe afterward. The [heavy zoom check](../../../codebase/tests/performance/grade-heavy-zoom.js)
-does test edits, zooms and continuity. Its pan rows count missing frames
-after one horizontal scroll, without measuring time to movement or detail.
-The [brush diagnostic](../../../codebase/tests/performance/zoom-after-edit-review.js)
-waits for stability between operations.
+[December 20 measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
+show a reserve breach after zoom and an older image during pans after
+Texture. The normal run failed memory qualification. Keep these open
+in V1-115 and V1-116. [Cold Bloom](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
+on DSC05293 remains a separate first-use case.
 
-Run a short sequence in the same session, retaining edits and natural
-cache state. Keep the first attempt even when a repeat is quicker.
+Run [one continuous Grade session](../../../codebase/tests/performance/grade-workflow.js)
+alongside the [fixed matrix](../../../codebase/tests/performance/grade-realtime-matrix.js).
+The matrix measures individual controls after positioning. The replay keeps
+the same heavy DSC05622 edits and caches. From `codebase` on the Neo run
 
-1. On DSC05293 with Clean Grain ready and HSL Feather unused, make Bloom
-   the first effect needing the compact image. Repeat Amount and change
-   Threshold. In a separate take move Threshold before the first draw.
-   Record the 1,024 px preparation, reuse, stops and the time to Ready.
-2. On the heavy DSC05622 recipe, change Exposure, release and immediately
-   wheel through an intermediate zoom to 100%. Repeat after a Film or
-   Local change. Compare with an identical take that waits for Ready.
-3. Drag the image across a new area, reverse before refinement finishes,
-   revisit a previous area and return to Fit. Include a second pass with
-   Compare. Measure from real input to movement, to the latest edit
-   covering the viewport, and to sharp detail. Record the longest pause,
-   blank frames, time showing an older edit and any missing final draw.
+```sh
+HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 .venv/bin/python tools/gpu-run-lock.py --label grade-workflow -- node tests/run-in-electron.js tests/performance/grade-workflow.js --output output/grade-workflow
+```
 
-Flag zero live draws and first change beyond the existing 200 ms slider
-goal even if the final picture is exact. Report cadence over the entire
-gesture alongside intervals between draws. Establish pan and zoom timings
-on the Neo before proposing limits. Split waits by source, denoise,
-render and display work, checking for interrupted or repeated work.
-Keep memory, host reserve, fidelity and fallback checks in place. This
-is proposed coverage. No new release thresholds have been adopted.
+1. Start with Clean Grain ready, Portra, Local, HSL and Detail active.
+   Drag Shadows, HSL Saturation, Edge Feather, Clarity and Print Contrast.
+   Report first response, whole-drag cadence and pauses separately. Flag zero
+   live draws or a first change beyond the existing 200 ms slider goal.
+2. Release Exposure, wheel twice and press 100%. Drag the Navigator into
+   new territory, reverse, revisit and return to Fit. Repeat the Exposure
+   values with a wait for exact idle before zoom. The second pass also
+   has warm caches. It cannot isolate the benefit of waiting.
+3. Change Film Grain and return to Fit, then adjust Halation and zoom.
+   Pan immediately after Texture, return to Fit, enable Bloom and repeat
+   the same Texture change and pan. No photo reopen between steps.
+
+`workflow.json` records trusted input times, animation-frame samples,
+source requests, GPU waits and memory. First movement is relative to the
+first navigation input. Times to a current grade, sharp coverage, Ready
+and idle at the final position are relative to the last input. Older
+coverage accumulates across the gesture and follow-up. The coverage check
+uses mounted surfaces and grade identities. It cannot detect black pixels
+inside a valid surface. Timing flags are diagnostic. Missing coverage,
+incomplete exact results, fallback and memory failures remain errors.
+For same-state repeats investigate shifts exceeding both 15% and 30 ms
+to filter ordinary matrix noise and small absolute changes. No new release
+thresholds for navigation.
+
+Use a separate output folder for `--peak-only`. This experiment skips the
+settled whole-picture graph with Scopes collapsed and keeps peak estimation.
+Region and refinement requests still run. Exclude it from app qualification.
+Compare, HDR matching, retouching and delivery remain outside this replay.
 
 ## Other platforms
 

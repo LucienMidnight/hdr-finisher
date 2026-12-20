@@ -719,7 +719,7 @@ async function main() {
   } finally { await browser.close(); }
 }
 
-module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready, settledPictureHash,
+module.exports = { ZOOMS, CONTROLS, matrixSource, openAndAuthor, position, prepare, gesture, ready, settledPictureHash,
   exposure: CONTROLS.find(control => control.id === 'exposure'),
   filmFinishControls: CONTROLS.filter(control => ['print', 'bloom', 'halation'].includes(control.id)),
   filmGrain: CONTROLS.find(control => control.id === 'film-grain') };
