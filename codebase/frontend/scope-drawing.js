@@ -16,7 +16,7 @@ function drawHistogram(scope) {
   els.scopeTitle.textContent = scopeTitleFor(scope);
   canvas.setAttribute("aria-label", els.scopeTitle.textContent);
   els.scopeNote.textContent = scope.scope_type === "vectorscope"
-    ? "Vectorscope plots chroma direction and saturation from the same current authored preview. Density is log-scaled."
+    ? scopeGuideTooltip(scope)
     : scope.preview_kind === "hdr"
     ? scope.scope_type.includes("waveform")
       ? `HDR waveform plots horizontal image position against reference nits. In this project, 0.18 scene-linear equals ${projectReferenceWhiteNits()} nits. RW marks the active project reference white.`
@@ -111,6 +111,17 @@ function drawVectorscope(ctx, scope, width, height) {
       ctx.fillRect(left + column * cell, top + (bins - row - 1) * cell, Math.max(1, cell), Math.max(1, cell));
     }
   }
+  // Both lanes plot +Cb right and +Cr up. Canvas Y runs down. Keep the
+  // conventional skin hue reference fixed as the photo and density change.
+  const angle = 123 * Math.PI / 180;
+  const radius = size / 2;
+  const cx = left + radius, cy = top + radius;
+  ctx.strokeStyle = uiToken("--scope-guide-label");
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + radius * Math.cos(angle), cy - radius * Math.sin(angle));
+  ctx.stroke();
   ctx.restore();
 }
 

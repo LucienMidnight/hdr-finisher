@@ -38,10 +38,9 @@ test("scope tooltips describe only visible guides", () => {
   assert.match(tooltip, /1 nit/);
   assert.match(tooltip, /RW 203: active HDR reference white/);
   assert.doesNotMatch(tooltip, /10k/);
-  assert.equal(
-    HDRScopeUI.guideTooltip({ scope_type: "vectorscope" }),
-    "Chroma direction and saturation. Distance from center indicates saturation.",
-  );
+  const chroma = HDRScopeUI.guideTooltip({ scope_type: "vectorscope" });
+  assert.match(chroma, /skin/i);
+  assert.match(chroma, /saturation/i);
 });
 
 test("scope channels are selected without application state", () => {

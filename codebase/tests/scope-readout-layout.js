@@ -20,6 +20,26 @@ async function inspect(page, mode) {
     try { drawHistogram(state.lastScope); }
     finally { delete ctx.strokeRect; delete ctx.arc; }
 
+    // On a neutral plot the only ink away from the axes and circle
+    // should be the skin guide. Sample the actual raster at this dock size.
+    let guide;
+    if (state.lastScope.scope_type === "vectorscope") {
+      const size = Math.floor(Math.min(canvas.clientWidth - 28, canvas.clientHeight - 20));
+      const probe = document.createElement("canvas");
+      probe.width = size + 28;
+      probe.height = size + 20;
+      const pen = probe.getContext("2d");
+      drawVectorscope(pen, { ...state.lastScope, channels: [{ grid: [[0]] }] }, probe.width, probe.height);
+      const data = pen.getImageData(0, 0, probe.width, probe.height).data;
+      const angles = [];
+      for (let y = 0; y < probe.height; y++) for (let x = 0; x < size; x++) {
+        const cb = x - size / 2, cr = probe.height / 2 - y - .5;
+        const distance = Math.hypot(cb, cr) / (size / 2);
+        if (distance < .3 || distance > .92 || Math.min(Math.abs(cb),Math.abs(cr)) < 2) continue;
+        if (data[4 * (y * probe.width + x) + 3] > 20) angles.push(Math.atan2(cr, cb) * 180 / Math.PI);
+      }
+      guide = { size, count: angles.length, angle: angles.reduce((a,b) => a+b, 0) / angles.length };
+    }
     const readings = document.querySelector(".scope-readings");
     const bounds = readings.getBoundingClientRect();
     const title = document.querySelector(".dock-panel-title").getBoundingClientRect();
@@ -41,7 +61,7 @@ async function inspect(page, mode) {
       };
     });
     return {
-      rows,
+      rows, guide,
       xDelta: canvas.getBoundingClientRect().left + edge - title.left,
       scrolls: readings.scrollHeight > readings.clientHeight || readings.scrollWidth > readings.clientWidth,
       dockHeight: els.analysisDock.getBoundingClientRect().height,
@@ -51,6 +71,10 @@ async function inspect(page, mode) {
     };
   });
   const context = `${panel.lane} ${mode} at ${panel.width}px`;
+  if (mode === "vectorscope") {
+    assert.ok(panel.guide.count > panel.guide.size / 10 && Math.abs(panel.guide.angle - 123) < 1,
+      `${context}: skin guide ${JSON.stringify(panel.guide)}`);
+  }
   assert.ok(Math.abs(panel.xDelta) <= 1, `${context}: plot offset ${panel.xDelta}px`);
   assert.ok(!panel.scrolls, `${context}: the readout overflows`);
   assert.ok(Math.abs(panel.dockHeight - panel.minHeight) <= 1, `${context}: dock not at minimum height`);
@@ -181,7 +205,13 @@ function waitForScope(page, lane, threshold = null) {
             await page.locator("#scope-mode").selectOption(mode);
             await page.waitForFunction(mode => state.lastScope?.scope_type?.endsWith(mode), mode);
             await waitForScope(page, lane);
-            await inspect(page, mode);
+            for (const theme of mode === "vectorscope" ? themes : [themes.at(-1)]) {
+              await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+              await inspect(page, mode);
+              if (capture && mode === "vectorscope") {
+                await page.locator("#analysis-dock").screenshot({ path: path.join(review, `${theme}-${lane}-vector.png`) });
+              }
+            }
           }
         }
       }

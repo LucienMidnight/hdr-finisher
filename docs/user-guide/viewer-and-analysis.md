@@ -111,6 +111,11 @@ The waveform measures the processed rendition, not panel output. A 1,000-nit val
 
 The vectorscope plots chroma direction and saturation independently of image position. The center is neutral; samples farther from center are more saturated. Use it to compare color balance, watch saturated HDR highlights, and spot an unexpected cast that may be hard to see in the histogram.
 
+The dashed line points toward a common skin hue. To judge a face, look at
+the direction of its trace from the center. Moving farther out along the
+line increases saturation. Leave room for the person's natural coloring
+and the light in the scene. The same guide appears in HDR and SDR.
+
 Vectorscope density is intentionally reduced during interaction and becomes more precise after the edit settles. It is a diagnostic of the authored rendition, not a gamut-compliance certification.
 
 ## Scope readout

@@ -83,7 +83,7 @@
 
   function guideTooltip(scope) {
     if (scope?.scope_type === "vectorscope") {
-      return "Chroma direction and saturation. Distance from center indicates saturation.";
+      return "The dashed line guides skin hue. Farther from center means more saturation.";
     }
     const labeledGuides = guidesForDisplay(scope);
     const guides = (scope?.guides || []).filter((guide) => labeledGuides.has(Number(guide.value)));

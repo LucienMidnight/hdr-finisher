@@ -21,7 +21,7 @@ Trigger delay: 2.5 seconds on title hover. The same tooltip appears when its tit
 | `scope.histogram.sdr` | SDR Histogram | SDR histogram plots display-safe values from black to white. Density is log-scaled so small tonal populations remain visible. |
 | `scope.reference_waveform.hdr` | HDR Reference Waveform | HDR waveform plots horizontal image position against reference nits. Scene-linear 0.18 maps to the project's selected 203- or 100-nit HDR Reference White. |
 | `scope.waveform.sdr` | SDR Waveform | SDR waveform plots horizontal image position against normalized tone-mapped output. |
-| `scope.vectorscope` | HDR / SDR Vectorscope | Vectorscope plots chroma direction and saturation from the same current authored preview. Density is log-scaled. |
+| `scope.vectorscope` | HDR / SDR Vectorscope | The dashed line guides skin hue. Farther from center means more saturation. |
 
 ## Existing authored tooltips
 

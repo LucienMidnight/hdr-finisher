@@ -1,3 +1,12 @@
+## December 20, 2026 — Vectorscope skin hue guide (V1-112)
+
+Draw one dashed radius from neutral toward the upper left in both grades.
+Use 123° counterclockwise from positive Cb, with positive Cr up. Keep the
+guide legible over the trace at minimum height. It changes no samples or
+image pixels. The [Resolve Colorist Guide](https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-20-Colorist-Guide.pdf#page=159)
+describes using skin hue as a reference. The [vectorscope convention](https://fetchmedia.tools/docs/vector/vectorscope/)
+informs the angle. Lighting and individual complexions vary.
+
 ## December 20, 2026 — Slider help (V1-110)
 
 Show the same explanation on a slider and its heading after the usual
