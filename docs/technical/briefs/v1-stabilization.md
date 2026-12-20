@@ -2,6 +2,20 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Grade replay investigation
+
+`04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)
+before the four read-only investigations. Driver `ed59cbdc` on packaged
+`55c953f8` distinguishes a handoff to navigation from a slider timeout.
+[All 19 exact results](../../../codebase/output/v1-114/review/replay/run.log)
+completed on the Neo. Host reserve failed on first zoom and around both
+Texture pans. [Investigation and next checks](../performance-table.md#instrumented-grade-replay-on-the-neo)
+cover hidden graphs, delayed base updates, Film Grain eviction and the
+two first-Bloom delays. V1-113 and V1-115 through V1-117 remain open.
+No renderer, budget or package change. [Node](../../../codebase/output/v1-114/review/all-node.log)
+and [Python](../../../codebase/output/v1-114/review/all-python.log)
+passed 7,717 checks with 118 skips. All 466 inventory counts matched.
+
 ## December 20 · Continuous Grade replay
 
 V1-114, driver `9870a047`, packaged `55c953f8`. [One retained grade](../v1/scorecard.md#neo-grading-replay--v1-114)
