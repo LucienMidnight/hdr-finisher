@@ -143,6 +143,12 @@
   }
 
   class HDRViewportRequest {
+    // Keep the compositor guard on both axes when there is no room to
+    // speculate about pan direction. Source and filter support stay separate.
+    static guardedFraction(visible) {
+      return COMPOSITOR_EDGE_GUARD / Math.max(1, Math.min(visible.width, visible.height));
+    }
+
     static get DEFAULT_MINIMUM_ROI_FRACTION() {
       return DEFAULT_MINIMUM_ROI_FRACTION;
     }

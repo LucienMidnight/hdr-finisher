@@ -15,8 +15,14 @@ pan. The existing whole-picture update can use resident inputs during
 the pan while waiting for sharp detail. Keep the mounted picture until
 the GPU fence, then apply the existing single-grade coverage rule.
 The coordinator must not add an independent follow-up during this wait.
-Navigator release advances the pending request. Ordinary scroll stops
-use the coordinator quiet period for Clean Grain.
+Navigator release advances the pending request. When Clean Grain pans
+beyond the patch, the same timer owns the request whether the patch is
+current or stale. Scroll events move the deadline until input stops.
+
+On the 8 GB Neo, a native GPU Clean Grain viewport keeps the compositor
+edge guard and full filter halos. Skip the speculative 18% on each side.
+The whole-picture base covers movement. A small move beyond the guard
+can require another patch. Keep the other zoom and hardware policies.
 
 ## December 20, 2026 — Compare at Fit (V1-109)
 

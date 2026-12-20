@@ -17,6 +17,13 @@ knot memo during interactive Fit misses. The Neo replay reached 25/s on
 first Exposure back and 20.8/s on Halation with no partial zoom memo.
 Keep measuring native pan memory. The reserve failure persists.
 
+With native Clean Grain coverage limited to the compositor guard on
+the Neo, a sharp current patch over an old base still allowed multiple
+timers. Use the same request for all uncovered Clean Grain pans. No
+superseded refinements on four pans. Texture still delivered 10.3/s
+with every Film Grain lookup warm. Profile the 25 input events and
+the Detail passes separately. System reserve still failed.
+
 ## December 20 — Continuous heavy Grade replay
 
 Neo, packaged `55c953f8`, [DSC05622 observations](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo).

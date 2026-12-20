@@ -15,7 +15,7 @@ test('first GPU picture defers CPU scopes, while an accepted CPU picture retains
     enqueueScopeRequest: request => { cpu++; request.resolve(true); },
     geometrySignature: () => '{}', gradeSourceIdentity: () => 'source', cancelGpuScopeRequests() {}, });
   vm.runInContext(declarations('scopePresentationIdentity', 'scopePresentationMatches'), ctx);
-  vm.runInContext(declarations('refreshScopes', 'cancelCpuScopeRequests'), ctx);
+  vm.runInContext(declarations('scopeGraphVisible', 'refreshScopes', 'cancelCpuScopeRequests'), ctx);
   assert.equal(await ctx.refreshScopes(), false);
   assert.equal(cpu, 0);
   assert.equal(state.scopeAwaitingPresentation.sessionId, 'photo');
@@ -56,7 +56,7 @@ test('cancelled CPU work cannot mark a replacement GPU scope fresh', async () =>
     scopeDisplayPeakNits: () => 1000,
     fetch: (_, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error(), { name: 'AbortError' })))),
   });
-  vm.runInContext(declarations('restoreScopeFreshnessIfIdle', 'runScopeRequest'), ctx);
+  vm.runInContext(declarations('scopeGraphVisible', 'restoreScopeFreshnessIfIdle', 'runScopeRequest'), ctx);
   let resolved;
   const work = ctx.runScopeRequest({ sessionId: 'photo', lane: 'hdr', mode: 'histogram',
     generation: 1, resolution: { bins: 256, columns: 256 }, resolve: value => { resolved = value; } });
@@ -79,7 +79,7 @@ test('a detached CPU scope cannot dispatch work queued behind its replacement', 
       fetches.push({ signal, resolve, reject, generation: JSON.parse(body).generation });
     }),
   });
-  vm.runInContext(declarations('enqueueScopeRequest', 'runScopeRequest'), ctx);
+  vm.runInContext(declarations('scopeGraphVisible', 'enqueueScopeRequest', 'runScopeRequest'), ctx);
   const request = (sessionId, generation) => new Promise(resolve => ctx.enqueueScopeRequest({
     sessionId, lane: 'hdr', mode: 'histogram', generation, resolution: { bins: 256, columns: 256 }, resolve,
   }));

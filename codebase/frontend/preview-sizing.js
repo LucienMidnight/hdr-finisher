@@ -316,9 +316,15 @@ function noteViewerPan() {
     return true;
   }
   cancelGeometryUnderlayer();
-  // A Clean Grain viewport can take a second to reconstruct. A single
-  // missed 30 Hz scroll event isn't a stop. Use the coordinator's normal
-  // quiet period, with explicit release advancing the pending request.
+  // A current patch says nothing about the whole-picture base. Use the
+  // same navigation owner before and after an edit so the generic tiled
+  // follow-up cannot compete with a moving Clean Grain viewport.
+  if (userPan && liveGpuGrain && state.denoise?.controls?.method === "clean_grain"
+    && region && !covered && state.zoomMode === "custom" && els.previewCanvas.hdrWholeFrame
+    && !geometryDraftActive() && !state.comparePeekActive && !state.beforePeekWanted) {
+    scheduleZoomRefinement({ continuous: true, pan: true });
+    return true;
+  }
   const target = requiredProcessingLongEdge();
   if ((!region || (accepted?.processedLongEdge === target && accepted?.generation === state.previewGeneration[lane]))
     && state.renderCoordinator?.notePan(lane, liveGpuGrain && state.denoise?.controls?.method === "high_iso" ? 70 : undefined)) return true;

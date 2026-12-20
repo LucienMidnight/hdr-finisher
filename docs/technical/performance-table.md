@@ -34,6 +34,32 @@ and sharp coverage in 0.97–1.20 s after release. No superseded detail
 requests there. Minimum available 1.279 GB, still below reserve on
 native pans. GPU helper charged 1.92 GB at the first pan low.
 
+**V1-115–117** · Working from `a7ae06e8`, battery, locked display.
+[Guarded viewport](../../codebase/output/v1-115/guarded/workflow.json)
+([log](../../codebase/output/v1-115/guarded/run.log)) reduced the GPU
+allocation peak to 1.033 GB. One Texture pan kept the old grade for 1.92 s.
+Even when the sharp patch is current the base can be stale.
+[Giving this case one timer](../../codebase/output/v1-115/integrated/workflow.json)
+([log](../../codebase/output/v1-115/integrated/run.log)) resolved both
+Texture pans but the two ordinary pans each superseded three refinements.
+
+[Same owner for all four](../../codebase/output/v1-115/unified/workflow.json)
+([log](../../codebase/output/v1-115/unified/run.log)). All 19 exact.
+Each pan registered 61/61 movements with first movement in 9–15 ms,
+no coverage gaps, no superseded refinements. First pan sharp 914 ms
+after release, revisit 397 ms. Texture pans, Bloom off/on respectively,
+held the old key for 133/136 ms. The current base finished 138/149 ms
+from movement, sharp detail 348/360 ms from release. Exposure back and
+Halation hit every grain lookup and delivered 20.4 and 21.9 changes/s.
+Texture still delivered 15 of 25 changes in 1.45 s, Film Grain 23 of 30.
+
+All three runs failed host reserve (1.184, 1.229 and 1.367 GB minima).
+In the last run the app peaked at 2.709 GB, allocator 0.890 GB.
+At the first pan low the GPU helper held 1.687 GB. macOS warned,
+with 2.749 GB by percentage and 1.367 GB by Mach. Codex, T3, Creative
+Cloud and the test runner were present. On warning the guard uses
+Mach. Surface coverage cannot establish pixel colour.
+
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged

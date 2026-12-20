@@ -1,3 +1,12 @@
+## December 20 — Native Grade viewport on the Neo
+
+The compact Clean Grain profile limits speculative pan coverage at
+native resolution. One trailing request avoids constructing intermediate
+views that are already obsolete. Keep complete source tiles and reuse
+their overlap. No change to memory limits or pressure classification.
+The [19-step replay](../../technical/performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+still crossed the system reserve. V1-115 remains open.
+
 ## December 20 — Fit and tiled Film Grain
 
 Within the same 96 MiB Film cap, drop idle checkpoints when their

@@ -25,6 +25,17 @@ passed, including pinned replacement and the two-view memory cap.
 both exceeded 20 changes/s on the first post-Fit drag. Native pans still
 crossed reserve. No shader changes.
 
+V1-115–117. [Initial check](../../../codebase/output/v1-115/recheck.log)
+caught two unrelated pan paths moving to the new timer and a test
+checking full-frame area instead of region area. Limit the new path to
+Clean Grain. Corrected the [timer](../../../codebase/output/v1-115/pan-owner.log)
+and [frame size](../../../codebase/output/v1-115/owners.log) fixtures.
+[Stale base](../../../codebase/output/v1-115/release.log) and
+[both bases](../../../codebase/output/v1-115/unified.log) passed.
+[Three replays](../performance-table.md#december-20-2026--grade-fixes-on-the-neo)
+failed the host reserve. Keep the measured limits. Check the GPU
+process footprint outside the allocator before changing cache policy.
+
 ## December 20 · Grade replay investigation
 
 `04108164` records the [test plan](../v1/scorecard.md#neo-grading-replay--v1-114)

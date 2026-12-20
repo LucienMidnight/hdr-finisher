@@ -643,6 +643,26 @@ test("an uncovered Grade pan shows the new viewport immediately even with a stal
   assertPanRefinesNewView();
 });
 
+for (const base of ["previous-grade", "current"]) {
+  test(`a Clean Grain pan with a ${base} base has one owner for coverage and detail`, async () => {
+    const { c, state, canvas, exposeNewTiles, notifyScroll, retry } = mountPanViewer();
+    canvas.hdrWholeFrame.key = base;
+    c.liveGradeGrainSelected = () => true;
+    state.denoise = { controls: { method: "clean_grain" } };
+    const bases = [];
+    c.scheduleGradeUnderlayer = (lane, options) => bases.push([lane, options.pan]);
+    exposeNewTiles();
+    notifyScroll();
+    assert.deepEqual(bases, [["hdr", true]]);
+    assert.equal(state.renderCoordinator.panPending("hdr"), false);
+    let draws = 0;
+    c.gpuFrameSizeAt = () => ({ width: 1400, height: 900 });
+    c.refineZoomView = async () => { draws++; return true; };
+    await retry().fn();
+    assert.equal(draws, 1);
+  });
+}
+
 test("an uncovered Grade pan still refines when no tiled frame is available to reuse", async () => {
   const { c, state, region, retry, scroll, exposeNewTiles, notifyScroll } = mountPanViewer();
   state.renderCoordinator.noteAccepted({ ...state.acceptedPresentation, execution: "direct" });

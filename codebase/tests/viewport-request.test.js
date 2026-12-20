@@ -58,6 +58,11 @@ test("stationary drags draw guarded visible tiles without changing the padded ta
   const drag = HDRViewportRequest.build({ ...options, visibleOnly: true });
   assert.deepEqual(drag.roi, settled.roi, "same texture size and origin");
   assert.deepEqual(drag.workRoi, { x: 1198, y: 2398, width: 2780, height: 1164 });
+  const compact = HDRViewportRequest.build({ ...options,
+    minimumRoiFraction: HDRViewportRequest.guardedFraction(options.visible) });
+  assert.ok(HDRViewportRequest.covers(compact.roi, drag.workRoi));
+  assert.equal(compact.halo, options.halo);
+  assert.ok(compact.telemetry.roiPixels < settled.telemetry.roiPixels);
   const fullTiles = HDRViewportRequest.build({ output: options.output }).tiles;
   const workTiles = HDRViewportRequest.foregroundTiles(fullTiles, drag.workRoi);
   const paddedTiles = HDRViewportRequest.foregroundTiles(fullTiles, settled.workRoi);
