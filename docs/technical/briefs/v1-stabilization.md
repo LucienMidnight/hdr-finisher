@@ -2,6 +2,26 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 20 · Continuous Grade replay
+
+V1-114, driver `9870a047`, packaged `55c953f8`. [One retained grade](../v1/scorecard.md#neo-grading-replay--v1-114)
+reached all 19 final pictures, but the [normal run](../../../codebase/output/v1-114/standard/run.log)
+failed the system reserve check during a 960 px scope request. V1-115
+tracks that pressure, V1-116 the older grade during pans and V1-117 the
+slow drags. No renderer changes. Keep the [peak experiment](../../../codebase/output/v1-114/peak-control/run.log)
+separate from qualification.
+
+[Initial](../../../codebase/output/v1-114/initial/run.log),
+[host trace](../../../codebase/output/v1-114/trace/run.log) and
+[tiled-only](../../../codebase/output/v1-114/peak-only/run.log) investigations
+also missed reserve. [Measurements and interpretation](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
+include the later 1,200 px work and controller limitations.
+[Node](../../../codebase/output/v1-114/all-node.log) and
+[Python](../../../codebase/output/v1-114/all-python.log) passed 7,717
+checks with 118 skips. All 466 inventory counts matched.
+[Catalogue and release runner](../../../codebase/output/v1-114/catalogue.log)
+passed again after the diagnostic brief update.
+
 ## December 20 · Slider marker and Bloom follow-up
 
 [HDR Finisher 0.9.4 · 55c953f8](../../../codebase/output/v1-marker/local/mac-arm64/HDR%20Finisher.app)

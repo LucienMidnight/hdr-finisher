@@ -1,8 +1,9 @@
 ## December 20, 2026 — Heavy Grade navigation on the Neo
 
 V1-114. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×. Packaged
-0.9.4 from `55c953f8`, test work based on `f3e48b01`. Isolated profiles
-under the shared GPU lock. Ordinary T3 and system services, no other
+0.9.4 from `55c953f8`, driver `9870a047` based on `f3e48b01`.
+The final input-gap reporting and memory checks were replayed offline
+against both traces. Isolated profiles under the shared GPU lock. Ordinary T3 and system services, no other
 app tests, builds or suites. The [continuous replay](v1/scorecard.md#neo-grading-replay--v1-114)
 uses the matrix's 42 MP DSC05622.ARW, 1,027 × 641 point viewport, HDR,
 Clean Grain, Portra, HSL Feather, curves, Detail, local gradient and

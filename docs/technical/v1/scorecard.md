@@ -39,7 +39,7 @@ first correct picture and to the exact settled result separately.
 [December 20 measurements](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo)
 show a reserve breach after zoom and an older image during pans after
 Texture. The normal run failed memory qualification. Keep these open
-in V1-115 and V1-116. [Cold Bloom](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
+in V1-115 and V1-116. V1-117 tracks slower drags. [Cold Bloom](../performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
 on DSC05293 remains a separate first-use case.
 
 Run [one continuous Grade session](../../../codebase/tests/performance/grade-workflow.js)

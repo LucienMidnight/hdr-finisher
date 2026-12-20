@@ -8,7 +8,7 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 15 · P2 5 · P3 0. 17 blocked across all phases.
+**Outstanding** — P0 0 · P1 16 · P2 6 · P3 0. 17 blocked across all phases.
 
 **Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
 
@@ -23,14 +23,16 @@ The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-r
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-113 · Avoid stalling the first Bloom adjustment with Clean Grain** (P2, Neo, open)
-- **V1-114 · Measure zoom after edits and continuous panning on a heavy grade** (P2, Neo, open)
+- **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
+- **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, open)
+- **V1-117 · Check slower drags after returning to Fit and at 100%** (P2, Neo, open)
 
 ## Evidence and handoff
 
 Use `stabilization/v1` on the MacBook Neo. Confirm the live branch and revision first. Keep one test owner and one writer. Check the [brief](../briefs/v1-stabilization.md) before changing the candidate.
 
-- V1-108 · fc7804c5 · Neo [DSC00786 Fit and continuous zoom](../performance-table.md#december-19-2026--deep-clean-fit-adoption-on-the-neo) adopted the background reduction. The cold display reset replay sampled 1,971 frames with none missing. Separate cold cost in V1-030.
 - V1-109 · 0dbfa46e · Neo [Clean Grain replay](../../../codebase/output/v1-dec20/packed-compare.log) kept the exact 858 px picture through stacked, repeated and interrupted Compare. Both panes settled unaided at custom zoom and Fit. The [manual gap](../performance-table.md#december-20-2026--compare-and-fit-on-the-neo) did not recur.
 - V1-110 · c7edd286 · Neo [Electron hover check](../../../codebase/output/v1-tooltips/electron.log) passed at normal and minimum sizes, including distinct value help and disabled PNG Quality. All 188 static sliders have control or heading help. [Node](../../../codebase/output/v1-tooltips/all-node.log), [Python](../../../codebase/output/v1-tooltips/all-python.log) and [final frontend checks](../../../codebase/output/v1-tooltips/frontend-python.log) passed. [Wording catalogue](../../product/tooltips.md).
 - V1-111 · 0dbfa46e · Neo [Solo, Tone and Sharpen](../../../codebase/output/v1-dec20/packed-panel.log) and [SDR controls](../../../codebase/output/v1-dec20/packed-order.log) passed in the test app. Checked 12 header actions, independent Exposure Bands, Bloom and exact sampled pixels. The [marker check](../../../codebase/output/v1-marker/markers.log) on 55c953f8 confirmed contact with each rail and stable row positions.
 - V1-112 · 0dbfa46e · Neo [native checks](../../../codebase/output/v1-dec20/scopes.log) passed in both grades in three themes. The [guide](../../../codebase/output/review/scopes-readout/modern-dark-hdr-vector.png) leaves the sample data unchanged.
+- V1-114 · 9870a047 · [Heavy Grade replay](../performance-table.md#december-20-2026--heavy-grade-navigation-on-the-neo) measures 19 steps on the Neo. All final pictures were exact. V1-115 tracks the failed reserve check and V1-116 tracks earlier grades during pans.
