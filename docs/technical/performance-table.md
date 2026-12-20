@@ -1,3 +1,17 @@
+## December 20, 2026 — Compare and Fit on the Neo
+
+MacBook Neo, 8 GB, 1517b3dd, DSC00264.ARW, manual Grade session.
+Steve reported a long Fit wait after enabling Compare. At 10:08:52 WIB
+the 1,396 px SDR preview request occupied 1.84 s on CPU. At 10:08:59
+the 1,082 px HDR refinement missed the reduced grain cache. Preparation
+took 4,165 ms of 4,179 ms before cancellation during encode. The next
+logged HDR request at that size, 64.18 s after cancellation, hit the
+cache and presented in 42 ms. Source is the December 20 backend.log,
+renderer events 680–695. The gap measures neither rendering time nor
+the duration of the loading message. The log omits the layout switch
+and the identity of the superseding work. Reproduce with Clean Grain
+and check that both panes settle without further input (V1-109).
+
 ## December 20, 2026 — Match after photographic Tone
 
 MacBook Neo, 8 GB, 1408 × 794, 1517b3dd. One
