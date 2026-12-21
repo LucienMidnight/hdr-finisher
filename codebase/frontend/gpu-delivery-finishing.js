@@ -63,16 +63,16 @@ fn sinc(v:f32)->f32 { if(abs(v)<1e-7){return 1.;} let a=v*3.141592653589793; ret
 fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u) {
  let q=vec2i(i32(id.x),i32(id.y)+i32(p[8])); let size=vec2i(textureDimensions(dst));
- if(any(q>=size)){return;} let mode=i32(p[0]); var value=vec4f(0.,0.,0.,1.);
+ if(any(q>=size) || q.y>=i32(p[10])){return;} let mode=i32(p[0]); var value=vec4f(0.,0.,0.,1.);
  if(mode==0) {
-   let stored=at(src,q); value=vec4f(stored.rgb*stored.a,1.);
+   let stored=at(src,q+vec2i(0,i32(p[9]))); value=vec4f(stored.rgb*stored.a,1.);
    for(var c=0;c<3;c++){ atomicMin(&ranges[c],order(value[c])); atomicMax(&ranges[c+3],order(value[c])); }
  } else if(mode==1) {
    let axis=i32(p[1]); let scale=f32(textureDimensions(src)[axis])/f32(size[axis]); let support=max(1.,scale);
    let center=(f32(q[axis])+.5)*scale; let first=max(0,i32(floor(center-support*3.+.5)));
    let last=min(i32(textureDimensions(src)[axis]),i32(floor(center+support*3.+.5)));
    var total=vec3f(0.); var weight=0.;
-   for(var i=first;i<last;i++){var pos=q;pos[axis]=i;let w=lanczos((f32(i)+.5-center)/support);total+=at(src,pos).rgb*w;weight+=w;}
+   for(var i=first;i<last;i++){var pos=q-vec2i(0,i32(p[9]));pos[axis]=i;let w=lanczos((f32(i)+.5-center)/support);total+=at(src,pos).rgb*w;weight+=w;}
    var rgb=total/max(weight,1e-8);
    if(axis==1){for(var c=0;c<3;c++){rgb[c]=clamp(rgb[c],unorder(atomicLoad(&ranges[c])),unorder(atomicLoad(&ranges[c+3])));}}
    value=vec4f(rgb,1.);
@@ -107,20 +107,20 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     this.ranges=this.own(this.device.createBuffer({size:24,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}));
     this.device.queue.writeBuffer(this.ranges,0,new Uint32Array([0xffffffff,0xffffffff,0xffffffff,0,0,0]));
   }
-  async run(mode,src,dst,{axis=0,radius=0,hdr=false,amounts=[0,0],allowance=.12,fine=src,medium=src,residual=src}={}) {
+  async run(mode,src,dst,{axis=0,radius=0,hdr=false,amounts=[0,0],allowance=.12,fine=src,medium=src,residual=src,first=0,end=dst.height,offset=0}={}) {
     const buffer=this.own(this.device.createBuffer({size:48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}));
     try {
       const rows=this.strip(dst.width);
-      for(let row=0;row<dst.height;row+=rows){
+      for(let row=first;row<end;row+=rows){
         await this.permit();
-        this.device.queue.writeBuffer(buffer,0,new Float32Array([mode,axis,radius,hdr?1:0,...amounts,allowance,0,row,0,0,0]));
+        this.device.queue.writeBuffer(buffer,0,new Float32Array([mode,axis,radius,hdr?1:0,...amounts,allowance,0,row,offset,end,0]));
         const group=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[
           {binding:0,resource:src.createView()},{binding:1,resource:fine.createView()},
           {binding:2,resource:medium.createView()},{binding:3,resource:residual.createView()},
           {binding:4,resource:dst.createView()},{binding:5,resource:{buffer}},{binding:6,resource:{buffer:this.ranges}},
         ]});
         const encoder=this.device.createCommandEncoder();const pass=encoder.beginComputePass();
-        pass.setPipeline(this.pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(dst.width/8),Math.ceil(Math.min(rows,dst.height-row)/8));pass.end();
+        pass.setPipeline(this.pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(dst.width/8),Math.ceil(Math.min(rows,end-row)/8));pass.end();
         this.device.queue.submit([encoder.finish()]);await this.gpu.waitForSubmittedWork();
       }
     } finally {this.release(buffer);}
@@ -168,16 +168,35 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
   }
   async preparePicture(capture,job,lane){
     this.device.queue.writeBuffer(this.ranges,0,new Uint32Array([0xffffffff,0xffffffff,0xffffffff,0,0,0]));
-    const hdr=lane==="hdr";let image=this.texture(capture.width,capture.height);
-    await this.run(0,capture,image);this.release(capture);
+    const hdr=lane==="hdr";
     const [width,height]=job.photo_output || job.output;
-    if(width!==image.width || height!==image.height){
-      const horizontal=this.texture(width,image.height);
-      await this.run(1,image,horizontal,{axis:0});this.release(image);
-      // Do not hold the resized texture alongside the native input. The
-      // horizontal pass has fenced its work before we release that input.
+    const resize=width!==capture.width || height!==capture.height;
+    const rows=this.strip(capture.width);
+    let image;
+    // Keep the original workspace when a band plus the half-float
+    // capture would cost as much as the full unpacked input.
+    if(resize && rows*2<capture.height){
+      // Horizontal Lanczos never crosses rows. Accumulate the range over
+      // all native samples before clamping in the vertical pass.
+      const band=this.texture(capture.width,rows);
+      image=this.texture(width,capture.height);
+      for(let first=0;first<capture.height;first+=rows){
+        const end=Math.min(first+rows,capture.height);
+        await this.run(0,capture,band,{offset:first,end:end-first});
+        await this.run(1,band,image,{axis:0,first,end,offset:first});
+      }
+      this.release(band);this.release(capture);
+    }else{
+      image=this.texture(capture.width,capture.height);
+      await this.run(0,capture,image);this.release(capture);
+      if(resize){
+        const horizontal=this.texture(width,image.height);
+        await this.run(1,image,horizontal,{axis:0});this.release(image);image=horizontal;
+      }
+    }
+    if(resize){
       const resized=this.texture(width,height);
-      await this.run(1,horizontal,resized,{axis:1});this.release(horizontal);image=resized;
+      await this.run(1,image,resized,{axis:1});this.release(image);image=resized;
     }
     if(job.finishing.sharpening!=="off"){
       const signal=this.texture(width,height);await this.run(2,image,signal,{hdr});

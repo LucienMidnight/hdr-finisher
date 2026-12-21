@@ -658,9 +658,10 @@ let startupTimer;
   };
 
   clearTimeout(startupTimer);
-  if (process.platform === "win32" && [
-    "open-export-baseline.js", "gpu-delivery-repeat.js", "library-export-live-tiles.js",
-  ].includes(path.basename(testPath))) {
+  const deliveryBaseline = ["open-export-baseline.js", "gpu-delivery-repeat.js"].includes(path.basename(testPath));
+  if ((["win32", "darwin"].includes(process.platform) && deliveryBaseline)
+      || (process.platform === "darwin" && ["gpu-delivery-ceiling.js", "hdr-ceiling-delivery.js"].includes(path.basename(testPath)))
+      || (process.platform === "win32" && path.basename(testPath) === "library-export-live-tiles.js")) {
     // Playwright can duplicate binary transfers in the DevTools connection.
     // A 288 MB lane exceeds its buffer. Stop only the hidden target's Network
     // subscription. A new CDP session cannot turn off the existing recorder.
@@ -671,7 +672,7 @@ let startupTimer;
       hidden = app.windows().find(page => page !== window && page.url() === origin + "/static/gpu-delivery.html");
       if (!hidden) await new Promise(resolve => setTimeout(resolve, 100));
     }
-    if (!hidden) throw Error("Missing GPU delivery target for the Windows baseline");
+    if (!hidden) throw Error("Missing GPU delivery target for the delivery baseline");
     const client = playwright._connection.toImpl(hidden)?.delegate?._mainFrameSession?._client;
     if (!client) throw Error("Cannot identify Playwright's GPU delivery recording session");
     const deliveryErrors = global.HDRFinisherElectronTestHarness.deliveryErrors = [];
@@ -683,12 +684,12 @@ let startupTimer;
       if (!status) return;
       const resource = message.location().url;
       const endpoint = resource?.startsWith(origin + "/") ? new URL(resource).pathname : "unidentified";
-      console.error("[Windows baseline " + status + "]", target === hidden ? "delivery" : "page", endpoint);
+      console.error("[delivery baseline " + status + "]", target === hidden ? "delivery" : "page", endpoint);
       if (status.startsWith("5")) deliveryErrors.push(status + " " + endpoint);
     });
     await client.send("Network.disable");
     global.HDRFinisherElectronTestHarness.omitDeliveryRecording = true;
-    console.log("[runner] Windows baseline omitted hidden delivery network recording");
+    console.log("[runner] delivery baseline omitted hidden delivery network recording");
   }
   console.log("[runner] driver start");
   process.argv = [process.argv[0], path.resolve(testPath), ...testArguments];

@@ -1,3 +1,15 @@
+## December 21 — Bounded native unpack for resize
+
+Resized GPU export and Proof unpack the native creative capture into
+one strip of float32 RGBA when that strip and the half-float capture
+together cost less than a full float32 image. Apply horizontal Lanczos
+to those rows before reusing the strip. Every native sample still
+contributes to the global clamp range. Finish the vertical pass only
+after all rows. Keep both native uploads, acknowledged output strips,
+peak checks and the existing conservative reservations. The Mac
+delivery benchmarks omit debugger copies of hidden worker traffic.
+[Neo pressure and identity checks](../../technical/performance-table.md#december-21-2026--resized-sony-memory-and-recording-on-the-neo).
+
 ## December 17, 2026 ? CPU and GPU precision in v1
 
 Steve accepts the measured Canon CPU/GPU difference for v1. Keep the

@@ -830,10 +830,10 @@
       "suite": "node",
       "area": "gpu",
       "purpose": "finish: job cleanup releases every allocation after failure at any setup or submission step",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 0.787,
-        "mac": 0.3021
+        "mac": 0.1516
       },
       "markers": [],
       "requirements": [],

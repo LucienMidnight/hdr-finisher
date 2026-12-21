@@ -1,3 +1,55 @@
+## December 21, 2026 — Resized Sony memory and recording on the Neo
+
+V1-033, V1-011. A18 Pro, 8 GB, AC, 1408 × 794, disposable Electron,
+saved DSC04375 including seven repairs, 5,320 × 7,968 → 2,671 × 4,000,
+Ultra HDR JPEG 95, 4:4:4, full Q95 map, guarantee 1,000 nits. New
+sessions under 3 then 2 GiB admission caps. Requests through publication
+and full-size Proof artifact. No interface timing in this test.
+
+* b719442e with timers, [recorder on](../../codebase/output/neo-pass/resized.log).
+  Published in 13.68 and 14.67 s. [250 acknowledged packets](../../codebase/output/neo-pass/resized.backend)
+  per picture took 2.66–2.99 s across exports and Proofs. Files exact
+  but [host reserve failed](../../codebase/output/neo-pass/resized.mem)
+  at 1.203 GB. [Recorder off](../../codebase/output/neo-pass/direct.log)
+  failed on the first SDR upload. The 507 refusal led to CPU fallback.
+  [Warning](../../codebase/output/neo-pass/direct.mem) at 1.098 GB Mach
+  with 2.319 GB by percentage, app 2.515 GB, GPU process 1.894 GB.
+  Next reading app 2.678 GB, GPU process 2.057 GB. Desktop trim came
+  after the low. This incident is separate from the default JXL queue.
+* [Banded trial](../../codebase/output/neo-pass/band.log) on the same
+  base, recorder off. Export 8.76 and 7.98 s, Proof 8.05 and 8.98 s.
+  [Stage log](../../codebase/output/neo-pass/band.backend) for the four
+  renders. Both native uploads together 0.92–1.10 s. Readback and
+  handoff 0.52–0.54 s, of which acknowledgements and sending took
+  0.38–0.39 s. Export file writing including ceiling retries took
+  4.34–4.44 s, final validation 46–53 ms, publication under 1 ms.
+  All four hashes matched the recorded control. Exact renderer repeats
+  and Proof, decoded peak 986.7725 nits. The existing report-only JPEG
+  encoding fidelity gap remains. [Footprints](../../codebase/output/neo-pass/band.mem)
+  peaked at 2.361 GB, reserve 2.749 GB, secondary low 1.229 GB,
+  normal pressure. No evidence of recovery during warning. The debug
+  recorder copies WebSocket packets. Do not attribute the whole timing
+  difference to production or remove acknowledgements.
+
+* [Final band and small-image guard](../../codebase/output/neo-pass/repeat.log)
+  on b719442e plus the resize change. GPU 8.85 / 8.24 s, Proof
+  7.90 / 8.62 s. All four files matched the old GPU hash
+  `f29c7d05…`. CPU 11.01 / 11.36 s, identical to its Proof, peak
+  985.27 nits. CPU versus GPU HDR ΔE ITP mean 0.0098, p99.9 0.0330.
+  SDR ΔE 2000 mean 0.0081, p99.9 0.0322. Keep the report-only
+  JPEG source-to-encode differences in V1-014/015 separate. [App](../../codebase/output/neo-pass/repeat.mem)
+  2.202 GB peak, reserve 2.663 GB, Mach minimum 1.317 GB, no warning.
+  The pre-change run without the recorder refused delivery. There is
+  no clean production speed ratio. The change removes 272 MB of
+  simultaneous horizontal resize allocations and completed on GPU.
+* [Plain](../../codebase/output/neo-pass/plain.log) and [curves](../../codebase/output/neo-pass/curves.log)
+  at 4,000 px took 8.70 / 7.46 s on GPU and 11.13 / 13.30 s on CPU.
+  Peak GPU values 986.77 / 993.36 nits, minimum available 2.749 /
+  2.577 GB. [Framing](../../codebase/output/neo-pass/frame.log) and
+  [native input at 1,600 px](../../codebase/output/neo-pass/native.log)
+  passed including exact full Proof. Minimum available 4.639 / 3.006 GB.
+  All these trials had normal pressure. No new warning or recovery claim.
+
 ## December 21, 2026 — Native Grade allocation overlap on the Neo
 
 V1-115, 8 GB Neo on AC, 1408 × 794 at 2×. Heavy V1-114 grade

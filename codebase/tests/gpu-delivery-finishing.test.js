@@ -150,3 +150,36 @@ test('delivery checks the raw and used SDR anchor without replacing healthy valu
   }
   await assert.rejects(measure(5.25, 1e38, 'maximum'), error => error.invalidAnchor.value === 1e38);
 });
+
+test('large resize reads each native row once before vertical filtering and bounds unpack storage', async () => {
+  const {finishing, resources} = fixture();
+  await finishing.initialize();
+  const source = finishing.texture(5320, 7968, 'rgba16float');
+  const written = [], sampled = [];
+  let pending;
+  finishing.run = async (mode, src, dst, {first=0, end=dst.height, offset=0, axis}={}) => {
+    assert.equal(src.destroyed, 0);
+    if (mode === 0) {
+      assert.equal(src, source);
+      assert.equal(dst.width, source.width);
+      assert.ok(dst.height * 2 < source.height);
+      assert.ok(end <= dst.height);
+      pending = Array.from({length:end}, (_,i) => offset+i);
+      sampled.push(...pending);
+    } else if (mode === 1 && axis === 0) {
+      assert.equal(first, written.length);
+      for(let row=first;row<end;row++) written.push(pending[row-offset]);
+    } else if (mode === 1) {
+      assert.equal(source.destroyed, 1);
+      assert.equal(src.height, source.height);
+      assert.equal(written.length, source.height);
+    }
+  };
+  const result=await finishing.preparePicture(source,{ ...job, output:[2671,4000] },'hdr');
+  assert.deepEqual([result.width,result.height],[2671,4000]);
+  const expected=Array.from({length:source.height}, (_,i)=>i);
+  assert.deepEqual(sampled,expected);
+  assert.deepEqual(written,expected);
+  finishing.destroy();
+  assert.ok(resources.every(value=>value.destroyed===1));
+});

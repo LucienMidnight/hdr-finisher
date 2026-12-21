@@ -1,3 +1,12 @@
+## December 21 — Large resize scratch
+
+Keep the existing GPU and host reservations. On the 42 MP portrait
+the full unpacked texture used 678 MB. The [resized delivery](export-and-proof.md#december-21--bounded-native-unpack-for-resize)
+uses a 67 MB strip instead, keeping the 339 MB creative capture until
+the horizontal resize finishes. During that pass the net allocation
+saving is 272 MB. The original pre-SDR reserve failure remains evidence.
+Do not add texture sizes to the Apple silicon process census.
+
 ## December 21 — Grade memory on Apple silicon
 
 The CPU and GPU [share physical RAM](https://developer.apple.com/videos/play/wwdc2020/10686/).

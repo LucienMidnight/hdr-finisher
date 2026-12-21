@@ -60,8 +60,10 @@ const harness=global.HDRFinisherElectronTestHarness;
       const start=Date.now();
       const exported=await api(`/api/session/${id}/export`,{...settings,output_path:file,path_grant:destination.grant});
       assert.ok(exported.accepted,JSON.stringify(exported));assert.equal(exported.renderer,renderer,exported.fallback_reason);
+      const exportMs=Date.now()-start;
       const proof=await api(`/api/session/${id}/proof/artifact`,{...settings,full_size:true});
       assert.equal(proof.renderer,renderer);
+      const proofMs=Date.now()-start-exportMs;
       const response=await harness.fetch(`/api/proof/artifact/${proof.artifact_id}.jpg`);
       assert.ok(response.ok);const proofFile=path.join(scratch,renderer+iteration+"-proof.jpg");
       fs.writeFileSync(proofFile,Buffer.from(await response.arrayBuffer()));
@@ -71,9 +73,9 @@ const harness=global.HDRFinisherElectronTestHarness;
         String(target),file,proofFile],{env:pythonEnv,encoding:"utf8"});
       const peaks=JSON.parse(decoded.stdout);
       // The read-only decoder check above enforces the shared encoding allowance.
-      results.push({renderer,budget,target,peaks,byteIdentical,seconds:(Date.now()-start)/1000,exported,proof});
+      results.push({renderer,budget,target,peaks,byteIdentical,exportMs,proofMs,seconds:(Date.now()-start)/1000,exported,proof});
       clearInterval(pressure);
-      console.log(JSON.stringify({renderer,budget,target,peaks,byteIdentical}));
+      console.log(JSON.stringify({renderer,budget,target,peaks,byteIdentical,exportMs,proofMs,sha256:proof.sha256}));
     }
     const compare=async(first,second)=>{
       const decoded=await execute(python,[path.join(__dirname,"helpers/export_repeat_compare.py"),first,second],{env:pythonEnv,encoding:"utf8"});
