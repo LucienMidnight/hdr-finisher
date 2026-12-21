@@ -143,3 +143,28 @@ test("Tone preview replaces its diagnostic engine after the renderer device chan
   assert.equal(engines[0].device, oldDevice);
   assert.equal(engines[1].device, renderer.device);
 });
+
+test("Tone can prepare its own shader inputs before the first Grade draw", async () => {
+  const { HDRGpuParamLayout } = require("../frontend/gpu-param-layout.js");
+  const window = { HDRGpuParamLayout, HDRWebGPUShaders: { SHADER_SOURCE: "" } };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../frontend/tone-preview-gpu.js"), "utf8"),
+    { window, GPUShaderStage: {}, GPUBufferUsage: {} });
+  const buffers = new Set();
+  const device = {
+    createBindGroupLayout() {}, createPipelineLayout() {}, createShaderModule() {},
+    createBuffer({ size }) {
+      const buffer = { size, destroy() { buffers.delete(buffer); } };
+      buffers.add(buffer);
+      return buffer;
+    },
+    async createRenderPipelineAsync() { return {}; },
+  };
+  const canvas = { getContext: () => ({ configure() {}, unconfigure() {} }) };
+  const renderer = { device, paramBuffer: null };
+  const preview = new window.HDRTonePreviewGpu(renderer, canvas);
+  await preview.ready;
+  assert.equal(preview.params.size, new Float32Array(HDRGpuParamLayout.count).byteLength);
+  assert.equal(renderer.paramBuffer, null);
+  preview.destroy();
+  assert.equal(buffers.size, 0);
+});

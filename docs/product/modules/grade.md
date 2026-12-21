@@ -1319,6 +1319,12 @@ for direct/tiled sources, local/global gestures, release and export/recipe
 invariance. Review captures overwrite `codebase/output/review/clipping-view/`.
 The compact diagnostic can miss isolated full-resolution clipped pixels.
 
+December 21, 2026. Hovering a Tone slider can prepare the diagnostic
+before the first Grade draw. Its private buffer uses the shared float
+parameter layout even when the main buffer has yet to be allocated.
+The [Neo check](../../technical/performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo)
+covers cold start, current-frame matching and unchanged Ultra HDR files.
+
 November 16 solid-view validation: the focused Electron driver passes all
 6,144 synthetic diagnostic pixels, live HDR/SDR and local gestures, cold/direct/
 tiled/delayed frame matching, immediate release, unchanged finished frames and

@@ -138,6 +138,7 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
       return !state.importInProgress && !state.gradeOpen && !state.globalEditSyncPending
         && !state.gpuDraftInFlight && !state.gpuPreview.activeRenderCount
         && !state.zoomRefinementInFlight && !state.zoomRefinementTimer
+        && scheduler?.frame == null && scheduler?.settleTimer == null
         && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
         && ['hdr', 'sdr'].every(lane => {
           const c = coordinator?.state(lane);
@@ -166,7 +167,12 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
         }
       };
       const hidden = () => overlay()?.classList.contains("hidden");
+      // The synthetic generations deliberately differ from the live grade.
+      // Pause stale-grade recovery only while we own the two mocked sources.
+      const diagnostics = window.HDRFinisherPerformance;
+      const watchdog = diagnostics.previewWatchdog().active;
       try {
+        if (watchdog) diagnostics.previewWatchdogEnable(false);
         for (const execution of ["direct", "tiled"]) for (const cold of [false, true]) {
           HDRTonePreview.end();
           input.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
@@ -254,9 +260,11 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
         renderer.scopeSources = originalSources;
         renderer.renderScopeProxy = originalProxy;
         state.acceptedPresentation = originalAccepted;
+        if (watchdog) diagnostics.previewWatchdogEnable(true);
       }
       return results;
     });
+    assert.ok(await page.evaluate(() => window.HDRFinisherPerformance.previewWatchdog().active));
     for (const lane of ["hdr", "sdr"]) {
       await page.evaluate(async lane => {
         await switchLane(lane);

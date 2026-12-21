@@ -37,7 +37,10 @@
       ] });
       this.pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [renderer.bindGroupLayout, this.layout] });
       this.module = device.createShaderModule({ code: shader() });
-      this.params = device.createBuffer({ size: renderer.paramBuffer.size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      // Hover can warm this overlay before the first Grade draw allocates
+      // the renderer's buffer. Both use the same global float layout.
+      this.params = device.createBuffer({ size: window.HDRGpuParamLayout.count * Float32Array.BYTES_PER_ELEMENT,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       this.config = device.createBuffer({ size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       this.allocation = renderer.gpuAllocator?.register({ kind: "tone-diagnostic", bytes: this.params.size + this.config.size, pinned: true });
       this.outputBytes = 0;

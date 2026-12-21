@@ -53,6 +53,28 @@ minimum host estimates 3.264 GB (selected) and 1.627 GB (Mach).
 peak 2.169 GB, minima 3.608 and 1.748 GB. No reserve warning observed.
 Keep past warning failures and the separate 4 GB, 2 GiB and 2 GB limits.
 
+**Control without stock changes.** The [first attempt](../../codebase/output/neo-pass/without-film.log)
+failed with a [Tone hover error](../../codebase/output/neo-pass/without-film.backend).
+The private clipping buffer depended on a main buffer allocated only
+on first draw. From 5235665c with that dependency removed, the
+[repeat](../../codebase/output/neo-pass/no-film-final.json) passed.
+20.347 s from Fit, 38.618 s from the switch. The centre crop again
+matched on return. The [six-step heavy zoom check](../../codebase/output/neo-pass/check-reversals.json)
+on DSC00264 kept native coverage on all three short continuous zoom-outs.
+No physical pan claim.
+
+**Tone check.** The [first timeout](../../codebase/output/neo-pass/tone-cold.log)
+in the synthetic clipping test recurred at [the delayed proxy](../../codebase/output/neo-pass/tone-check3.log).
+[Frame trace](../../codebase/output/neo-pass/tone-check4.log) and
+[settle trace](../../codebase/output/neo-pass/tone-check5.log) showed a
+real Grade render replacing the fake generations. Wait for scheduled
+draws and suspend stale-frame recovery only during that mock. Restore
+it before live checks. [Pass](../../codebase/output/neo-pass/tone-final.log)
+and [repeat](../../codebase/output/neo-pass/tone-repeat.log) included
+6,144 diagnostic pixels, both lanes, Local, cancellation and exact GPU
+Ultra HDR bytes. The repeat logged discarded older SDR tile requests
+(HTTP 409, edit 3 superseded by 4) and a scope conflict at shutdown.
+
 ## December 21, 2026 — Cold and warm zoom during editing on the Neo
 
 V1-031. Steve's manual HDR session on ba2c37d4, DSC05293.ARW, 8 GB
