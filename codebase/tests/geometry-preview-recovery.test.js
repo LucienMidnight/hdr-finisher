@@ -392,6 +392,59 @@ test("High ISO zoom-out without Fit keeps the old view and renders only the late
   assert.equal(canvas.hdrWholeFrame, null);
 });
 
+test("cold Clean Grain stays native on a wider zoom and mounts only the latest covered crop", async () => {
+  const { c, state, canvas, retry } = mountHighIsoZoom(false);
+  Object.assign(state, { compareLayout: "single", previewResolutionOverride: false });
+  state.denoise.controls.method = "clean_grain";
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
+  c.liveGradeGrainSelected = () => true;
+  c.requiredProcessingLongEdge = () => 1400;
+  let now = 1000;
+  c.performance.now = () => now;
+  const draws = [];
+  c.renderGpuDraft = async (_lane, options) => {
+    const destination = options.heldZoomViewport;
+    draws.push([options.longEdge, destination?.percent]);
+    if (!destination) return false;
+    const visible = destination.measure({ width: 1400, height: 900 });
+    Object.assign(canvas.hdrFrameRegion, visible);
+    destination.mount();
+    return true;
+  };
+  c.setCustomZoom(115, null, { continuous: true });
+  c.setCustomZoom(105, null, { continuous: true });
+  assert.equal(state.zoomPercent, 150);
+  now += 250;
+  await retry().fn();
+  assert.deepEqual(draws, [[1400, 105]]);
+  assert.equal(state.zoomPercent, 105);
+  assert.equal(c.sharpPatchCoversViewport(canvas.hdrFrameRegion), true);
+  assert.equal(canvas.hdrWholeFrame, null);
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
+test("a refused Clean Grain destination keeps the original whole-picture fallback", async () => {
+  const { c, state, canvas, retry } = mountHighIsoZoom(false);
+  Object.assign(state, { compareLayout: "single", previewResolutionOverride: false });
+  state.denoise.controls.method = "clean_grain";
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
+  c.liveGradeGrainSelected = () => true;
+  c.requiredProcessingLongEdge = () => 1400;
+  const draws = [];
+  c.renderGpuDraft = async (_lane, options) => {
+    draws.push([options.viewport, state.zoomPercent]);
+    if (options.viewport) return false;
+    Object.assign(canvas, {width: 800, height: 500, hdrWholeFrame: {
+      lane: "hdr", sessionId: "photo", key: "current", geometrySignature: c.geometrySignature(),
+    }});
+    return true;
+  };
+  c.setCustomZoom(105);
+  await retry().fn();
+  assert.deepEqual(draws, [[true, 150], [false, 150]]);
+  assert.equal(state.zoomPercent, 105);
+});
+
 test("cold High ISO zoom can use the same photo's complete old Fit without accepting it as exact", () => {
   const { c, els, state, canvas } = mountHighIsoZoom(true);
   const previousFit = canvas.hdrWholeFrame;

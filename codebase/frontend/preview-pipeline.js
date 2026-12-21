@@ -1282,7 +1282,13 @@ async function renderGpuDraftForView(lane, request) {
 
   const highIso = denoiseActive && denoiseMethod === "high_iso";
   const highIsoActive = highIso && !highIsoUnavailable(lane);
-  if ((heldViewport || request.residentHighIsoFit) && !highIsoActive) return refuse("high-iso-unavailable");
+  if (heldViewport?.nativeClean) {
+    if (!liveGpuGrain || denoiseMethod !== "clean_grain" || !denoiseViewport
+        || zoomPercent < 100 || longEdge !== previewTargetLongEdge("full")
+        || state.compareLayout !== "single" || state.previewResolutionOverride !== false) {
+      return refuse("clean-grain-native-viewport-unavailable");
+    }
+  } else if ((heldViewport || request.residentHighIsoFit) && !highIsoActive) return refuse("high-iso-unavailable");
   if (highIsoActive && (request.backgroundUnderlayer || request.coarse)) return refuse("high-iso-exact-preview");
 
 
@@ -1350,7 +1356,7 @@ async function renderGpuDraftForView(lane, request) {
     // A Deep Clean display draw supplies its own exact viewport. Do not build
     // Fit merely to fill an underlayer, including when a slider invalidates
     // the old frame's exact flag while the frame is still mounted.
-    if (!reusable && !retainedUnderlayer && !displayHighIsoViewport()) {
+    if (!reusable && !retainedUnderlayer && !displayHighIsoViewport() && !heldViewport?.nativeClean) {
       const drawn = await renderGpuDraftInner(lane, {
         ...request, longEdge: softEdge, viewport: null, panPass: false, roiCatchUp: false, underlayerOnly: true,
         recoveryLongEdge: longEdge,

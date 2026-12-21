@@ -26,7 +26,8 @@ function gradePreviewLoadingLabel() {
   if (state.activeWorkflow !== "grade") return null;
   if (state.denoiseSliderControl && loadedDenoiseSliderDrag()) return "Updating Denoise…";
   const held = pendingCustomZoom()?.intent;
-  const native = !held && state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full");
+  const native = held ? held.viewport?.edge === previewTargetLongEdge("full")
+    : state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full");
   return native ? "Loading native resolution..." : "Loading fit resolution...";
 }
 

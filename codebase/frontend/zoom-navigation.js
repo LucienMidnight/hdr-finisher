@@ -204,11 +204,10 @@ function holdZoomForWholePicture(intent) {
       // zoom never stalls waiting for wheel inertia to end.
       const highIso = highIsoZoomActive(lane);
       const residentFit = highIso && residentHighIsoZoomFit(edge);
-      const viewportZoom = Boolean(task.intent.viewport);
 
       let drawn = (highIso) || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
-      if (viewportZoom && current()) {
+      if (task.intent.viewport && current()) {
         if (residentFit && task.residentMissedKey !== wholeKey) {
           drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
             preservePicture: true, residentHighIsoFit: true, reason: "zoom-whole-picture", isCurrent: current })).catch(() => false);
@@ -235,9 +234,12 @@ function holdZoomForWholePicture(intent) {
             viewport.mount();
           } };
           task.viewportRunning = true;
-          await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: viewport.edge, viewport: true,
+          drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: viewport.edge, viewport: true,
             heldZoomViewport, preservePicture: true, reason: "zoom-scale", isCurrent: current }));
-          return;
+          // A refused native Clean Grain patch still owes the original
+          // whole-picture fallback. Never replay a superseded destination.
+          if (highIso || drawn || task.mounted || !current()) return;
+          task.viewportRunning = false;
         }
       }
       if (!drawn && current()) {
@@ -1040,13 +1042,19 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   // anchored layout (including clamped scrolling) before it can paint. If it
   // would leave the patch, restore the mounted view and refresh its base first.
   if (checkCoverage && !sharpPatchCoversViewport(region)) {
-    if (highIsoViewport) {
+    // A native-to-native zoom changes the crop, not the sampling grid.
+    // When Fit is cold, draw the new patch before moving the old layout.
+    const nativeClean = nextPercent >= 100 && previousPercent >= 100
+      && state.previewResolutionOverride === false && state.compareLayout === "single"
+      && state.denoise?.controls?.method === "clean_grain" && liveGradeGrainSelected(lane)
+      && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge());
+    if (highIsoViewport || nativeClean) {
       const box = activePreviewElement().getBoundingClientRect();
       const bounds = els.dropzone.getBoundingClientRect();
       const left = els.dropzone.scrollLeft, top = els.dropzone.scrollTop;
       const nextAnchor = zoomMotionAnchor;
       intent.viewport = {
-        edge: requiredProcessingLongEdge(), percent: nextPercent,
+        edge: requiredProcessingLongEdge(), percent: nextPercent, nativeClean,
         measure: ({ width, height }) => visibleOutputRect(width, height, { includeWhole: true, box, bounds }),
         mount: () => {
           state.zoomMode = "custom";

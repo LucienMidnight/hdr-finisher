@@ -8,14 +8,18 @@ Deep Clean cancellations and delay before Film Look appeared are a
 separate observation. After warm-up, all 14 movements started within
 18 ms. Steve accepts that brief transition from soft to sharp.
 
-When zooming out leaves the sharp patch without a usable base,
-`setCustomZoom` can request just the destination above Fit for Deep
-Clean. `preview-pipeline.js` currently refuses that held viewport for
-other methods. Clean Grain can therefore wait for a whole Fit even
-at 582%. Test a fully covered native destination before building Fit
-in this case. Keep the old view stationary until every required tile
-of the current grade is ready. The session did not record which
+At the reviewed revision only Deep Clean could request the destination
+above Fit while holding the old layout. Clean Grain could therefore
+wait for a whole Fit even at 582%. The session did not record which
 coverage check failed.
+
+**Native Clean Grain follow-up.** In automatic single-view Grade a
+zoom-out that stays at or above 100% can now request the destination
+patch when the current detail runs out and Fit is cold. Keep the old
+layout until the patch covers the anchored destination. A refusal
+keeps the whole-picture fallback. Navigator pans and below-native
+zooms retain their previous rules. Simulated motion and refusal passed.
+The real Neo replay remains open.
 
 **Which older results still apply**
 
