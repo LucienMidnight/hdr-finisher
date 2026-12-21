@@ -1,3 +1,14 @@
+## December 21 — Bloom and Deep Clean scratch
+
+Bloom builds one prefix at a time. After copying it, release the private
+canvas textures, temporary blend and replaced prefix, including when
+another render or scope remains active. Keep the published Bloom map
+under the shared reader rule. Each Deep Clean HSL or Bloom guide owns
+its temporary blended image. Release it after its consumer submits.
+Keep the reusable planes, live main image and exact 1024 guide rules.
+Charge all submitted releases through queue completion. See the
+[Neo trace and counterexamples](../../technical/performance-table.md#december-21-2026--shared-memory-checks-on-the-neo).
+
 ## December 21 — Cold zoom and Film Look review
 
 **V1 decision.** On December 21 Steve accepted zoom and Film Look

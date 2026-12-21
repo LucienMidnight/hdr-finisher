@@ -73,3 +73,27 @@ for (const stage of ["prefix-copy", "bloom-pyramid"]) {
     }
   });
 }
+
+test("Bloom retires private inputs after copy even with another draw active, keeping shared maps and fence charges", async () => {
+  const { renderer, events, texture } = bloomRenderer();
+  delete renderer.retireGpuResource;
+  delete renderer.releaseAnalysisIntermediate;
+  renderer.activeRenderCount = 2;
+  const fence = Promise.withResolvers();
+  renderer.device.queue.onSubmittedWorkDone = () => fence.promise;
+  const image = label => ({ ...texture(128, 96), format: "rgba16float", destroy() { events.push(label); } });
+  const bytes = 128 * 96 * 8;
+  renderer.bloomPrefix = { key: "previous", byteSize: bytes, texture: image("old prefix") };
+  renderer.bloomMap = { key: "shared", byteSize: bytes, texture: image("shared") };
+  renderer.intermediates.set(renderer.bloomCanvas, { base: image("private") });
+  renderer.buildBloomPyramid = () => "ready";
+  await renderer.buildBloom("prefix", "map", {}, "hdr", {}, {}, null, [], 0, 203, {}, {},
+    { identity: "source", sourceLane: "hdr", rendition: "hdr" }, () => true);
+  assert.deepEqual(events, ["prefix-copy", "old prefix", "private"]);
+  assert.equal(renderer.pendingGpuRetireBytes, bytes * 2);
+  assert.equal(renderer.bloomMap.key, "shared");
+  fence.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(renderer.pendingGpuRetireBytes, 0);
+  assert.equal(renderer.gpuAllocator.usedBytes(), bytes);
+});

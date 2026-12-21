@@ -9816,7 +9816,9 @@
           () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit,
           zoomLevels && (() => zoomLevels(proxy.longEdge)), { keepFit });
         return out && { ...proxy, ...out, bindGroups: new Map(),
-          releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
+          // Each HSL/Bloom guide owns its blend. Its consumer has finished
+          // submitting here, even if another render still uses the main view.
+          releaseAfterRender: () => this.retireGpuResource(highIsoGuide ? out.byteSize : 0, out.dispose, highIsoGuide) };
       }
       const clean = controls.method === "clean_grain";
       if (interactive && !clean) return null;
@@ -13996,7 +13998,10 @@
           const encoder = this.device.createCommandEncoder();
           encoder.copyTextureToTexture({ texture: result.texture }, { texture }, [width, height]);
           this.device.queue.submit([encoder.finish()]);
-          this.releaseBloomEntry(this.bloomPrefix);
+          // Prefix builds are serialized by bloomFlight. Only the published
+          // map can have another reader, never the previous prefix or this
+          // canvas after the copy. Keep the queue fence charge for both.
+          this.releaseBloomEntry(this.bloomPrefix, true);
           this.bloomPrefix = prefix;
           this.recordAllocation("bloom-prefix", byteSize, { width, height });
           this.recordStage("bloom-prefix", { width, height });
@@ -14004,7 +14009,7 @@
           this.gpuAllocator?.unpin(rawPin);
           this.gpuAllocator?.unpin(reducedPin);
           reduced?.releaseAfterRender?.();
-          this.releaseBloomEntry(blended);
+          this.releaseBloomEntry(blended, true);
           if (this.bloomPrefix !== prefix) this.releaseBloomEntry(prefix, true);
           this.releaseAnalysisIntermediate(canvas);
         }
@@ -15842,10 +15847,10 @@
       return entry;
     }
 
-    retireIntermediate(intermediate) {
+    retireIntermediate(intermediate, unreferenced = false) {
       const bytes = Object.values(intermediate).reduce((sum, texture) =>
         sum + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate.compositeParamBuffer?.size || 0);
-      this.retireGpuResource(bytes + (intermediate.detailPyramid?.byteSize || 0), () => this.destroyIntermediate(intermediate));
+      this.retireGpuResource(bytes + (intermediate.detailPyramid?.byteSize || 0), () => this.destroyIntermediate(intermediate), unreferenced);
     }
 
     releaseAnalysisIntermediate(canvas = this.editingAnalysisCanvas) {
@@ -15853,7 +15858,7 @@
       if (!intermediate) return;
       this.scopeSources.delete(canvas);
       this.intermediates.delete(canvas);
-      this.retireIntermediate(intermediate);
+      this.retireIntermediate(intermediate, canvas === this.bloomCanvas);
     }
 
     localParamBuffer(local, lane, sourcePixelScale, frameWidth = 0, frameHeight = 0, maskEntry = null, globalParams = null) {

@@ -541,3 +541,22 @@ test("Grade protects shared host room after reservations and only charges graphi
   preview.acceptGrainMemorySample({ ...reading, hostHeadroomBytes: 4e9, sampleId: 2 });
   assert.equal(preview.grainMemorySnapshot().app_headroom_bytes, 1.9e9);
 });
+
+test("each Deep Clean guide has one private blend while the main picture lives through the draw", async () => {
+  const preview = new Preview(null);
+  preview.activeRenderCount = 2;
+  const releases = [];
+  const highIso = { async fit(width, height) {
+    return { width, height, byteSize: width * height * 8, dispose: () => releases.push(width) };
+  } };
+  const selector = { cache: { grain: { gpu: true, highIso } }, controls: {} };
+  for (const width of [1285, 1024]) {
+    const input = await preview.ensureDenoiseGrainReduced({ width, height: 600 }, 1, () => true, false,
+      null, null, null, null, null, selector, { highIsoGuide: width === 1024 });
+    input.releaseAfterRender();
+  }
+  assert.deepEqual(releases, [1024]);
+  preview.activeRenderCount = 0;
+  preview.flushDeferredDestroy();
+  assert.deepEqual(releases, [1024, 1285]);
+});
