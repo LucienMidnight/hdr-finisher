@@ -3,6 +3,9 @@
 //   .venv/bin/python tools/gpu-run-lock.py --label heavy-zoom -- node tests/run-in-electron.js tests/performance/grade-heavy-zoom.js
 //     [--input <shared test photo>] [--settings <heavy-grade.json>] [--zooms 30,45,60,80,100] [--output <json>]
 //
+// --cold-film runs cold Clean Grain, then Deep Clean with three stock changes
+// during Fit. --no-cover models an evicted base, --no-film omits the edits,
+// and --idle-enable checks zoomed enable and the background Fit instead.
 // --reversals replays a short series of magnified zoom-outs and checks the visible resolution.
 // Every animation frame names the canvas on screen and the grade generation it
 // was drawn for. A slow accepted render hidden behind an old patch counts as slow.
@@ -94,6 +97,115 @@ async function zoomTo(page, percent, continuous = false) {
     ms: sharp ? Math.round(sharp.at - started) : null, failure,
     stale: list.filter(frame => !frame.currentShown).length, lone: list.filter(frame => frame.lone).length,
     blank: list.filter(frame => frame.blank).length, frames: list.length };
+}
+
+async function coldFilm(page, row) {
+  await page.evaluate(() => {
+    const r = state.gpuPreview, original = r.recordStage;
+    window.coldEvents = [];
+    r.recordStage = function (name, info, ...rest) {
+      if (/^high-iso-(filter-ready|fit-|display-planes)|denoise-grain-reduced-(checkpoint|resumed)/.test(name))
+        coldEvents.push({ at: performance.now(), name, ...info });
+      return original.call(this, name, info, ...rest);
+    };
+    setCustomZoom(886);
+  });
+  await settled(page);
+  const elapsed = () => page.evaluate(() => performance.now());
+  if (process.argv.includes('--idle-enable')) {
+    await page.evaluate(async () => {
+      if (state.denoise.enabled) await setDenoiseEnabled(false);
+      await commitDenoiseControl('method', 'high_iso');
+    });
+    const start = await elapsed();
+    await page.evaluate(() => setDenoiseEnabled(true));
+    await settled(page);
+    await row('visible Deep Clean', { ms: Math.round(await elapsed() - start) });
+    await page.waitForFunction(() => state.viewerTierStatusEntry?.message?.includes('Deep Clean')
+      && viewerState().status === 'ready' && !residentHighIsoZoomFit());
+    await page.waitForFunction(() => residentHighIsoZoomFit() && !activeHighIsoFitRefresh('hdr')?.running,
+      null, { timeout: 60000 });
+    const events = await page.evaluate(() => coldEvents);
+    await row('idle Fit ready', { ms: Math.round(await elapsed() - start), events });
+    assert.ok(events.some(e => e.name === 'high-iso-fit-planes' && e.background));
+    await row('return after idle', await zoomTo(page, 'fit'));
+    return;
+  }
+  const enable = await elapsed();
+  await page.evaluate(async () => {
+    if (state.denoise.enabled) await setDenoiseEnabled(false);
+    await commitDenoiseControl('method', 'clean_grain');
+    await setDenoiseEnabled(true);
+  });
+  await settled(page);
+  await row('enable Clean Grain', { ms: Math.round(await elapsed() - enable) });
+  // Model eviction of the old whole-picture cover without changing any
+  // visible pixels. Require an exact mounted crop before the interruption.
+  if (process.argv.includes('--no-cover')) await page.evaluate(() => {
+    const canvas = els.previewCanvas;
+    if (!canvas.hdrFrameRegion || !sharpPatchCoversViewport(canvas.hdrFrameRegion)
+        || canvas.hdrFrameRegion.gradeKey !== currentWholeFrameKey('hdr')) throw Error('No current native cover');
+    canvas.hdrWholeFrame = null;
+  });
+  for (const percent of [869, 582, 869, 582, 43.7]) {
+    const step = await zoomTo(page, percent, percent === 582);
+    await row('step ' + percent, step);
+    assert.ok(step.ms != null, 'No exact picture at ' + percent);
+  }
+  const deep = await elapsed();
+  await page.evaluate(() => commitDenoiseControl('method', 'high_iso'));
+  await settled(page);
+  await row('switch Deep Clean', { ms: Math.round(await elapsed() - deep) });
+  await row('first 49', await zoomTo(page, 49));
+  const fit = await page.evaluate(() => {
+    const at = performance.now();
+    setZoomMode('fit');
+    return at;
+  });
+  // Wait for the whole-sensor stage so each edit lands during Fit assembly.
+  await page.waitForFunction(at => coldEvents.some(e => e.at >= at && e.name === 'high-iso-filter-ready')
+    || (state.zoomMode === 'fit' && viewerState().status === 'ready' && !pendingCustomZoom()), fit, { timeout: 60000 });
+  const edits = await page.evaluate(async change => {
+    const events = [];
+    const first = performance.now();
+    for (const [after, stock] of [[500, 'kodak_portra_400'], [1500, 'kodak_portra_160'], [3000, 'kodak_portra_400']]) {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, first + after - performance.now())));
+      if (!change) continue;
+      const control = document.querySelector('#film-stock');
+      control.value = stock;
+      events.push({stock, at: performance.now()});
+      control.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    return events;
+  }, !process.argv.includes('--no-film'));
+  await settled(page);
+  const end = await elapsed();
+  const result = await page.evaluate(() => ({
+    method: state.acceptedPresentation.grainRoute?.method, stock: state.adjustments.hdr.film_look.film_stock,
+    current: hasValidWholeBase(els.previewCanvas, 'hdr'), fit: state.zoomMode === 'fit', events: coldEvents,
+  }));
+  await row('Fit with stock selections', { ms: Math.round(end-fit), fromSwitch: Math.round(end-deep),
+    lastStockMs: edits.length ? Math.round(end-edits.at(-1).at) : null, edits, ...result });
+  assert.equal(result.method, 'high_iso');
+  assert.ok(result.current && result.fit, 'Fit did not show the current grade');
+  if (edits.length) {
+    assert.equal(result.stock, edits.at(-1).stock);
+    const afterInput = result.events.filter(e => e.at >= edits[0].at);
+    assert.equal(afterInput.filter(e => e.name === 'high-iso-fit-cancelled' && !e.background).length, 0,
+      'A stock selection discarded the running foreground Fit');
+  }
+  const clip = await page.evaluate(() => {
+    const box = els.dropzone.getBoundingClientRect();
+    return { x: Math.round(box.left + box.width / 2) - 100, y: Math.round(box.top + box.height / 2) - 80,
+      width: 200, height: 160 };
+  });
+  const crop = await page.screenshot({clip});
+  for (const percent of [49, 100, 49, 'fit']) {
+    const step = await zoomTo(page, percent);
+    await row('warm ' + percent, step);
+    assert.ok(step.ms != null, 'Missing warm view at ' + percent);
+  }
+  assert.ok(crop.equals(await page.screenshot({clip})), 'Returning to Fit changed the centre crop');
 }
 
 async function drag(page, seconds = 3) {
@@ -338,7 +450,7 @@ async function zoomedPicker(page) {
       document.querySelector('[data-group="hdr-tone"]').classList.remove('collapsed');
     }, photo);
     await settled(page, 180000);
-    await page.evaluate(async settings => {
+    if (!process.argv.includes('--cold-film')) await page.evaluate(async settings => {
       const adjustments = structuredClone(state.adjustments);
       adjustments.hdr = settings.global_adjustments.hdr;
       adjustments.sdr = { ...adjustments.sdr, ...settings.global_adjustments.sdr };
@@ -362,7 +474,9 @@ async function zoomedPicker(page) {
         resident: m.residentMB, tiles: m.denoiseTileMB, reduced: m.reducedMB, budget: m.tileBudgetMB, app: m.appMB, ceiling: m.ceilingMB, headroom: m.appHeadroomMB }));
     };
     await row('opened', {});
-    if (process.argv.includes('--reversals')) {
+    if (process.argv.includes('--cold-film')) {
+      await coldFilm(page, row);
+    } else if (process.argv.includes('--reversals')) {
       assert.equal(await page.evaluate(() => state.acceptedPresentation?.grainRoute?.method), 'clean_grain');
       // Continuous coverage on short zoom-outs after a native draw.
       for (const zoom of [571.4, 491, 285.8, 222.9, 197.5, 100]) {

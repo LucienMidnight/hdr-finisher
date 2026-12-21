@@ -15,6 +15,21 @@ It runs separately from the everyday tests and the focused release selection.
 | Do the graphs keep up while visible? | [Live-scope replay](#grade-live-scope-replay). Collapsed graph work after navigation needs the continuous replay too. |
 | Does the first Bloom adjustment stall before the compact image exists? | [DSC05293 cold case](../../../docs/technical/performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo). The heavy replay has already used HSL Feather. |
 
+For the cold Grade handoff use `grade-heavy-zoom.js --cold-film` with
+`--input output/test-photos/gpu-raw/DSC05293.ARW` after verifying the shared
+copy. Use the shared GPU lock, the Electron runner and a separate output
+per pass. The initial method is Clean Grain at 886%. Check the first and
+repeated 869% → 582% moves, then 43.7%. Deep Clean goes to 49% and Fit.
+Programmatic stock changes at 0.5, 1.5 and 3 s after the filter stage
+exercise a running reduction. A foreground cancellation after input,
+a stale or uncovered zoom, or a changed centre crop on returning to Fit fails.
+The test records time from the final zoom input and includes all work from
+the Deep Clean switch to the selected stock at Fit. Use `--no-cover` to
+invalidate only the old base metadata behind a verified current patch.
+Use `--no-film` to keep the same timing without stock edits. A separate
+`--idle-enable` checks the first visible view, status, background build and
+return to Fit after a zoomed Deep Clean enable. These are diagnostic options.
+
 For a flash on a small pan after an edit, run the same driver separately
 with `--short-pans`. It keeps the first two wide pans, replaces the two
 Texture pans with two short round trips each, and repeats those gestures
