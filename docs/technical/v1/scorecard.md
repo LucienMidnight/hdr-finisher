@@ -2,7 +2,8 @@
 
 [Current work](status.md) · [Measurement history](../performance-table.md) · [Memory rules](../../product/modules/memory-and-caches.md) · [Grade drag ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
 
-**Candidate results are pending.** The examples below are historical leads.
+**Candidate results are pending.** See the [December 21 development results](#december-21-neo-performance-pass)
+for all 18 rows. The starting examples below are historical leads.
 Use the release recipe on the named commit. Keep earlier results in the
 measurement history. Update this page with the latest comparable result and
 link to that row. Use a separate row for each machine and workload.
@@ -152,10 +153,9 @@ when reported separately from the time to a correct, sharp picture.
 | V1-117 · Drag | Compare the first Exposure change back at Fit, Halation, Film Grain and Texture. Keep the input count, first change, whole-drag rate and longest gap. Use the wide sweeps to separate input gaps from renderer cost. Record Detail reuse, analysis passes and GPU wait per live frame. |
 | V1-113 · Bloom | Keep DSC05293 with Clean Grain ready and HSL Feather unused. Compare first Amount, repeated Amount and Threshold. Check an interrupted first adjustment and watch for restarted work or a delay shifted to photo opening. |
 
-Steve requested one continuous replay for the main grading tools first.
-Consider separate realistic Match HDR, local mask, retouch, Proof or export
-journeys later. These are candidates for discussion. Existing coverage
-and release checks for those workflows still apply.
+The December 21 pass added separate Local Match, save, switch and reopen,
+retouch, Delivered and cancellation checks. See the integrated results below.
+Existing release checks still apply.
 
 ## Other platforms
 
@@ -219,5 +219,14 @@ Deep Clean rule. Record first presentation separately from readiness.
   No revival or candidate claim for either. Production bd684d5c covers
   six files, all workers and progress. dc91c42a covers both saved returns.
   None uses the resized GPU workspace. See the named rows above.
-- [ ] 18 · Editing transitions, recovery and long-session limits.
-- [ ] Grouped verification, machine gaps and single hands-on handoff.
+- [x] 18 · [Integrated replay](../performance-table.md#december-21-2026--integrated-editing-on-the-neo) on 5268b289. One current 50 MP return, earlier two-edit control, continuous Grade, retouch, save and cancel. No sustained hours-long session.
+- [x] Grouped verification, machine gaps and [single hands-on pass](../briefs/v1-stabilization.md#one-physical-pass-for-steve).
+
+Checks above mark coverage, including explicit gaps. They do not certify
+all targets. Baseline b719442e. Local changes through 5268b289. Record
+the actual tested code for each group, including diagnostics on top of
+the named parent. No broad qualification sweep or package.
+
+On 5268b289 the [zoomed photo switch](../../../codebase/output/neo-pass/switch.log) took 7.39 s to the next exact Fit. Cold Deep Clean Fit 29.00 s, resident 9 ms. See the integrated entry for sampling limits.
+
+Grouped checks on that code passed 7,820 with 118 skips. Node 2,013 passed and one skipped, desktop 73 passed, Python 5,734 passed and 117 skipped across both phases. FastAPI and Starlette emitted a deprecation warning. Updated eight Mac test timings. Windows navigation, physical Linux and the final candidate still require their own runs.

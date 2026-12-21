@@ -1,3 +1,88 @@
+## December 21, 2026 — Integrated editing on the Neo
+
+5268b289, local development build, AC, disposable 1408 × 794. Real
+jobs serialized under the shared lock. Earlier failures stay in the
+entries below. No installer, candidate qualification or forced pressure.
+
+[Library return](../../codebase/output/neo-pass/return.log) with
+DSC00636.ARW, Clean Grain, +0.25 EV. Grid to exact Fit 8.10 s. Edited
+8.49 s later. Saved in 3.25 s. Original-size Q100 16-bit PQ HDR JXL
+published in 58.67 s on GPU Clean Grain and CPU finish. File matched
+the current independent Proof. Updated grid picture in 549 ms. Both
+fresh HDR and SDR previews accepted and queues empty after another
+38.37 s including five seconds of observed idle. Grade unchanged.
+[462 readings](../../codebase/output/library-grade-single-6JtaFf/memory.jsonl)
+peak app 2.170 GB, last idle 1.783 GB, available at least 4.724 GB,
+normal. One edit here. Use dc91c42a for the earlier two sequential
+edits. This cannot establish endurance or warning recovery.
+
+[Integrated 19-step heavy replay](../../codebase/output/neo-pass/integrated/workflow.json),
+DSC05622.ARW, normal hidden Scopes, measured peak enabled, Compare,
+no screen recording. First Clean Grain 6.423 s. All 19 steps passed.
+No missing coverage or pending work at the end. No pressure warning,
+2.512 GB app peak, 3.092 GB available low by the applicable reading,
+1.394 GB secondary Mach minimum, 2.126 GB settled. No fallback.
+First zoom moved in 9 ms, sharp after 1.008 s. New pan sharp in 830 ms,
+revisit 129 ms. Compare exact in 2.244 s and 58 ms on repeat.
+
+Pan immediately after Texture without Bloom held the old grade for
+101 ms. All six older samples were stationary at x 1475, y 1006.5,
+width 3984, 100%. The first moved sample was current. First movement
+114 ms, sharp after input 207 ms. The [earlier replay](#december-21-2026--continuous-grade-and-compare-on-the-neo)
+was sharp after 129 ms. GPU wait after pointer up rose from 92 to
+151 ms, starting at 46 instead of 25 ms. Settled peak ran later
+and grew from 170 to 556 ms. No new source gap. With Bloom 113 / 128 ms, no old interval.
+Keep physical reversal and SDR checks. A mounted current surface alone
+cannot prove absence of a black pixel.
+
+| Control | First ms | Changes/s | Longest gap ms | Release to exact ms |
+| --- | ---: | ---: | ---: | ---: |
+| Shadows | 18 | 19.3 | 150 | 0 |
+| HSL Saturation | 20 | 17.2 | 151 | 0 |
+| HSL Edge Feather | 17 | 19.5 | 183 | 25 |
+| Clarity | 17 | 16.5 | 236 | 0 |
+| Print Contrast | 17 | 18.6 | 165 | 0 |
+| Exposure → zoom | 24 | 26.5 | 102 | — |
+| Exposure back | 28 | 26.3 | 101 | 5 |
+| Exposure → Ready → zoom | 34 | 25.6 | 99 | 10 |
+| Film Grain → Fit | 50 | 18.6 | 134 | — |
+| Halation → zoom | 25 | 29.7 | 82 | — |
+| Texture → pan without Bloom | 116 | 13.8 | 286 | — |
+| Texture back → Fit | 114 | 12.3 | 286 | — |
+| Bloom first | 22 | 26.5 | 216 | 34 |
+| Bloom repeat → zoom | 15 | 17.2 | 273 | — |
+| Texture → pan with Bloom | 84 | 13.8 | 283 | — |
+
+No isolated settle when another gesture starts immediately. Three
+Texture gestures delivered 25 inputs each. The first 285.5 ms gap
+included 32.4 ms of measured GPU wait. Compare the 17/s input ceiling
+to separate sustained controls. Cadence remains below 20–30/s.
+
+[Zoomed switch](../../codebase/output/neo-pass/switch.log), 5268b289
+with this [temporary diagnostic](../../codebase/output/neo-pass/switch.patch)
+and window sampling. DSC05622 to exact Fit 6.343 s. At 170.6% open
+DSC00786. New session, correct path and current HDR presentation at
+Fit in 7.392 s. Clean Grain 9.395 s, return to 170.6% 3.212 s,
+Deep Clean 8.563 s including signed source 4.423 s and model 2.073 s.
+The log includes a 409 during replacement and intentional Fit cache
+misses. One 6 ms cancelled preparation before the 216-core pass.
+No GPU fallback. Cold Fit 29.002 s including 0.852 s row offsets,
+15.409 s Bayer search, 7.425 s late development, 3.979 s assembly
+and 0.733 s reduction. The heavy guide change does not help this
+single-grid case. Warm after returning to detail 9 ms.
+[Calibrated capture](../../codebase/output/neo-pass/switch/replay.json)
+began after open. All 1,653 samples covered including 780 during
+cold Fit. No sample in the 9 ms resident interval. No panel claim.
+[278 readings](../../codebase/output/neo-pass/switch.mem) with
+2.791 GB peak, minimum available 3.522 GB and independent Mach
+low 1.745 GB, normal. [Host](../../codebase/output/neo-pass/switch.host)
+shows T3 activity. Treat as a diagnostic, not a quiet speed comparison.
+
+Grouped checks on 5268b289 passed. [Node](../../codebase/output/neo-pass/all-node.log),
+[desktop](../../codebase/output/neo-pass/desktop.log) and
+[Python](../../codebase/output/neo-pass/all-python.log) totals are in the
+[scorecard](v1/scorecard.md#december-21-neo-performance-pass).
+
 ## December 21, 2026 — Stock CPU progress and Clean Grain references on the Neo
 
 3ded8c50, 8 GB, AC, shared lock, 1408 × 794. Original DSC00636.ARW,
@@ -18,7 +103,7 @@ of b32d137a. It reproduced the December 15
 file, finished frame and both maps byte for byte in 120.37 s. The test override was removed. No change to
 rendering, settings, saved grades, production selection or tolerances.
 The December 19 [neutral support change](../product/modules/denoise.md#december-19--clean-grain-neutral-background-support)
-postdates the original pins. The earlier six-file queue are historical
+postdates the original pins. The earlier six-file queue is historical
 controls for timing and process accounting only.
 
 The normal [production batch](../../codebase/output/grain-native-readback/batch-production-8sGzOh/production/delivery.json)
@@ -163,6 +248,7 @@ reproduced shared byte for byte. Before input, Fit changed from 1015
 to 1011 points and the second capture matched the first integrated run byte for byte.
 At that same pre-input rectangle the control PNG is byte-identical.
 All other compared Fit captures and both native digests also agree.
+[Capture hashes and retained copies](../../codebase/output/neo-pass/capture-hashes.json) include the unsuccessful trials.
 Separate control 35.63 s enable and 14.25 s Apply, joint 26.78 s and 9.47 s.
 Opening varied by 0.74 s. The removed second walks took 8.51 s and 4.33 s. Luminance at Fit 21.0/s, at 124.1% 15.0/s.
 No quality, timing, reserve or input assertion removed. Keep the timing

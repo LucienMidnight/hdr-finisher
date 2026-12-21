@@ -8,17 +8,16 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 19 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 19 · P2 3 · P3 0. 15 blocked across all phases.
 
-**Next · V1-030** — Choose the worst observed workflow first, separate cold and warm, measure time to visible and exact result and isolate the largest stage.
+**Next · V1-031** — Use the selected release recipe for heavy and light grades. Compare Fit, intermediate and native feedback, release jump and the reported Deep Clean SDR zoom-out.
 
-**Finish when** — Each priority workflow has a same-machine result or explicit coverage gap. Any change has a meaningful whole-action gain and preserves fidelity.
+**Finish when** — Record first changed frame, continuity and exact settle. No stale frame or visible jump. Steve judges any remaining perceptible delay.
 
-Codex coordinating the [Neo performance pass](scorecard.md#december-21-neo-performance-pass) from b719442e. [Cold Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) still dominated by sensor filtering. Keep Single separate from grid. [Single and grid](../performance-table.md#december-21-2026--library-single-and-camera-dng-on-the-neo) isolated a late memory refusal, full-resolution transfers and a second Sony development. See V1-119. Keep isolated Canon opening gap. [Local eye, switch, save and reopen](../performance-table.md#december-21-2026--matched-eye-recovery-and-scopes-on-the-neo) and synthetic retouch recovery passed. See V1-120 for Deep Clean pressure after geometry. [Paired reduction](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) removed the duplicate native walk on heavy Deep Clean Fit and Apply. [Native Ultra HDR JPEG](../performance-table.md#december-21-2026--native-jpeg-and-visible-proof-on-the-neo) exposed a 5.431 GB app peak. Original, repeat and Proof bytes match through the changes. [Clean Grain references](../performance-table.md#december-21-2026--stock-cpu-progress-and-clean-grain-references-on-the-neo) after b32d137a. Original CPU and GPU controls isolated the intended December 19 colour change. Production Sony, Proof and both maps verified. Six-file run remains historical.
+[SDR and HDR probes](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) from b719442e. No sampled black or uncovered frames. [24 Amount gestures](../performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo) matched held and settled visible samples. 100% first 67 / 65 ms heavy. 124.1% heavy HDR 203 ms. [Continuous replay](../performance-table.md#december-21-2026--continuous-grade-and-compare-on-the-neo) covered Compare and immediate Texture pan. No uncovered interval. Keep physical checks and rate goal. [Heavy perspective](../performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo). Confirmed Deep Clean size removed a second RAW warp. Failed control 4,326 ms to first change, 119 ms with reuse. Keep rates, pressure and physical checks open. [Paired reduction](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) keeps the prepared descriptor from 2db4771e and exact 1024 planes. First Fit Luminance 70 ms. Retain Clarity 7/s and physical checks. [Integrated replay](../performance-table.md#december-21-2026--integrated-editing-on-the-neo) on 5268b289 passed all 19 steps. First response within 117 ms. The 20–30/s goal and physical SDR review remain open. See the [single physical pass](../briefs/v1-stabilization.md#one-physical-pass-for-steve).
 
 ## Current work
 
-- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, active)
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, open)
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, open)
 - **V1-118 · Protect reserve during native GPU resize** (P1, Neo, open)

@@ -2,6 +2,53 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Neo performance pass from b719442e
+
+Use the [18-row scorecard](../v1/scorecard.md#december-21-neo-performance-pass)
+for the tested revisions, exclusions and earlier failures. All changes
+are on stabilization/v1 in local development builds. No package, release
+or cross-machine claim. V1-030 covers measurement only. Release readiness is separate.
+
+* V1-031. [One Deep Clean pass](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo)
+  removes the second native walk for a requested guide. It also avoids
+  a 1024 warp after reclaim. First sensor filtering, halo changes, cold
+  DJI, heavy drag cadence and peak settlement remain real costs.
+* V1-033 and V1-118. Separate [debugger copies and resized delivery](../performance-table.md#december-21-2026--resized-sony-memory-and-recording-on-the-neo)
+  from [native JPEG overlap](../performance-table.md#december-21-2026--native-jpeg-and-visible-proof-on-the-neo).
+  Native publication, repeats and full-size Delivered passed on 3ded8c50
+  code. A normal run cannot establish warning recovery.
+* V1-083, V1-115, V1-118, V1-119 and V1-120. Preserve 1.089 GB on the
+  default Sony, later queue, Grade, native JPEG, resized JPEG, Library
+  and geometry incidents. The repeated 20-photo queue kept 4.209 GB available.
+  Recheck at natural pressure with both host readings and process charges.
+  Do not weaken or add together the app and unified GPU budgets.
+* V1-116. Inspect the actual screen. Window evidence alone is insufficient.
+  Preserve immediate Navigator movement and the stationary hold until the
+  current grade covers the new area.
+
+### One physical pass for Steve
+
+1. Scroll a mixed Library, step through Sony and DJI in Single, open a
+   42 MP Sony, then edit a masked eye, Match HDR, switch lanes, retouch,
+   undo and redo. Save and reopen. Check the mask, retouch and grade.
+2. Try Clean Grain Amount at Fit, intermediate and native zoom. Include
+   74, 95, 100, 124.1 and 165% across HDR and SDR. Watch release and
+   return to Fit. Try Texture followed immediately by short reversals.
+   Watch the photo for a wider flash, black patch or moving older edit.
+   Open Scopes and peak, use the region overlay, hide and reopen them.
+   Check Compare, Edge Feather, Film, Bloom and Local.
+3. Switch while zoomed to DSC00786, enable Deep Clean, return to Fit
+   in SDR and watch for a flicker. Apply perspective and crop in a heavy
+   grade. Check the first Luminance drag and the Fit width at Apply.
+4. Publish a saved repaired 4000 px Sony, open Delivered and toggle
+   Auto and Force SDR. Judge the wait. Save a 50 MP edit and send one
+   full-size Q100 16-bit JXL. Check both saved Library previews, switch
+   to the next photo, cancel a second job and continue editing.
+
+Windows navigation and physical Linux remain listed in the scorecard.
+The six-file repeat and extended editing endurance still need separate
+long-run approval. Do not ask for intermediate hands-on checks.
+
 ## December 21 · V1-115 allocation review
 
 [Measured on the Neo](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)

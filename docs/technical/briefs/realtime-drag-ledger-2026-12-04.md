@@ -1,5 +1,14 @@
 # Realtime Grade drag ledger
 
+## December 21 — Integrated Grade on 5268b289
+
+[Integrated replay](../performance-table.md#december-21-2026--integrated-editing-on-the-neo) passed coverage and first-response checks. Texture
+12.3–13.8/s with 25 input changes, first 84–116 ms. A 285.5 ms gap
+included only 32.4 ms on the GPU. All six older samples before the
+first pan were stationary. Sharp after 207 ms without Bloom, including
+151 ms of GPU wait. Retain the 20–30/s goal and physical panel check.
+
+
 ## December 21 — Luminance after perspective
 
 [Paired reduction](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) plus 2db4771e cut preparation by 7.42 s and Apply by 4.86 s
