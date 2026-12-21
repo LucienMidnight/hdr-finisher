@@ -1,3 +1,12 @@
+## December 21 — Intermediate Clean Grain
+
+On the 8 GB Neo use the compact Fit reconstruction workspace for
+Clean Grain viewport reductions too. They can hold both the previous
+picture and a native source window. Keep the existing overlap and
+source halo, all tap locations, output rectangles, HSL companion
+and delivery paths. No change on larger hosts. [Measurements](../../technical/performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo)
+still include a failed reserve at a natural warning.
+
 ## December 21 — Batch Lensfun overlap
 
 For ungraded batch RAWs on unified-memory machines up to 8 GiB,

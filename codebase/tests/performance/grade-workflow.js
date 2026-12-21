@@ -454,6 +454,23 @@ async function run(page, report, save, output) {
   assert.deepEqual([first.before, first.after], [repeated.before, repeated.after], 'Exposure paths diverged');
   const textures = report.rows.filter(row => row.key.startsWith('Texture →'));
   assert.deepEqual(textures.map(r => [r.slider.before, r.slider.after]), [['25','48'], ['25','48']]);
+  if (report.compare) {
+    report.layouts = [];
+    for (const layout of ['side-vertical', 'single', 'side-vertical', 'single']) {
+      const begin = performance.now();
+      await page.locator('button[data-compare-layout="' + layout + '"]').click();
+      await page.waitForFunction(layout => {
+        const a = state.acceptedPresentation;
+        return state.compareLayout === layout && a?.exact && a.lane === 'hdr' && state.zoomMode === 'fit'
+          && a.gradeKey === currentWholeFrameKey('hdr') && a.processedLongEdge === requiredProcessingLongEdge()
+          && presentationCoversView('hdr', a) && viewerState().status === 'ready' && previewIdleNow()
+          && (layout === 'single' || (state.comparisonRenderedLane === 'sdr'
+            && [els.comparisonCanvas, els.comparisonImage].some(n => n.getClientRects().length && n.offsetWidth)));
+      }, layout, { timeout: 60000 });
+      await ready(page, 35000);
+      report.layouts.push({ layout, ms: ms(performance.now() - begin) });
+    }
+  }
   report.active = null;
 }
 
@@ -462,12 +479,14 @@ async function main() {
     output: { type: 'string', default: 'output/grade-workflow' },
     'wide-drags': { type: 'boolean', default: false },
     'texture-stages': { type: 'boolean', default: false },
+    compare: { type: 'boolean' },
     'short-pans': { type: 'boolean', default: false },
   } });
   assert.ok(!(values['short-pans'] && values['wide-drags']), 'Run diagnostics separately');
   assert.ok(!values['texture-stages'] || values['wide-drags'], 'Texture timestamps require --wide-drags');
   fs.mkdirSync(values.output, { recursive: true });
   const report = { started: new Date(), shortPans: values['short-pans'], wideDrags: values['wide-drags'], rows: [], flags: [], errors: [], memory: [] };
+  if (values.compare) report.compare = true;
   if (values['texture-stages']) report.textureStages = true;
   const save = () => fs.writeFileSync(path.join(values.output, 'workflow.json'), JSON.stringify(report));
   const browser = await chromium.launch();

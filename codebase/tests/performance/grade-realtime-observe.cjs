@@ -1,7 +1,7 @@
 // Installed only in the disposable Grade renderer. No new GPU work or OS census.
 function installObserver() {
   const renderer = state.gpuPreview;
-  const lane = 'hdr';
+  const lane = state.currentView;
   const lab = window.__realtimeMatrix = { row: null,
     phase: 'author recipe', memoryObserver: { samples: 0, peakBytes: 0, peakAllocatorBytes: 0,
       firstAt: null, lastAt: null, ...window.__matrixOpenMemory } };

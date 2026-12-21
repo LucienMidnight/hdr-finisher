@@ -1,3 +1,116 @@
+## December 21, 2026 — Intermediate Clean Grain on the Neo
+
+V1-031 / V1-115 on ae733355 plus the lane and release probes. A
+1408 × 794 disposable Grade window on AC. DSC05622, Clean Grain
+Amount only. Use the light global recipe separately from the heavy
+recipe. First enable to idle includes preparation. Six positions per
+run with the control restored between them. The sample on Fit covers
+the displayed image and zooms use the driver's visible RGBA region.
+This cannot certify the entire panel. Held and exact settled samples
+must be identical. The separate 100% Amount case is unrelated to
+Deep Clean geometry or a physical SDR flicker.
+
+**Failed controls.** Heavy [HDR](../../codebase/output/neo-pass/hdr/matrix.json)
+first enabled in 6.62 s, [SDR](../../codebase/output/neo-pass/sdr/matrix.json)
+in 7.90 s. All twelve settled exactly. First Amount at native 69 /
+130 ms. At 124.1% first 249 / 218 ms. Both breached the reserve.
+74% preparation or restoration had a 706 MB resize reservation
+alongside the optional 125 MB unfiltered source window. The wide
+1024 × 768 scratch was already excluded for Fit on this profile.
+A viewport had been excluded from that compact policy.
+
+**Change.** Apply the same existing 512-row workspace to intermediate
+Clean Grain display on that profile. Same native reach, reduction
+weights, HSL guide, source ownership, delivery, larger machines and
+cache limits. [36 focused checks](../../codebase/output/neo-pass/grain2.log)
+include cropped coverage and selection on both profiles.
+The 74% resize reservation fell to 317 MB. Every heavy settled sample
+matched the respective earlier run exactly, including intermediate
+positions. Whole heavy run 50.4 → 50.1 s HDR and 68.7 → 70.0 s SDR.
+These include instrumentation, restores and waits. No speed claim.
+
+| Run | App peak GB | Allocator peak GB | Available low GB | Mach / percentage at low GB | Warning samples |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [Old heavy HDR](../../codebase/output/neo-pass/hdr.mem) | 3.714 | 1.556 | 0.981 | 0.981 / 1.632 | 13 |
+| [Old heavy SDR](../../codebase/output/neo-pass/sdr.mem) | 3.528 | 1.559 | 0.870 | 0.870 / 1.718 | 16 |
+| [Heavy HDR](../../codebase/output/neo-pass/compact.mem) | 3.017 | 1.181 | 1.233 | 1.233 / 2.491 | 5 |
+| [Heavy SDR](../../codebase/output/neo-pass/compact-sdr.mem) | 2.843 | 1.237 | 2.835 | 1.368 / 2.835 | 0 |
+| [Light HDR](../../codebase/output/neo-pass/light.mem) | 2.547 | 0.741 | 3.178 | 1.554 / 3.178 | 0 |
+| [Light SDR](../../codebase/output/neo-pass/light-sdr.mem) | 2.341 | 0.741 | 3.436 | 1.686 / 3.436 | 0 |
+
+Charge from the independent process census around every 250 ms.
+In heavy HDR the GPU process peaked near the app high at 3.067 GB
+before and 2.276 GB after. First warning in the compact run at
+27.5 s already failed reserve. At the end the GPU process still
+held 1.435 GB and app 2.213 GB with 3.951 GB available. The logical
+allocator is not a physical footprint. Keep the older native upload
+incidents and the 1.233 GB intermediate low. No artificial pressure.
+Normal readings on SDR cannot validate the warning path.
+
+**Post-change live results.** Each entry gives first live ms,
+changed frames per second across the full drag, longest gap ms
+and release to exact picture ms. The capture holds the last value
+before release. It can postpone idle. Keep this separate from an
+uninterrupted gesture. The driver's median interval rate differs
+from the whole-drag rate. 31 delivered changes over about 1.45 s
+limits these particular gestures to about 21/s. Retain the 20–30
+goal and the gaps during reversals. All 24 settled exactly without
+fallback and matched the held sample.
+
+| Grade | Enable | Fit | 74% | 95% | 100% | 124.1% | 165% |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Heavy HDR](../../codebase/output/neo-pass/compact/matrix.json) | 6.53 s | 15 / 21.4 / 284 / 0 | 84 / 11.0 / 282 / 492 | 84 / 10.3 / 270 / 500 | 67 / 10.2 / 248 / 104 | 203 / 12.4 / 257 / 83 | 52 / 17.2 / 283 / 68 |
+| [Heavy SDR](../../codebase/output/neo-pass/compact-sdr/matrix.json) | 8.05 s | 18 / 21.3 / 265 / 1005 | 72 / 10.3 / 368 / 528 | 85 / 11.0 / 252 / 1048 | 65 / 9.0 / 323 / 564 | 199 / 11.0 / 270 / 636 | 53 / 15.9 / 268 / 674 |
+| [Light HDR](../../codebase/output/neo-pass/light/matrix.json) | 7.08 s | 15 / 21.4 / 269 / 0 | 37 / 17.2 / 267 / 62 | 32 / 17.2 / 268 / 66 | 32 / 15.9 / 266 / 51 | 35 / 15.8 / 267 / 48 | 35 / 20.0 / 267 / 50 |
+| [Light SDR](../../codebase/output/neo-pass/light-sdr/matrix.json) | 6.49 s | 17 / 21.4 / 267 / 46 | 33 / 15.8 / 265 / 422 | 33 / 15.8 / 266 / 63 | 31 / 16.5 / 267 / 53 | 33 / 17.0 / 267 / 50 | 33 / 16.5 / 267 / 38 |
+
+At 124.1% heavy HDR 168 ms of the first 203 ms was outside the
+identified GPU wait. The 74% and 95% HDR release included 443 /
+441 ms tiled GPU waits. Heavy SDR settled peak work was 579–1,086 ms,
+overlapping other waits. Do not sum those spans or drop peak accuracy.
+
+## December 21, 2026 — Continuous Grade and Compare on the Neo
+
+[DSC05622 replay](../../codebase/output/neo-pass/workflow/workflow.json),
+ae733355 plus the optional Compare tail, 1408 × 794 on AC. Same
+19-step heavy V1-114 script without screen recording. All exact.
+No stale or uncovered interval, fallback or pending job at the end.
+The following counts use all changed draws over the full drag,
+including reversals. Times in ms. Exact time after release is only
+listed for uninterrupted drags. Other edits went straight into motion.
+
+| Control | First | Changes/s | Longest gap | Exact / idle |
+| --- | ---: | ---: | ---: | ---: |
+| Shadows | 16 | 20.7 | 151 | 0 / 133 |
+| HSL Saturation | 17 | 17.2 | 164 | 0 / 133 |
+| HSL Edge Feather | 16 | 19.4 | 167 | 8 / 127 |
+| Clarity | 16 | 15.9 | 199 | 0 / 132 |
+| Print Contrast | 18 | 17.9 | 168 | 0 / 130 |
+| Exposure into zoom | 22 | 27.8 | 103 | — |
+| Exposure back | 26 | 25.1 | 100 | 32 / 245 |
+| Exposure before zoom | 34 | 27.6 | 100 | 29 / 230 |
+| Film Grain | 52 | 19.3 | 150 | — |
+| Halation | 25 | 29.1 | 83 | — |
+| Texture before pan / Fit | 102 / 84 | 15.8 / 15.8 | 268 / 267 | — |
+| Bloom first / repeat | 17 / 17 | 26.8 / 17.2 | 235 / 268 | 7 / 125 first |
+| Texture with Bloom | 84 | 15.2 | 300 | — |
+
+The 300 ms gap spanned one new generation, 33 ms of tiled GPU
+wait and 267 ms unattributed. Just 25 inputs, 22 changed frames
+over 1.452 s, so 17.2/s input ceiling. Preserve the separate sustained
+Texture and cold Bloom controls. This is the continuous case with
+warm caches. Do not infer a GPU stall from the whole gap.
+
+First zoom moved in 18 ms, current 8 ms and sharp 1,074 ms after
+last input. New pan 6 / 0 / 880. Revisit zoom 17 / 12 / 129
+and pan 15 / 0 / 127. Panning immediately after Texture without
+and with Bloom moved after 112 / 113, current 0 / 0 and sharp
+129 / 133. Final Fit 3 ms. Kept stationary hold. Compare from Fit
+through both visible lanes and exact idle 2,112 ms, back 37,
+repeat 61 and back 38. Peak app 2.549 GB including both lanes,
+settled 2.121 GB, GPU allocator 741 MB. 238 independent readings,
+3.092 GB minimum available, Mach low 1.470 GB, normal pressure.
+
 ## December 21, 2026 — Shared Sony development on the Neo
 
 V1-030 / V1-119. On 558918b5 plus this change, Single can join

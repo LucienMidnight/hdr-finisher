@@ -1,5 +1,16 @@
 # Realtime Grade drag ledger
 
+## December 21 — Intermediate Grade and Compare
+
+[24 live Amount gestures](../performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo)
+all held the displayed sample on release. Compact reconstruction reduced
+both heavy peaks. HDR still failed reserve. 100% first response was
+within 67 ms on these runs. Keep 124.1% heavy HDR at 203 ms and
+the slower intermediate and SDR settles. [Continuous run](../performance-table.md#december-21-2026--continuous-grade-and-compare-on-the-neo)
+reached both lanes in Compare. First zoom sharp 1,074 ms, revisit
+129 ms. Preserve stationary holds, the existing HSL guide, native
+cache and timing controls. See V1-116 for the physical panel gap.
+
 ## December 21 — Cold geometry versus movement
 
 V1-031. [Cold Fit trace](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom)

@@ -10387,7 +10387,11 @@
       // The extra wide-tile workspace can exhaust the Neo reserve even
       // for a 24 MP source. Keep optional zoom levels under their existing
       // policy. Only Grade uses this smaller reconstruction workspace.
-      const compactFit = trim || (gradeReduction && this.grainMemorySample?.compactGrainFit);
+      // Intermediate zoom already owns the displayed tiles and can also
+      // retain a native source window. Use the same compact workspace as
+      // Fit on the 8 GB profile. Preserve the full-frame guide and delivery.
+      const gradeWindow = displayRegion && clean && this.observeGradeMemory && !beforeSubmit && !measurementOnly && !hslGuide;
+      const compactFit = trim || ((gradeReduction || gradeWindow) && this.grainMemorySample?.compactGrainFit);
       const fitTile = allowWideTile && !compactFit && grain.split && width > ADAPTIVE_DENOISE_TILE
         && height > ADAPTIVE_DENOISE_TILE && checkpoint?.wideTile !== false
         && SPLIT_GRAIN_FIT_TILE.width + 2 * margin + alignmentPad <= workEdge ? SPLIT_GRAIN_FIT_TILE : null;

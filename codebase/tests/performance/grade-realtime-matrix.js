@@ -193,7 +193,7 @@ async function ready(page, timeout = 20_000) {
   });
 }
 
-async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = null, lightGrade = false) {
+async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = null, lightGrade = false, lane = 'hdr') {
   await page.evaluate(async photo => {
     state.appPreferences.gradeAutosave = false;
     await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
@@ -201,13 +201,17 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
   }, photo);
   await page.waitForFunction(() => state.session && state.gpuPreview?.available && state.acceptedPresentation?.exact
     && !state.gradeOpen, null, { timeout: 120_000 });
+  if (lane === 'sdr') await page.locator('#view-sdr').click();
+  await page.waitForFunction(lane => state.currentView === lane && state.acceptedPresentation?.lane === lane
+    && state.acceptedPresentation.exact, lane);
   await page.evaluate(installObserver);
   if (!lightGrade) {
     const localId = await selectLocalDraft(page, 'linear_gradient');
     await commitLocalDraft(page, 'linear_gradient', localId);
   }
   const recipe = await page.evaluate(async ({ recipe, pass1, peakFit, grainSeed, lightGrade }) => {
-    const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
+    const lane = state.currentView;
+    const adjustments = structuredClone(state.adjustments), g = adjustments[lane];
     Object.assign(g, lightGrade ? { exposure: .30, shadows: 8, tone_section_enabled: true } : recipe.grade);
     if (Number.isInteger(grainSeed)) adjustments.shared.film_grain_seed = grainSeed;
     if (peakFit) Object.assign(g, {
@@ -232,13 +236,13 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
     if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Grade recipe rejected');
     if (!lightGrade) {
       const local = structuredClone(selectedLocal());
-      local.hdr_grade.exposure = recipe.local.exposure;
-      local.hdr_grade.detail.clarity_amount = recipe.local.clarity;
+      local[lane + '_grade'].exposure = recipe.local.exposure;
+      local[lane + '_grade'].detail.clarity_amount = recipe.local.clarity;
       local.mask.leaf.gradient_fan = recipe.local.fan;
       if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local recipe rejected');
     }
     Object.assign(state.denoise.controls, recipe.clean);
-    invalidateDenoisePreparation('hdr', { dirty: true });
+    invalidateDenoisePreparation(state.currentView, { dirty: true });
     if (!await persistDenoiseSettings()) throw Error('Denoise recipe rejected');
     if (state.denoise.enabled) throw Error('Expected Clean Grain to start off for the cold row');
     hideLocalMaskOverlayForGradePreview();
@@ -422,10 +426,10 @@ async function restore(page, control, recipe) {
     } else if (c.group === 'clean') {
       if (Object.entries(recipe.clean).every(([k,v]) => state.denoise.controls[k] === v)) return;
       Object.assign(state.denoise.controls, recipe.clean);
-      invalidateDenoisePreparation('hdr', { dirty: true });
+      invalidateDenoisePreparation(state.currentView, { dirty: true });
       if (!await persistDenoiseSettings()) throw Error('Denoise restore failed');
       renderDenoiseControls();
-      await recalculateDenoise('hdr');
+      await recalculateDenoise(state.currentView);
     } else {
       if (!await queueEditCommand('set_global_adjustments', { adjustments: recipe.adjustments })) throw Error('Global restore failed');
       syncControlsFromState();
@@ -525,10 +529,11 @@ async function main() {
     baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
     pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' },
     'scope-study': { type: 'boolean' }, 'display-transport': { type: 'boolean' },
-    'denoise-sliders': { type: 'boolean' }, 'light-grade': { type: 'boolean' }, 'settled-hash': { type: 'boolean' }, 'release-samples': { type: 'boolean' },
+    sdr: { type: 'boolean' }, 'denoise-sliders': { type: 'boolean' }, 'light-grade': { type: 'boolean' }, 'settled-hash': { type: 'boolean' }, 'release-samples': { type: 'boolean' },
   } });
   assert.ok([values.pass1, values.pass2, values['evenness-study'], values['scope-study'], values['denoise-sliders']]
     .filter(Boolean).length <= 1, 'Choose one focused replay');
+  assert.ok(!values.sdr || values['denoise-sliders'], 'SDR is for the Clean Grain replay');
   assert.ok(!values['light-grade'] || values['denoise-sliders'], 'Light grade is for the Clean Grain replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
@@ -549,7 +554,7 @@ async function main() {
     'Display transport requires a 74% non-Denoise filter');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
   const { copy, photoHash } = matrixSource();
-  const protocol = { recipe: RECIPE, controls: cells, ...(values['light-grade'] ? { lightGrade: true } : {}), ...(values.pass1 ? { detailHslLocal: false } : {}),
+  const protocol = { ...(values.sdr ? { lane: 'sdr' } : {}), recipe: RECIPE, controls: cells, ...(values['light-grade'] ? { lightGrade: true } : {}), ...(values.pass1 ? { detailHslLocal: false } : {}),
     ...(values['scope-study'] ? { scopeTiming: 'Input generation, picture publication, scope bins/draw and next animation frame' } : {}),
     ...(displayTransport ? { denoise: false, displayTransport: true } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
@@ -596,7 +601,7 @@ async function main() {
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     // Match an explicitly compared receipt's Grain pattern as well as its controls.
     const grainSeed = before?.authored?.adjustments?.shared?.film_grain_seed ?? (values['denoise-sliders'] ? 5678 : null);
-    const recipe = await openAndAuthor(page, copy, values.pass1, false, grainSeed, values['light-grade']);
+    const recipe = await openAndAuthor(page, copy, values.pass1, false, grainSeed, values['light-grade'], values.sdr ? 'sdr' : 'hdr');
     const checkLayers = values['release-samples'];
     if (checkLayers) assert.equal(await page.evaluate(() => window.HDRDenoiseQuality?.preparedGrain), true);
     report.authored = recipe;
@@ -640,7 +645,7 @@ async function main() {
       try {
         await gesture(page, locator, c, values['release-samples'] ? async () => {
           await page.evaluate(() => { __realtimeMatrix.row.sampleHoldAt = performance.now(); });
-          await page.waitForFunction(() => state.acceptedPresentation?.gradeKey === currentWholeFrameKey('hdr')
+          await page.waitForFunction(() => state.acceptedPresentation?.gradeKey === currentWholeFrameKey(state.currentView)
             && state.acceptedPresentation.schedulerTier === 'interactive' && !state.gpuDraftInFlight, null, { timeout: 8000 });
           sample = await releaseSample(page, output, stem, 'held');
         } : null);
@@ -666,6 +671,10 @@ async function main() {
       const afterValue = beforeValue === null ? null : await locator.inputValue();
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue],
         loadingDuringDrag: raw.loadingDuringDrag };
+      if (checkLayers) {
+        assert.equal(raw.last.lane, values.sdr ? 'sdr' : 'hdr');
+        assert.ok(sample && !failure && cell.exact && !cell.fallbacks.length, failure || 'Expected exact GPU release');
+      }
       if (sample && !failure) await releaseSample(page, output, stem, 'settled', sample);
       if (checkLayers && sample && !failure) {
         const read = side => fs.readFileSync(path.join(output, `${stem}-${side}.${sample.region ? 'rgba' : 'png'}`));

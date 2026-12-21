@@ -950,7 +950,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
     DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
   for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
-  const build = async (budget, levels, prepare) => {
+  const build = async (budget, levels, prepare, displayRegion) => {
     const renderer = new context.window.HDRWebGPUPreview(null);
     renderer.resetSession("photo");
     const blocks = new Map(), heights = [], filtered = [], copies = [];
@@ -977,7 +977,8 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
       cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
     const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
     prepare?.(renderer);
-    await renderer.ensureDenoiseGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
+    await renderer.ensureDenoiseGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels,
+      undefined, null, { displayRegion });
     return { renderer, blocks, heights, filtered, copies, proxy };
   };
   // Caller orders by real zoom policy (35%, 45-68%, then remaining).
@@ -1032,6 +1033,21 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     gpu.observeGradeMemory = true;
     gpu.grainMemorySample = { unifiedMemory: true, compactGrainFit: true, receivedAt: performance.now() };
   };
+  // An intermediate view owns the old picture while a cropped reduction
+  // runs. Keep the ordinary 512-row workspace there too, without cutting
+  // coverage or changing the choice on a larger machine.
+  const view = { x: 100, y: 50, width: 980, height: 730 };
+  for (const small of [false, true]) {
+    const cropped = await build(400e6, [], gpu => {
+      enableShared(gpu);
+      gpu.grainMemorySample.compactGrainFit = small;
+      gpu.reserveDenoiseGpu = async (_kind, allocations) => { reservations.push(allocations); };
+    }, view);
+    assert.equal(Boolean(reservations.at(-1).fitTileScratch), !small);
+    const rects = [...cropped.blocks.values()].flat();
+    assert.equal(rects.reduce((sum, r) => sum + r.w * r.h, 0), view.width * view.height);
+    if (small) assert.ok(Math.max(...cropped.heights) <= 512);
+  }
   const paired = await build(400e6, shared, enableShared);
   assert.deepEqual([...paired.blocks.keys()].sort(), ["1024x684", "1285x858"]);
   const ends = new Map();
