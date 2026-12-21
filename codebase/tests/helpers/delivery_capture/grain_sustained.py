@@ -7,7 +7,7 @@ from grain_batch import SHAPES, inspect, load, observe_workers, save, serve, til
 
 ORDER = ("DSC00636.ARW", "IMG_7723.CR3", "P1010004.ORF") * 2
 # Full-frame and file hashes and every brightness plane from the independent
-# ordinary GPU controls batch-survey-4rzcEk and batch-survey-kaCqLv. The Sony
+# Canon batch-survey-4rzcEk and Olympus after b32d137a (December 21). The Sony
 # goes through the original Proof and map guards in grain_batch.inspect.
 REFERENCES = {
     "IMG_7723.CR3": (
@@ -15,10 +15,10 @@ REFERENCES = {
         "d4a77549a729af6e3fff9eb76cc122e994049ff588d4f07891a5b0165a0695b8",
         ["e0416dd7451a9d551af56e1cedb64b44743e8f7e732f30803fa20db002c6bd31"]),
     "P1010004.ORF": (
-        "04a53ed8579f0adc7fef5ae60b1f60fa1cf66f946c4f19e4ef3e460b3693b751",
-        "0e6c61dddc5d17d6dfb6086e98c060f115c7bb1f25727402dea0deb9ed308c76",
-        ["a7992afa17ffd43c5195741dd901f6780375a51d92598a7ed7771b16c38f8f7c",
-         "f5985677e250611525593b4ee8c729c6911edd6a2436c1523279e73f23f74626"]),
+        "9fbaf711c8c8aa8e955cbac67ab970b087b3fdcdd13144d9f10a080f73d27d9c",
+        "e543aa11655705e2ed694aa6879ade096769ca0a07254c13f21ce2ac355f3516",
+        ["96be6a3c1095d6d24494916530497a8d7d4ac79893f3e494f13d9b53c8741c46",
+         "07a33936f22f04ce60a71890d3a5603f86a96a68d1da25e937acdb90f5d749a3"]),
 }
 
 

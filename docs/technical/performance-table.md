@@ -1,3 +1,78 @@
+## December 21, 2026 — Stock CPU progress and Clean Grain references on the Neo
+
+3ded8c50, 8 GB, AC, shared lock, 1408 × 794. Original DSC00636.ARW,
+50 MP, stock Clean Grain, +0.25 EV HDR, 1000 nits, Q100 16-bit PQ JPEG XL.
+Separate from the ungraded 20-photo automatic queue. V1-082 progress
+passed on the [first run](../../codebase/output/grain-native-readback/batch-cpu-A4XWNa/cpu/queue.json).
+All 204 CPU tiles, 96 changes during tile work, longest gap 1.267 s.
+At halfway, 90 s shown against 87.86 s remaining (2.44%). Publication at
+125.93 s with real validation, no early 100%. [Memory](../../codebase/output/grain-native-readback/batch-cpu-A4XWNa/memory.json)
+peak 1.933 GB, available at least 4.209 GB. **The file check failed.**
+December 15 reference d45e6135… and actual d8567917… differed. Finished
+frame and both decode hashes changed despite identical displayed peaks.
+Preserve the [failure](../../codebase/output/neo-pass/progress.log).
+
+A [test-only control](../../codebase/output/grain-native-readback/batch-cpu-1lUc0v/cpu/delivery.json)
+on the same code loaded only the CPU colour function from the parent
+of b32d137a. It reproduced the December 15
+file, finished frame and both maps byte for byte in 120.37 s. The test override was removed. No change to
+rendering, settings, saved grades, production selection or tolerances.
+The December 19 [neutral support change](../product/modules/denoise.md#december-19--clean-grain-neutral-background-support)
+postdates the original pins. The earlier six-file queue are historical
+controls for timing and process accounting only.
+
+The normal [production batch](../../codebase/output/grain-native-readback/batch-production-8sGzOh/production/delivery.json)
+and [independent Proof](../../codebase/output/grain-native-readback/batch-production-proof-i1uAl2/production-proof/delivery.json)
+both failed the previous first-map pin. Their new file ae1ca049…,
+finished frame 5054314d… and both maps agreed exactly. 62.39 s to
+publication and 65.80 s for the full-size Proof artifact. GPU Clean
+Grain, CPU finish and encode. Peak exactly 1000 nits before encode,
+999.58 decoded. Samples 145 / 152 ms. App peaks 1.846 / 1.812 GB.
+Proof ended amid other activity. Keep these as observations.
+
+[Forced real decodes](../../codebase/output/grain-native-readback/batch-production-fQVd3Q/production/queue.json)
+on the same GPU route. Test-only suppression of a successful witness
+caused a real first encode and decode. Both map hashes b912e020… and
+5209a504… and the validated file matched the predicted route exactly.
+The test failed the ETA check, 41 s estimated at the last GPU tile
+against 63.49 s remaining, publication 81.77 s. The estimate uses likely
+correction cost before that decision. The deliberately added full codec
+cycle explains the error. Keep the check, remove the injection. No
+production forecast change based on forced work. Normal route 42 s
+against 43.69 s. [Cancel](../../codebase/output/grain-native-readback/batch-production-cancel-zboUIz/production-cancel/queue.json)
+after first section stopped at 13.15% in 10.06 s. No file.
+
+[Canon](../../codebase/output/grain-native-readback/batch-production-0F5R9f/production/delivery.json)
+was unchanged in 23.98 s. [Olympus](../../codebase/output/grain-native-readback/batch-production-UaQe8Y/production/delivery.json)
+failed its previous pin at 20.76 s. Reverting only the matching colour
+calculation in the shader for one [control](../../codebase/output/grain-native-readback/batch-production-aLW1Fh/production/delivery.json)
+again reproduced the old file, frame and both maps. Restored current shader.
+[Full decode control](../../codebase/output/grain-native-readback/batch-production-Ka8pon/production/delivery.json)
+matched both new maps, the finished frame and file in 25.08 s without
+prediction. Sampling on the normal Canon and Olympus routes took 95
+and 59 ms. Update exact Sony and Olympus pins in the independent,
+sustained and Library diagnostics. Leave Canon and defaults untouched.
+No changes to application output. The unmodified six-file sequence
+exceeds three minutes and still needs approval for a new full run.
+
+
+[Stock CPU replay](../../codebase/output/grain-native-readback/batch-cpu-qKI7zE/cpu/queue.json)
+passed 204 tiles, finished frame, both real maps and file, 123.53 s to
+publish. 102 updates, gap 1.026 s. Halfway 92 s vs 85.96 s remaining.
+App 1.857 GB peak and 5.583 GB minimum available. Keep standalone CPU
+separate from automatic selection. Some indexing near exit.
+[Production repeat](../../codebase/output/grain-native-readback/batch-production-UCGZxk/production/delivery.json)
+passed in 60.97 s. 0.53 s longest progress gap, 42 s vs 42.51 s remaining.
+0.149 s sampling. 1.940 GB peak and 4.467 GB minimum available.
+[Independent full Proof](../../codebase/output/grain-native-readback/batch-production-proof-9jbrVX/production-proof/delivery.json)
+passed all exact comparisons in 88.25 s.
+Sampling 0.209 s. Peak 1.791 GB,
+minimum available 3.350 GB. Initial one-minute load was 6.68 against 3.22 on the
+earlier run. Prediction rose from 6.14 to 8.94 s, real decode from
+12.18 to 14.49 s and sampling from 152 to 209 ms. Keep both waits.
+No shipping code changed between Proof runs. Exclude the slower loaded
+run from quiet timing acceptance.
+
 ## December 21, 2026 — Native JPEG and visible Proof on the Neo
 
 DSC08360.ARW 6024 × 4024, default ungraded HDR, direct Fit, original

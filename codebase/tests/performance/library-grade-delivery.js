@@ -22,9 +22,9 @@ const name = "DSC00636.ARW";
 
 // Approved cold-batch file references, including both corrected and uncorrected JPEG XL.
 const references = {
-  [name]: [50, "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd"],
+  [name]: [50, "ae1ca0498a84b384ec682930ff3c91fd9629294fe6744d2fdd1bddc372ea260e"],
   "IMG_7723.CR3": [24, "d4a77549a729af6e3fff9eb76cc122e994049ff588d4f07891a5b0165a0695b8"],
-  "P1010004.ORF": [16, "0e6c61dddc5d17d6dfb6086e98c060f115c7bb1f25727402dea0deb9ed308c76"],
+  "P1010004.ORF": [16, "e543aa11655705e2ed694aa6879ade096769ca0a07254c13f21ce2ac355f3516"],
 };
 
 function inputs() {

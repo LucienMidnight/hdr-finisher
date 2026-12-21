@@ -23,11 +23,13 @@ SHAPES = {"DSC00636.ARW": SHAPE, "IMG_7723.CR3": (4020, 6024, 3),
           "P1010004.ORF": (3472, 4640, 3), "DSC00512.ARW": (2648, 3936, 3)}
 
 
-CPU = "d45e6135fd3807ee243e746771350c2e50f8e1aacb1a8611b0a8f999dae7f16f"
-GPU = "dbd071d819ff5b7665c8a5ac6e16321a2f43df7ed55e0a19bda332b112d907cd"
-# Full decoded channel maps from the unmodified two-encode GPU-assisted control.
-FIRST_MAP = "30483f96cd162c1d0a6004f688790a25c1ca2cfa6decdac4f82685e06e021e0e"
-FINAL_MAP = "c9d661730fc389be34efd9846322b85066c098f2012fe0b15e934e83c9a798f7"
+# Neo DSC00636 after b32d137a neutral support. See the December 21
+# progress controls for the historical and current exact comparisons.
+CPU = "d8567917b257ccf6a43feaff6c0668edea12c1a13085ff806573a00a128d563a"
+GPU = "ae1ca0498a84b384ec682930ff3c91fd9629294fe6744d2fdd1bddc372ea260e"
+# Both full channel maps checked against real encodes and decodes.
+FIRST_MAP = "b912e0201dd45989fe647a45cb86f19438191d1875329a3c7bd66501722f9a6b"
+FINAL_MAP = "5209a504fb7527349b74cfbf32d98a4e35613080dc3d7507f73bd5cd9ce2cdba"
 DEFAULT = "9d3cf155aefc861bc380043e344a9c17ef36166d0f8189ed60b53ae595ced9f7"
 
 
@@ -526,12 +528,16 @@ def inspect(folder, mode, path, renderer, reason, shape=SHAPE):
             assert first["peak"] > 1000 >= final["peak"] == peaks[-1] > 0
         else:
             assert len(peaks) == 2 and peaks[0] > 1000 >= peaks[1] > 0
+        if mode == "cpu":
+            assert finished == "bc39269f0700c872e937a0a6dc2dfa7f50fb5cd6cdcd5ef6142432330820a78e"
+            assert load(folder / "decode-1.json")["sha256"] == "1c3230ee7107000d537d29c21573f5c5e607803d9d105108125328e1f17ad56e"
+            assert load(folder / "decode-2.json")["sha256"] == "f1249ed5f3ec86d1bbbbd5c1a9abe1828df0143db169a40da63cf88147d3b05c"
         if mode == "reject":
             assert route["grain"] == "cpu" and route["attempts"] == 1 and "Non-opaque GPU grain section" in route["reason"]
         if mode in GPU_CONTROLS | {"proof"}:
             assert route["grain"] == "gpu" and (production or route["attempts"] == 1), route
             # Independently captured full-size Proof before JPEG XL correction.
-            assert finished == "e8f96c5f6c0525dc9b082e27dc3bcd77bbbe85b3e266cbde5b717a325726af8a"
+            assert finished == "5054314d7d1ac21875f55877a6ff812cd6336f4a443dd8f03d896d90800f0ab2"
         assert sha == (GPU if mode in GPU_CONTROLS | {"proof"} else CPU), sha
 
 

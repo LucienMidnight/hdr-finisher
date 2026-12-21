@@ -212,9 +212,9 @@ Deep Clean rule. Record first presentation separately from readiness.
 - [x] 4–6 · [Heavy replay and Compare](../performance-table.md#december-21-2026--continuous-grade-and-compare-on-the-neo) and [24 Amount gestures](../performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo). First zoom still slow to sharp. Rate and reserve shortfalls remain. V1-116 panel check pending.
 - [x] Scopes, lane changes, overlay, Local Match, retouch and [geometry](../performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo). V1-120 reserve failed. First live feedback restored by reusing confirmed dimensions.
 - [x] 9, 15–16 · [20 distinct sources and external Proof](../performance-table.md#december-21-2026--default-raw-remap-on-the-neo). First queue failed reserve on photo 15. Second passed with exact files. No new warning in that run.
-- [ ] 17 · Check 204-tile CPU ETA and cancellation.
-- [x] 10–14 · Same-machine controls reviewed. Production b810dc4e
-  covers the original, independent full Proof, frame and both maps.
+- [x] 17 · [Clean Grain references](../performance-table.md#december-21-2026--stock-cpu-progress-and-clean-grain-references-on-the-neo). Normal CPU and production progress, publication and cancellation passed. Forced extra encode missed ETA.
+- [x] 10–14 · Same-machine controls reviewed. Current 3ded8c50 tests supersede the Dec 15 Sony and Olympus colour references. Production 60.97 s, independent full Proof and both maps matched. Canon unchanged. Production b810dc4e
+  covered the earlier original, independent full Proof, frame and both maps.
   The 4d520301 trial and a50d1b24 sampling comparison remain historical.
   No revival or candidate claim for either. Production bd684d5c covers
   six files, all workers and progress. dc91c42a covers both saved returns.
