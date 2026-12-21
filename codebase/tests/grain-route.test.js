@@ -1276,3 +1276,98 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   assert.deepEqual([...renderer.denoiseGrainReduced.values()].map(v => v.width), [1024],
     "only Fit can be published after resuming without the first compact strips");
 });
+
+test("unchanged Grade bytes can include a newly idle proxy after the last upload", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(name), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator.setBudget(1000);
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes());
+  const destroyed = [];
+  const sample = { unifiedMemory: false, pressure: "moderate", grainReclaim: true };
+  for (const key of ["old", "shown"]) {
+    renderer.proxies.set(key, { sessionId: key, longEdge: 1500, byteSize: 100,
+      texture: { destroy: () => destroyed.push(key) } });
+  }
+  renderer.lastPresentedFrame = renderer.proxies.get("shown");
+  renderer.proxyInflight.set("loading", {});
+  renderer.acceptGrainMemorySample(sample);
+  assert.deepEqual(destroyed, []);
+  renderer.proxyInflight.clear();
+  renderer.acceptGrainMemorySample(sample);
+  assert.deepEqual(destroyed, ["old"]);
+  assert.equal(renderer.gpuAllocator.usedBytes(), 100);
+  assert.equal(renderer.proxies.get("shown"), renderer.lastPresentedFrame);
+});
+
+test("a queued retirement can fund the next Grain reservation without evicting another proxy", async () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(name), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator.setBudget(500);
+  renderer.memoryBudgetBytes = () => 500;
+  renderer.available = true;
+  const done = Promise.withResolvers();
+  renderer.device = { queue: { onSubmittedWorkDone: () => done.promise } };
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
+  const destroyed = [];
+  for (const key of ["replaced", "other"]) {
+    renderer.proxies.set(key, { byteSize: 200, texture: {destroy: () => destroyed.push(key)} });
+  }
+  renderer.evictGpuCacheEntry("source-proxy", "replaced", true);
+  assert.equal(renderer.gpuAllocator.usedBytes(),400);
+  const job = renderer.reserveDenoiseGpu("denoise-grain-resize", { strip:200 }, {});
+  done.resolve();
+  assert.equal((await job).bytes,200);
+  assert.equal(renderer.gpuAllocator.usedBytes(),400);
+  assert.deepEqual(destroyed,["replaced"]);
+});
+
+test("retiring a missed Clean Grain window preserves readers and charges the old source until its fence", async () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(name), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator.setBudget(1000);
+  const done = Promise.withResolvers();
+  renderer.device = { queue:{ onSubmittedWorkDone: () => done.promise } };
+  const destroyed = [];
+  const old = { byteSize:100, texture:{destroy: () => destroyed.push("old")} };
+  renderer.proxies.set("window",old);
+  renderer.activeRenderCount = 1;
+  const plan = {key:"window", previous:old, held:old};
+  renderer.denoiseGrainReduced = new Map();
+  renderer.denoiseTileBudget = () => 200;
+  const prior = { sessionId:"test", sourceLanes:new Set(["hdr"]), byteSize:120, displayRegion:{}, preparedBands:true,
+    texture:{destroy: () => destroyed.push("preview")} };
+  assert.ok(renderer.retainDenoiseGrainReduced("prior", prior, 200));
+  renderer.gpuAllocator.pin(prior.allocatorEntry);
+  const retire = () => renderer.retireGrainWindow(plan, {sessionId:"test",lane:"hdr"},100);
+  retire();
+  plan.held = null;
+  renderer.activeScopeCount = 1;
+  retire();
+  renderer.activeScopeCount = 0;
+  renderer.activeRenderCount = 2;
+  retire();
+  renderer.activeRenderCount = 1;
+  renderer.gpuAllocator.pin(old.allocatorEntry);
+  retire();
+  assert.deepEqual(destroyed, []);
+  assert.equal(renderer.proxies.get("window"),old);
+  renderer.gpuAllocator.unpin(old.allocatorEntry);
+  renderer.gpuAllocator.unpin(prior.allocatorEntry);
+  retire();
+  assert.deepEqual(destroyed, ["old","preview"]);
+  assert.equal(renderer.proxies.has("window"),false);
+  assert.equal(plan.previous,undefined);
+  assert.equal(renderer.gpuAllocator.usedBytes(),220);
+  done.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(renderer.gpuAllocator.usedBytes(),0);
+});

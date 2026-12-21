@@ -1399,9 +1399,10 @@
         this.pendingGrainReclaim = false;
         const snapshot = this.grainMemorySnapshot();
         const held = Math.max(snapshot.resident_bytes || 0, snapshot.allocator_bytes || 0);
-        // After a reclaim that found nothing, wait until Grain holds more
-        // GPU memory or the system pressure changes (acceptGrainMemorySample).
-        if (this.emptyGrainReclaimBytes !== null && held <= this.emptyGrainReclaimBytes) return;
+        // A proxy can become idle after an upload, scope or frame change
+        // without changing the byte count. Recheck on the next pressure
+        // request (already rate-limited by the desktop).
+        if (!this.proxies.size && this.emptyGrainReclaimBytes !== null && held <= this.emptyGrainReclaimBytes) return;
         const action = globalThis.HDRDiagnostics?.start("memory", "grade_grain_reclaim", {});
         const released = this.reclaimGrainResources(snapshot, action);
         this.emptyGrainReclaimBytes = released ? null : held;
@@ -10272,8 +10273,19 @@
       let snapshot = this.grainMemorySnapshot(bytes);
       if (reclaim && HDRGrainRoute.headroom(snapshot) < bytes && (context || this.observeGradeMemory)) {
         const generation = this.resourceGeneration;
-        if (this.reclaimGrainResources(snapshot, context, true)) {
+        // A replacement can already have retired its predecessor. Drain
+        // submitted releases before evicting another cache entry. Deferred
+        // destruction still owned by a live render remains charged.
+        if (this.pendingGpuRetireBytes) {
           await this.waitForSubmittedWork();
+          signal?.throwIfAborted();
+          if (generation !== this.resourceGeneration) throw new DOMException("Grain reservation was replaced.", "AbortError");
+          snapshot = this.grainMemorySnapshot(bytes);
+        }
+        if (HDRGrainRoute.headroom(snapshot) < bytes) {
+          if (this.reclaimGrainResources(snapshot, context, true)) await this.waitForSubmittedWork();
+          // Even when no cache entry could be reclaimed, a backend job
+          // may have finished since the last shared census.
           if (snapshot.app_headroom_bytes != null && snapshot.app_headroom_bytes < bytes) {
             await this.refreshGrainMemorySample(signal);
           }
@@ -10303,6 +10315,29 @@
       upload.texture?.destroy();
     }
 
+
+    // At this point the new viewport missed the level cache. The old
+    // inputs are separate from the presented surface. With one reader
+    // we can retire them before reserving the replacement strip.
+    retireGrainWindow(plan, proxy, bytes) {
+      if (this.resourceRenderCount !== 1 || this.activeScopeCount || this.proxyInflight.size) return;
+      const { previous } = plan;
+      if (!plan.held && previous && previous.allocatorEntry?.pins === 0
+          && previous !== this.denoiseSourceSelector?.original
+          && !previous.sourceProxyOwner && !previous.sourceProxyAliases?.size) {
+        this.evictGpuCacheEntry("source-proxy", plan.key, true);
+        plan.previous = undefined;
+      }
+      if (this.denoiseGrainReduced.size < DENOISE_GRAIN_REDUCED_CACHE_SIZE
+          && this.denoiseGrainReducedBytes() + bytes <= this.denoiseTileBudget()) return;
+      for (const [id, level] of this.denoiseGrainReduced) {
+        if (level.preparedBands && level.displayRegion && level.sessionId === proxy.sessionId
+            && level.sourceLanes?.size === 1 && level.sourceLanes.has(proxy.lane) && level.allocatorEntry?.pins === 0) {
+          this.evictGpuCacheEntry("denoise-grain-reduced", id, true);
+          break;
+        }
+      }
+    }
 
     // Reuse the unfiltered native pixels across slider values. The single
     // window per lane belongs to the ordinary, evictable source cache.
@@ -10495,6 +10530,7 @@
       };
       const windowPlan = clean && displayRegion && grain.split && !beforeSubmit && this.gpuAllocator
         ? this.cleanGrainSourceWindow(proxy, grain, outputRect, margin + resizeMargin) : null;
+      if (windowPlan && gradeWindow && compactFit && layers) this.retireGrainWindow(windowPlan, proxy, allocations.reducedPicture);
       const { key: sourceKey, region: sourceRegion, previous } = windowPlan || {};
       const held = clean && grain.split && beforeSubmit && this.gpuAllocator
         ? this.cleanGrainDeliverySource(proxy, selector) : windowPlan?.held;

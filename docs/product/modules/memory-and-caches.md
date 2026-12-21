@@ -1,3 +1,19 @@
+## December 21 — Compact Grade reservations and view changes
+
+On a shortfall, let submitted GPU retirements finish and recount before
+evicting anything else. Keep live owners charged. Refresh a short app
+census even if there is nothing left to evict. Retain the separate GPU
+and app limits and the system reserve. A rate-limited pressure request
+can now find a newly idle source proxy even at unchanged total bytes.
+
+Compact Clean Grain can retire a missed, unshared input window before
+allocating its replacement and an unpinned prepared window of the same
+photo and lane when the next one needs its slot or space. Keep shared
+levels, current presentation and other readers safe. Compact Deep Clean
+[releases developed inputs](denoise.md#december-21--deep-clean-core-lifetime-on-the-compact-grade-profile)
+after use. See [measurements](../../technical/performance-table.md#december-21-2026--clean-grain-window-replacement-on-the-neo).
+Natural warnings remain a separate risk.
+
 ## December 21 — Native Ultra HDR JPEG transfers on small unified memory
 
 On an 8 GB unified-memory host a 24 MP whole upload pushed the app to
@@ -2613,10 +2629,6 @@ HSL cap, GPU budget or 4 GB whole-app ceiling.
   Keep the original Neo failures and matched CPU control for comparison.
   Preserve the v1 reserve checks pending that broader work.
 
-- **Grade Grain reclaim at the same byte count.** An empty reclaim can stay
-  suppressed after a source proxy becomes evictable without increasing held
-  bytes. Revisit the renderer guard with a test that makes a still-resident
-  proxy reclaimable, then verifies the next request evicts it.
 - **WDDM shared GPU memory on Windows laptops.** Integrated graphics textures in shared RAM sit outside private commit and are covered by system headroom today. Future accounting needs to avoid counting Chromium staging buffers twice.
 - **Windows Job Object.** `PeakJobMemoryUsed` would catch encoder spikes shorter than the 0.5 s poll and job membership would cover orphaned grandchildren. Chromium's nested sandbox jobs need care.
 - **Pagefile-backed shared memory.** `DeliveryMemory` and `library_raw` shared sections sit outside private commit. Admission reservations and commit headroom cover them today.

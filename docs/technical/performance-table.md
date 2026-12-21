@@ -1,3 +1,36 @@
+## December 21, 2026 — Clean Grain window replacement on the Neo
+
+Local development from 12242e26, AC, locked disposable 1408 × 794,
+DSC05622.ARW HDR, Amount with hidden Scopes. A 12 × 16 pixel origin
+shift at 74% missed coverage. The old source (125 MB) and prepared
+bands (102 MB) could overlap the new allocations. Retire eligible
+windows before replacement. Keep pending releases charged through the
+GPU fence and wait on actual shortfall. Recheck idle proxies even
+after an empty pressure response. No change to paths, limits or pixels.
+
+[Control](../../codebase/output/neo-pass/admit-cg/matrix.json) peak
+3.046 GB, source-only 2.928, [both](../../codebase/output/neo-pass/window-cg/matrix.json)
+2.797 and [ordinary repeat](../../codebase/output/neo-pass/final-cg/matrix.json)
+2.791. Repeat minimum available 3.006 GB, Mach low 1.405 GB at normal
+pressure in 200 readings. [Image digests](../../codebase/output/neo-pass/reclaim-samples.json)
+agree for held vs settled and settled vs control at all six scales.
+
+| HDR zoom | First live ms | Changes/s | Worst ms | Release to exact ms, control → repeat |
+|---|---:|---:|---:|---:|
+| Fit | 15 | 28.1 | 284 | 0 → 0 |
+| 74% | 88 | 15.6 | 304 | 462 → 537 |
+| 95% | 69 | 11.0 | 269 | 439 → 465 |
+| 100% | 67 | 15.3 | 367 | 110 → 143 |
+| 124.1% | 253 | 21.1 | 254 | 71 → 95 |
+| 165% | 52 | 21.2 | 283 | 59 → 80 |
+
+Preparation 6.15 → 6.75 s, whole run 46.6 → 50.9 s. Releases at 74%
+and 100% exceeded 15% and 30 ms. Tiled GPU waits grew 63 and 31 ms,
+upstream work stayed under 5 ms. The instrumented trial took 53.1 s
+with 582 and 109 ms releases. Keep the room gained on the 8 GB host.
+These are resource savings with variable latency. V1-031 and warning
+recovery remain open.
+
 ## December 21, 2026 — Deep Clean input lifetime on the Neo
 
 DSC05622.ARW, HDR, Lensfun Auto, HSL, detail and Bloom, perspective
