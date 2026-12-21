@@ -520,3 +520,24 @@ test("encodePreparedDenoiseBatch packs multiple packed cores into one compute pa
   assert.equal(writes.length, 1);
   assert.equal(res.dispatches, 3);
 });
+
+test("Grade protects shared host room after reservations and only charges graphics growth", async () => {
+  const preview = new Preview(null);
+  const reading = { unifiedMemory: true, sampleId: 1, ceilingBytes: 4e9, totalBytes: 2e9,
+    reservedBytes: 100e6, hostHeadroomBytes: 500e6, measurement: "physical-footprint" };
+  preview.presentationTarget = { byteSize: 70e6 };
+  preview.acceptGrainMemorySample(reading);
+  preview.presentationTarget.byteSize += 50e6;
+  assert.equal(preview.grainMemorySnapshot().host_headroom_bytes, 350e6);
+  preview.acceptGrainMemorySample({ ...reading, hostHeadroomBytes: 0 });
+  assert.equal(preview.grainMemorySnapshot().host_headroom_bytes, 0);
+  await assert.rejects(preview.reserveDenoiseGpu("prefetch", { strip: 1024 }, null, { reclaim: false, optional: true }),
+    error => error.grainReason === "system_reserve");
+  assert.equal(preview.gpuAllocator.snapshot().reservedBytes, 0);
+  const work = await preview.reserveDenoiseGpu("filtered", { sensor: 1024 }, null, { reclaim: false });
+  preview.gpuAllocator.releaseReservation(work);
+  assert.equal(await preview.admitGradeMemory("tiled-preview", () => 1024), true);
+  assert.equal(await preview.admitGradeMemory("resident", () => 0), true);
+  preview.acceptGrainMemorySample({ ...reading, hostHeadroomBytes: 4e9, sampleId: 2 });
+  assert.equal(preview.grainMemorySnapshot().app_headroom_bytes, 1.9e9);
+});

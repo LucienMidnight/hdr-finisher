@@ -10029,12 +10029,16 @@
       const sampledGpu = sample?.measurement === "proportional-resident" ? 0 : (sample?.gpuBytes || 0);
       const unified = sample?.unifiedMemory ?? this.unifiedGrainMemory;
       const currentSample = sample && performance.now() - sample.receivedAt < 5000;
-      const rawHeadroom = currentSample ? sample.ceilingBytes - sample.totalBytes
-        - sample.reservedBytes - Math.max(0, Math.max(totalBytes, allocatorBytes) - sampledGpu) : 0;
+      const growth = Math.max(0, Math.max(totalBytes, allocatorBytes) - sampledGpu);
+      const committed = currentSample ? sample.reservedBytes + growth : 0;
+      const rawHeadroom = currentSample ? sample.ceilingBytes - sample.totalBytes - committed : 0;
+      const hostHeadroom = unified && currentSample && sample.hostHeadroomBytes != null
+        ? Math.max(0, sample.hostHeadroomBytes - committed) : null;
       const appHeadroom = unified ? Math.max(0, rawHeadroom) : null;
       return { requested_bytes: requestedBytes, budget_bytes: this.memoryBudgetBytes(),
         reservation_limit_bytes: 0.9 * this.memoryBudgetBytes(), resident_bytes: totalBytes,
         allocator_bytes: allocatorBytes, resident_by_kind: categories, app_headroom_bytes: appHeadroom,
+        host_headroom_bytes: hostHeadroom,
         app_deficit_bytes: unified ? Math.max(0, -rawHeadroom) : 0,
         app_ram_bytes: sample?.totalBytes, app_budget_bytes: sample?.ceilingBytes,
         pressure_level: sample?.gradePressure };
@@ -10263,7 +10267,7 @@
       return count > 0;
     }
 
-    async reserveDenoiseGpu(kind, allocations, context = null, { reclaim = true, signal } = {}) {
+    async reserveDenoiseGpu(kind, allocations, context = null, { reclaim = true, optional = false, signal } = {}) {
       signal?.throwIfAborted();
       const bytes = Object.values(allocations).reduce((total, value) => total + value, 0);
       if (this.observeGradeMemory && (!this.grainMemorySample
@@ -10272,6 +10276,15 @@
         signal?.throwIfAborted();
       }
       let snapshot = this.grainMemorySnapshot(bytes);
+      // Optional caches and read-ahead must fit the spare host room.
+      // Refusing an in-flight draw here can discard its own inputs and
+      // force another RAW development during the next slider movement.
+      if (optional && snapshot.host_headroom_bytes != null && bytes > snapshot.host_headroom_bytes) {
+        throw Object.assign(new Error(`Insufficient spare memory for ${kind}.`), {
+          grainReason: "system_reserve", grainSnapshot: snapshot, grainStage: kind,
+          grainDetails: { allocations_bytes: allocations },
+        });
+      }
       if (reclaim && HDRGrainRoute.headroom(snapshot) < bytes && (context || this.observeGradeMemory)) {
         const generation = this.resourceGeneration;
         // A replacement can already have retired its predecessor. Drain
@@ -10953,7 +10966,7 @@
           try {
             prefetchReservation = await this.reserveDenoiseGpu("denoise-grain-fit-prefetch", {
               sourceStrip: stripUpload.maxWidth * stripUpload.maxRows * 8,
-            }, action, { reclaim: false });
+            }, action, { reclaim: false, optional: true });
             prefetchStrip = denoiseGrainStripUpload(device, stripUpload.maxWidth, stripUpload.maxRows);
             // One upload lane per texture. The original two staging/response
             // slots are still the total, even when both strips are reading.

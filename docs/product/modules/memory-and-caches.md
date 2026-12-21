@@ -12,6 +12,25 @@ Library holds the unspent portion of a grant against both the app and
 system checks. The scheduler's existing measured peak remains an
 estimate of consumption. See the [Neo checks](../../technical/performance-table.md#december-21-2026--shared-memory-checks-on-the-neo).
 
+## December 21 — Host room for new work
+
+On unified memory a new backend reservation must fit both the remaining
+app allowance and the available system memory above the Library floor
+(larger of 2 GB and 10% of physical RAM). Apply outstanding reservations
+once against each limit. Keep stricter codec preflights, the minimum
+required working set and existing lease renewals. If the host reading
+is unavailable, the existing app check and route preflights still apply.
+An 8 GB test profile can exercise this policy on another platform.
+
+Use spare host room for optional Grade read-ahead, background Fit
+storage and extra zoom levels. Count graphics growth since the census
+and existing reservations. Keep the normal foreground graphics checks.
+A required filtered source or paired 1024 guide can be expensive to
+rebuild even when it may not evict other work. Treat those independently
+from optional prefetch. The [rejected trials](../../technical/performance-table.md#december-21-2026--shared-memory-checks-on-the-neo)
+missed a whole drag or repeated sensor filtering. No change to pressure
+signals, existing limits, delivery route selection or pixel math.
+
 ## December 21 — Compact Grade reservations and view changes
 
 On a shortfall, let submitted GPU retirements finish and recount before

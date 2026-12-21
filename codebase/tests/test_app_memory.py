@@ -837,3 +837,23 @@ def test_fresh_grade_census_cannot_be_satisfied_by_inflight_telemetry(tmp_path, 
             assert [r.json()['totalBytes'] for r in responses] == [100, 200, 200]
             assert calls == [False, True]
     asyncio.run(run())
+
+
+def test_shared_reserve_limits_new_work_and_keeps_renewals(monkeypatch):
+    from hdr_finisher import resource_preflight
+    gb = 1_000_000_000
+    monkeypatch.setattr(app_memory, 'unified_memory', lambda: True)
+    monkeypatch.setattr(app_memory, 'CEILING', 4*gb)
+    monkeypatch.setattr(app_memory, 'process_tree', lambda root: [dict(workingSetBytes=gb)])
+    available = 2_800_000_000
+    monkeypatch.setattr(resource_preflight, 'detect_memory_resources',
+                        lambda: resource_preflight.ResourceSnapshot(8*gb, available, 'test'))
+    assert app_memory.admit('transfer', 300_000_000)['granted']
+    assert not app_memory.admit('later', 500_000_001)['granted']
+    assert app_memory.admit('later', gb, minimum=500_000_000)['grantedBytes'] == 500_000_000
+    available = 1_270_000_000
+    assert app_memory.admit('transfer', 300_000_000)['granted']
+    assert not app_memory.admit('other', 1)['granted']
+    assert app_memory.snapshot()['reservedBytes'] == 800_000_000
+    available = 6*gb
+    assert app_memory.admit('later', 3*gb, minimum=1, refresh=True)['grantedBytes'] == 2_700_000_000

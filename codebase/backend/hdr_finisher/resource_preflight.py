@@ -109,6 +109,11 @@ class PreviewResourceEstimate:
     decides_gpu_viability: bool = False
 
 
+def system_reserve_bytes(total_ram_bytes: int | None) -> int:
+    """Minimum free room for other apps. Import/codec gates may require more."""
+    return max(2_000_000_000, (total_ram_bytes or 0) // 10)
+
+
 def mac_vm_pressure_level(libc=None) -> int | None:
     """Current kernel pressure for both admission and the desktop memory relay."""
     if libc is None:

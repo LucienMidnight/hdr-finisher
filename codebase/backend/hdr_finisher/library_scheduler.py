@@ -9,6 +9,7 @@ from threading import RLock, Event, Timer
 import time
 import os
 from .library_diagnostics import log
+from .resource_preflight import system_reserve_bytes
 
 MINIMUM = FAST_BYTES = 64_000_000
 FAST_COUNT = 4
@@ -603,7 +604,7 @@ class Scheduler:
         running = [j for j in self.jobs.values() if j.granted is not None]
         room = self.ceiling-STARTING-self.caches-self.grade_bytes
         total_without_grade = None if self.total is None else max(0, self.total-self.grade_bytes)
-        reserve = max(2_000_000_000, (self.ram or 0)//10, *(j.host_reserve for j in running))
+        reserve = max(system_reserve_bytes(self.ram), max((j.host_reserve for j in running), default=0))
         # A census may land between decode and upload. Keep the unused part
         # of each grant against host headroom just as for the app ceiling.
         headroom = None if self.available is None else max(0, self.available-reserve-

@@ -783,7 +783,7 @@
         // retaining any data. Nothing is staged if memory is tight.
         const size = picture.width*picture.height*pixelBytes;
         const reservation = await renderer.reserveDenoiseGpu("High ISO Fit cache transfer",
-          {highIso:3*size+transferBytes},action,{reclaim:false,signal:transferSignal});
+          {highIso:3*size+transferBytes},action,{reclaim:false,optional:true,signal:transferSignal});
         try {
           check();
           staging = device.createBuffer({size:transferBytes,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
@@ -894,7 +894,7 @@
         try {
           // Keep one companion on this route. Fit must complete even if its
           // existing memory reservation cannot also admit an optional level.
-          await allocateBands(fullBands(w,h,rows),bands,"High ISO middle zoom terms",compactPixelBytes,action,{reclaim:false});
+          await allocateBands(fullBands(w,h,rows),bands,"High ISO middle zoom terms",compactPixelBytes,action,{reclaim:false,optional:true});
           check();
           return {width:w,height:h,longEdge,bands,bytes,compact:true};
         } catch (error) {
@@ -1047,7 +1047,7 @@
               makeDisplayRoom(bytes+requested.width*requested.height*8);
             }
             const name = displayRegion ? region => "High ISO display terms " + fields(region) : "High ISO reduced planes";
-            await allocateBands(missing.values(),bands,name,pixelBytes,action,prepareOnly ? {reclaim:false} : undefined);
+            await allocateBands(missing.values(),bands,name,pixelBytes,action,prepareOnly ? {reclaim:false,optional:true} : undefined);
             check();
             if (response?.status === 200) {
               try { await restoreFit(response,bands,check); hit = true; }

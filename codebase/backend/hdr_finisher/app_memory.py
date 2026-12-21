@@ -15,6 +15,7 @@ import weakref
 import tracemalloc
 
 from .diagnostics import log as diagnostic
+from . import resource_preflight
 from .resource_preflight import mac_vm_pressure_level, windows_memory_status
 
 # Opt-in for the one-off diagnostic only: tracing allocations has overhead.
@@ -421,6 +422,24 @@ def process_tree(root):
     return result
 
 
+def _host_headroom():
+    # The app ceiling alone cannot protect other programs on unified memory.
+    # Use the same pressure-dependent reading and minimum reserve as Library.
+    resources = resource_preflight.detect_memory_resources()
+    if resources.available_ram_bytes is None:
+        return None
+    reserve = resource_preflight.system_reserve_bytes(resources.total_ram_bytes)
+    return max(0, resources.available_ram_bytes - reserve)
+
+
+def _admission_room(value):
+    app = CEILING - value['totalBytes']
+    host = value.get('hostHeadroomBytes')
+    if host is not None and host < app:
+        return host, "system_reserve"
+    return app, "app_memory_ceiling"
+
+
 def snapshot(refresh=False, cached_only=False):
     global _sample
     now=time.monotonic()
@@ -457,11 +476,13 @@ def snapshot(refresh=False, cached_only=False):
     # A refused admission ("waiting") is reported for logs only. It is never
     # pressure: only measured memory and the operating system are.
     measurement = 'private-commit' if os.name == 'nt' else 'proportional-resident'
-    return dict(backendPid=os.getpid(), backendHeap=backend_heap(), totalBytes=total,workingSetBytes=sum(r['workingSetBytes'] for r in rows),
+    unified = unified_memory()
+    return dict(hostHeadroomBytes=_host_headroom() if unified else None,
+                backendPid=os.getpid(), backendHeap=backend_heap(), totalBytes=total,workingSetBytes=sum(r['workingSetBytes'] for r in rows),
                 measurement='physical-footprint' if sys.platform=='darwin' else measurement,processes=rows,ceilingBytes=CEILING,
                 targetBytes=TARGET,reservedBytes=reserved,caches=caches,cacheRevision=cache_revision,
                 pressure=pressure,level=level,waiting=waiting,budgetPressure=safety_total>TARGET,gradeBytes=grade_bytes,
-                sampleId=sample_time, gradePressure=pressure_level(total,pressure), unifiedMemory=unified_memory(),
+                sampleId=sample_time, gradePressure=pressure_level(total,pressure), unifiedMemory=unified,
                 gradeCacheTrim=grade_trim, compactGrainFit=is_8gb_neo(), reclaim=level!='none')
 
 
@@ -508,8 +529,9 @@ def admit(key,size,release=False,*,refresh=False,minimum=None,scoped=False):
         reserved=sum(row[0] for owner,row in _reservations.items() if owner!=key)
     # Retained Grade levels need eviction only when total RAM is needed.
     # Ordinary admission and lease renewal must not destroy another owner.
-    if value['totalBytes']+reserved+minimum>CEILING and value['caches']['working']['bytes']:
-        diagnostic("memory", "cache_trim_requested", route="cpu", reason="app_memory_ceiling",
+    room, reason = _admission_room(value)
+    if reserved + minimum > room and value['caches']['working']['bytes']:
+        diagnostic("memory", "cache_trim_requested", route="cpu", reason=reason,
                    requested_bytes=size, budget_bytes=CEILING, app_ram_bytes=value['totalBytes'],
                    reserved_bytes=reserved, resident_bytes=value['caches']['working']['bytes'])
         with _lock: callbacks=[v['trim']() for v in _caches.values() if v['share']=='working' and v.get('trim')]
@@ -520,14 +542,15 @@ def admit(key,size,release=False,*,refresh=False,minimum=None,scoped=False):
         # Shares cap retained caches. WORKING is the minimum room caches
         # leave free, not a combined job limit or a per-job maximum.
         reserved=sum(row[0] for owner,row in _reservations.items() if owner!=key)
-        granted_bytes=min(size,CEILING-value['totalBytes']-reserved)
+        room, reason = _admission_room(value)
+        granted_bytes = min(size, room - reserved)
         granted=granted_bytes>=minimum
         # In-process callers with a finally block own the lease until they
         # stop using scratch. Remote callers still expire if they disappear.
         if granted: _reservations[key]=(granted_bytes,float('inf') if scoped else time.monotonic()+30)
         else: _waiting_until=time.monotonic()+2
     if not granted:
-        diagnostic("memory", "admission_refused", level="warn", route="refused", reason="app_memory_ceiling",
+        diagnostic("memory", "admission_refused", level="warn", route="refused", reason=reason,
                    requested_bytes=size, budget_bytes=CEILING, app_ram_bytes=value['totalBytes'],
                    reserved_bytes=reserved, pressure_level=value['pressure'])
     return dict(value,granted=granted,grantedBytes=granted_bytes if granted else 0)
