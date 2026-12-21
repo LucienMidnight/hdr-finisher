@@ -1,5 +1,10 @@
 ## December 21 — Cold zoom and Film Look review
 
+**V1 decision.** On December 21 Steve accepted zoom and Film Look
+responsiveness on the Neo after trying `4941b5a7`. Keep the current
+exact zoom handoff and idle Deep Clean preparation for v1. Revisit
+additional previews only if future evidence warrants the memory cost.
+
 V1-031, code at `7505eeb8`. **Ready** describes the visible picture.
 A zoomed view can be sharp while the whole photo still needs work.
 In [Steve's Neo session](../../technical/performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)

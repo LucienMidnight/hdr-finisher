@@ -204,8 +204,8 @@ the [controlled replay](../performance-table.md#december-21-2026--cold-zoom-and-
 On the Neo, b3f13b4e and 752e0c15 draw the requested Clean Grain
 patch before exposing more of the photo. A missing base no longer
 forces a full Fit first. When the pre-enable base was present,
-the fix removed stale frames at similar time to exact. Check how
-the stationary hold feels during the 582% → 43.7% jump.
+the fix removed stale frames at similar time to exact. A large jump
+can still hold the current picture for several seconds.
 
 With f16ec934 the current Deep Clean Fit can survive a downstream
 edit. Last scripted stock to exact fell from 7.66 to 5.17 s. The
@@ -224,13 +224,11 @@ during cold preparation. A selection just after filtering still
 waited 7.96 s. The Tone startup fix passed both live clipping checks.
 Candidate qualification and other machines remain separate.
 
-**Steve's single editing pass.** Cold DSC05293 HDR, enable Clean Grain
-zoomed in. Reverse a short zoom off centre, then move quickly to 43.7%.
-Switch to Deep Clean, try 49% and Fit, preview Film stocks, Escape and
-commit. Repeat warm. Check for a wrong grade, pixelation, a stuck view
-or an unexplained wait. Try the SDR return to Fit and short Navigator
-reversals after Texture. Keep [physical review](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
-separate from window and animation-frame evidence.
+**Accepted for v1.** Steve tried the Neo development build at
+`4941b5a7` on December 21 and accepted the current zoom and Film Look
+experience. No repeat requested for that decision. Keep the remaining
+slider feedback, SDR flicker and Navigator reversal checks separate.
+The session did not establish individual frame rates or warning recovery.
 
 One owner from b719442e, development builds only. Carry forward named Neo
 controls where the path is unchanged. Preserve the original failures.
