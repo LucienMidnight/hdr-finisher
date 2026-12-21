@@ -1,3 +1,27 @@
+## December 21, 2026 — Cold zoom and Film handoff on the Neo
+
+V1-031. MacBook Neo A18 Pro 8 GB, locked 1408 × 794 disposable Electron,
+DSC05293.ARW HDR on the GPU. `grade-heavy-zoom.js --cold-film`, cold
+processes, default grade, 1285 × 858 Fit. Use the existing 5% timing
+tolerance. Short development comparisons, one run per control. Measure
+from last zoom input to first sampled exact picture at destination.
+An animation callback describes mounted coverage, not physical scanout.
+
+- [Control frontend cdaf14af](../../codebase/output/neo-pass/control-film1.json)
+  exposed a pre-enable base during the first Clean Grain 869% → 582%
+  and 582% → 43.7% moves (52 and 1130 stale samples). Failed. From
+  b3f13b4e with the [destination change](../../codebase/output/neo-pass/trial-normal.json)
+  both stayed covered by the current grade. 232 → 230 ms and
+  3.77 → 3.74 s to exact. The old layout stays up until the wider
+  picture is ready, so the large jump still feels slow. The repeat
+  582% took 32 ms.
+- With only the old base metadata removed behind the exact native
+  patch, [control](../../codebase/output/neo-pass/control-held.json)
+  5.632 s → [trial](../../codebase/output/neo-pass/trial-held.json)
+  231 ms for the first 582%. 43.7% took 3.86 → 4.32 s. This is a
+  simulated missing cover, separate from the manual 2.9 s report.
+  No stale, lone or blank zoom samples in either missing-base run.
+
 ## December 21, 2026 — Cold and warm zoom during editing on the Neo
 
 V1-031. Steve's manual HDR session on ba2c37d4, DSC05293.ARW, 8 GB

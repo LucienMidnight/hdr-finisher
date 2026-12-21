@@ -236,7 +236,7 @@ function holdZoomForWholePicture(intent) {
           task.viewportRunning = true;
           drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: viewport.edge, viewport: true,
             heldZoomViewport, preservePicture: true, reason: "zoom-scale", isCurrent: current }));
-          // A refused native Clean Grain patch still owes the original
+          // A refused Clean Grain patch still owes the original
           // whole-picture fallback. Never replay a superseded destination.
           if (highIso || drawn || task.mounted || !current()) return;
           task.viewportRunning = false;
@@ -1003,7 +1003,14 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const canvas = els.previewCanvas;
   const region = canvas.hdrFrameRegion;
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
-  const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
+  // With no denoised base, expanding off the patch would uncover the
+  // pre-enable grade. Use the same bounded handoff as a missing base.
+  const cleanViewport = newIntent && region && nextPercent < previousPercent
+    && nextPercent > previousFit + .001 && state.previewResolutionOverride === false
+    && state.compareLayout === "single" && state.denoise?.controls?.method === "clean_grain"
+    && !hasValidWholeBase(canvas, lane) && liveGradeGrainSelected(lane)
+    && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge());
+  const checkCoverage = cleanViewport || newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
     && !hasColdHighIsoZoomCover(canvas, lane)
     : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
@@ -1042,19 +1049,13 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   // anchored layout (including clamped scrolling) before it can paint. If it
   // would leave the patch, restore the mounted view and refresh its base first.
   if (checkCoverage && !sharpPatchCoversViewport(region)) {
-    // A native-to-native zoom changes the crop, not the sampling grid.
-    // When Fit is cold, draw the new patch before moving the old layout.
-    const nativeClean = nextPercent >= 100 && previousPercent >= 100
-      && state.previewResolutionOverride === false && state.compareLayout === "single"
-      && state.denoise?.controls?.method === "clean_grain" && liveGradeGrainSelected(lane)
-      && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge());
-    if (highIsoViewport || nativeClean) {
+    if (highIsoViewport || cleanViewport) {
       const box = activePreviewElement().getBoundingClientRect();
       const bounds = els.dropzone.getBoundingClientRect();
       const left = els.dropzone.scrollLeft, top = els.dropzone.scrollTop;
       const nextAnchor = zoomMotionAnchor;
       intent.viewport = {
-        edge: requiredProcessingLongEdge(), percent: nextPercent, nativeClean,
+        edge: requiredProcessingLongEdge(), percent: nextPercent, cleanGrain: cleanViewport,
         measure: ({ width, height }) => visibleOutputRect(width, height, { includeWhole: true, box, bounds }),
         mount: () => {
           state.zoomMode = "custom";

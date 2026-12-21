@@ -13,13 +13,15 @@ above Fit while holding the old layout. Clean Grain could therefore
 wait for a whole Fit even at 582%. The session did not record which
 coverage check failed.
 
-**Native Clean Grain follow-up.** In automatic single-view Grade a
-zoom-out that stays at or above 100% can now request the destination
-patch when the current detail runs out and Fit is cold. Keep the old
-layout until the patch covers the anchored destination. A refusal
-keeps the whole-picture fallback. Navigator pans and below-native
-zooms retain their previous rules. Simulated motion and refusal passed.
-The real Neo replay remains open.
+**Clean Grain follow-up.** Automatic single-view Grade can request
+the destination patch above Fit when current detail runs out and Fit
+is cold. Keep the layout until the exact patch covers the anchored
+destination, even if the mounted base is from before enable. Native
+moves use the original grid. Intermediate destinations use their own
+display grid. Keep whole-picture fallback on refusal. Direct Fit,
+Navigator pans and Compare retain their own rules. A large jump can
+still wait several seconds for exact coverage. See the
+[Neo replay](../../technical/performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo).
 
 **Which older results still apply**
 

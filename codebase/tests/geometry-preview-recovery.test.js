@@ -423,6 +423,28 @@ test("cold Clean Grain stays native on a wider zoom and mounts only the latest c
   assert.equal(c.pendingCustomZoom(), null);
 });
 
+test("cold Clean Grain keeps the native grade until intermediate detail replaces the pre-enable view", async () => {
+  const { c, state, canvas, retry } = mountHighIsoZoom(true);
+  Object.assign(state, { compareLayout: "single", previewResolutionOverride: false });
+  state.denoise.controls.method = "clean_grain";
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
+  c.liveGradeGrainSelected = () => true;
+  c.requiredProcessingLongEdge = () => Math.round(1400 * state.zoomPercent / 100);
+  const draws = [];
+  c.renderGpuDraft = async (_lane, options) => {
+    const destination = options.heldZoomViewport;
+    draws.push([options.longEdge, state.zoomPercent, destination?.percent]);
+    destination.mount();
+    return true;
+  };
+  c.setCustomZoom(80);
+  assert.equal(state.zoomPercent, 150);
+  await retry().fn();
+  assert.deepEqual(draws, [[1120, 150, 80]]);
+  assert.equal(state.zoomPercent, 80);
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), false);
+});
+
 test("a refused Clean Grain destination keeps the original whole-picture fallback", async () => {
   const { c, state, canvas, retry } = mountHighIsoZoom(false);
   Object.assign(state, { compareLayout: "single", previewResolutionOverride: false });
