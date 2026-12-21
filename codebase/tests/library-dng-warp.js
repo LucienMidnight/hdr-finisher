@@ -31,6 +31,19 @@ for(const sample of samples)for(let repeat=0;repeat<repeats;repeat++)for(const m
    const data=Uint8Array.from(w.atob(probe.input),c=>c.charCodeAt(0));if(probe.meta.dng_support)probe.meta.dng_support=new Float32Array(probe.meta.dng_support);
    if(probe.reference_samples)probe.meta.sdr_reference.samples=Uint8Array.from(w.atob(probe.reference_samples),c=>c.charCodeAt(0));
    const result=await w.HDRLibraryRGB.develop({mosaic:data,meta:probe.meta,edges:[100000]});
+   if(probe.adaptive){
+    const edges=[160,640];
+    const full=await w.HDRLibraryRGB.develop({mosaic:data,meta:probe.meta,edges:[...edges,100000]});
+    const strips=await w.HDRLibraryRGB.develop({mosaic:data,meta:probe.meta,edges});
+    if(full.dng_banded||!strips.dng_banded)throw Error("Missing DNG reduction route");
+    const identical=(a,b)=>{
+     const x=new Uint32Array(a),y=new Uint32Array(b);
+     if(x.length!==y.length||x.some((v,i)=>v!==y[i]))throw Error("DNG reduction changed samples");
+    };
+    for(const edge of edges)for(let c=0;c<3;c++)identical(full.reduced[edge].planes[c],strips.reduced[edge].planes[c]);
+    identical(full.samples.buffer,strips.samples.buffer);
+    if(JSON.stringify(full.peaks)!==JSON.stringify(strips.peaks))throw Error("DNG strip peaks changed");
+   }
    if(probe.adaptive&&result.dng_tiles<=3)throw Error('Synthetic fixture did not exercise adaptive splits');
    for(let c=0;c<probe.expected.length;c++){const actual=new Float32Array(result.reduced[100000].planes[c]);
     for(let i=0;i<actual.length;i++)worst=Math.max(worst,Math.abs(actual[i]-probe.expected[c][i]));}

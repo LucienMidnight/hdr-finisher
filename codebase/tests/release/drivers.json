@@ -15691,7 +15691,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Eligible DNG GainMap/warp and linear preparation preserve finished SDR/HDR, borders, responsive Activity, mixed-folder routing and the H toggle. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Eligible DNG GainMap/warp and linear preparation preserve finished SDR/HDR, borders, responsive Activity, mixed-folder routing and the H toggle. Compare strip and full-plane reductions, peaks and samples exactly on the rotated fixture. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

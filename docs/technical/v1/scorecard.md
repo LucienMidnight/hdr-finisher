@@ -207,10 +207,11 @@ Deep Clean rule. Record first presentation separately from readiness.
 - [x] 7 · [Cold method switch and resident Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom). Check geometry separately.
 - [ ] 2 · RAW open and repeat.
 - [x] 1 · Three launches and missing backend passed.
-- [ ] 3 · Cold Single vs return and scrolling.
+- [x] 3 · [Single and scrolling](../performance-table.md#december-21-2026--library-single-and-camera-dng-on-the-neo). All 50 appeared. Keep isolated initial gap and V1-119 reserve failures.
 - [x] 8 · [Saved Sony transfer and independent deliveries](../performance-table.md#december-21-2026--resized-sony-memory-and-recording-on-the-neo). Keep physical wait and warning open.
 - [ ] 4–6 · Both lanes, Scopes, heavy navigation, Clean Grain and reversals.
-- [ ] 9, 15–17 · First queue failed reserve on photo 15. Check Lensfun overlap, independent Proof and progress.
+- [x] 9, 15–16 · [20 distinct sources and external Proof](../performance-table.md#december-21-2026--default-raw-remap-on-the-neo). First queue failed reserve on photo 15. Second passed with exact files. No new warning in that run.
+- [ ] 17 · Check 204-tile CPU ETA and cancellation.
 - [x] 10–14 · Same-machine controls reviewed. Production b810dc4e
   covers the original, independent full Proof, frame and both maps.
   The 4d520301 trial and a50d1b24 sampling comparison remain historical.

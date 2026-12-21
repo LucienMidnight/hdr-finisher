@@ -103,6 +103,9 @@ window.HDRLibraryRGB = (() => {
   }`;
   const DNG_RGB=RGB.replace(INPUT,DNG_INPUT);
   const DNG_TILE_RGB=DNG_RGB
+    // Keep measurement and warp coordinates tile-local. Only the output
+    // address changes when composing a full-width strip for reduction.
+    .replace('let i = u32(r * W() + c);', 'let i = u32(r)*p.dispatch.z + u32(c) + p.dispatch.w;')
     .replace('let g=g0+vec3<u32>(0u,p.dispatch.y,0u);','let g=g0;')
     .replace('if (t.x % st == 0 && t.y % st == 0)', 'if ((t.x+i32(p.dispatch.y)) % st == 0 && (t.y+i32(p.dispatch.x)) % st == 0)')
     .replace('f32(i%p.dims.x),f32(i/p.dims.x)', 'f32(i%p.dims.x)+d.ax.w,f32(i/p.dims.x)+d.ay.w')
@@ -466,9 +469,24 @@ window.HDRLibraryRGB = (() => {
     // Timing the permit must not drain the queue: beforeSubmit is CPU and
     // network only, and awaiting the whole queue here serialised every tile.
     const permit=async()=>{if(beforeSubmit){const start=performance.now();await beforeSubmit();timings.permits=(timings.permits||0)+performance.now()-start;}};
-    // Full developed planes are held in host RAM. GPU memory contains only
-    // one distortion footprint and one output tile, then one reduction plane.
-    const planes=Array.from({length:3},()=>new Float32Array(w*h));
+    // The horizontal kernel needs complete rows, never neighbouring rows.
+    // Keep its results across strips, then run the original vertical kernel
+    // once. Use the existing full-plane path for native or a tighter grant.
+    const reduced={},horizontal={};
+    let midBytes=0,verticalBytes=0,maxWidth=0;
+    for(const edge of edges){
+      const [height,width]=reducedSize(meta,edge);
+      reduced[edge]={height,width,planes:[]};
+      midBytes+=h*width*12;
+      verticalBytes=Math.max(verticalBytes,height*width*8+16);
+      maxWidth=Math.max(maxWidth,width);
+    }
+    const stripRows=Math.min(h,Math.max(st,Math.floor(256/st)*st));
+    const limit=Math.min(device.limits.maxBufferSize,device.limits.maxStorageBufferBindingSize);
+    const stripBytes=w*stripRows*12;
+    const banded=maxWidth<w && maxWidth*h*4<=limit && stripBytes/3<=limit
+      && midBytes+Math.max(verticalBytes,stripBytes+Math.max(32*1024*1024,stripRows*maxWidth*4+16))<=memoryBudget;
+    const planes=banded?null:Array.from({length:3},()=>new Float32Array(w*h));
     const samples=new Float32Array(sw*sh*3),peaks=new Float32Array(4),source=new Float32Array(mosaic.buffer,mosaic.byteOffset,mosaic.byteLength/4);
     // Every upload fences before the next tile. Reuse this single bounded
     // footprint instead of leaving a camera frame of temporary arrays to GC.
@@ -482,6 +500,9 @@ window.HDRLibraryRGB = (() => {
         const packed=[meta.dng_gain_maps.length];for(const m of meta.dng_gain_maps){packed.push(...m.area,...m.points,...m.spacing,...m.origin);for(const v of m.gains)packed.push(v);}
         const data=new Float32Array(packed);gains=make(data.byteLength);device.queue.writeBuffer(gains,0,data);
       }
+      const strip=banded?Array.from({length:3},()=>make(stripBytes/3)):null;
+      if(banded)for(const edge of edges)horizontal[edge]=Array.from({length:3},()=>make(h*reduced[edge].width*4));
+      let stripTop=0;
       const render=async(x,y,tw,th)=>{
         const box=dngFootprint(warp,x,y,tw,th),bytes=box.width*box.height*12;
         if(bytes>cap){
@@ -490,7 +511,7 @@ window.HDRLibraryRGB = (() => {
           else{const a=Math.floor(th/2);await render(x,y,tw,a);await render(x,y+a,tw,th-a);}return;
         }
         await permit();tiles++;maxSourceBytes=Math.max(maxSourceBytes,bytes);
-        const input=make(bytes),out=Array.from({length:3},()=>make(tw*th*4)),pk=make(16);
+        const input=make(bytes),out=strip??Array.from({length:3},()=>make(tw*th*4)),pk=make(16);
         // Samples use global output coordinates, including after adaptive splits.
         const tsw=Math.ceil(tw/st),tsh=Math.ceil(th/st),sample=make(tsw*tsh*12);
         const params=new ArrayBuffer(352),u=new Uint32Array(params),f=new Float32Array(params);
@@ -498,7 +519,7 @@ window.HDRLibraryRGB = (() => {
         meta.rgb_to_acescg.forEach((row,k)=>f.set(row,40+k*4));meta.acescg_to_bt2020.forEach((row,k)=>f.set(row,64+k*4));
         f[76]=meta.colour.scale||1;f.set([box.width,box.height,0,0],80);
         // Offset the local sample lattice to the full output lattice.
-        u.set([x%st,y%st,0,0],84);
+        u.set([x%st,y%st,banded?w:tw,banded?(y-stripTop)*w+x:0],84);
         device.queue.writeBuffer(uniform,0,params);
         const data=new ArrayBuffer(160),df=new Float32Array(data),du=new Uint32Array(data);
         for(let c=0;c<3;c++){const k=warp.coefficients[warp.coefficients.length===1?0:c];df.set(k.slice(0,4),c*8);df.set(k.slice(4),c*8+4);}
@@ -520,17 +541,17 @@ window.HDRLibraryRGB = (() => {
           // One staging buffer and one mapAsync per tile. Five separate
           // readbacks per tile spent almost all of the correction route's time
           // waiting on map latency.
-          const planeFloats=tw*th,peakFloats=4,sampleFloats=tsw*tsh*3;
+          const planeFloats=banded?0:tw*th,peakFloats=4,sampleFloats=tsw*tsh*3;
           const staging=make((planeFloats*3+peakFloats+sampleFloats)*4,GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST);
           const enc=device.createCommandEncoder();let off=0;
-          for(let c=0;c<3;c++){enc.copyBufferToBuffer(out[c],0,staging,off*4,planeFloats*4);off+=planeFloats;}
+          if(!banded)for(let c=0;c<3;c++){enc.copyBufferToBuffer(out[c],0,staging,off*4,planeFloats*4);off+=planeFloats;}
           enc.copyBufferToBuffer(pk,0,staging,off*4,peakFloats*4);off+=peakFloats;
           enc.copyBufferToBuffer(sample,0,staging,off*4,sampleFloats*4);
           beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
           await staging.mapAsync(GPUMapMode.READ);
           const all=new Float32Array(staging.getMappedRange());
           let at=0;
-          for(let c=0;c<3;c++){const a=all.subarray(at,at+planeFloats);at+=planeFloats;for(let r=0;r<th;r++)planes[c].set(a.subarray(r*tw,(r+1)*tw),(y+r)*w+x);}
+          if(!banded)for(let c=0;c<3;c++){const a=all.subarray(at,at+planeFloats);at+=planeFloats;for(let r=0;r<th;r++)planes[c].set(a.subarray(r*tw,(r+1)*tw),(y+r)*w+x);}
           for(let c=0;c<3;c++)peaks[c]=Math.max(peaks[c],all[at+c]);at+=peakFloats;
           const a=all.subarray(at,at+sampleFloats);
           for(let r=(st-y%st)%st;r<th;r+=st)for(let c=(st-x%st)%st;c<tw;c+=st){
@@ -539,15 +560,39 @@ window.HDRLibraryRGB = (() => {
           }
           staging.unmap();free(staging);
         });
-        for(const b of [input,...out,pk,sample])free(b);
+        for(const b of [input,pk,sample])free(b);
+        if(!banded)out.forEach(free);
       };
       // Align usual tile origins with the measurement lattice; adaptive splits
       // still use global coordinates for sampling and interpolation.
       const tileW=Math.max(st,Math.floor(1024/st)*st),tileH=Math.max(st,Math.floor((st===1?256:512)/st)*st);
       window.HDRLibraryScenes?.stage(meta.path,"Correcting DNG tiles on GPU");
-      for(let y=0;y<h;y+=tileH)for(let x=0;x<w;x+=tileW)await render(x,y,Math.min(tileW,w-x),Math.min(tileH,h-y));
+      const settings=make(16,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);
+      const reduce=(src,dst,inLen,outLen,across,axis)=>{
+        device.queue.writeBuffer(settings,0,new Uint32Array([inLen,outLen,across,axis]));
+        dispatch("REDUCE",[settings,src,dst],outLen,across);
+      };
+      const rows=banded?stripRows:tileH;
+      for(stripTop=0;stripTop<h;stripTop+=rows){
+        const count=Math.min(rows,h-stripTop);
+        for(let x=0;x<w;x+=tileW)await render(x,stripTop,Math.min(tileW,w-x),count);
+        if(!banded)continue;
+        for(const edge of edges){
+          await permit();
+          const rw=reduced[edge].width,bytes=count*rw*4,temp=make(bytes);
+          await timed("reduce",async()=>{
+            for(let c=0;c<3;c++){
+              reduce(strip[c],temp,w,rw,count,0);
+              const enc=device.createCommandEncoder();
+              enc.copyBufferToBuffer(temp,0,horizontal[edge][c],stripTop*rw*4,bytes);
+              beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
+            }
+          });
+          free(temp);
+        }
+      }
+      strip?.forEach(free);
       free(gains);free(dng);free(uniform);
-      const reduced={};for(const edge of edges){const [rh,rw]=reducedSize(meta,edge);reduced[edge]={height:rh,width:rw,planes:[]};}
       window.HDRLibraryScenes?.stage(meta.path,"Reducing Library pictures on GPU");
       for(let c=0;c<3;c++){
         let input=null;
@@ -555,20 +600,23 @@ window.HDRLibraryRGB = (() => {
           const target=reduced[edge],rh=target.height,rw=target.width;
           if(rh===h&&rw===w){target.planes.push(planes[c].buffer);continue;}
           await permit();
-          if(!input){input=make(w*h*4);await timed("upload",()=>uploadBuffer(device,input,new Uint8Array(planes[c].buffer),planes[c].byteLength,signal,beforeSubmit?.local));}
-          const mid=make(h*rw*4),out=make(rh*rw*4),settings=make(16,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);
-          for(const [src,dst,inLen,outLen,across,axis] of [[input,mid,w,rw,h,0],[mid,out,h,rh,rw,1]]){
+          const mid=banded?horizontal[edge][c]:make(h*rw*4);
+          if(!banded){
+            if(!input){input=make(w*h*4);await timed("upload",()=>uploadBuffer(device,input,new Uint8Array(planes[c].buffer),planes[c].byteLength,signal,beforeSubmit?.local));}
             await permit();
-            await timed("reduce",async()=>{device.queue.writeBuffer(settings,0,new Uint32Array([inLen,outLen,across,axis]));dispatch("REDUCE",[settings,src,dst],outLen,across);});
+            await timed("reduce",()=>reduce(input,mid,w,rw,h,0));
           }
-          free(mid);free(settings);target.planes.push((await timed("readback",()=>read(out))).buffer);free(out);
+          const out=make(rh*rw*4);
+          await permit();
+          await timed("reduce",()=>reduce(mid,out,h,rh,rw,1));
+          free(mid);target.planes.push((await timed("readback",()=>read(out))).buffer);free(out);
         }free(input);
         // Native results hand the full planes to their caller. Reduced
         // pictures no longer need this plane once its last read is fenced.
-        if(!edges.some(edge=>reduced[edge].planes[c]===planes[c].buffer))planes[c].buffer.transfer?.(0);
+        if(!banded&&!edges.some(edge=>reduced[edge].planes[c]===planes[c].buffer))planes[c].buffer.transfer?.(0);
       }
       if(errors.length)throw Error(errors.join("\n"));
-      return {timings,memory_peak_bytes:peak,dng_tiles:tiles,dng_max_source_bytes:maxSourceBytes,errors:[...errors],peaks:{peak:peaks[0],peak_luma:peaks[1],peak_bt2020:peaks[2],sdr:0},samples,sampleShape:[sh,sw],reduced};
+      return {timings,memory_peak_bytes:peak,dng_banded:banded,dng_tiles:tiles,dng_max_source_bytes:maxSourceBytes,errors:[...errors],peaks:{peak:peaks[0],peak_luma:peaks[1],peak_bt2020:peaks[2],sdr:0},samples,sampleShape:[sh,sw],reduced};
     }finally{await device.queue.onSubmittedWorkDone().catch(()=>{});for(const b of [...owned])free(b);}
   }
 

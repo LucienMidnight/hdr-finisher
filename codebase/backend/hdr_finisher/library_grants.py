@@ -19,7 +19,7 @@ from .resource_preflight import detect_memory_resources
 def grant_estimate(path, kind, ceiling, edge):
     """Pair the working estimate with any stricter import reserve."""
     amount, reason = estimate_details(path, kind, ceiling, edge)
-    if reason or kind not in {"cpu", "edge-cpu"} or edge != 100000 or Path(path).suffix.lower() != ".dng":
+    if reason or kind not in {"source", "cpu", "edge-cpu"} or Path(path).suffix.lower() != ".dng":
         return amount, reason, 0
     from .linear_dng import LinearDngError, inspect_dng
     try:
@@ -28,6 +28,11 @@ def grant_estimate(path, kind, ceiling, edge):
         return amount, reason, 0
     # A temporary shortage still supplies the decoder's actual header-based
     # estimate. Preserve the ordinary error path for invalid files.
+    # Mandatory camera corrections need full AHD even for a thumbnail.
+    # Reduced linear DNGs keep their own bounded route.
+    if (kind == "source" or edge != 100000) and not (
+            getattr(inspection, "samples_per_pixel", None) == 1 and inspection.required_opcodes):
+        return amount, reason, 0
     estimate = inspection.resource_estimate
     if (estimate is None or estimate.safety_reserve_bytes is None
             or (inspection.rejection and inspection.rejection.code != "unsafe_resources")):

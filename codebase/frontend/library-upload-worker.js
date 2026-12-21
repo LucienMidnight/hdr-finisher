@@ -55,11 +55,39 @@ async function sourceBuffer(response) {
   const length = Number(response.headers.get('content-length'));
   if (!response.ok || !length || response.headers.get('content-type') !== 'application/octet-stream')
     return response.arrayBuffer();
-  const reader = response.body.getReader();
+  // Fetch byte streams can fill the final allocation directly. With a
+  // default reader, hundreds of MB of dead chunks survived until the
+  // completed body was handed to the window.
+  let reader, direct = false;
+  try {
+    reader = response.body.getReader({mode:'byob'});
+    direct = true;
+  } catch {
+    reader = response.body.getReader();
+  }
   try {
     const referenceSize = Number(response.headers.get('x-library-reference-bytes'));
     if (!Number.isSafeInteger(referenceSize) || referenceSize < 0 || referenceSize >= length)
       throw Error('Invalid Library reference length.');
+    if (direct) {
+      const fill = async size => {
+        let target = new Uint8Array(size);
+        for (let offset = 0; offset < size;) {
+          // Each read transfers ownership and returns a view of the
+          // filled portion. Recover the whole backing store for the next.
+          const {done, value} = await reader.read(target.subarray(offset));
+          if (done || !value.byteLength) throw Error('Incomplete Library source.');
+          offset += value.byteLength;
+          target = new Uint8Array(value.buffer);
+        }
+        return target.buffer;
+      };
+      const primary = await fill(length - referenceSize);
+      const reference = referenceSize ? await fill(referenceSize) : null;
+      if (!(await reader.read(new Uint8Array(1))).done)
+        throw Error('Library source exceeds its declared length.');
+      return reference ? [primary, reference] : primary;
+    }
     const bytes = new Uint8Array(length - referenceSize);
     const reference = referenceSize ? new Uint8Array(referenceSize) : null;
     let offset = 0;

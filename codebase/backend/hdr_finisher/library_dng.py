@@ -10,6 +10,32 @@ from . import raw_import
 from .models import RawImportSettings, SourceImageDescriptor
 
 
+class ImportHeadroomChanged(Exception):
+    """The decoder lost its import reserve after a Library grant."""
+
+
+def waiting_for_import(inspection):
+    from .linear_dng import DngRoute
+    return (inspection.route is DngRoute.UNSUPPORTED_DNG and inspection.rejection
+            and inspection.rejection.code == "unsafe_resources"
+            and inspection.samples_per_pixel == 1 and inspection.required_opcodes
+            and inspection.resource_estimate.safety_reserve_bytes is not None)
+
+
+
+def for_estimate(inspection):
+    """A temporary shortage changes admission, never the camera's opcodes.
+
+    Only inspect_dng's otherwise valid, mandatory-correction mosaic can
+    reach this rejection with one sample. Never pass this copy to decode.
+    """
+    from dataclasses import replace
+    from .linear_dng import DngRoute
+    if waiting_for_import(inspection):
+        return replace(inspection, route=DngRoute.MOSAICED_RAW_DNG, rejection=None)
+    return inspection
+
+
 def plan(inspection):
     from .linear_dng import DngRoute
     from .dng_opcodes import parse_warp_rectilinear, parse_gain_map
@@ -91,6 +117,8 @@ def decoded(path, inputs, progress=None, cancelled=None, edge=640, max_storage_b
     if inspection.route is DngRoute.LINEAR_DNG:
         from .library_dng_linear import decoded as linear
         return linear(path, inputs, inspection, progress, cancelled, edge, max_storage_bytes=max_storage_bytes)
+    if waiting_for_import(inspection):
+        raise ImportHeadroomChanged("Library grant expired while waiting for memory.")
     plan(inspection)
     settings=RawImportSettings.model_validate(inputs["raw_import_settings"])
     raw_inspection=raw_import._inspect_raw(path,dng_inspection=inspection,progress=progress,cancelled=cancelled)

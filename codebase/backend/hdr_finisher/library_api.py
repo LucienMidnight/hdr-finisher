@@ -826,6 +826,9 @@ def create_library_router(worker, browser, store=None):
                                         return library_dng.decoded(Path(path), inputs,
                                             progress=lambda stage,text: source_jobs.stage(token,stage,text),
                                             cancelled=cancelled, edge=command.edge, max_storage_bytes=command.max_storage_bytes)
+                                    except library_dng.ImportHeadroomChanged as error:
+                                        # Release this grant. Single can retry under a fresh census.
+                                        raise HTTPException(409, str(error)) from error
                                     except (RawImportError, DngImportCancelled, InterruptedError) as error:
                                         # RAW wraps interrupted bands. Only convert an
                                         # error if the reader actually observed a stop.

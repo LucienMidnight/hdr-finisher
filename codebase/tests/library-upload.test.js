@@ -124,3 +124,23 @@ test('a native reference crosses network chunks without joining the two renditio
  }
  for(const size of [-1,7,8,1.5])await assert.rejects(read(size),/Invalid Library reference/);
 });
+
+test('byte stream fills the promised source and independent reference across partial reads',async()=>{
+ const context={Uint8Array,AbortController,self:{}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../frontend/library-upload-worker.js'),'utf8'),context);
+ const read=(length,reference=0)=>{
+   const body=new ReadableStream({type:'bytes',start(controller){
+     controller.enqueue(Uint8Array.of(1,2));controller.enqueue(Uint8Array.of(3,4,5,6));
+     controller.close();
+   }});
+   return context.sourceBuffer(new Response(body,{headers:{'content-type':'application/octet-stream',
+     'content-length':String(length),'x-library-reference-bytes':String(reference)}}));
+ };
+ assert.deepEqual([...new Uint8Array(await read(6))],[1,2,3,4,5,6]);
+ const [primary,reference]=await read(6,2);
+ assert.deepEqual([...new Uint8Array(primary)],[1,2,3,4]);
+ primary.transfer(0);
+ assert.deepEqual([...new Uint8Array(reference)],[5,6]);
+ await assert.rejects(read(7),/Incomplete/);
+ await assert.rejects(read(5),/exceeds/);
+});

@@ -1880,7 +1880,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "streamed detail bands transfer once, upload bounded pieces and release ownership",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.1051,
         "mac": 0.0601
@@ -5246,7 +5246,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 0.2345,
         "mac": 0.0479

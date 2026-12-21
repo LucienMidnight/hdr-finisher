@@ -1,3 +1,16 @@
+### December 21, 2026 — Corrected camera DNGs
+
+A mandatory camera correction requires the full decoder even for a
+thumbnail. Budget its real peak with a fresh host reading. A late
+shortage can use the existing temporary retry. Keep actual decode
+preflight and genuine unsupported-file handling. On GPU, reduce complete
+rows before reading back smaller pictures when the intermediates fit
+the existing grant. Native requests keep full planes. Preserve all
+measurement samples and the same two reduction passes. Receive framed
+sources directly into their final buffers on byte streams. Keep split
+references independent and check the exact length through EOF.
+See [Neo measurements](../../technical/performance-table.md#december-21-2026--library-single-and-camera-dng-on-the-neo).
+
 ### December 20, 2026 — Photographic Tone in stored pictures
 
 For V1-057 refresh finished thumbnails and screen previews only in lanes

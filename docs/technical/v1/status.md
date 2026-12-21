@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 17 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 18 · P2 4 · P3 0. 15 blocked across all phases.
 
 **Next · V1-030** — Choose the worst observed workflow first, separate cold and warm, measure time to visible and exact result and isolate the largest stage.
 
 **Finish when** — Each priority workflow has a same-machine result or explicit coverage gap. Any change has a meaningful whole-action gain and preserves fidelity.
 
-Codex coordinating the [Neo performance pass](scorecard.md#december-21-neo-performance-pass) from b719442e. [Cold Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) still dominated by sensor filtering. Keep Single separate from grid.
+Codex coordinating the [Neo performance pass](scorecard.md#december-21-neo-performance-pass) from b719442e. [Cold Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) still dominated by sensor filtering. Keep Single separate from grid. [Single and grid](../performance-table.md#december-21-2026--library-single-and-camera-dng-on-the-neo) isolated a late memory refusal, full-resolution transfers and a second Sony development. See V1-119. Keep isolated Canon opening gap.
 
 ## Current work
 
@@ -22,6 +22,7 @@ Codex coordinating the [Neo performance pass](scorecard.md#december-21-neo-perfo
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, open)
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, open)
 - **V1-118 · Protect reserve during native GPU resize** (P1, Neo, open)
+- **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, open)
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
 - **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Check the isolated wider reversal frame on the physical panel during the final editing pass.

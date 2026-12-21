@@ -1,4 +1,5 @@
 from pathlib import Path
+import pytest
 from fastapi import FastAPI, APIRouter
 from fastapi.testclient import TestClient
 from hdr_finisher import library_grants
@@ -337,3 +338,35 @@ def test_native_dng_waits_for_fresh_import_headroom_without_charging_reserve_to_
     assert other.granted is not None
     inspection.rejection.code = "invalid_linearization_table"
     assert plan() == (normal, "", 0)
+
+
+def test_camera_dng_waits_for_import_headroom_even_at_thumbnail_size(tmp_path, monkeypatch):
+    from dataclasses import replace
+    import tifffile
+    from hdr_finisher import library_dng, library_estimates, linear_dng
+    from hdr_finisher.resource_preflight import ResourceSnapshot, estimate_resources
+    from test_library_dng import inspection
+
+    path = tmp_path / "camera.dng"
+    tifffile.imwrite(path, shape=(20, 30), dtype="uint16", photometric=32803)
+    w, h = 8000, 6000
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: (w, h))
+    estimate = estimate_resources(width=w, height=h, samples=3, bytes_per_sample=2,
+        resources=ResourceSnapshot(8 * 1024**3, 3_500_000_000, "test"), full_float_intermediates=2)
+    source = linear_dng.LinearDngInspection(linear_dng.DngRoute.UNSUPPORTED_DNG, w, h, 1,
+        "uint16", 1, 0, 0, 0, None, inspection().required_opcodes, (), (),
+        linear_dng.DngRejection("unsafe_resources", "busy"), estimate,
+        linear_dng.DngFingerprint(1, 1, 1, w, h, 1), {})
+    monkeypatch.setattr(linear_dng, "inspect_dng", lambda path: source)
+    assert library_estimates.estimate_details(path) == (28*w*h, "")
+    peak = estimate.conservative_import_peak_bytes
+    assert peak > 28*w*h
+    for kind in ("source", "cpu"):
+        assert library_grants.grant_estimate(path, kind, 4_000_000_000, 640) == (peak, "", 2*1024**3)
+    assert library_estimates.source_payload_bound(path, "source", 640, peak, "") == 12*w*h
+    assert not library_estimates.source_payload_bound(path, "source", 640, 7*w*h, "")
+    with pytest.raises(library_dng.ImportHeadroomChanged):
+        library_dng.decoded(path, {})
+    source = replace(source, rejection=linear_dng.DngRejection("bad_metadata", "invalid"))
+    assert library_estimates.estimate_details(path) == (7*w*h, "")
+    assert library_grants.grant_estimate(path, "source", 4_000_000_000, 640)[2] == 0

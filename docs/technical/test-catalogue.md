@@ -162,7 +162,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0049 | 0.0039 |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.0267 | 0.0199 |  |
 | tests/library-tile-pool.test.js | completed surfaces are reused without disposal and the recent pool stays bounded | 3 | 0.0017 | 0.002 |  |
-| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 6 | 0.1051 | 0.0601 |  |
+| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 7 | 0.1051 | 0.0601 |  |
 | tests/library-zoom.test.js | 100% needs detail unless the Fit picture on screen is full size | 5 | 0.0024 | 0.0023 |  |
 | tests/local-adjustment-drafts.test.js | tool clicks create selected unused drafts; another type converts and the lit tool creates anew | 5 | 0.0366 | 0.0082 |  |
 | tests/local-detail-passes.test.js | only shader-active Detail needs packed bands | 3 | 0.0663 | 0.0033 |  |
@@ -225,7 +225,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_audit_f5_source_reload.py | Checks audit f5 source reload behavior and regression contracts. | 6 | unknown | 0.3614 |  |
 | tests/test_audit_f6_hdr_ceiling.py | F32 rounding at the shader's BT.2020 delivery ceiling (R5-5). | 9 | unknown | 0.0832 |  |
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 0.244 | 0.1192 | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
-| tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 39 | 77.6426 | 13.9616 | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
+| tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 40 | 77.6426 | 13.9616 | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.105 | 0.0577 |  |
 | tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | 3.1721 | 1.4418 |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0127 | 0.0036 |  |
@@ -367,7 +367,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.2549 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 3.0355 |  |
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9462 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
-| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 11 | 0.2345 | 0.0479 |  |
+| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 12 | 0.2345 | 0.0479 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
@@ -1451,7 +1451,7 @@ Batch preset versions, saved setting round trip, filename examples, Grid/Preview
 
 #### `tests/library-dng-warp.js`
 
-Eligible DNG GainMap/warp and linear preparation preserve finished SDR/HDR, borders, responsive Activity, mixed-folder routing and the H toggle. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Eligible DNG GainMap/warp and linear preparation preserve finished SDR/HDR, borders, responsive Activity, mixed-folder routing and the H toggle. Compare strip and full-plane reductions, peaks and samples exactly on the rotated fixture. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 2.481; Mac 1.849.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

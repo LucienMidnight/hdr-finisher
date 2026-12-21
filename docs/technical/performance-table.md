@@ -1,3 +1,72 @@
+## December 21, 2026 — Library Single and camera DNG on the Neo
+
+Development on 094710ea, 1408 × 794, new disposable mixed Library each
+time. V1-030 and V1-119. Time from navigation to presented picture.
+No embedded substitute for either DJI. Keep V1-070 grid, V1-074 EXR
+and stored picture reads separate from this cold RAW cost.
+
+* [First pass](../../codebase/output/quick-library-check/neo-pass/report.json)
+  with temporary [RAW timers](../../codebase/output/neo-pass/dngprobe.py).
+  DJI_0071 and 0072 took 5.519 / 5.665 s. Returning gave first pictures
+  in 17 / 4 ms and sharp in 100 / 99 ms. CPU decode 2.91 / 2.76 s,
+  including cleanup 1.60 / 1.59 s, signed development 825 / 725 ms,
+  scale 320 / 280 ms and unpack about 120 ms. 576 MB transfer about
+  330–470 ms. GPU upload 862 / 810 ms, gain map 178 / 217, warp and
+  measurement 239 / 300, readback 236 / 280. Mandatory full decode
+  includes the same correction order as Grade. **Failed cadence** on
+  opening Canon 2L1B8631, frame 417 ms and timer 489 ms during initial
+  renderer setup, outside the DJI steps. No matching long JS task.
+* [Trace control](../../codebase/output/quick-library-check/neo-check/backend.log)
+  did not repeat the Canon gap. **Failed step 3** on 0072. Source granted
+  1.344 GB. Preflight needed 1.63 GiB with only 1.52 GiB safely available.
+  The bridge reported unsupported operations. CPU also refused and the
+  photo timed out. A resource refusal could even change the planned
+  decoder and GPU estimate. Plan the same camera operations, wait on a
+  fresh host reading for the full import peak and reserve even at 640,
+  preserve real preflight and let a late shortage expire the grant.
+  No retry for structural errors. [121 tests](../../codebase/output/neo-pass/grants2.log).
+* [Admission alone](../../codebase/output/quick-library-check/neo-admit/report.json)
+  completed 20 steps, 133 / 157 ms longest frame / timer gap.
+  **Failed reserve** 16.15 s in, during 0072 reduction. Mach 1.419 GB
+  against 3.092 GB percentage. App 2.804 GB including renderer 1.490
+  and GPU helper 0.875 GB. Both fell in the next 270 ms to 0.898 and
+  0.440 GB. The original 576 MB, three full host planes and a GPU
+  reduction plane overlapped. Cold 5.296 / 5.647 s, return first
+  16 / 16 ms, sharp 115 / 131 ms. Peak app 2.912 GB.
+* [Admission plus horizontal strips](../../codebase/output/quick-library-check/neo-strip/report.json).
+  Composite corrected tiles into full-width rows. Keep the existing GPU
+  horizontal result until the usual vertical pass. Only use this path
+  when all requested reductions fit the existing grant. Native and tighter
+  grants retain the full-plane route. Same full RAW, same lattice, checks
+  and shader sums. 59 [geometry cases](../../codebase/output/neo-pass/warp.log)
+  including exact adaptive strip vs full-plane previews at two sizes,
+  peaks and samples. Cancel, allocation refusal and recovery passed.
+  Upload 380 / 369 ms and readback 96 / 99 ms. More tiles and horizontal
+  dispatches. Cold 5.067 / 5.563 s, first return 17 / 17 ms, sharp
+  99 / 116 ms. Peak renderer 1.490 → 1.150 GB and app 2.912 → 2.781 GB.
+  Keep for memory. Small whole-action changes, no speed claim.
+  All 20 steps, frame / timer 150 / 184 ms. Three DJI warnings stayed
+  above 2.135 GB. **Failed reserve** 16.94 s in, after both DJIs, during
+  the next DSC00264 development. Mach 1.586 vs percentage 2.749 GB,
+  GPU helper 1.307 GB and renderer 0.530 GB. The granted Sony ran
+  two GPU developments 18 ms apart as Single joined a thumbnail.
+* [Grid control](../../codebase/output/quick-library-check/neo-grid/report.json)
+  showed 50/50 in the 90 s survey, no fallback. No recorded frame
+  gap, timer 71 ms. **Failed reserve** on 0072 transfer at 24.79 s,
+  Mach 1.417 GB vs 2.921 GB. At 24.92 s renderer 1.529 GB, Python
+  725 MB, app 2.915 GB. Trim at 25.26 s, after the low.
+  The worker allocated chunks as well as a destination. Use Fetch's
+  byte reader to fill each destination directly, checking framing,
+  independent reference buffers and EOF. Other streams keep their reader.
+* [Direct receive](../../codebase/output/quick-library-check/neo-read/report.json),
+  50/50, no fallback, 83 / 100 ms frame / timer. Peak renderer within
+  350 ms of the 0072 transfer fell from 1.529 to 0.980 GB, app
+  2.915 to 2.335 GB. Development 4.38 / 4.58 → 4.13 / 4.05 s.
+  **Failed reserve** at 16.46 s on DSC04375 before the first DJI
+  grant. Mach 1.694 vs 3.264 GB. Python 1.279 GB of 2.594 GB.
+  Different warnings in different stages. No claim of general recovery.
+  Retain the bounded storage changes, keep V1-119 open.
+
 ## December 21, 2026 — Default RAW remap on the Neo
 
 V1-083, V1-030. A18 Pro, 8 GB, AC, unlocked 1408 × 794 Electron.

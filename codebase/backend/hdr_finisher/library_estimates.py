@@ -238,10 +238,10 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
                 main=max(pages,key=lambda p:p.imagewidth*p.imagelength)
                 if int(main.photometric)==32803: # CFA camera DNG, not LinearRaw.
                     from .linear_dng import inspect_dng
-                    from .library_dng import plan
+                    from .library_dng import for_estimate, plan
                     from .library_gpu_raw import NotEligible
                     try:
-                        plan(inspect_dng(Path(path)))
+                        plan(for_estimate(inspect_dng(Path(path))))
                     except NotEligible:
                         return max(MINIMUM,7*width*height), ""
                     # Steve, November 1: mandatory RGB corrections retain full
@@ -278,14 +278,18 @@ def source_payload_bound(path, kind, edge, amount, reason):
         # Only the full-rate mosaiced DNG bridge with mandatory RGB
         # corrections returns one original-size float32 RGB image. The
         # decoder and all AHD workers finish before the stream begins.
-        from .library_dng import inspect_source, plan
+        from .library_dng import for_estimate, inspect_source, plan
         try:
-            inspection = inspect_source(path, edge)
+            inspection = for_estimate(inspect_source(path, edge))
             plan(inspection)
             pixels = inspection.fingerprint.width * inspection.fingerprint.height
         except Exception:
             return 0
-        return 12 * pixels if amount == pixels * RATES[suffix] else 0
+        # A full decode may need more than the standard rate. Neither
+        # admission estimate changes the dimensions of the wire image.
+        peak = getattr(inspection, "resource_estimate", None)
+        expected = max(pixels * RATES[suffix], peak.conservative_import_peak_bytes if peak else 0)
+        return 12 * pixels if amount == expected else 0
     if suffix == ".exr":
         return 12 * (amount // RATES[suffix])  # one float32 RGB plane
     if suffix == ".avif":
@@ -358,9 +362,9 @@ def gpu_metadata(path, document=None, edge=2560):
                     raw_import_settings=inputs['raw_import_settings'], repairs=inputs.get('repairs'))
         if suffix == '.dng':
             from .linear_dng import DngRoute
-            from .library_dng import geometry, plan, inspect_source
+            from .library_dng import for_estimate, geometry, plan, inspect_source
             from .library_gpu_raw import NotEligible
-            inspection = inspect_source(path,edge)
+            inspection = for_estimate(inspect_source(path,edge))
             if inspection.route is DngRoute.UNSUPPORTED_DNG:
                 return {'cpu_route':'unsupported-gpu'}
             if inspection.route is DngRoute.LINEAR_DNG and (inspection.required_opcodes or inspection.optional_opcodes
