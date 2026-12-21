@@ -944,3 +944,17 @@ def test_large_cpu_decode_does_not_overlap_corrected_dng_handoff_on_8gb():
     s.gpu_budget = 2*GB
     assert dng(s).granted is not None
     assert ask(s, "small.ARW", 300_000_000, kind="cpu").granted is not None
+
+
+def test_host_reserve_keeps_the_unused_part_of_a_sampled_grant():
+    s = fresh()
+    s.update(available=3*GB, ram=8*GB, total=GB)
+    first = ask(s, "camera", 800_000_000)
+    assert first.ready.is_set()
+    # The sampler has seen only 100 MB of the first picture's 800 MB.
+    s.update(available=2_900_000_000, ram=8*GB, total=1_100_000_000)
+    next_photo = ask(s, "next", 300_000_000)
+    assert not next_photo.ready.is_set() and next_photo.reason == "system reserve"
+    # Do not charge the already measured 100 MB twice.
+    s.update(available=3*GB, ram=8*GB, total=1_100_000_000)
+    assert next_photo.ready.is_set()

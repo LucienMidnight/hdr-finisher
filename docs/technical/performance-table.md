@@ -1,3 +1,22 @@
+## December 21, 2026 — Shared memory checks on the Neo
+
+V1-119 and the shared desktop relay. Development from e127c1f1, A18 Pro
+8 GB, AC, locked 1408 × 794. The [control](../../codebase/output/neo-pass/reserve/before.log)
+returned normal on the first moderate poll and granted 300 MB when
+only 200 MB remained above reserve after outstanding camera work.
+A [concurrent refresh](../../codebase/output/neo-pass/reserve/fresh-before.log)
+returned the cached census. All three are deterministic simulations.
+The fixes passed [focused tests](../../codebase/output/neo-pass/reserve/after2.log).
+The relay no longer normally runs one 500 ms poll behind the sampler.
+
+[Mixed Library Single](../../codebase/output/quick-library-check/neo-reserve-single/report.json)
+with ten forward and ten back passed without fallback. Longest frame
+and main-thread gaps 133 and 142 ms. DSC00264 opened in 5 ms and
+reached sharp in 1.643 s. This is a coverage check, not a speed gain.
+[365 independent samples](../../codebase/output/quick-library-check/neo-reserve-single/memory.jsonl)
+at requested 250 ms, peak app 2.640 GB, minimum selected 2.663 GB and
+Mach 1.282 GB. Normal pressure. Keep earlier warning failures.
+
 ## December 21, 2026 — Cold zoom and Film handoff on the Neo
 
 V1-031. MacBook Neo A18 Pro 8 GB, locked 1408 × 794 disposable Electron,

@@ -604,10 +604,10 @@ class Scheduler:
         room = self.ceiling-STARTING-self.caches-self.grade_bytes
         total_without_grade = None if self.total is None else max(0, self.total-self.grade_bytes)
         reserve = max(2_000_000_000, (self.ram or 0)//10, *(j.host_reserve for j in running))
-        # Charge every new grant against this snapshot's free-memory headroom.
-        # Running estimates are not added to measured process memory.
+        # A census may land between decode and upload. Keep the unused part
+        # of each grant against host headroom just as for the app ceiling.
         headroom = None if self.available is None else max(0, self.available-reserve-
-            sum(j.estimate for j in running if j.id not in self.sampled_grants))
+            sum(self._outstanding(j) for j in running))
         now_waiting = False
         memory_reasons = {"room", "measured memory", "reclaiming memory"}
         waiting = [j for j in self.jobs.values() if j.granted is None and not j.fast and not j.blocked]

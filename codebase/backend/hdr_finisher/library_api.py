@@ -1147,6 +1147,7 @@ def create_library_router(worker, browser, store=None):
     file_commands = add_file_routes(router, marks, browser, index, worker, store)
 
     memory_pending = None
+    pending_refresh = False
     memory_completed = None
     grade_cache_trim = False
 
@@ -1158,7 +1159,7 @@ def create_library_router(worker, browser, store=None):
 
     @router.get("/memory")
     async def memory_snapshot(fresh: bool = False):
-        nonlocal memory_pending, memory_completed, grade_cache_trim
+        nonlocal memory_pending, pending_refresh, memory_completed, grade_cache_trim
         from .app_memory import snapshot
         # One in-flight census, shared even when the HTTP caller times out.
         # A blocked sample can never build a queue on the one-thread lane.
@@ -1166,6 +1167,18 @@ def create_library_router(worker, browser, store=None):
             try:
                 memory_completed = memory_pending.result()
             finally:
+                memory_pending = None
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + .5
+        while fresh and memory_pending is not None and not pending_refresh:
+            # A cached desktop poll cannot confirm that released GPU memory
+            # has left the app. Share one follow-up census across all waiters.
+            prior = memory_pending
+            done, _ = await asyncio.wait({prior}, timeout=deadline - loop.time())
+            if not done:
+                raise HTTPException(503, "Memory sample still running")
+            if memory_pending is prior:
+                memory_completed = prior.result()
                 memory_pending = None
         if memory_pending is None:
             queued = time.perf_counter()
@@ -1178,12 +1191,20 @@ def create_library_router(worker, browser, store=None):
                     ended = time.perf_counter()
                     if ended-queued > .25:
                         log("memory_endpoint", wait_ms=(started-queued)*1000, run_ms=(ended-started)*1000)
-            memory_pending = asyncio.get_running_loop().run_in_executor(_memory_sampler, sample)
-        if fresh or memory_completed is None:
-            try:
-                memory_completed = await asyncio.wait_for(asyncio.shield(memory_pending), .5)
-            except asyncio.TimeoutError:
-                raise HTTPException(503, "Memory sample still running")
+            memory_pending = loop.run_in_executor(_memory_sampler, sample)
+            pending_refresh = fresh
+        # Pressure can change even with the same process census. Give the
+        # current telemetry a tenth of the desktop's 500 ms poll interval.
+        # A stuck sampler still serves the previous response without queuing.
+        required = fresh or memory_completed is None
+        pending = memory_pending
+        done, _ = await asyncio.wait({pending}, timeout=deadline - loop.time() if required else .05)
+        if done:
+            if memory_pending is not pending:
+                return pending.result()
+            memory_completed = pending.result()
+        elif required:
+            raise HTTPException(503, "Memory sample still running")
         active = memory_completed["gradeCacheTrim"]
         if active and not grade_cache_trim:
             asyncio.get_running_loop().run_in_executor(_memory_reclaimer, trim_for_grade)

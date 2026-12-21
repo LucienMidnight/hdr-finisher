@@ -1,3 +1,10 @@
+### December 21, 2026 — Memory between camera decode and transfer
+
+A process reading during decode does not mean the entire grant has been
+used. Protect the outstanding part against system availability as well as
+the app ceiling until consumption or release. Keep the larger import reserve
+where applicable. The existing priority and fast lanes still apply.
+
 ### December 21, 2026 — Single joining a RAW thumbnail
 
 Use the finished camera planes for a newly requested Single picture

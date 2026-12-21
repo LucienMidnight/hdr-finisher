@@ -1,3 +1,17 @@
+## December 21 — Desktop memory freshness
+
+The desktop memory endpoint shares one sampler. A routine poll gives
+the current pressure and reservation report up to 50 ms before using
+the last complete report. It uses the existing process census. A
+request to measure freed memory must get an actual fresh census even
+when a routine poll is underway. Coalesce concurrent refreshes and
+keep the existing 500 ms deadline. This can recover one polling
+interval. It cannot prevent the first low that precedes an OS warning.
+
+Library holds the unspent portion of a grant against both the app and
+system checks. The scheduler's existing measured peak remains an
+estimate of consumption. See the [Neo checks](../../technical/performance-table.md#december-21-2026--shared-memory-checks-on-the-neo).
+
 ## December 21 — Compact Grade reservations and view changes
 
 On a shortfall, let submitted GPU retirements finish and recount before

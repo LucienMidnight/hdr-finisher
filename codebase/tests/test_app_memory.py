@@ -776,3 +776,64 @@ def test_memory_transports_order_caps_even_with_same_process_sample(tmp_path, mo
             assert report["caches"]["sharp"]["limitBytes"] == app_memory.LIMITS["sharp"] // 2
 
     asyncio.run(check())
+
+
+def test_desktop_gets_current_pressure_on_the_first_poll(tmp_path, monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import FastAPI
+    from hdr_finisher.library_api import create_library_router
+    from hdr_finisher.library_worker import LibraryWorker
+    from hdr_finisher.media_browser import MediaBrowserStore
+
+    monkeypatch.setattr(app_memory, '_sample', (123, [dict(workingSetBytes=100)]))
+    level = 'none'
+    monkeypatch.setattr(app_memory, 'system_pressure', lambda: level)
+    app = FastAPI()
+    app.include_router(create_library_router(LibraryWorker(tmp_path), MediaBrowserStore(tmp_path)))
+
+    async def run():
+        nonlocal level
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+            for level in ('none', 'moderate', 'critical', 'none'):
+                response = (await client.get('/api/library/memory')).json()
+                assert response['sampleId'] == 123
+                assert response['pressure'] == response['gradePressure'] == response['level'] == level
+    asyncio.run(run())
+
+
+def test_fresh_grade_census_cannot_be_satisfied_by_inflight_telemetry(tmp_path, monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import FastAPI
+    from hdr_finisher.library_api import create_library_router
+    from hdr_finisher.library_worker import LibraryWorker
+    from hdr_finisher.media_browser import MediaBrowserStore
+
+    entered, release = Event(), Event()
+    calls = []
+
+    def sample(*, refresh, cached_only):
+        calls.append(refresh)
+        if cached_only:
+            entered.set()
+            assert release.wait(3)
+        return dict(totalBytes=200 if refresh else 100, gradeCacheTrim=False)
+
+    monkeypatch.setattr(app_memory, 'snapshot', sample)
+    app = FastAPI()
+    app.include_router(create_library_router(LibraryWorker(tmp_path), MediaBrowserStore(tmp_path)))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+            desktop = asyncio.create_task(client.get('/api/library/memory'))
+            try:
+                assert await asyncio.to_thread(entered.wait, 2)
+                refresh = [asyncio.create_task(client.get('/api/library/memory?fresh=true')) for _ in range(2)]
+                await asyncio.sleep(0)
+            finally:
+                release.set()
+            responses = await asyncio.gather(desktop, *refresh)
+            assert [r.json()['totalBytes'] for r in responses] == [100, 200, 200]
+            assert calls == [False, True]
+    asyncio.run(run())
