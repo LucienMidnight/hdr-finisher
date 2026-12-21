@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 21 — Cold geometry versus movement
+
+V1-031. [Cold Fit trace](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom)
+on DSC00786 with window capture. Sensor search cost 13.86 s of the
+26.19 s cold reduction. No duplicate Fit work. The 22 ms resident
+return had no separate compositor sample. Keep cold preparation
+separate from the 20–30 changed frames/s drag goal. [V1-116 timing](../performance-table.md#december-21-2026--short-reversal-timestamps-on-the-neo)
+shows both isolated window anomalies after input stopped. Do not
+change gesture scheduling on this evidence.
+
 ## December 21 — Native Grade revisits
 
 V1-115. [Allocation and pan measurements](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo).

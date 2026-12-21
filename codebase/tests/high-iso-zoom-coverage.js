@@ -9,7 +9,8 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 
 const fitHandoff = process.argv.includes("--fit-handoff");
-const coldZoom = fitHandoff || process.argv.includes("--cold-zoom");
+const coldFit = process.argv.includes("--cold-fit");
+const coldZoom = coldFit || fitHandoff || process.argv.includes("--cold-zoom");
 const output = path.resolve(__dirname, process.env.HDR_FINISHER_ZOOM_OUTPUT || (fitHandoff ? "../output/high-iso-fit-handoff" : coldZoom
   ? "../output/v1-031-neo-zoom/check" : "../output/review/high-iso-denoise/step36d"));
 const baseline = process.argv.includes("--baseline");
@@ -87,7 +88,7 @@ async function main() {
     const options = highIsoSourceOptions();
     const source = state.gpuPreview.matchingHighIsoPicture(state.session?.session_id, options);
     const size = state.session && gpuFrameSizeAt(denoiseUnderlayerEdge());
-    return { zoom: state.zoomPercent, fit: state.fitZoomPercent, edge: state.acceptedPresentation?.processedLongEdge,
+    return { lane, zoom: state.zoomPercent, fit: state.fitZoomPercent, edge: state.acceptedPresentation?.processedLongEdge,
       target: state.session && requiredProcessingLongEdge(), base: canvas.hdrWholeFrame?.edge,
       whole: canvas.hdrWholeFrame?.presentation?.grainRoute?.method, fitResident: Boolean(size && source?.hasFit(size.width,size.height)),
       middle: source?.zoomEdges()[0], held: Boolean(pendingCustomZoom()), route: state.acceptedPresentation?.grainRoute,
@@ -98,7 +99,7 @@ async function main() {
       const lane = state.currentView, frame = state.acceptedPresentation, renderer = state.gpuPreview;
       const controls = renderer.denoiseSourceSelector?.controls;
       if (state.denoiseRuntime[lane]?.error) throw Error(state.denoiseRuntime[lane].error);
-      return frame?.exact && previewIdleNow() && !pendingCustomZoom() && !state.zoomRefinementTimer
+      return frame?.exact && frame.lane === lane && previewIdleNow() && !pendingCustomZoom() && !state.zoomRefinementTimer
         && frame.processedLongEdge === requiredProcessingLongEdge() && presentationCoversView(lane, frame)
         && (to == null ? state.zoomMode === "fit" : Math.abs(state.zoomPercent - to) < 1)
         && (method ? frame.grainRoute?.method === method && frame.grainRoute?.route === "gpu" : !frame.denoiseEnabled)
@@ -113,6 +114,7 @@ async function main() {
     await run();
     const row = { action, ms: Math.round(performance.now() - start), before, after: await picture(), frames: probe.frames - frames, missing: probe.missing - missing };
 
+    assert.equal(row.after.lane, process.argv.includes("--sdr") ? "sdr" : "hdr");
     rows.push(row);
     console.log(JSON.stringify(row));
     return row;
@@ -165,7 +167,14 @@ async function main() {
     [windowWidth,windowHeight] = await page.evaluate(() => [innerWidth,innerHeight]);
 
     await page.addStyleTag({content:"#preview-canvas, #preview-canvas-frame[data-region], #preview-image {background-color: #ff00ff !important} #navigation-thumb {visibility:hidden !important}"});
+    const opened = performance.now();
     await open(names[0]);
+    console.log("RAW to exact Fit (ms)", Math.round(performance.now()-opened));
+    if (process.argv.includes("--sdr")) {
+      await page.locator("#view-sdr").click();
+      await page.waitForFunction(() => state.currentView === "sdr",null,wait);
+      await ready(null,null);
+    }
     center = await page.evaluate(() => {
       const r = els.dropzone.getBoundingClientRect();
       return { x:r.left + r.width/2, y:r.top + r.height/2 };
@@ -214,13 +223,13 @@ async function main() {
           await ready("clean_grain", null);
         });
         await measure("zoom in with Clean Grain", () => wheel(170.6, "clean_grain"));
-        if (fitHandoff) {
+        if (fitHandoff || coldFit) {
           await page.route("**/fit-cache?*", route => route.fulfill({status:404}));
           await page.evaluate(() => {
             const renderer = state.gpuPreview, record = renderer.recordStage;
             window.fitStages = [];
             renderer.recordStage = function(stage, info) {
-              if (["high-iso-filter-ready","high-iso-fit-cancelled","high-iso-fit-planes"].includes(stage)) {
+              if (stage.startsWith("high-iso-")) {
                 window.fitStages.push({stage, ...info, at:performance.now()});
               }
               return record.apply(this,arguments);
@@ -231,6 +240,19 @@ async function main() {
           await method.selectOption("high_iso");
           await ready("high_iso", 170.6);
         });
+        if (coldFit) {
+          const toFit = async () => {
+            await page.evaluate(() => setZoomMode("fit"));
+            await ready("high_iso",null);
+          };
+          const fit = await measure("immediate cold Fit", toFit);
+          console.log("Fit stages",JSON.stringify(await page.evaluate(() => window.fitStages)));
+          assert.ok(!fit.before.fitResident && fit.after.fitResident && fit.frames > 0);
+          await measure("return to detail", () => wheel(170.6));
+          const warm = await measure("resident Fit", toFit);
+          assert.ok(warm.before.fitResident && warm.after.fitResident);
+          continue;
+        }
         if (fitHandoff) {
           await page.waitForFunction(() => window.fitStages.some(row => row.stage === "high-iso-filter-ready"
             && row.background && performance.now() - row.at > 3000), null, wait);

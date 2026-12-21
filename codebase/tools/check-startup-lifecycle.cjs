@@ -11,7 +11,7 @@ fs.mkdirSync(out, { recursive: true });
 const samples = [];
 async function run(index, failure = false) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-finisher-test-startup-'));
-  let app, captured = [];
+  let app, captured = [], usable_ms, healthy_ms, quit_ms;
   const start = Date.now();
   try {
     const env = { ...process.env, HDR_FINISHER_TEST_MODE: '1', HDR_FINISHER_USER_DATA_DIR: profile };
@@ -25,14 +25,25 @@ async function run(index, failure = false) {
     } else {
       const page = await require("../tests/electron-initial-load").waitForMainWindow(app);
       await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+/, { timeout: 150000 });
+      await require("../tests/electron-initial-load").waitForInitialLoad(app, page);
+      await page.waitForFunction(() => {
+        const library = document.querySelector('#library-frame')?.contentWindow;
+        const add = library?.document.querySelector('#empty-add');
+        return document.visibilityState === 'visible' && library?.HDRLibrary
+          && add && !add.disabled && add.getClientRects().length > 0;
+      });
+      usable_ms = Date.now() - start;
       const health = await page.evaluate(() => fetch('/health').then(r=>r.json()));
       if (health.status !== 'ok') throw Error('Unhealthy backend');
+      healthy_ms = Date.now() - start;
       captured = treeOf(listProcesses(), [{ pid, created: start }]);
+      const quitting = Date.now();
       await app.close();
+      quit_ms = Date.now() - quitting;
     }
     const report = stopProcessTree(captured);
     if (report.survivors.length || report.notes.length) throw Error(JSON.stringify(report));
-    samples.push({ index, failure, elapsed_ms: Date.now() - start, processes: captured, survivors: report.survivors });
+    samples.push({ index, failure, usable_ms, healthy_ms, quit_ms, elapsed_ms: Date.now() - start, processes: captured, survivors: report.survivors });
   } finally {
     stopOwnedLaunches();
     const logs = path.join(profile, 'logs/backend.log');
@@ -44,7 +55,7 @@ async function run(index, failure = false) {
 }
 (async () => {
   // Two independent busy workers keep moderate CPU activity throughout imports.
-  const workers = Array.from({length:2},()=>new Worker('for(;;) Math.sqrt(Math.random())',{eval:true}));
+  const workers = Array.from({length:process.argv.includes("--quiet") ? 0 : 2},()=>new Worker('for(;;) Math.sqrt(Math.random())',{eval:true}));
   try {
     const count = Number(process.env.HDR_STARTUP_REPEATS || 10);
     for (let i=1;i<=count;i++) await run(i);

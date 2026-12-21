@@ -8,22 +8,23 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 16 · P2 4 · P3 0. 18 blocked across all phases.
+**Outstanding** — P0 0 · P1 17 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-083** — Keep the original 1.089 GB Sony warning open. Check both host readings and process charges at the next warning in default RAW delivery. Preserve the approved automatic CPU strips and 2 GB reserve.
+**Next · V1-030** — Choose the worst observed workflow first, separate cold and warm, measure time to visible and exact result and isolate the largest stage.
 
-**Finish when** — Keep at least 2 GB available and stay inside the app budget. Verify original-size Q100 16-bit HDR JPEG XL with default DSC00636.ARW, exact delivery and Proof identity, full validation and the approved Neo selection with unchanged admission limits. Include sustained queue evidence before closing.
+**Finish when** — Each priority workflow has a same-machine result or explicit coverage gap. Any change has a meaningful whole-action gain and preserves fidelity.
 
-The [20-photo queue](../performance-table.md#december-15-2026--paired-20-photo-reserve-check-on-macbook-neo) and both Proof comparisons passed. The earlier 1.089 GB reading remains unexplained. Capture both memory readings if it recurs. [Investigation history](../archive/briefs/v1-stabilization-2026-12-18.md#v1-083--sony-memory-history). The [December 21 pair](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks) passed both Proof comparisons under normal pressure. Keep the original warning open.
+Codex coordinating the [Neo performance pass](scorecard.md#december-21-neo-performance-pass) from b719442e. [Cold Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) still dominated by sensor filtering. Keep Single separate from grid.
 
 ## Current work
 
-- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, blocked) — Neo. The [Single checks](../performance-table.md#december-14-2026--library-single-and-scrolling-on-the-macbook-neo) still show long cold DJI RAW development after V1-074. Keep the first-screen workload in V1-070 distinct. The [first Deep Clean Fit after switching while zoomed](../performance-table.md#december-19-2026--first-deep-clean-fit-after-a-zoomed-switch-on-the-neo) took 21.76 s on 45dbe9e1. The December 19 replay isolated about 13 s of cold sensor filtering. V1-108 removes a separate repeated resize when Fit is already underway. Keep the cold wait open. Other workflows need a quiet candidate.
-- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — The [December 19 HDR zoom-out](../performance-table.md#december-19-2026--deep-clean-zoom-out-in-hdr-on-the-neo) passed in the separate Neo app at `45dbe9e1` with all 1,987 samples covered. The earlier SDR flicker remains unconfirmed. Steve to try the first Amount drag at 100% before further timing. It took 410 ms before the hybrid and 748 ms on its first version. The corrected hybrid on 2d56994d passed the Fit retest at 28.6–29.5 fps. Other zooms and the light grade still need a quiet Neo.
-- **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve to judge the extra wait for the saved 4000 px Sony GPU export before further timing work.
+- **V1-030 · Establish user-visible waits for the candidate** (P2, Neo, active)
+- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, open)
+- **V1-033 · Review the wait for resized Sony exports** (P2, Neo, open)
+- **V1-118 · Protect reserve during native GPU resize** (P1, Neo, open)
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
 - **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
-- **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Needs physical Neo display evidence for the earlier isolated wider frame. The [23-step reversal check](../performance-table.md#december-21-2026--native-source-reuse-on-the-neo) passed with no movement across an older grade and no gaps. Window capture alone is inconclusive.
+- **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Check the isolated wider reversal frame on the physical panel during the final editing pass.
 
 ## Evidence and handoff
 

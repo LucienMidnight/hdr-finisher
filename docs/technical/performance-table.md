@@ -1,3 +1,38 @@
+## December 21, 2026 — Launch and quit on the Neo
+
+V1-030, b719442e plus timing probes. 8 GB A18 Pro on AC, disposable
+1408 × 794 Electron under the shared lock. [Three fresh profiles](../../codebase/output/neo-pass/startup.log)
+using `check-startup-lifecycle.cjs --quiet`, no synthetic load, no OS
+cache purge. Visible Library with enabled Add at 2.550 / 2.029 / 2.063 s
+from launch. Healthy response observed at 2.560 / 2.038 / 2.066 s.
+Close took 63 / 54 / 51 ms. Missing backend exited as expected in
+346 ms. No survivors. The health request follows visible readiness.
+
+## December 21, 2026 — Neo cold Fit and SDR zoom
+
+V1-030, V1-031. A18 Pro, 8 GB, 1408 × 794, AC, b719442e plus
+test probes. Fresh profiles, one replay per lane on DSC00786.ARW,
+automatic lens correction. Window sampling adds load. Treat as
+continuity and attribution checks, separate from uncaptured speed.
+
+[HDR](../../codebase/output/neo-pass/cold.log) opened to exact Fit
+in 6.92 s. Clean Grain took 8.64 s, zoom to 170.6% another 2.98 s,
+then switching methods 7.97 s including 4.12 s for the signed source.
+Immediate Fit took 26.19 s to exact idle, including 15.06 s filtering
+(13.86 s search), 6.36 s late development, 3.62 s assembly and 0.63 s
+reduction. One 216-core reduction, no disk hit or restart. The resident
+return took 22 ms to idle with no separate compositor sample in that
+interval. All 1,662 samples covered. This is 1,285 × 858 Fit, not
+the historical 2,054 px picture. No physical panel measurement.
+
+[SDR](../../codebase/output/neo-pass/sdr-zoom.log) opened in 6.91 s
+before changing lanes. Method switch at 170.6% took 7.18 s. Zoom
+to 48.4% took 9.40 s. Display reset, measured peak and zoom to 28.5%
+took 21.30 s. Both detail draws used Deep Clean over the retained
+same-photo base. No uncovered or black sample in 1,566 after both
+faults were detected in calibration. No fallback. No independent
+host trace on either capture. This cannot exclude a single missed flash.
+
 ## December 21, 2026 — Resized Sony memory and recording on the Neo
 
 V1-033, V1-011. A18 Pro, 8 GB, AC, 1408 × 794, disposable Electron,
@@ -49,6 +84,20 @@ and full-size Proof artifact. No interface timing in this test.
   [native input at 1,600 px](../../codebase/output/neo-pass/native.log)
   passed including exact full Proof. Minimum available 4.639 / 3.006 GB.
   All these trials had normal pressure. No new warning or recovery claim.
+
+## December 21, 2026 — Short reversal timestamps on the Neo
+
+V1-116. Re-read the [paired window and display samples](../../codebase/output/v1-116/display/paired/both.json)
+against the trusted pointer events and animation frames in the
+[same run](../../codebase/output/v1-116/display/paired/workflow.json).
+62 events per affected gesture. The longest input gaps were 45.3 ms
+without Bloom and 35.7 ms with Bloom. Both window anomalies were
+**after** release, at +54.21 and +488.05 ms respectively. The
+adjacent app samples still reported 100%, current grade, 7,968 px,
+scroll (1486, 1017), pending sharp. Display samples at +37.33 / +87.35
+and +471.24 / +521.25 ms bracketed the events. Neither stream proves
+what the panel showed in the unsampled 50 ms intervals. Preserve
+the approved hold and immediate Navigator. No extra delay or layer change.
 
 ## December 21, 2026 — Native Grade allocation overlap on the Neo
 
