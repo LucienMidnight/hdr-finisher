@@ -8180,6 +8180,7 @@
           sourceOptions?.checkpointGrainReduction, fitLevels, sourceOptions?.cleanGrainZoomMoving,
           scopeClean ? scopeSelector : null, {
             residentHighIsoFit: sourceOptions?.residentHighIsoFit, measurementOnly: Boolean(scopeClean),
+            keepFit: scopeClean ? undefined : sourceOptions?.keepHighIsoFit,
           });
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
@@ -9803,7 +9804,7 @@
 
     async ensureDenoiseGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
       mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide, residentHighIsoFit,
-        measurementOnly = false, hslGuide = false, guideControls } = {}) {
+        measurementOnly = false, hslGuide = false, guideControls, keepFit } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
@@ -9813,7 +9814,7 @@
       if (grain.highIso) {
         const out = await grain.highIso.fit(proxy.width, proxy.height, controls,
           () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit,
-          zoomLevels && (() => zoomLevels(proxy.longEdge)));
+          zoomLevels && (() => zoomLevels(proxy.longEdge)), { keepFit });
         return out && { ...proxy, ...out, bindGroups: new Map(),
           releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
       }
@@ -13629,7 +13630,7 @@
           || proxy.region || proxy.coreOnly || proxy.longEdge <= source.longEdge
           || proxy.longEdge >= grain.nativeEdge || !current()) return;
       await grain.highIso.prepareFitAndGuide(proxy, source, current, options.action,
-        options.grainZoomLevels && (() => options.grainZoomLevels(proxy.longEdge)));
+        options.grainZoomLevels && (() => options.grainZoomLevels(proxy.longEdge)), options.keepHighIsoFit);
     }
 
     hslFrameMapSize(proxy, sourceSize, options) {

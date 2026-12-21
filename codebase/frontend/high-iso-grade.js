@@ -965,11 +965,17 @@
       try { return await reduceNative(check,action,timing,partsFor,reduce,display,scratch); }
       finally { scratch?.close(); }
     }
-    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels, prepareOnly = false, pairedGuide = null) {
+    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels,
+      { prepareOnly = false, pairedGuide, keepFit } = {}) {
       const targetSize = !guide && !displayRegion && !residentOnly ? outWidth + "x" + outHeight : null;
       let buildingFit = false;
-      const canPrepare = () => (!foregroundRuns || (buildingFit && foregroundFit === targetSize)) && current();
-      const pending = run(prepareOnly ? canPrepare : current, async check => {
+      // Only the ungraded planes can outlive their original draw. Never
+      // start obsolete work or blend a replaced set of slider values.
+      const canPrepare = () => {
+        if (prepareOnly) return (!foregroundRuns || (buildingFit && foregroundFit === targetSize)) && current();
+        return current() || (buildingFit && foregroundFit === targetSize && keepFit?.(outWidth, outHeight));
+      };
+      const pending = run(canPrepare, async check => {
         if (residentOnly && !hasFit(outWidth, outHeight)) return null;
         await prepareRender();
         check();
@@ -1022,7 +1028,7 @@
         }
         let builtFit = false, restoredFit = false;
         if (missing.size) {
-          buildingFit = prepareOnly && Boolean(targetSize);
+          buildingFit = Boolean(targetSize);
           const bands = [];
           const start = performance.now();
           // The delivery broker exposes a read-only copy of this lookup.
@@ -1124,6 +1130,14 @@
             throw error;
           }
         }
+        buildingFit = false;
+        if (keepFit && !current()) {
+          renderer.recordStage("high-iso-fit-retained",{width:outWidth,height:outHeight});
+          globalThis.HDRDiagnostics?.event?.("denoise","high_iso_fit_retained",{
+            width:outWidth,height:outHeight,paired_guide:Boolean(pairedGuide)
+          },action);
+          throw cancel();
+        }
         if (pairedGuide) return; // Blend only when each consumer is ready.
         if (prepareOnly) {
           // Publish a disk hit before preparing the optional middle. The
@@ -1171,12 +1185,12 @@
       },prepareOnly,targetSize);
       return prepareOnly ? pending.finally(queueFitSave) : pending;
     }
-    function prepareFitAndGuide(frame, guide, current, action, levels) {
+    function prepareFitAndGuide(frame, guide, current, action, levels, keepFit) {
       if (hasFit(frame.width,frame.height)
           || (fittedGuide?.width === guide.width && fittedGuide.height === guide.height)) return;
-      return fit(frame.width,frame.height,null,current,action,false,null,false,levels,false,guide);
+      return fit(frame.width,frame.height,null,current,action,false,null,false,levels,{pairedGuide:guide,keepFit});
     }
-    const prepareFit = (w,h,current,levels) => fit(w,h,null,current,null,false,null,false,levels,true);
+    const prepareFit = (w,h,current,levels) => fit(w,h,null,current,null,false,null,false,levels,{prepareOnly:true});
     function clearPictures() {
       clearRemaps();
       remapWindow = null;

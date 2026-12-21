@@ -37,6 +37,11 @@
     let draft=null;
     const key=control.dataset.path.split('.').at(-1);
     const current=()=>state.session?.session_id;
+    const trace=(operation,lane)=>{
+      if(key==='film_stock') root.HDRDiagnostics?.event?.('grade','film_stock_selection',{
+        operation,lane,generation:state.previewGeneration[lane],stock:state.adjustments[lane].film_look.film_stock
+      });
+    };
     function open() {
       if(draft || !state.session || control.disabled) return;
       const session=current(), lane=state.currentView, openingValue=control.value;
@@ -54,6 +59,7 @@
           }
           if(lane==='sdr' && value!==base.value) state.adjustments.sdr.linked_to_hdr=false;
           invalidatePreview(lane,{markDirty:false});
+          trace('preview',lane);
           debouncePreview(lane);
         },
         restore:(base,changedPicture)=>{
@@ -64,12 +70,16 @@
           // back to the opening value, that render is the one we want to keep.
           if(changedPicture) invalidatePreview(lane,{markDirty:false});
           syncControlsFromState(); renderControlState();
-          if(changedPicture) debouncePreview(lane);
+          if(changedPicture) {
+            trace('restore',lane);
+            debouncePreview(lane);
+          }
         },
         commit:value=>{
           if(current()!==session || state.currentView!==lane) return;
           beginGlobalEditGesture(control);
           commitAdjustmentValue(control.dataset.path,value);
+          trace('commit',lane);
           endGlobalEditGesture(control);
         },
       });
@@ -98,6 +108,7 @@
       else {
         beginGlobalEditGesture(control);
         commitAdjustmentValue(control.dataset.path,readControlValue(control));
+        trace('commit',state.currentView);
         endGlobalEditGesture(control);
       }
     },true);

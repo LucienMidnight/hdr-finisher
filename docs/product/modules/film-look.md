@@ -1,3 +1,11 @@
+## December 21 — Film selection during Deep Clean
+
+Log stock preview, restore and commit with the edit generation. Preserve
+the opening grade on Escape. A replacement stock can reuse the
+[unfinished Deep Clean Fit](denoise.md#december-21--unfinished-fit-work)
+when all upstream inputs still match. Only the current grade can present.
+No stock data, processing order or stored recipe changed.
+
 ## December 21 — Replacing Film Grain data while panning
 
 After a replacement passes the memory checks, release an idle

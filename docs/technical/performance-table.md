@@ -22,6 +22,37 @@ An animation callback describes mounted coverage, not physical scanout.
   simulated missing cover, separate from the manual 2.9 s report.
   No stale, lone or blank zoom samples in either missing-base run.
 
+**Deep Clean and Film.** Same controls, switch at 43.7%, then 49%, Fit
+and three programmatic stock changes starting 500 ms after the filter
+stage. The control with the pre-enable cover failed the earlier Clean
+Grain steps. Keep that failure with the later Film readings.
+[Final development replay](../../codebase/output/neo-pass/film-final.json)
+from 752e0c15 with the working Deep Clean changes, before the separate
+Tone fix. Last selection to exact current Fit 7.661 → 5.167 s,
+Fit request through all three selections 22.793 → 20.413 s.
+From the Deep Clean switch 40.413 → 38.518 s, inside 5% overall.
+The control cancelled six foreground passes after the first stock
+input. The candidate retained the same ungraded pass through all three
+edits. One 139 ms interruption preceded selection. The final centre crop
+matched after 49%, 100%, 49% and Fit. Warm 49% 219 / 217 ms, Fit 7 ms.
+No stale, lone or blank sampled zoom frames. Initial sensor filtering
+still took 11.86 s. The missing-cover pair had a smaller difference
+(5.93 → 5.54 s from last selection) because a background pass already
+finished in that control. No claim for earlier clicks or a different RAW.
+
+[Zoomed enable](../../codebase/output/neo-pass/idle-enable.json) at 886%
+with Deep Clean already selected took 4.539 s to the first exact crop
+and 27.019 s from enable to resident Fit. The preparation status appeared
+while the crop was ready. Returning to Fit took 42 ms. This measures work
+during idle time. It cannot predict a return during that work.
+
+At 0.25 s requested sampling, [final Film process census](../../codebase/output/neo-pass/film-final.mem)
+peaked at 2.489 GB, app-reported peak 2.672 GB. Normal macOS pressure,
+minimum host estimates 3.264 GB (selected) and 1.627 GB (Mach).
+[Zoomed enable](../../codebase/output/neo-pass/idle-enable.mem) process
+peak 2.169 GB, minima 3.608 and 1.748 GB. No reserve warning observed.
+Keep past warning failures and the separate 4 GB, 2 GiB and 2 GB limits.
+
 ## December 21, 2026 — Cold and warm zoom during editing on the Neo
 
 V1-031. Steve's manual HDR session on ba2c37d4, DSC05293.ARW, 8 GB

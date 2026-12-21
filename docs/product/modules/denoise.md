@@ -22,12 +22,17 @@ cannot tell us how many had identical inputs.
   qualify. Check the cancellation reason and whether the checkpoint
   was saved and resumed before diagnosing a restart.
 
-**Open work · V1-031.** First trace a replacement draw that still
-needs the same Deep Clean Fit. Test letting that draw use the running
-pass. Require matching photo, source revision, lane, geometry, lens,
-recipe, output dimensions, guide requirements, precision and device.
-Only the latest valid draw may present. Yield to incompatible visible
-work, cancellation, eviction or memory pressure. A 1456 × 972 Fit
+**Follow-up · V1-031.** An automatic foreground Deep Clean Fit can
+now finish its ungraded planes after a downstream edit replaces the
+draw. Keep the same photo, source, lane, geometry, lens, recipe,
+dimensions and device. Retain the exact paired guide only on its own
+grid. Recheck before blending. Only the latest valid draw may present.
+Yield to a different target, cancellation for other reasons or memory
+pressure. A zoomed enable now gets the same idle Fit preparation as
+a method switch when Fit is absent. The existing viewer status reports
+active background work. See the [Neo results](../../technical/performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo).
+
+**Open work.** The first sensor filter still takes seconds. A 1456 × 972 Fit
 alone holds about 113 MB of terms (five 16-byte planes per pixel).
 That exceeds the [96 MiB disk entry limit](memory-and-caches.md#december-8-exact-high-iso-bayer-reuse-in-grade).
 Disk reuse on reopen would not rescue an unfinished pass. Keeping
@@ -1819,7 +1824,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 
 | Work | Status and next check |
 | --- | --- |
-| V1-031 · Cold zoom and Film Look | [Trace a replacement Fit draw](#december-21--unfinished-fit-work) and check Clean Grain checkpoint eligibility separately. |
+| V1-031 · Cold zoom and Film Look | [Compatible replacement draws](#december-21--unfinished-fit-work) share Fit. Check long cold waits and the physical handoff. |
 | Clean Grain colour on the camera’s blue S | **After v1.** Steve saw bright coloured patches along the edge of the blue S on DSC00786.ARW. They are slightly worse than with the earlier Stronger renderer. He accepted this for v1 because he expects users to choose Deep Clean for a photo like this. Revisit the [approved 200% crop](../../../codebase/output/v1-008/pictures/DSC00786-s7-corrected.png) beside the [earlier crop](../../../codebase/output/v1-008/pictures/DSC00786-s7-normal-prior.png). Aim to reduce the patches while preserving the blue lettering, nearby metal detail and shadow cleanup. |
 | Live Clean Grain and Deep Clean sliders | **Open until the whole zoom matrix meets the response target.** A visible picture during the hold is required. Check first response, cadence, exact settle and any perceptible change at release. [MacBook Neo measurements](../../technical/performance-table.md#december-12-2026--live-denoise-sliders-macbook-neo) |
 | Deep Clean delivery speed | **Available; the MacBook Neo misses the roughly 10-second target at native size.** On the 42 MP Sony the biggest costs are native tile development and finishing/readback. An exact reduced Grade cache can supply a delivery guide but cannot stand in for the native picture. [Timings and breakdown](../../technical/performance-table.md#december-11-2026--deep-clean-delivery-on-the-macbook-neo) |

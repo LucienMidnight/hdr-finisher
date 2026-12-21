@@ -433,6 +433,12 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
     await recalculateDenoise(lane, { operation: "enable_grain", action, preservePicture: true });
     return;
   }
+  // Turning a selected method back on bypasses the method-change handler.
+  // Give a zoomed enable the same idle Fit opportunity as a switch.
+  if (state.zoomMode === "custom" && state.denoise.controls.method === "high_iso" && gradeGrainGpuEnabled(lane)
+      && !activeHighIsoFitRefresh(lane) && !residentHighIsoZoomFit()) {
+    queueHighIsoRecipeFit(lane);
+  }
   const denoise = state.gpuPreview?.diagnosticsSnapshot?.().denoise;
   const longEdge = refinementProxyLongEdge();
   const geometry = geometrySignature();
@@ -526,6 +532,32 @@ function highIsoSourceOptions() {
   };
 }
 
+// A Film or tone edit retires the draw, but can still need the very
+// same Deep Clean planes. Only finish an already running whole Fit in
+// the same view. Source, recipe or navigation changes must still win.
+function keepHighIsoFitForEdit(lane, token, edge) {
+  const renderer = state.gpuPreview;
+  const source = renderer.highIsoSource;
+  const generation = renderer.resourceGeneration;
+  const session = state.session;
+  const geometry = geometrySignature();
+  const runtime = state.denoiseRuntime[lane];
+  return (width, height) => {
+    if (token.cancelReason !== "superseded-by-edit" || state.activeWorkflow !== "grade"
+        || state.currentView !== lane || state.session !== session || state.gpuPreview !== renderer
+        || renderer.deviceLost || generation !== renderer.resourceGeneration || renderer.highIsoSource !== source
+        || renderer.grainReclaimPressure !== "none" || !source || state.denoiseRuntime[lane] !== runtime
+        || runtime.dirty || runtime.analysisInFlight || !highIsoZoomActive(lane)
+        || state.beforePeekWanted || state.comparePeekActive || geometryDraftActive()
+        || geometrySignature() !== geometry || state.previewResolutionOverride !== false
+        || (state.zoomMode !== "fit" && requestedZoomPercent() > state.fitZoomPercent + .001)
+        || gradeFitProcessingEdge() !== edge
+        || renderer.matchingHighIsoPicture(session.session_id, highIsoSourceOptions()) !== source.picture) return false;
+    const size = gpuFrameSizeAt(edge);
+    return size?.width === width && size.height === height;
+  };
+}
+
 let highIsoFitRefresh = null;
 
 function queueHighIsoRecipeFit(lane) {
@@ -536,14 +568,17 @@ function queueHighIsoRecipeFit(lane) {
   const { highIsoSourceKey, highIsoLensKey, highIsoDimensions: { cleanFringes, strongerHaloCleanup } } = highIsoSourceOptions();
   const key = JSON.stringify([sessionId, highIsoSourceKey]);
   const refresh = highIsoFitRefresh = { sessionId, lane, geometry, key, lens: highIsoLensKey, cleanFringes, strongerHaloCleanup };
-  const current = () => activeHighIsoFitRefresh(lane) === refresh && state.gpuPreview === renderer
+  const current = () => state.activeWorkflow === "grade" && activeHighIsoFitRefresh(lane) === refresh && state.gpuPreview === renderer
     && state.denoiseRuntime[lane] === runtime;
   const idle = () => current() && previewIdleNow() && !pendingCustomZoom()
     && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
     && !runtime.dirty && !runtime.analysisInFlight && !runtime.preparationAfterCommit;
   const retry = () => window.setTimeout(prepare, 200);
   const prepare = async () => {
-    if (!current()) return;
+    if (!current()) {
+      if (highIsoFitRefresh === refresh) highIsoFitRefresh = null;
+      return;
+    }
     const source = renderer.highIsoSource;
     const picture = source?.picture;
     if (!idle() || source?.key !== key || source.lensKey !== highIsoLensKey
@@ -554,7 +589,10 @@ function queueHighIsoRecipeFit(lane) {
     }
     const edge = denoiseUnderlayerEdge();
     const size = gpuFrameSizeAt(edge);
-    if (!size || Math.max(size.width, size.height) >= Math.max(picture.width, picture.height)) return;
+    if (!size || Math.max(size.width, size.height) >= Math.max(picture.width, picture.height)) {
+      highIsoFitRefresh = null;
+      return;
+    }
     try {
       // Let an already running reduction finish through a matching zoom to
       // Fit. It is still interruptible by a different view or source edit.
@@ -566,6 +604,8 @@ function queueHighIsoRecipeFit(lane) {
           && !picture.hasFit(size.width,size.height) && requestedZoomPercent() <= state.fitZoomPercent + .001
           && denoiseUnderlayerEdge() === edge;
       };
+      refresh.running = true;
+      renderViewerStatus();
       const needsCompanion = await picture.prepareFit(size.width, size.height, wanted,
         edge === gradeFitProcessingEdge() ? () => grainZoomLevels(edge) : null);
       if (needsCompanion && current()) {
@@ -582,7 +622,13 @@ function queueHighIsoRecipeFit(lane) {
       // Foreground work takes precedence. A newer recipe or source simply
       // retires this request. An actual GPU refusal is not retried.
       if (error?.name === "AbortError" && current()) retry();
-      else if (current()) console.warn("Could not prepare the Deep Clean zoom base in the background.", error);
+      else if (current()) {
+        highIsoFitRefresh = null;
+        console.warn("Could not prepare the Deep Clean zoom base in the background.", error);
+      }
+    } finally {
+      refresh.running = false;
+      if (state.activeWorkflow === "grade" && state.session?.session_id === sessionId) renderViewerStatus();
     }
   };
   retry();

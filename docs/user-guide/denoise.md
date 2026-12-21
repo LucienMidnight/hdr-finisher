@@ -54,6 +54,11 @@ part of a large photo, the picture may pause or briefly look softer while
 Grade prepares the detail. Repeating the move is usually quicker. Changing
 a cleanup setting or the photo’s geometry can mean another wait.
 
+If you turn on Deep Clean while zoomed in, you can keep editing while
+**Preparing Deep Clean zoom…** appears. Grade is preparing the whole
+picture for zooming out. Switching photos or changing cleanup settings
+can interrupt that work.
+
 Check bright edges, faces, lashes and fine dark hair at 100%. Clean Grain
 reduces wide colour pulls around bright lights and still works on narrow
 fringes. Some noisy colour marks can remain. Use **Show noise** to see what

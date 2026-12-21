@@ -1192,7 +1192,7 @@ async function renderGpuDraftForView(lane, request) {
   const context = request.action ?? state.gradeOpen?.action;
   const logDecision = tier !== "interactive" && request.reason !== "drag-coarse"
     && !panPass && !request.backgroundUnderlayer && (request.reason === "zoom-scale" || !state.denoise?.enabled);
-  const diagnosticFields = () => ({ lane, tier, requested_edge_px: longEdge, photo: gradeDiagnosticPhoto() });
+  const diagnosticFields = () => ({ lane, tier, generation: request.applicationGeneration, requested_edge_px: longEdge, photo: gradeDiagnosticPhoto() });
   // Record why a draft declined. A silent false is very hard to diagnose from
   // a failing browser test, and every one of these is a legitimate refusal.
   const refuse = (reason, detail = null) => {
@@ -1510,6 +1510,10 @@ async function renderGpuDraftForView(lane, request) {
         || request.reason === "zoom-whole-picture" || (state.previewResolutionOverride === false
           && state.zoomPercent <= state.fitZoomPercent + 0.001)),
     residentHighIsoFit: request.residentHighIsoFit,
+    keepHighIsoFit: highIsoActive && request.token && !allowInactive && !viewport && !request.underlayerOnly
+      && !request.backgroundUnderlayer && !request.residentHighIsoFit && !request.coarse
+      && state.activeWorkflow === "grade" && state.previewResolutionOverride === false
+      && longEdge === gradeFitProcessingEdge() ? keepHighIsoFitForEdit(lane, request.token, longEdge) : null,
     cancelCoarseFetches: ["drag-coarse", "zoom-scale", "zoom-current-coarse", "zoom-whole-picture"].includes(request.reason),
     backgroundUnderlayer: request.backgroundUnderlayer,
     cancelUnderlayer: request.backgroundUnderlayer ? () => request.token?.cancel("superseded-at-renderer") : null,

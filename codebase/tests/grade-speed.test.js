@@ -1010,3 +1010,63 @@ test("tiled drags prepare offscreen and recheck the edit before replacing the vi
     if (!supersede) assert.equal(preview.lastPresentedFrame.tiledQueueComplete, true);
   }
 });
+
+test('only a replacement edit needing the same Deep Clean Fit can keep the native pass', () => {
+  const renderer = new Preview(null);
+  const picture = { geometryKey: 'null', matchesRecipe: (fringes, strong) => fringes && !strong };
+  const source = { key: JSON.stringify(['photo', 'raw']), lensKey: 'lens', picture };
+  renderer.highIsoSource = source;
+  renderer.denoiseSourceSelector = {selected:'resolved', cache:{grain:{highIso:picture}}};
+  const options = { highIsoSourceKey:'raw', highIsoLensKey:'lens', highIsoDimensions:{geometry:null} };
+  const token = {cancelReason:'superseded-by-edit'};
+  const state = { activeWorkflow:'grade', currentView:'hdr', session:{session_id:'photo'}, gpuPreview:renderer,
+    denoiseRuntime:{hdr:{}}, previewResolutionOverride:false, fitZoomPercent:18, zoom:18 };
+  const c = vm.createContext({state, geometrySignature: () => 'same', highIsoZoomActive: () => true,
+    geometryDraftActive: () => false, requestedZoomPercent: () => state.zoom, gradeFitProcessingEdge: () => 1456,
+    gpuFrameSizeAt: () => ({width:1456,height:972}), highIsoSourceOptions: () => options});
+  vm.runInContext(declarations('keepHighIsoFitForEdit'), c);
+  const wanted = c.keepHighIsoFitForEdit('hdr', token, 1456);
+  assert.ok(wanted(1456,972));
+  assert.equal(wanted(1456,970),false);
+  for (const [owner, key, value] of [[token,'cancelReason','superseded-by-navigation'],
+    [state,'zoom',49],[state,'currentView','sdr'],[state,'activeWorkflow','library'],
+    [renderer,'grainReclaimPressure','warning'],[renderer,'deviceLost',true],
+    [renderer,'resourceGeneration',23],[renderer,'highIsoSource',{...source}],
+    [options,'highIsoLensKey','other'],[options.highIsoDimensions,'strongerHaloCleanup',true],
+    [options.highIsoDimensions,'geometry',{rotation:1}], [state.denoiseRuntime.hdr,'dirty',true]]) {
+    const original = owner[key];
+    owner[key] = value;
+    assert.equal(wanted(1456,972),false,key);
+    owner[key] = original;
+  }
+});
+
+test('a superseded Deep Clean draw can finish loading Fit but cannot blend or present it', async () => {
+  for (const compatible of [true,false]) {
+    let live = true, allocations = 0, released = 0, blends = 0;
+    const device = {
+      limits:{maxStorageBufferBindingSize:4096,maxBufferSize:4096,maxTextureDimension2D:1024},
+      createShaderModule:()=>({getCompilationInfo:async()=>({messages:[]})}),
+      createBindGroupLayout(){},createPipelineLayout(){},createComputePipelineAsync(){},
+      createBuffer:({size})=>({size,destroy(){released++;}}),
+      createTexture(){blends++; throw Error('stale blend');},
+      queue:{writeBuffer(){live=false;},async onSubmittedWorkDone(){}},
+    };
+    const c = vm.createContext({window:{HDRHighIsoGpu:{},HDRLensGridShader:{}}, document:{currentScript:{src:'https://test.invalid/a'}},
+      navigator:{userAgent:'test'}, URL, URLSearchParams, Response, DOMException, performance, clearTimeout, GPUBufferUsage:{},
+      GPUTextureUsage:{}, GPUShaderStage:{}, fetch:async url => url instanceof URL ? new Response('shader')
+        : new Response(new Uint8Array(4*3*80),{headers:{'X-High-Iso-Gain':'1'}})});
+    vm.runInContext(frontendSource('high-iso-grade.js'), c);
+    const renderer = {device, gpuAllocator:{releaseReservation(){}}, recordStage(){},
+      async reserveDenoiseGpu(){allocations++;}};
+    const picture = c.window.HDRHighIsoGrade.open(renderer,'/raw',new AbortController().signal,{width:8,height:6});
+    await assert.rejects(picture.fit(4,3,{},()=>live,null,false,null,false,null,
+      {keepFit:(w,h)=>compatible && w===4 && h===3}), {name:'AbortError'});
+    assert.equal(blends,0);
+    assert.equal(picture.hasFit(4,3),compatible);
+    if (compatible) await picture.prepareFit(4,3,()=>true);
+    assert.equal(allocations,1);
+    await picture.close();
+    assert.equal(released,1);
+  }
+});

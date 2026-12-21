@@ -157,9 +157,13 @@ function viewerStatusLabel(viewer = viewerState(), gradeLoading = gradePreviewLo
 function renderViewerStatus() {
   if (typeof renderRetouchRoute === "function") renderRetouchRoute();
   const viewer = viewerState();
+  // Background navigation work does not make the visible picture inexact.
+  const preparingZoom = viewer.status === "ready" && state.activeWorkflow === "grade"
+    && state.denoise?.controls?.method === "high_iso" && activeHighIsoFitRefresh(state.currentView)?.running;
   const label = state.perspectiveApplyOperation && state.perspectivePhase === "applying"
     ? `Applying perspective — ${previewResolutionLabel(viewer.tier)}`
-    : state.perspectiveMode ? "Perspective draft — Apply or Cancel" : viewerStatusLabel(viewer);
+    : state.perspectiveMode ? "Perspective draft — Apply or Cancel"
+    : preparingZoom ? "Preparing Deep Clean zoom…" : viewerStatusLabel(viewer);
   if (els.previewQualityStatus) els.previewQualityStatus.textContent = label;
   const openingFailure = state.openingPreviewFailure;
   const alreadyReported = viewer.status === "unavailable" && openingFailure?.sessionId === state.session?.session_id
@@ -167,12 +171,12 @@ function renderViewerStatus() {
   if (!alreadyReported) state.openingPreviewFailure = null;
   // Let the status bar's default Ready show after the viewer settles, so
   // messages about other work keep the whole slot when needed.
-  state.viewerTierStatusEntry = alreadyReported || viewer.status === "ready" && !state.perspectiveMode
+  state.viewerTierStatusEntry = alreadyReported || viewer.status === "ready" && !preparingZoom && !state.perspectiveMode
     && !(state.perspectiveApplyOperation && state.perspectivePhase === "applying") ? null : {
     nodeId: "viewer-tier-status",
     severity: viewer.status === "unavailable" ? "error" : viewer.status === "reduced" ? "info" : "progress",
     message: label,
-    progress: ["preparing", "updating"].includes(viewer.status) ? "indeterminate" : null,
+    progress: preparingZoom || ["preparing", "updating"].includes(viewer.status) ? "indeterminate" : null,
   };
   syncViewerStatusEntry();
   return viewer;

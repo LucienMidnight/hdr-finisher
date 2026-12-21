@@ -1052,9 +1052,8 @@ failed the reserve check.
    `desktop/main.js` creates the hidden `gpu-delivery.html` window; delivery
    implementation and qualification are recorded in Export and Proof.
 2. Measure Crop and Rotate cost if Steve finds them slow.
-3. **V1-031 · Cold zoom and Film Look.** Test [sharing an unfinished
-   Fit](denoise.md#december-21--unfinished-fit-work) with the next compatible
-   draw before adding preparation at enable. See the [replay plan](../../technical/v1/scorecard.md#december-21-neo-performance-pass).
+3. **V1-031 · Cold zoom and Film Look.** Check the [shared Fit
+   work](denoise.md#december-21--unfinished-fit-work) and long cold waits. See the [replay plan](../../technical/v1/scorecard.md#december-21-neo-performance-pass).
 4. Linux HDR gradient dithering.
 5. The "Later" performance rows, when Steve asks.
 6. Narrow Grade's out-of-memory/timeout retry classification to established
