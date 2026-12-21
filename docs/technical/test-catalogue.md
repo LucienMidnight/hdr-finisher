@@ -4919,7 +4919,7 @@ phase3 manual baseline. Runs assertions and captures in an isolated Electron app
 
 #### `tests/performance/phase5-endurance.js`
 
-Phase 5 item 6: endurance. Repeated scale changes and edits must not leak. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Repeat scale changes and edits in an isolated Electron app. Compare GPUDevice allocations with the app estimate excluding browser swap buffers for drift only. Enforce the full budget including those buffers, orphan and growth limits, source cache limits and GPU operation.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

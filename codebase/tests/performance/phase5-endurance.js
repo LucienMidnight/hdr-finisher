@@ -22,7 +22,7 @@ const maxGrowth = 1.12;
 
 const instrument = () => {
   const FORMAT_BYTES = {
-    rgba32float: 16, rgba16float: 8, rg16float: 4, r16float: 2, r8unorm: 1,
+    rgba32float: 16, rgba16float: 8, rg16float: 4, r16float: 2, r32float: 4, r8unorm: 1,
     bgra8unorm: 4, rgba8unorm: 4, "depth24plus": 4, "depth32float": 4,
   };
   const ledger = {
@@ -76,7 +76,7 @@ const instrument = () => {
     const size = descriptor.size;
     const textureWidth = size.width ?? size[0];
     const textureHeight = size.height ?? size[1] ?? 1;
-    const layers = size.depthOrArrayLayers ?? 1;
+    const layers = size.depthOrArrayLayers ?? size[2] ?? 1;
     const bytesPerPixel = FORMAT_BYTES[descriptor.format];
     if (bytesPerPixel === undefined) ledger.unknownFormats.push(descriptor.format);
     track(texture, (bytesPerPixel || 0) * textureWidth * textureHeight * layers, "texture",
@@ -141,11 +141,17 @@ const instrument = () => {
           add(entry.localTexture); add(entry.detailATexture); add(entry.detailBTexture);
           add(entry.spatialATexture); add(entry.spatialBTexture); add(entry.compositeParamBuffer);
         }
-        const graph = gpuPreview?.tileGraph;
-        if (graph) {
+        for (const graph of [gpuPreview?.tileGraph, gpuPreview?.analysisTileGraph]) {
+          if (!graph) continue;
+          add(graph.denoiseResolvedTexture); add(graph.detailLogLumaTexture);
           add(graph.sourceTexture); add(graph.baseTexture); add(graph.localTexture);
           add(graph.detailScratchTexture); add(graph.detailResultTexture); add(graph.filmTexture);
           add(graph.finishTexture); add(graph.spatialATexture); add(graph.spatialBTexture);
+        }
+        for (const entry of gpuPreview?.filmSpatialInputs || []) add(entry.texture);
+        add(gpuPreview?.filmStockBuffer);
+        for (const target of gpuPreview?.scopePeakTargets || []) {
+          add(target.texture); add(target.readBuffer);
         }
         add(gpuPreview?.presentationTarget?.texture);
         for (const entry of gpuPreview?.localMasks?.values?.() || []) {
@@ -179,6 +185,7 @@ const instrument = () => {
           : (typeof refusals === "number" ? refusals : 0);
         return {
           cycle: cycleNumber,
+          canvasSwapBytes: memory.resident?.categories?.canvasSwapBytes || 0,
           logicalPeakBytes: memory.peakLogicalBytes || 0,
           liveBytes: ledger.liveBytes,
           created: ledger.created,
@@ -202,8 +209,11 @@ const instrument = () => {
         };
       }, cycle);
       const accountedLive = sample.liveBytes - sample.orphanBytes;
+      // Chromium owns the swap chain outside createTexture. Compare like
+      // resources for drift, and keep the entire charge in the budget test.
+      const devicePeak = sample.logicalPeakBytes - sample.canvasSwapBytes;
       sample.drift = accountedLive > 0
-        ? Math.abs(sample.logicalPeakBytes - accountedLive) / accountedLive
+        ? Math.abs(devicePeak - accountedLive) / accountedLive
         : null;
       assert.ok(sample.drift !== null && sample.drift <= maxDrift,
         `Cycle ${cycle}: logical peak drifted ${(sample.drift * 100).toFixed(1)}% from accounted live memory`);

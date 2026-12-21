@@ -1,3 +1,24 @@
+## December 21, 2026 — Neo scale endurance
+
+Local 12242e26 plus the compact Grade lifetime changes. AC, 1408 × 794,
+4200 × 2800 generated TIFF, disposable app under the GPU lock. The
+[first run](../../codebase/output/neo-pass/scale12.log) failed the 15%
+agreement check at 37.3%. [Ownership trace](../../codebase/output/neo-pass/scaleprobe.log)
+located 11.34 MB of Film input and 0.92 MB of analysis graph textures
+missing from the test's owner list. Chromium owns 34.57 MB of canvas
+buffers outside the GPUDevice wrappers. As in phase5-peak-agreement,
+compare device allocations separately and keep the full peak for budget
+enforcement. Count array layers, peak targets and single-channel floats.
+
+[12 cycles](../../codebase/output/neo-pass/stable12.json) of Fit, 50%,
+100%, 35% and Exposure. Logical peak 170 MB, live 136 MB at cycles
+3 and 12, maximum unassigned 124 bytes and maximum drift 0.481%.
+Unchanged limits of 12% growth and 15% drift. No allocation failures
+or CPU fallback. App peak 1.834 GB, minimum available 4.982 GB,
+independent Mach low 2.413 GB, normal pressure over 64 samples.
+This checks allocation stability across scales. Use real originals for
+delivery and Library return.
+
 ## December 21, 2026 — Integrated editing on the Neo
 
 5268b289, local development build, AC, disposable 1408 × 794. Real
