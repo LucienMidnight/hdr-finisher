@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 49 | 9.1337 | 14.5176 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 52 | 9.1337 | 23.4001 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
@@ -101,7 +101,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0321 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 5.8965 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 5 | 0.0014 | 0.3289 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 32 | 0.2854 | 0.2446 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 34 | 0.2854 | 0.2709 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0688 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0138 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 39 | 0.6387 | 0.6862 |  |
@@ -483,7 +483,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.1973 |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.1993 | 0.1285 |  |
 | tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 7 | 0.0631 | 0.0577 |  |
-| tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0111 |  |
+| tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 11 | 0.1543 | 0.0118 |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, endpoints and extreme ranges | 3 | 3.4948 | 0.6363 |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9114 |  |
 | tests/tooltips.test.js | range help follows the current heading and keeps live control warnings | 6 | 0.0075 | 0.0076 |  |

@@ -75,6 +75,31 @@ and [repeat](../../codebase/output/neo-pass/tone-repeat.log) included
 Ultra HDR bytes. The repeat logged discarded older SDR tile requests
 (HTTP 409, edit 3 superseded by 4) and a scope conflict at shutdown.
 
+**Picker and off-centre zoom on 31e5cb2a.** [Development probe](../../codebase/output/neo-pass/picker-final.json)
+using the same driver with an off-centre anchor (37%, 58%) and keyboard
+input in the stock menu. First 582% 647 ms, repeat 31 ms. Four visible
+tiles, two new, compared with two reused in the centred run. 43.7%
+took 3.956 s. No stale or uncovered zoom samples. [Stock events](../../codebase/output/neo-pass/picker-final.backend)
+showed Portra 400, 160, Escape to Neutral, then 400 and Enter. Escape
+restored the complete opening adjustments. The keyboard sequence took
+110 ms. It checks state and final display, not the brief intermediate
+previews. One retained reduction, zero foreground cancellations after
+input. The commit came only 216 ms after the filter, much earlier than
+in the timing comparison. It still waited 7.959 s for the picture.
+Fit 20.467 s, switch through Fit 38.468 s. Same centre crop after warm
+zoom. [Process census](../../codebase/output/neo-pass/picker-final.mem)
+2.600 GB peak, minimum host 3.092 / 1.521 GB, normal pressure.
+
+For a source change the [first probe](../../codebase/output/neo-pass/picker-replace.log)
+stopped before opening the second photo. The disposable folder sits
+under the shared test root, one level above the RAW directory. With
+the path assertion corrected, [switching to DSC00786](../../codebase/output/neo-pass/picker-switch.json)
+immediately after commit cancelled the old Fit and showed the new
+session's exact base at Neutral with no picker draft. This exercises
+staged source replacement after the unsaved-edits decision. The
+[process census](../../codebase/output/neo-pass/picker-switch.mem)
+peaked at 2.556 GB with 3.264 / 1.667 GB available, normal pressure.
+
 ## December 21, 2026 — Cold and warm zoom during editing on the Neo
 
 V1-031. Steve's manual HDR session on ba2c37d4, DSC05293.ARW, 8 GB

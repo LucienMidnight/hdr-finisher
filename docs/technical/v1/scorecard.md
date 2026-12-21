@@ -198,37 +198,39 @@ already counted in unified memory a second time. The module PRD owns limits.
 
 ## December 21 Neo performance pass
 
-Steve's [manual check on ba2c37d4](../performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)
-found warm zoom acceptable. Initial zoom, delayed Film Look and the
-2.9 s Clean Grain hold remain open under V1-031.
+**Rows 4–6 · V1-031.** Steve's [manual check on ba2c37d4](../performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)
+accepted the warm transition. Keep his cold 2.9 s hold separate from
+the [controlled replay](../performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo).
+On the Neo, b3f13b4e and 752e0c15 draw the requested Clean Grain
+patch before exposing more of the photo. A missing base no longer
+forces a full Fit first. When the pre-enable base was present,
+the fix removed stale frames at similar time to exact. Check how
+the stationary hold feels during the 582% → 43.7% jump.
 
-**Next controlled replay · rows 4–6.** From a cold DSC05293 HDR session
-on the Neo, enable Clean Grain around 886% and repeat the 869% → 582%
-move. Record coverage at the first input, the reason for each hold,
-completed strips and checkpoint hits. Test drawing the [native
-destination](../../product/modules/preview-and-gpu.md#december-21--cold-zoom-and-film-look-review)
-when whole-photo coverage is missing. Include a reversal, an off-centre
-anchor and a return to Fit. Separately switch to Deep Clean
-at 43.7%, move to 49% and exercise Film stock preview, commit and
-Escape during Fit preparation. Include a run without Film changes,
-a warm repeat and an incompatible change such as a photo switch.
-Stock input timing will be scripted because the manual log lacks it.
+With f16ec934 the current Deep Clean Fit can survive a downstream
+edit. Last scripted stock to exact fell from 7.66 to 5.17 s. The
+whole switch through Fit was within the 5% timing tolerance. The run
+without Film cost about as much. Keep exact rendering and existing
+[memory limits](../../product/modules/memory-and-caches.md). No new
+zoom pyramid or mandatory wait on enable. The Neo had normal pressure
+throughout. V1-083 and V1-115 still need natural warning evidence.
 
-Link input, draw, [Fit identity](../../product/modules/denoise.md#december-21--unfinished-fit-work)
-and cancellation reason. Compare first usable view, latest stock
-visible, first moving frame, longest hold and exact settle. Include
-all time from enable and compare the same sequence without zoom.
-Count fresh sensor filtering separately. Compare matching Fit reuse
-against current behaviour first. Only trial earlier preparation if a
-cold gap remains. Reject a gain bought by delaying editing, changing
-the final picture, moving an old Navigator grade or breaking the
-[existing memory policy](../../product/modules/memory-and-caches.md).
-Keep both host readings, app peak and GPU allocations on that timeline.
+Grouped development checks through 31e5cb2a. [Node](../../../codebase/output/neo-pass/cold-node.log)
+2,025 passed, one skipped. [Python](../../../codebase/output/neo-pass/cold-python.log)
+5,734 passed, 117 skipped. Both phases reported the Starlette
+TestClient deprecation. Inventory check passed. The keyboard probe
+exercised two stock previews, Escape, Enter and source replacement
+during cold preparation. A selection just after filtering still
+waited 7.96 s. The Tone startup fix passed both live clipping checks.
+Candidate qualification and other machines remain separate.
 
-Follow-up on rows 4–6. Steve reported pixelation before zoom settled.
-[Three short zoom-outs](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
-kept the native picture. Large jumps and cold reduced views can still
-show the Fit image. Physical confirmation remains separate.
+**Steve's single editing pass.** Cold DSC05293 HDR, enable Clean Grain
+zoomed in. Reverse a short zoom off centre, then move quickly to 43.7%.
+Switch to Deep Clean, try 49% and Fit, preview Film stocks, Escape and
+commit. Repeat warm. Check for a wrong grade, pixelation, a stuck view
+or an unexplained wait. Try the SDR return to Fit and short Navigator
+reversals after Texture. Keep [physical review](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
+separate from window and animation-frame evidence.
 
 One owner from b719442e, development builds only. Carry forward named Neo
 controls where the path is unchanged. Preserve the original failures.

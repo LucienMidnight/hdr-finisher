@@ -760,10 +760,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 49,
+      "test_count": 52,
       "seconds": {
         "windows": 9.1337,
-        "mac": 14.5176
+        "mac": 23.4001
       },
       "markers": [],
       "requirements": [],
@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 32,
+      "test_count": 34,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2446
+        "mac": 0.2709
       },
       "markers": [],
       "requirements": [],
@@ -7176,10 +7176,10 @@
       "suite": "node",
       "area": "tone",
       "purpose": "darwin endpoint tooltips name the platform's drag modifier",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 0.1543,
-        "mac": 0.0111
+        "mac": 0.0118
       },
       "markers": [],
       "requirements": [],
