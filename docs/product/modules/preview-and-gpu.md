@@ -1,3 +1,14 @@
+## December 21 — Keep native detail through short zoom-outs
+
+During compact Clean Grain navigation above 100%, draw beyond the
+minimal compositor guard into the tiles of the ordinary navigation
+margin. Limit the expansion to the space available at the same pane's
+100% scale. Keep the existing memory admission checks. A fully covering
+current sharp layer can then follow a short reversal. Continue to use
+a single complete picture outside coverage and preserve exact refinement,
+stationary edit behaviour and the Navigator hold. See the [Neo replay](../../technical/performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
+for the cost of reaching farther and the remaining large jumps.
+
 ## December 20 — Texture at 100%
 
 During a Global Detail drag with separate Film tiles, keep the colour

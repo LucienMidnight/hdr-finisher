@@ -198,6 +198,11 @@ already counted in unified memory a second time. The module PRD owns limits.
 
 ## December 21 Neo performance pass
 
+Follow-up on rows 4–6. Steve reported pixelation before zoom settled.
+[Three short zoom-outs](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
+kept the native picture. Large jumps and cold reduced views can still
+show the Fit image. Physical confirmation remains separate.
+
 One owner from b719442e, development builds only. Carry forward named Neo
 controls where the path is unchanged. Preserve the original failures.
 For cold and warm actions without another timing rule, investigate changes

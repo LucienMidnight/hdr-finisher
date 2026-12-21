@@ -36,6 +36,9 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
    return to Fit. Try Texture followed immediately by short reversals.
    Watch the photo for a wider flash, black patch or moving older edit.
    Open Scopes and peak, use the region overlay, hide and reopen them.
+   Include a short zoom-out from about 285% to 200% and a large sweep
+   to Fit. The [short reversal](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
+   kept native detail on the Neo. Large moves can still soften.
    Check Compare, Edge Feather, Film, Bloom and Local.
 3. Switch while zoomed to DSC00786, enable Deep Clean, return to Fit
    in SDR and watch for a flicker. Apply perspective and crop in a heavy

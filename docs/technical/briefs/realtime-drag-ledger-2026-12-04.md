@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 21 — Continuous magnified zoom-out
+
+[Neo repro](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
+on the compact profile. Three short gestures kept native coverage.
+Final input to sharp 31–34 ms, previously 232–367 ms. Large moves
+can still return to the Fit picture. Keep this separate from the older
+SDR flicker and the physical short-pan check.
+
 ## December 21 — Compact Grade lifetimes through 453b7a3c
 
 Same DSC05622.ARW HDR at 1408 × 794. [Clean Grain Amount](../performance-table.md#december-21-2026--clean-grain-window-replacement-on-the-neo)

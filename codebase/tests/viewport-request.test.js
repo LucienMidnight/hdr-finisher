@@ -276,3 +276,25 @@ test("the pan cache compares generations as numbers", () => {
   assert.equal(partition.cached.length, 0);
   assert.equal(partition.pending.length, 1);
 });
+
+test("magnified navigation retains sharp coverage across short zoom-outs within the normal tile grid", () => {
+  const output = { width: 5320, height: 7968 };
+  const visible = { x: 2303, y: 3836, width: 720, height: 301 };
+  const wider = { x: 2144, y: 3772, width: 1041, height: 435 };
+  const request = (view, zoom) => HDRViewportRequest.build({ output, visible: view,
+    minimumRoiFraction: HDRViewportRequest.guardedFraction(view, zoom) });
+  assert.ok(HDRViewportRequest.covers(request(visible, 285.8).workRoi, wider));
+  assert.ok(!HDRViewportRequest.covers(request(visible, 100).workRoi, wider));
+  for (const x of [0, 17, 511, 512, 1200, 2303, 4600]) {
+    const view = { ...visible, x };
+    const normal = HDRViewportRequest.sourceFetchRegion(view, output.width, output.height, 512, 0, .18);
+    for (const zoom of [100, 110, 124, 200, 300, 800]) {
+      const { workRoi } = request(view, zoom);
+      assert.ok(HDRViewportRequest.covers(normal, workRoi));
+      assert.ok(HDRViewportRequest.covers(workRoi, view));
+      const native = request({ x: 0, y: 0, width: Math.ceil(view.width * zoom / 100),
+        height: Math.ceil(view.height * zoom / 100) }, 100).roi;
+      assert.ok(workRoi.width <= native.width && workRoi.height <= native.height);
+    }
+  }
+});

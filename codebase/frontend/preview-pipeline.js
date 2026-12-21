@@ -1428,8 +1428,8 @@ async function renderGpuDraftForView(lane, request) {
   if (heldViewport && !boundedPresentation) return refuse("high-iso-bounded-preview-unavailable");
   if (boundedPresentation && !viewport) return refuse("superseded-before-viewport");
   // Extra pan coverage multiplies the native source, mask, detail and
-  // Film working sets. The Neo already has a Fit base for movement and
-  // retains complete native tiles for a return to the previous view.
+  // Film working sets. Keep compact native draws within the 100% footprint.
+  // Zoom can use spare room to cover a short reversal without dropping to Fit.
   const compactNative = boundedPresentation && preparedGrain?.gpu && !preparedGrain.highIso
     && longEdge === preparedGrain.nativeEdge && state.gpuPreview.grainMemorySample?.compactGrainFit;
   const liveEdit = tier === "interactive" && request.reason === "interactive" && state.previewScheduler?.interacting;
@@ -1511,8 +1511,9 @@ async function renderGpuDraftForView(lane, request) {
     // fetching is demand-driven, so there is no separate region warmup.
     minimumRoiFraction: (highIsoActive && (boundedPresentation || displayViewport)
       || boundedPresentation && cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass)
-      ? 0 : compactNative ? window.HDRViewportRequest.guardedFraction(viewport)
-        : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
+      ? 0 : compactNative ? window.HDRViewportRequest.guardedFraction(viewport,
+          panPass || request.reason === "zoom-scale" ? zoomPercent : 100)
+        : boundedPresentation && liveGradeGrainSelected(lane) ? window.HDRViewportRequest.GRAIN_NAVIGATION_FRACTION : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
     visibleOnly: stationaryEdit || (highIsoActive && boundedPresentation),

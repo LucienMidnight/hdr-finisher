@@ -7246,10 +7246,10 @@
       "suite": "node",
       "area": "viewport",
       "purpose": "Fit produces a whole-output request with no padding to amplify",
-      "test_count": 15,
+      "test_count": 16,
       "seconds": {
         "windows": 0.0137,
-        "mac": 0.0072
+        "mac": 0.0085
       },
       "markers": [],
       "requirements": [],

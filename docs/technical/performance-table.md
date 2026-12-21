@@ -1,3 +1,72 @@
+## December 21, 2026 — Magnified zoom-out on the Neo
+
+V1-031. Steve saw a badly pixelated preview before motion settled on
+c5532e34. In the HDR editing session on DSC01212.ARW, zoom gestures
+showed the 972 px Fit picture while waiting for the current 7968 px
+view. The regional base already uses smooth filtering. The sharp patch
+stops covering the view when the field widens. A complete Fit picture
+then replaces all visible detail. Under Clean Grain, compact native
+navigation used only a two-pixel minimum compositor guard. At 285.8%
+the replay drew 730 × 305 for a 720 × 301 view. At 222.9% it needed
+922 × 386. This transition can happen even for the same grade.
+
+A second cost remains. The session's 31.4 → 26.1% action took 5.735 s
+to sharp, 4.628 s of reduced Clean Grain work. A 219-step move from
+755.6 to 19.1% took 9.389 s including the gesture, 5.216 s to present
+after dispatch including 4.894 s of reduction. Some movements exposed
+an earlier whole-picture key. The native margin does not fix cold
+reductions, earlier-grade covers or the separate SDR question.
+
+On the 8 GB A18 Pro, 1408 × 794 disposable app under the shared lock,
+use the heavy HDR grade on DSC00264.ARW with Clean Grain actually on.
+Programmatic centred motion, 16 successive frame inputs per short
+zoom-out. Diagnostic observation is by mounted canvas and grade key,
+without screen capture. Count the animation callbacks where only Fit
+covered the view. Multiple callbacks can occur per display refresh.
+Time from last input to observed full native coverage with the exact
+current grade. [Control](../../codebase/output/neo-pass/zoom-live-before.json)
+on c5532e34 plus the focused driver and [final code](../../codebase/output/neo-pass/zoom-verified.json)
+before limiting the inspector for the separate picker check.
+
+| Move | Fit-only observations before → after | Last input to sharp |
+|---|---:|---:|
+| 571.4 → 491% | 48 → 0 | 232 → 31 ms |
+| 285.8 → 222.9% | 136 → 0 | 367 → 34 ms |
+| 222.9 → 197.5% | 135 → 0 | 246 → 32 ms |
+
+First 571.4% draw 135 → 147 ms. Large step to 285.8% 355 → 406 ms,
+four → six foreground tiles. [Earlier variant](../../codebase/output/neo-pass/zoom-live-after.json)
+took 471 ms at that step. Larger coverage can cost time up front. The
+final 100% jump took 418 → 402 ms. All six waits summed to 1.753 →
+1.052 s. No stale or blank samples, missing patch or CPU fallback in
+the replay. App peak 1.754 → 1.762 GB. Available ≥5.068 GB, Mach
+low 2.561 GB on the final run, normal pressure. Large jumps still
+use the smoother covering base while exact work finishes.
+
+Stepped probes under output/neo-pass. Discard zoom-before for Clean
+Grain because the old test read the wrong field. zoom-control and
+zoom-rect reproduced the loss. A flat 18% margin (zoom-margin) moved
+the loss to the next step. One extra tile of total width (zoom-tile)
+doubled first-draw time. zoom-room missed a follow-up pan. zoom-pan
+covered all three short steps. The retained approach uses the spare
+room of normal navigation tiles on both pan and zoom, bounded by the
+100% pane size and compositor rounding. A new edge test first compared
+against a 100% pane clipped off the right edge. Use its full dimensions.
+
+[Film and Navigator](../../codebase/output/neo-pass/zoom-overview.json)
+passed at 100% including a 150% wheel return to Fit after Film,
+global HSL sampling and both Local pickers. App peak 2.536 GB, minimum
+available 3.865 GB. The first two attempts (zoom-film and zoom-picker)
+lost the inspector copy of an HSL response, even with the 1 MiB limit.
+Count samples returned to the picker and keep the HTTP check. zoom-picker2
+expected immediate photo movement during the approved hold. Verify
+immediate outline movement, stationary current picture during a hold
+and actual scroll after settlement.
+
+[Node](../../codebase/output/neo-pass/zoom-node.log) 2,019 passed
+and one skipped. [Python](../../codebase/output/neo-pass/zoom-python.log)
+5,734 passed and 117 skipped. Unchanged app and GPU limits.
+
 ## December 21, 2026 — Sony and mixed editing endurance on the Neo
 
 453b7a3c. Same development build, AC, shared lock, isolated 1408 × 794

@@ -3,6 +3,7 @@
 //   .venv/bin/python tools/gpu-run-lock.py --label heavy-zoom -- node tests/run-in-electron.js tests/performance/grade-heavy-zoom.js
 //     [--input <shared test photo>] [--settings <heavy-grade.json>] [--zooms 30,45,60,80,100] [--output <json>]
 //
+// --reversals replays a short series of magnified zoom-outs and checks the visible resolution.
 // Every animation frame names the canvas on screen and the grade generation it
 // was drawn for. A slow accepted render hidden behind an old patch counts as slow.
 const assert = require('node:assert/strict');
@@ -66,19 +67,31 @@ const memory = page => page.evaluate(() => {
 });
 const distinct = list => list.filter((frame, i) => i && frame.key !== list[i - 1].key);
 
-async function zoomTo(page, percent) {
+async function zoomTo(page, percent, continuous = false) {
   await watch(page);
-  const started = await page.evaluate(percent => {
+  const started = await page.evaluate(async ({ percent, continuous }) => {
+    const from = state.zoomPercent;
+    if (continuous) {
+      for (let i = 1; i < 16; i++) {
+        queueContinuousZoom(from + (percent - from) * i / 16);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    }
     const at = performance.now();
-    if (percent === 'fit') setZoomMode('fit'); else setCustomZoom(percent);
+    if (continuous) queueContinuousZoom(percent);
+    else if (percent === 'fit') setZoomMode('fit');
+    else setCustomZoom(percent);
     return at;
-  }, percent);
+  }, { percent, continuous });
   let failure = null;
   try { await settled(page); } catch (error) { failure = error.message.split('\n')[0]; }
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   const list = await frames(page);
   const sharp = list.find(frame => frame.currentShown && frame.exact && (percent === 'fit' ? Math.abs(frame.zoom - list.at(-1).zoom) < 0.01 && !frame.covers
     : frame.covers && Math.abs(frame.zoom - percent) < 0.01));
-  return { ms: sharp ? Math.round(sharp.at - started) : null, failure,
+  const atScale = continuous ? list : list.filter(frame => Math.abs(frame.zoom - percent) < 0.01);
+  return { baseFrames: atScale.filter(frame => !frame.covers).length, firstEdge: atScale[0]?.edge,
+    ms: sharp ? Math.round(sharp.at - started) : null, failure,
     stale: list.filter(frame => !frame.currentShown).length, lone: list.filter(frame => frame.lone).length,
     blank: list.filter(frame => frame.blank).length, frames: list.length };
 }
@@ -224,6 +237,18 @@ async function zoomedPicker(page) {
     assert.equal(await cursorAt(center(await navTitle.boundingBox())), 'grab');
     assert.equal(await cursorAt(center(await navImage.boundingBox())), 'crosshair');
     if (name === 'Subtract') break;
+    // The inspector can evict the JSON behind a RAW transfer. Count the
+    // actual samples delivered to the picker after its currency checks.
+    await page.evaluate(() => {
+      const fetchStage = hslFetchStage;
+      window.heavySampleCount = null;
+      hslFetchStage = async (...args) => {
+        hslFetchStage = fetchStage;
+        const result = await fetchStage(...args);
+        window.heavySampleCount = result?.samples?.length;
+        return result;
+      };
+    });
     const sampled = page.waitForResponse(response => response.url().endsWith('/hsl-sample'));
     if (name === 'Pick') await page.mouse.click(point.x, point.y);
     else {
@@ -235,8 +260,8 @@ async function zoomedPicker(page) {
     }
     const response = await sampled;
     assert.equal(response.status(), 200);
-    assert.ok((await response.json()).samples.length > (name === 'Pick' ? 0 : 1));
     await page.waitForFunction(() => !hslUI.panels[0].sampling);
+    assert.ok(await page.evaluate(() => window.heavySampleCount) > (name === 'Pick' ? 0 : 1));
   }
   await mode('Stop picking');
   assert.doesNotMatch(await cursorAt(await photoPoint()), pipette);
@@ -249,11 +274,22 @@ async function zoomedPicker(page) {
   const nav = await navImage.boundingBox();
   await move(center(nav, 0.35));
   await page.mouse.down();
-  const scroll = await page.evaluate(() => els.dropzone.scrollLeft);
+  const navigation = () => page.evaluate(() => ({
+    scroll: els.dropzone.scrollLeft, outline: els.navigationThumbViewport.style.left,
+    held: Boolean(pendingCustomZoom()?.intent.pan),
+    current: els.previewCanvas.hdrFrameRegion?.gradeKey === currentWholeFrameKey('hdr'),
+  }));
+  const before = await navigation();
   await move(center(nav, 0.72));
   await page.mouse.up();
-  assert.notEqual(await page.evaluate(() => els.dropzone.scrollLeft), scroll, 'Dragging the overview still pans the photo');
+  const moved = await navigation();
+  assert.notEqual(moved.outline, before.outline, 'Navigator tracks the pointer immediately');
+  if (moved.held) {
+    assert.ok(moved.current, 'Only the current grade may be held while the whole picture catches up');
+    assert.equal(moved.scroll, before.scroll);
+  } else assert.notEqual(moved.scroll, before.scroll);
   await settled(page);
+  assert.notEqual(await page.evaluate(() => els.dropzone.scrollLeft), before.scroll, 'Dragging the overview still pans the photo');
   await page.locator('#grade-mode-local').click();
   for (const tool of ['hue_range', 'luminance_range']) {
     await page.locator(`[data-local-tool="${tool}"]`).click();
@@ -307,8 +343,8 @@ async function zoomedPicker(page) {
       adjustments.hdr = settings.global_adjustments.hdr;
       adjustments.sdr = { ...adjustments.sdr, ...settings.global_adjustments.sdr };
       await queueEditCommand('set_global_adjustments', { adjustments });
-      Object.assign(state.denoise.controls, settings.denoise.controls);
-      if (settings.denoise.enabled) await setDenoiseEnabled(true);
+      Object.assign(state.denoise.controls, settings.denoise.hdr.controls);
+      if (settings.denoise.hdr.enabled) await setDenoiseEnabled(true);
     }, settings);
     await settled(page, 180000);
     await page.waitForTimeout(3000);
@@ -326,26 +362,40 @@ async function zoomedPicker(page) {
         resident: m.residentMB, tiles: m.denoiseTileMB, reduced: m.reducedMB, budget: m.tileBudgetMB, app: m.appMB, ceiling: m.ceilingMB, headroom: m.appHeadroomMB }));
     };
     await row('opened', {});
-    await row('fit drag', await drag(page));
-    for (const zoom of zooms) {
-      await row(`zoom ${zoom}`, await zoomTo(page, zoom));
-      await row(`drag ${zoom}`, await drag(page));
-      if (zoom >= 80) {
-        await watch(page);
-        await page.evaluate(() => { els.dropzone.scrollLeft += els.dropzone.clientWidth * 1.2; });
-        await page.waitForTimeout(100);
-        let failure = null;
-        try { await settled(page); } catch (error) { failure = error.message.split('\n')[0]; }
-        const list = await frames(page);
-        await row(`pan ${zoom}`, { failure, lone: list.filter(frame => frame.lone).length, blank: list.filter(frame => frame.blank).length });
+    if (process.argv.includes('--reversals')) {
+      assert.equal(await page.evaluate(() => state.acceptedPresentation?.grainRoute?.method), 'clean_grain');
+      // Continuous coverage on short zoom-outs after a native draw.
+      for (const zoom of [571.4, 491, 285.8, 222.9, 197.5, 100]) {
+        const continuous = [491, 222.9, 197.5].includes(zoom);
+        const step = await zoomTo(page, zoom, continuous);
+        await row(`step ${zoom}`, step);
+        assert.ok(step.ms != null, 'Missing exact view at ' + zoom);
+        if (continuous && report.window === '1408x794' && report.photo === 'DSC00264.ARW') {
+          assert.equal(step.baseFrames, 0, 'Lost native coverage while zooming out to ' + zoom);
+        }
       }
-      await row(`fit after ${zoom}`, await zoomTo(page, 'fit'));
-      await page.waitForTimeout(800);
+    } else {
+      await row('fit drag', await drag(page));
+      for (const zoom of zooms) {
+        await row(`zoom ${zoom}`, await zoomTo(page, zoom));
+        await row(`drag ${zoom}`, await drag(page));
+        if (zoom >= 80) {
+          await watch(page);
+          await page.evaluate(() => { els.dropzone.scrollLeft += els.dropzone.clientWidth * 1.2; });
+          await page.waitForTimeout(100);
+          let failure = null;
+          try { await settled(page); } catch (error) { failure = error.message.split('\n')[0]; }
+          const list = await frames(page);
+          await row(`pan ${zoom}`, { failure, lone: list.filter(frame => frame.lone).length, blank: list.filter(frame => frame.blank).length });
+        }
+        await row(`fit after ${zoom}`, await zoomTo(page, 'fit'));
+        await page.waitForTimeout(800);
+      }
+      for (const zoom of zooms) await row(`step ${zoom}`, await zoomTo(page, zoom));
+      await row('last drag', await drag(page));
+      await row('Film edit then wheel to Fit', await filmZoomOut(page));
+      await row('zoomed photo picker and Navigator', await zoomedPicker(page));
     }
-    for (const zoom of zooms) await row(`step ${zoom}`, await zoomTo(page, zoom));
-    await row('last drag', await drag(page));
-    await row('Film edit then wheel to Fit', await filmZoomOut(page));
-    await row('zoomed photo picker and Navigator', await zoomedPicker(page));
     report.memory = await page.evaluate(() => heavyMemory);
     console.log(JSON.stringify({ appMemory: report.memory }));
     if (process.platform === 'darwin' && process.arch === 'arm64') {

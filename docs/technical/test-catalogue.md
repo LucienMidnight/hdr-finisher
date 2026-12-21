@@ -488,7 +488,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.5022 | 0.9114 |  |
 | tests/tooltips.test.js | range help follows the current heading and keeps live control warnings | 6 | 0.0075 | 0.0076 |  |
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0046 | 0.004 |  |
-| tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0137 | 0.0072 |  |
+| tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 16 | 0.0137 | 0.0085 |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0079 | 0.0051 |  |
 | tests/webgpu-allocation-agreement.test.js | a pan releases its previous source before drawing but charges it until submitted copies finish | 26 | 0.8755 | 0.2335 |  |
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.0224 |  |
@@ -1234,7 +1234,7 @@ film look interaction. Launches the native Electron shell with a disposable prof
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. Use --reversals for a separate continuous zoom-out check of native coverage on the Neo. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4215,7 +4215,7 @@ Phase 1.5 -- Section 5.8 failure policy: a recoverable failure must not. Runs as
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. Use --reversals for a separate continuous zoom-out check of native coverage on the Neo. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5501,7 +5501,7 @@ Actual GPU grading versus export, including signed near-black RAW pixels. Runs a
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. Use --reversals for a separate continuous zoom-out check of native coverage on the Neo. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

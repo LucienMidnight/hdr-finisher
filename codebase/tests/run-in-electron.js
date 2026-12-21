@@ -92,7 +92,7 @@ let startupTimer;
   // Grade uses the Local edit command and its JSON reply to verify mask
   // creation. Retaining RAW responses in the inspector charges an extra
   // copy to the renderer throughout the navigation and slider measurements.
-  if (["grade-workflow.js", "grade-realtime-matrix.js", "grade-high-iso-matrix.js"].includes(path.basename(testPath))) {
+  if (["grade-workflow.js", "grade-realtime-matrix.js", "grade-high-iso-matrix.js", "grade-heavy-zoom.js"].includes(path.basename(testPath))) {
     const jsonBytes = 1024 * 1024;
     require("../tools/profile_cold_picture_network.cjs").limitResponseCopies(jsonBytes, { maxPostDataSize: jsonBytes });
   }

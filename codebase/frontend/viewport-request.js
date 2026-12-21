@@ -143,10 +143,25 @@
   }
 
   class HDRViewportRequest {
-    // Keep the compositor guard on both axes when there is no room to
-    // speculate about pan direction. Source and filter support stay separate.
-    static guardedFraction(visible) {
-      return COMPOSITOR_EDGE_GUARD / Math.max(1, Math.min(visible.width, visible.height));
+    static get GRAIN_NAVIGATION_FRACTION() { return 0.18; }
+
+    // Magnification leaves room inside the native 100% footprint. For
+    // zooms use the spare pixels in the tiles of a normal navigation draw
+    // so small reversals keep the current sharp picture on screen.
+    static guardedFraction(visible, zoomPercent = 100) {
+      const guard = COMPOSITOR_EDGE_GUARD / Math.max(1, Math.min(visible.width, visible.height));
+      if (!(zoomPercent > 100)) return guard;
+      const room = (start, size) => {
+        const pad = Math.ceil(size * this.GRAIN_NAVIGATION_FRACTION);
+        // A clamped origin pushes both margins to the far side.
+        if (start < pad) return this.GRAIN_NAVIGATION_FRACTION;
+        const first = Math.floor((start - pad) / DEFAULT_TILE_SIZE) * DEFAULT_TILE_SIZE;
+        const last = Math.ceil((start + size + pad) / DEFAULT_TILE_SIZE) * DEFAULT_TILE_SIZE;
+        // paddedRoi rounds the margin up. Leave half a pixel for rounding.
+        return (Math.min(start - first, last - start - size) - 0.5) / size;
+      };
+      return Math.max(guard, Math.min((zoomPercent / 100 - 1) / 2, 1,
+        room(visible.x, visible.width), room(visible.y, visible.height)));
     }
 
     static get DEFAULT_MINIMUM_ROI_FRACTION() {
