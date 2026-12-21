@@ -22,6 +22,11 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
   and geometry incidents. The repeated 20-photo queue kept 4.209 GB available.
   Recheck at natural pressure with both host readings and process charges.
   Do not weaken or add together the app and unified GPU budgets.
+  [Memory follow-up](../performance-table.md#december-21-2026--shared-memory-checks-on-the-neo)
+  through aefe8525 reduced Grade and delivery peaks. Keep the native
+  handoff and Deep Clean warnings, intermittent first-scroll EXR miss
+  and outstanding pressure coverage. Avoid new hard stops on individual
+  draws. The previous cap suppressed an entire live gesture.
 * V1-116. Inspect the actual screen. Window evidence alone is insufficient.
   Preserve immediate Navigator movement and the stationary hold until the
   current grade covers the new area.

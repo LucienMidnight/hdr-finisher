@@ -181,6 +181,19 @@ including 3ded8c50's earlier file. Independent samples at about 250 ms.
   report-only encoding fidelity finding. Do not compare speeds under
   different background loads.
 
+### Verification and limits
+
+Real Sony and all-files checks used e8c16cab with the transfer lifetime
+patch committed as aefe8525. The final cleanup also clears unused views
+on an error before unmapping. [Node](../../codebase/output/neo-pass/reserve/final-node.log)
+2,028 passed, one skipped. [Python](../../codebase/output/neo-pass/reserve/final-python.log)
+5,685 parallel and 53 serial passed, 117 skipped. Existing Starlette
+deprecation. [Desktop](../../codebase/output/neo-pass/reserve/final-desktop.log)
+73 passed. Test inventory counts match all 466 files. No release,
+physical Windows or Linux run, new sustained queue or forced pressure.
+Keep the original 1.089 GB failure and later lows. The five memory
+issues stay open until their individual conditions hold.
+
 ## December 21, 2026 — Cold zoom and Film handoff on the Neo
 
 V1-031. MacBook Neo A18 Pro 8 GB, locked 1408 × 794 disposable Electron,

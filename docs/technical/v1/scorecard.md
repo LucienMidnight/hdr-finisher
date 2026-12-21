@@ -198,6 +198,16 @@ already counted in unified memory a second time. The module PRD owns limits.
 
 ## December 21 Neo performance pass
 
+**Memory follow-up through aefe8525.** [Rows 3–9, 14 and 16](../performance-table.md#december-21-2026--shared-memory-checks-on-the-neo).
+At e8c16cab all 19 Grade steps and both default RAW Proofs passed.
+Deep Clean used 300 MB less at peak than the 453b7a3c replay. The
+traced warning still failed reserve. With separate transfer release
+the native Sony backend peak fell 574 MB, but 1.396 GB was available
+at a warning near the end of upload. Resized exports passed both caps.
+Library Single passed. First scroll showed 49/50 and 50/50 unchanged.
+Keep V1-083, 115 and 118–120 open. The earlier sustained run stands
+only for its tested revision.
+
 **Rows 4–6 · V1-031.** Steve's [manual check on ba2c37d4](../performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)
 accepted the warm transition. Keep his cold 2.9 s hold separate from
 the [controlled replay](../performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo).

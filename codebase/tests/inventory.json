@@ -256,10 +256,10 @@
       "suite": "node",
       "area": "bloom",
       "purpose": "Bloom prefix-copy waits for delivery permission and never submits outdated work",
-      "test_count": 2,
+      "test_count": 3,
       "seconds": {
         "windows": 0.216,
-        "mac": 0.08
+        "mac": 0.1025
       },
       "markers": [],
       "requirements": [],
@@ -2707,10 +2707,10 @@
       "suite": "python",
       "area": "app",
       "purpose": "Checks app memory behavior and regression contracts.",
-      "test_count": 42,
+      "test_count": 45,
       "seconds": {
         "windows": 4.3279,
-        "mac": 3.6525
+        "mac": 4.1721
       },
       "markers": [
         "parametrize",
@@ -4318,7 +4318,7 @@
       "test_count": 122,
       "seconds": {
         "windows": 8.91,
-        "mac": 6.7325
+        "mac": 6.5328
       },
       "markers": [
         "parametrize",
@@ -5629,10 +5629,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
-      "test_count": 60,
+      "test_count": 61,
       "seconds": {
         "windows": 0.1277,
-        "mac": 0.0216
+        "mac": 0.0246
       },
       "markers": [],
       "requirements": [],
@@ -7288,10 +7288,10 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "Film input reserves before allocation and never spends pending retirement or app headroom",
-      "test_count": 15,
+      "test_count": 17,
       "seconds": {
         "windows": 0.0385,
-        "mac": 0.0224
+        "mac": 0.0236
       },
       "markers": [],
       "requirements": [],

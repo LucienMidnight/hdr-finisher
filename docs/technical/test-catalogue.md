@@ -46,7 +46,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/backend-startup.test.js | delivery capture does not preload the backend in ordinary Python startup | 8 | 13.0249 | 6.5878 |  |
 | tests/batch-grid.test.js | batch progress groups each photo without changing badge precedence or retained rows | 3 | 0.0123 | 0.0056 |  |
 | tests/bayer-lens-grid.test.js | Bayer lens bounds cover interior grid nodes, all colours and the bicubic halo | 1 | unknown | 0.0013 |  |
-| tests/bloom-delivery-permit.test.js | Bloom prefix-copy waits for delivery permission and never submits outdated work | 2 | 0.216 | 0.08 |  |
+| tests/bloom-delivery-permit.test.js | Bloom prefix-copy waits for delivery permission and never submits outdated work | 3 | 0.216 | 0.1025 |  |
 | tests/brush-native-feather.test.js | native Feather plans the export reduction grid and needs no viewport halo | 18 | 0.8947 | 0.5326 |  |
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.3995 | 0.2291 |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.253 | 0.1356 |  |
@@ -219,7 +219,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.4384 |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.7532 | 0.2382 |  |
 | tests/test_api.py | Checks api behavior and regression contracts. | 70 | 10.7709 | 4.2582 | needs_native_helper |
-| tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 42 | 4.3279 | 3.6525 | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
+| tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 45 | 4.3279 | 4.1721 | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
 | tests/test_audit_f5_cpu_scope.py | Checks audit f5 cpu scope behavior and regression contracts. | 4 | unknown | 3.8128 |  |
 | tests/test_audit_f5_project_source.py | Checks audit f5 project source behavior and regression contracts. | 2 | unknown | 0.0969 |  |
 | tests/test_audit_f5_source_reload.py | Checks audit f5 source reload behavior and regression contracts. | 6 | unknown | 0.3614 |  |
@@ -314,7 +314,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 1.06 |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.2987 | 0.3081 |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.4645 | 0.6038 |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 122 | 8.91 | 6.7325 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 122 | 8.91 | 6.5328 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.1067 | 0.0601 |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 47 | 4.4021 | 2.7212 |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 2.3266 | 1.7551 |  |
@@ -391,7 +391,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 76 | 23.3658 | 5.3381 | needs_native_helper; needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 60 | 0.1277 | 0.0216 |  |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 61 | 0.1277 | 0.0246 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 10 | 1.624 | 0.1574 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |
@@ -491,7 +491,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 16 | 0.0137 | 0.0085 |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0079 | 0.0051 |  |
 | tests/webgpu-allocation-agreement.test.js | a pan releases its previous source before drawing but charges it until submitted copies finish | 26 | 0.8755 | 0.2335 |  |
-| tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 15 | 0.0385 | 0.0224 |  |
+| tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 17 | 0.0385 | 0.0236 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0117 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0014 |  |
 | tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 88 | 27.3861 | 33.6479 |  |

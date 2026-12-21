@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 21 — Private guide lifetime
+
+[DSC05622 on e8c16cab](../performance-table.md#integrated-neo-checks-at-e8c16cab).
+Deep Clean Luminance at 124.1% first changed in 103 ms, showed 22 live
+pictures at 14.8/s and settled in 82 ms, exact against 453b7a3c. Reject
+the foreground host cutoff that missed every live change. Releasing
+private Bloom scratch preserved the shared image and GPU fence charge.
+The separate heavy Grade replay had 15 live controls, first 15.8–85.5 ms.
+Keep the 20–30 fps goal and pressure warnings open.
+
 ## December 21 — Continuous magnified zoom-out
 
 [Neo repro](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
