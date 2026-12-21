@@ -42,9 +42,9 @@ STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 NEO_STRIPS_REASON = "CPU strips selected to limit memory use on this 8 GB MacBook Neo."
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
-# Each native 18 MP RGBA32F upload is 288 MB. Electron on Windows
+# Each native 18 MP RGBA32F upload is 288 MB. Electron
 # can retain several of these bodies across consecutive saves and Proof.
-WINDOWS_GAIN_MAP_ROW_PIXELS = 18_000_000
+GAIN_MAP_ROW_PIXELS = 18_000_000
 GRAIN_COLUMNS, GRAIN_ROWS = 4096, 512
 DEEP_CLEAN_STREAM_ROWS = 64
 ROW_FILE_MAX_BYTES = 16 * 1024**2
@@ -428,6 +428,7 @@ def _uses_grain_reconstruction(frame):
 
 
 def _render_pair(frame, owner, settings, adjustments):
+    from . import app_memory
     from .delivery import log_delivery, preferences, renderer_record
     from .diagnostics import current_action
     from .exporters import deep_clean_delivery
@@ -534,8 +535,6 @@ def _render_pair(frame, owner, settings, adjustments):
         full_finish = deep_clean and (resized or layout is not None or settings.output_finishing.sharpening != "off")
         raw = getattr(frame, "raw_development", None)
         if grain_trial and not streamed:
-            from . import app_memory
-
             census = app_memory.snapshot()
             starting = max(app_memory.STARTING, census["totalBytes"] + census["reservedBytes"])
             required = (frame.image.nbytes + 288 * 1024**2
@@ -560,7 +559,6 @@ def _render_pair(frame, owner, settings, adjustments):
             model = cpu_delivery_model(frame).as_dict()
         if deep_clean:
             from copy import deepcopy
-            from . import app_memory
             from .denoise_high_iso import write_delivery_source
             preparation = ("delivery-bayer", identity)
             # Two rows-fit phase workers, the sensor, sparse cleanup and
@@ -588,13 +586,23 @@ def _render_pair(frame, owner, settings, adjustments):
             if _router_pid == os.getpid():
                 with _lock:
                     _deep_clean_fit_sources[identity] = kept
-        # Resizing happens after the native creative grade. Keep Grade's
-        # immutable, file-backed source alive until both uploads are done
+        row_upload = grain_trial or deep_clean or resized
+        # Only replace whole-image uploads. Preserve streamed file output,
+        # existing resize transfers and both destination RGBA buffers.
+        small_mac_jpeg = (settings.format == "jpeg_ultrahdr" and app_memory.unified_memory()
+                          and app_memory.machine_memory() <= app_memory.NEO_RAM)
+        direct_rows = ((os.name == "nt" or small_mac_jpeg) and not streamed and not row_upload
+                       and settings.format in {"avif_gain_map", "jpeg_ultrahdr"}
+                       and output[0] * output[1] >= GAIN_MAP_ROW_PIXELS)
+        # Both resize and large native JPEG can release the creative
+        # source before finishing. Upload the second lane afresh when needed.
+        release_source = resized or (small_mac_jpeg and direct_rows)
+        # Keep Grade's immutable file-backed source until both uploads finish
         # instead of copying a 42 MP image into 509 MB of shared memory.
         # Raw development needs a writable destination. Separate workers
         # still need a cross-process transfer.
         borrow = _router_pid == os.getpid() and (streamed or (
-            resized and not raw and reference is None
+            release_source and not raw and reference is None
             and DeliveryFrame.grade_source_frame(frame.image) is not None
             and frame.image.dtype == np.float32 and not frame.image.flags.writeable))
         if borrow:
@@ -626,13 +634,6 @@ def _render_pair(frame, owner, settings, adjustments):
         denoise = getattr(frame, "denoise", None) or DenoiseDocumentSettings()
         from .denoise_measurement import scene_noise_floor, source_identity
         floor = scene_noise_floor(frame)
-        row_upload = grain_trial or deep_clean or resized
-        # Only replace whole-image uploads. Preserve streamed file output,
-        # existing resize transfers, source ownership and both RGBA buffers.
-        socket_rows = borrow and not streamed
-        direct_rows = (os.name == "nt" and not streamed and not row_upload
-                       and settings.format in {"avif_gain_map", "jpeg_ultrahdr"}
-                       and output[0] * output[1] >= WINDOWS_GAIN_MAP_ROW_PIXELS)
         request = {
             "memory": {"source": source_memory, "reference": reference_memory, "raw": raw_memory, **lane_memory},
             "file_sources": file_sources, "streamed": streamed, "lanes": lanes,
@@ -654,8 +655,8 @@ def _render_pair(frame, owner, settings, adjustments):
             "row_file_upload": streamed and not grain_trial and (not deep_clean or full_finish),
             "row_upload": row_upload or direct_rows,
             "direct_rows": direct_rows,
-            "socket_rows": socket_rows,
-            "retire_before_finish": resized and frame.image.nbytes >= SOURCE_SPILL_BYTES,
+            "socket_rows": borrow and not streamed and not direct_rows,
+            "retire_before_finish": release_source and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
             "priority": getattr(frame, "delivery_priority", 20), "created": time.time()}
         _atomic(directory / "request.json", request)

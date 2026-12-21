@@ -83,7 +83,8 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
 
 
 @pytest.mark.parametrize("input_kind", ["grade", "mutable", "other_process", "authored"])
-def test_resized_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, monkeypatch, input_kind):
+@pytest.mark.parametrize("native_jpeg", [False, True])
+def test_row_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, monkeypatch, input_kind, native_jpeg):
     from hdr_finisher import delivery_frames
 
     app = _broker(tmp_path, monkeypatch)
@@ -95,7 +96,14 @@ def test_resized_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, mo
         monkeypatch.setattr(gpu_delivery, "_router_pid", None)
     if input_kind == "authored":
         frame.sdr_reference_image = np.full_like(frame.image, .35)
-    settings = ExportSettings(output_finishing=OutputFinishingSettings(resize_mode="long_edge", long_edge=3))
+    if native_jpeg:
+        monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+        monkeypatch.setattr(app_memory, "machine_memory", lambda: app_memory.NEO_RAM)
+        monkeypatch.setattr(gpu_delivery, "STREAMED_DEFAULT_MAX_PIXELS", 23)
+        monkeypatch.setattr(gpu_delivery, "GAIN_MAP_ROW_PIXELS", 24)
+        settings = ExportSettings(format="jpeg_ultrahdr")
+    else:
+        settings = ExportSettings(output_finishing=OutputFinishingSettings(resize_mode="long_edge", long_edge=3))
     with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
         client.get("/api/delivery/gpu/permit")
         pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
@@ -105,7 +113,10 @@ def test_resized_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, mo
             time.sleep(.01)
         identity = job["id"]
         try:
-            assert not job["streamed"]
+            assert not job["streamed"] and job["row_upload"]
+            assert job["retire_before_finish"] is (input_kind != "mutable")
+            assert job["direct_rows"] is native_jpeg
+            assert job["socket_rows"] is (input_kind == "grade" and not native_jpeg)
             assert {"file_sources", "memory"}.isdisjoint(job)
             session = gpu_delivery.session(identity)
             assert (session.image is frame.image) == (input_kind == "grade")
@@ -137,7 +148,7 @@ def test_native_gain_map_transfer_scope(tmp_path, monkeypatch, format_name, thre
     # Exercise real broker requests on a 6 x 4 image without reserving hundreds
     # of MB per case. A resized mutable source already uses HTTP row uploads.
     app = _broker(tmp_path, monkeypatch)
-    monkeypatch.setattr(gpu_delivery, "WINDOWS_GAIN_MAP_ROW_PIXELS", threshold)
+    monkeypatch.setattr(gpu_delivery, "GAIN_MAP_ROW_PIXELS", threshold)
     frame = _frame()
     settings = ExportSettings(format=format_name)
     if resize:

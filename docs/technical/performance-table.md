@@ -1,3 +1,56 @@
+## December 21, 2026 — Native JPEG and visible Proof on the Neo
+
+DSC08360.ARW 6024 × 4024, default ungraded HDR, direct Fit, original
+Ultra HDR JPEG Q85, full Q88 map. Metadata off and dithering off for
+identity. The default grade has no guarantee enabled. Keep the separate
+[1,000-nit resized control](#december-21-2026--resized-sony-memory-and-recording-on-the-neo).
+One cold app per row on AC, 1408 × 794, hidden debugger recorder off.
+Same action through published file twice, then visible Delivered Proof.
+Three independent GPU jobs each run. Identical HDR, SDR and file checks
+including cross-run file SHA-256 ee100430e3… . Force SDR and Auto
+kept the same full artifact. Decimal GB. Host checks about every 250 ms.
+App and Electron main maxima need not coincide.
+
+| Run | Export / repeat / Proof s | App / main peak | Available low | Mach / percentage then | Warnings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [neo-open](../../codebase/output/open-export-baseline/neo-open.json) | 8.97 / 7.27 / 8.22 | 5.431 / 1.649 | [1.005](../../codebase/output/neo-pass/neo-open.mem) | 1.005 / 2.062 | 19 |
+| [neo-rows](../../codebase/output/open-export-baseline/neo-rows.json) | 7.93 / 7.41 / 7.40 | 3.601 / 0.163 | [1.255](../../codebase/output/neo-pass/neo-rows.mem) | 1.255 / 2.663 | 4 |
+| [neo-borrow](../../codebase/output/open-export-baseline/neo-borrow.json) | 7.64 / 7.10 / 7.51 | 3.089 / 0.167 | [1.326](../../codebase/output/neo-pass/neo-borrow.mem) | 1.326 / 2.835 | 1 |
+| [neo-retire](../../codebase/output/open-export-baseline/neo-retire.json) | 7.73 / 7.16 / 7.48 | 2.582 / 0.159 | [3.951](../../codebase/output/neo-pass/neo-retire.mem) | 2.144 / 3.951 | 0 |
+| [neo-final](../../codebase/output/open-export-baseline/neo-final.json) | 7.79 / 6.95 / 7.14 | 2.989 / 0.159 | [3.522](../../codebase/output/neo-pass/neo-final.mem) | 2.886 / 3.522 | 0 |
+
+Baseline f79d454a. First own picture and exact Fit both 4.071 s, reopen
+after delivery both 3.368 s. RAW development 1.539 / 1.017 s, lens remap
+634 / 654 ms and indexing 491 / 485 ms. 50% exact 767 ms, 100% sharp
+612 ms and Fit return 13 ms. Existing visible pixels during zoom are
+not a new sharp draw. Native whole transfers used 388 MB per lane.
+First GPU readback and handoff 2.086 s, including 1.868 s handoff.
+A 5.431 GB peak during Proof and 1.005 GB low during first export
+fail independently. Preserve both.
+
+Rows on f79d454a reuse the existing acknowledged direct requests of up
+to 32 rows on small unified-memory hosts. Only native Ultra HDR jobs
+at or above the existing 18 MP threshold that otherwise used full uploads.
+First readback plus handoff 1.852 s. Borrow also keeps the same immutable
+file-backed Grade source alive instead of copying 291 MB. Mutable, other
+process, RAW development and separate SDR sources keep their ownership.
+The original resized socket, Windows routes, streamed limit, memory grants,
+pixel validation and CPU recovery stay unchanged.
+
+Retire and final use the same 256 MiB source cutoff as resize. Release
+the creative graph after its GPU work completes, before native finishing.
+The first SDR upload took 290 ms instead of under 1 ms. The combined
+first readback and transfer took 1.767 s, against the original 2.086 s.
+The paired image graphs still use full precision. Original, rows-only
+and borrow-only runs all failed reserve. Do not treat a normal run as
+proof of recovery at warning. [Focused broker](../../codebase/output/neo-pass/broker.log)
+coverage includes interrupted rows, validation and ownership.
+Final code replay after cleanup, 3.458 s to first and exact Fit,
+3.002 s on reopen. 50%, 100% and return to Fit exact in 580, 465
+and 2 ms. Worst of the two retained runs 2.989 GB app peak,
+3.522 GB available, secondary minimum 2.031 GB, normal pressure.
+Both came after the unmodified control. No cold speed qualification.
+
 ## December 21, 2026 — One Deep Clean native pass on the Neo
 
 V1-030, V1-031, V1-120. Same heavy 42 MP Sony, 1408 × 794, AC and

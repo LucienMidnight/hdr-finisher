@@ -314,7 +314,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 1.06 |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.2987 | 0.3081 |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.4645 | 0.6038 |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 118 | 8.91 | 5.7959 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 122 | 8.91 | 5.7959 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.1067 | 0.0601 |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 47 | 4.4021 | 2.7212 |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 2.3266 | 1.7551 |  |

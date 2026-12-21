@@ -1,3 +1,16 @@
+## December 21 — Native Ultra HDR JPEG transfers on small unified memory
+
+On an 8 GB unified-memory host a 24 MP whole upload pushed the app to
+5.431 GB at Proof. For native Ultra HDR JPEG at or above 18 million
+output pixels, replace whole uploads with the existing acknowledged
+HTTP rows. Only borrow a same-process immutable file-backed Grade source
+without RAW development or a separate SDR image. From 256 MiB release
+the creative GPU resources before finishing, as for resize. Pay for a
+fresh SDR upload. The [Neo comparison](../../technical/performance-table.md#december-21-2026--native-jpeg-and-visible-proof-on-the-neo)
+preserved both exports and independent full-size Proof bytes. Keep the
+previous failures under V1-118. No new allowance, renderer switch,
+streamed size increase or change for larger machines.
+
 ## December 21 — Intermediate Clean Grain
 
 On the 8 GB Neo use the compact Fit reconstruction workspace for
