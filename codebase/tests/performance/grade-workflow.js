@@ -513,11 +513,51 @@ async function main() {
   } finally { save(); }
 }
 
+// Use the independent host clock for the reserve. Desktop samples and
+// evictions are observations within each interval, not proof of causation.
+// In particular, availableBytes can change source when pressure clears.
+function memoryIncidents({ memory, rows, timeOrigin, activity = [] }) {
+  const incidents = [];
+  let current;
+  for (const sample of memory) {
+    const at = sample.at - timeOrigin;
+    const below = sample.availableBytes < sample.systemReserveBytes;
+    // An unavailable pressure code cannot establish or clear a warning.
+    if (!below && sample.macPressureLevel == null) continue;
+    if (!below && sample.macPressureLevel === 1) {
+      if (current) current.normalAt = at;
+      current = null;
+      continue;
+    }
+    if (!current) {
+      current = { start: at, normalAt: null, belowReserve: 0, low: null, steps: [] };
+      incidents.push(current);
+    }
+    const row = rows.find(r => r.start <= at && at <= r.end);
+    if (row && !current.steps.includes(row.key)) current.steps.push(row.key);
+    if (below) current.belowReserve++;
+    if (!current.low || sample.availableBytes < current.low.availableBytes) {
+      const { machBytes, percentBytes } = sample.hostTrace ?? {};
+      current.low = { at, availableBytes: sample.availableBytes, machBytes, percentBytes,
+        appBytes: sample.totalBytes, pressure: sample.macPressureLevel };
+    }
+  }
+  for (const incident of incidents) {
+    const events = activity.filter(e => e.at >= incident.start && e.at < (incident.normalAt ?? Infinity));
+    incident.firstWarningAt = events.find(e => e.kind === 'memory sample'
+      && ['moderate', 'critical'].includes(e.pressure))?.at ?? null;
+    incident.trims = events.filter(e => e.kind === 'cache reclaim').map(({ at, bytes, byKind }) => ({ at, bytes, byKind }));
+  }
+  return incidents;
+}
+
 function verifyRun(report) {
   if (report.textureStages) assert.equal(report.rows.filter(r => r.stageMs).length, 4);
   const m = report.memoryObserver;
   assert.ok(m && !report.captureError, report.captureError || 'Missing memory observer');
   const samples = report.memory;
+  report.memoryIncidents = memoryIncidents(report);
+  for (const incident of report.memoryIncidents) console.log('Host memory', JSON.stringify(incident));
   console.log('Memory in bytes', { app: Math.max(...samples.map(s => s.totalBytes)), gpu: m.peakAllocatorBytes,
     minimumAvailable: Math.min(...samples.map(s => s.availableBytes)), settled: samples.at(-1)?.totalBytes });
   console.log('Response flags (no live draw or first change beyond 200 ms)', report.flags);
@@ -533,5 +573,5 @@ function verifyRun(report) {
     'Host reserve breached');
   assert.ok(samples.at(-1).totalBytes <= 3.4e9, 'App did not settle under target');
 }
-module.exports = { navigation, verifyRun, textureStages };
+module.exports = { navigation, verifyRun, textureStages, memoryIncidents };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

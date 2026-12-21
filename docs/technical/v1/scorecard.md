@@ -40,8 +40,9 @@ first correct picture and to the exact settled result separately.
 showed a reserve breach after zoom and an older image during pans
 after Texture. The [Navigator replay](../performance-table.md#december-20-2026--post-edit-navigator-handoff-on-the-neo)
 passed all 19 steps at normal pressure. The [December 21 run](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
-passed 25 steps on `749b2bad`. V1-115 needs live confirmation of
-recovery from an OS warning. V1-116 needs physical evidence for a
+passed 25 steps on `749b2bad`. V1-115 recorded two [live warnings](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo).
+Both triggered reclamation after the low. Keep both reserve failures.
+The runner bounds inspector copies to 1 MiB for the two Grade tests. V1-116 needs physical evidence for a
 wider frame seen in isolated window capture. For V1-117 use the
 [whole-drag results](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).
 [Cold Bloom on DSC05293](../performance-table.md#december-20-2026--shared-clean-grain-image-for-bloom-and-hsl)

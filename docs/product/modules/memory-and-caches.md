@@ -5,7 +5,9 @@ kernel VM pressure and the process dispatch notification. Use the
 same kernel reader as resource preflight. An unavailable or malformed
 reading leaves the notification in force. Keep the existing pressure
 levels, reserve calculation and trim cooldown. [Three missed polls](../../technical/performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
-would now request one trim. Confirm live recovery on recurrence.
+would now request one trim. [Two live warnings](../../technical/performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo)
+triggered reclamation. Both crossed the reserve before the desktop
+received the warning. The 2 GB requirement remains open for V1-115.
 
 ## December 21 — Releasing the raw zoom region
 

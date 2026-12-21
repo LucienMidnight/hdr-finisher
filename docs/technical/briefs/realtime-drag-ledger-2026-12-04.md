@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 21 — Live memory warnings
+
+V1-115. [Grade memory incidents](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo). On the first zoom and pan, macOS
+warned after native allocations had begun. Both warnings triggered
+one Grade reclaim. Limiting the diagnostic recorder removed unused
+copies, but a pan still crossed reserve. No change to drag scheduling,
+rendering, cache shares or the thresholds.
+
 ## December 21 — Grade panel review
 
 [Grade control measurements](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo). The previous optimization covered Detail,

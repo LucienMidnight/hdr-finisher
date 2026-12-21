@@ -5,7 +5,8 @@ const ws=require('../node_modules/playwright-core/lib/utilsBundle').ws;
 // Network.enable controls inspector storage only. Keep response capture
 // available by default for drivers that read bodies through Playwright.
 const limits = {maxPostDataSize: 1};
-exports.limitResponseCopies = bytes => {
+exports.limitResponseCopies = (bytes, { maxPostDataSize = 1 } = {}) => {
+  limits.maxPostDataSize = maxPostDataSize;
   limits.maxTotalBufferSize = bytes;
   limits.maxResourceBufferSize = bytes;
 };

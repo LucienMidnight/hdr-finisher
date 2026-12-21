@@ -2,13 +2,28 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Live pressure follow-up
+
+V1-117 verified on `5fde1e8f`. [Panel review](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo).
+V1-115 remains open. [Grade memory incidents](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo). The desktop relay worked
+twice and the low preceded the trim twice. The integrated control
+passed under normal pressure. Keep the warning runs as failures.
+Next decision is whether to trade warm pan revisits for a smaller
+first native allocation on a busy Neo. Keep presentation and the
+2 GB reserve unchanged.
+
+[Node](../../../codebase/output/v1-117-panels/all-node.log) and
+[Python](../../../codebase/output/v1-117-panels/all-python.log)
+passed 2,008 and 5,728 tests. 118 skipped. Existing Starlette
+deprecation warning. [Focused checks](../../../codebase/output/v1-117-panels/focused.log)
+and [warning report](../../../codebase/output/v1-117-panels/pressure-test.log).
+
 ## December 21 · Cross-module review
 
 V1-117 expanded the panel optimization to Tone, Exposure Bands, Color,
 Highlight Compression, wheel sliders and Film Look. Both HSL panels
 reuse wheel geometry. [Grade control measurements](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo) covers 13 representative
-gestures and the limits of the result. V1-115 still needs recovery
-evidence during a real macOS warning.
+gestures and the limits of the result. See the live pressure follow-up above for V1-115.
 
 ## December 21 · Overnight handoff
 

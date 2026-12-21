@@ -1012,10 +1012,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "a visited realtime cell must have a verified exact picture to qualify a baseline",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0014,
-        "mac": 0.3167
+        "mac": 0.3289
       },
       "markers": [],
       "requirements": [],

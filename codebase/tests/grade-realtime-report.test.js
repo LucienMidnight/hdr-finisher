@@ -87,3 +87,25 @@ test("a wide drag drains the last mouse move before releasing a failed sweep", a
   await assert.rejects(gesture({ mouse }, locator, { linearSweep: true }), /first move failed/);
   assert.deepEqual(events, ["down", "move", "move", "drained", "up"]);
 });
+
+test("Grade distinguishes the host reserve, desktop warning and actual eviction on the picture clock", () => {
+  const { memoryIncidents } = require("./performance/grade-workflow.js");
+  const sample = (at, macPressureLevel, availableBytes) => ({ at: 10000 + at, macPressureLevel,
+    availableBytes, totalBytes: 2.4e9, systemReserveBytes: 2e9, hostTrace: { machBytes: 1.4e9, percentBytes: 3e9 } });
+  const [zoom, pan] = memoryIncidents({ timeOrigin: 10000, rows: [
+    { key: "zoom", start: 100, end: 500 }, { key: "pan", start: 800, end: 1200 }],
+    memory: [sample(100, 1, 3e9), sample(250, 2, 1.6e9), sample(500, 2, 1.4e9),
+      sample(650, null, 3e9), sample(750, 1, 3e9), sample(1000, 2, 2.1e9)],
+    activity: [{ kind: "memory sample", at: 310, pressure: "moderate" },
+      { kind: "cache reclaim", at: 620, bytes: 43e6 }, { kind: "cache reclaim", at: 760, bytes: 1e6 }] });
+  assert.deepEqual(zoom.steps, ["zoom"]);
+  assert.equal(zoom.belowReserve, 2);
+  assert.equal(zoom.low.at, 500);
+  assert.equal(zoom.low.percentBytes, 3e9);
+  assert.equal(zoom.firstWarningAt, 310);
+  assert.deepEqual(zoom.trims.map(t => t.bytes), [43e6]);
+  assert.equal(zoom.normalAt, 750);
+  assert.equal(pan.belowReserve, 0);
+  assert.equal(pan.normalAt, null);
+  assert.equal(pan.firstWarningAt, null);
+});

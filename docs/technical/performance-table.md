@@ -1,3 +1,46 @@
+## December 21, 2026 — Grade memory incidents on the Neo
+
+V1-115 on `5fde1e8f`, 8 GB Neo, 1408 × 794 at 2×, AC.
+Same 19-step heavy DSC05622.ARW grade throughout. Every completed
+run reached exact with no uncovered or old-grade frames, hidden
+scope graphs or CPU fallbacks. Twenty bounded peak readings per run.
+Keep both reserve failures. Outside load varied, including the Codex
+process (421–822 MB peak across runs). Do not use the warning runs
+for speed comparisons or attribute the difference to one cache.
+
+* [Original recorder](../../codebase/output/v1-117-panels/standard/workflow.json).
+  First zoom at 26.68 s entered a warning. Fourteen samples below
+  2 GB. At 27.05 s the reserve reading was 1.189 GB (Mach), against
+  2.577 GB from the kernel percentage. App charge rose from 1.804 to
+  2.456 GB, including GPU helper 1.366 GB and main renderer 665 MB.
+  Desktop relay at 27.19 s. Grade freed 43 MB of masks and Film
+  checkpoints at 27.59 s after the GPU fence. Normal at 30.13 s.
+* [Bounded recorder](../../codebase/output/v1-117-panels/bounded/workflow.json).
+  The renderer pair peaked at 332 MB during Print, previously
+  586 MB. The first pan still triggered ten low samples. At 30.24 s
+  the low was 1.296 GB against 2.749 GB, app 2.373 GB, GPU helper
+  1.566 GB and main renderer 386 MB. Relay and 105 MB of masks and
+  Film checkpoints released at 30.73 s. Normal at 32.79 s.
+* [Integrated run](../../codebase/output/v1-117-panels/recorded/workflow.json).
+  Normal pressure throughout. Minimum available 3.006 GB, secondary
+  Mach minimum 1.466 GB. Peak app 2.394 GB, GPU allocator 773 MB.
+  First zoom sharp at 1.010 s and revisit at 376 ms.
+  [Fixed matrix](../../codebase/output/v1-117-panels/matrix-check/matrix.json)
+  also passed Shadows, Local Exposure and Film Grain at Fit.
+
+The [first recorder trial](../../codebase/output/v1-117-panels/no-bodies/run.log)
+omitted the POST body the Local mask helper verifies. It timed out
+before grading. Keep up to 1 MiB of request and response data in the
+inspector for these two tests. No application transfers change.
+
+Both warnings arrived after the low point. Immediately beforehand
+the normal kernel estimates were 3.350 GB while Mach showed 1.572
+and 1.591 GB. A return to normal switches readers. It does not prove
+that the trim restored 2 GB of free pages. Retain the existing
+pressure rule, both readings and the hard reserve. A preventive
+change would have to act before the first native upload while
+preserving Fit, on-screen tiles and the exact post-edit handoff.
+
 ## December 21, 2026 — Grade control updates on the Neo
 
 V1-117 on the 8 GB Neo, AC, 1408 × 794 at 2×. A [focused copy](../../codebase/output/v1-117-panels/probe.cjs)
