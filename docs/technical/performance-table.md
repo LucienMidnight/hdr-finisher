@@ -1,3 +1,77 @@
+## December 21, 2026 — Default RAW remap on the Neo
+
+V1-083, V1-030. A18 Pro, 8 GB, AC, unlocked 1408 × 794 Electron.
+One worker, stock automatic CPU strips, Q100 16-bit HDR JPEG XL at
+source size, no grade or fixed 1,000 nit cap. Each file has its own
+decode and validation. No forced pressure or changed thresholds.
+Desktop timing starts with the queue, including source development.
+
+**Reserve failure.** [Run 1](../../codebase/output/grain-native-readback/batch-queue-6vhtcc/queue/queue.json)
+started on b719442e plus the resize and diagnostic changes committed
+in ca3ae643. DSC00636 delivered in 32.44 s. Its worker peaked at
+1.347 GB in the first 6.5 s, entire app 1.996 GB, reserve 4.639 GB
+for that photo. 14 published by 290.60 s. The observer cancelled the
+queue at 70.67%, 298.38 s. No 20-file verification. Safari Safe
+Browsing had a brief startup spike. Exclude this run from speed ratios.
+
+* [1,178 readings](../../codebase/output/grain-native-readback/batch-queue-6vhtcc/memory.json)
+  at ~250 ms, 340 ms maximum gap. Seven warnings. At the first,
+  photo 15 DSC00786.ARW had a 1.032 GB worker, 1.697 GB entire app.
+  Mach 1.781 GB against percentage 3.608 GB. 211 ms earlier, still
+  normal pressure, Mach 1.563 GB against 3.264 GB. The partial outside
+  footprint had grown from 6.66 to 7.88 GB before the warning, including
+  Creative Cloud. Keep outside charges separate from system availability.
+* The [worker log](../../codebase/output/grain-native-readback/batch-queue-6vhtcc/backend.log)
+  puts the warning at completion of the 1.77 s Lensfun step. The
+  7,968 × 5,320 float32 RGB input and output alone were 509 MB each.
+  The next sample 262 ms later recovered to 2.224 GB as the worker
+  shed 414 MB. Desktop trim was logged about 0.8 s after the low,
+  with no reclaimable Grade resources. This is a separate incident
+  from the 1.089 GB DSC00636 failure. No proof of successful warning
+  handling from either.
+
+**Matched source probe.** [One worker only](../../codebase/output/neo-pass/lens.py),
+no desktop or final encoding. 250 ms process charge, decimal GB,
+fresh process, same cached RAW, through the read-only source handoff.
+Control ca3ae643. Trial mapped the remap directly into scratch. Integrated
+probe includes the normal spill function. No winner on time. Resident
+set size includes mapped file pages and stayed around 1.82–2.13 GB.
+Do not add those pages to process footprint.
+
+| Source | Original | Trial | Integrated | Float32 result |
+| --- | --- | --- | --- | --- |
+| DSC00786 | [4.43 s, 1.833 GB](../../codebase/output/neo-pass/lens-786-old.mem) | [4.79 s, 1.321 GB](../../codebase/output/neo-pass/lens-786-trial.mem) | [4.31 s, 1.335 GB](../../codebase/output/neo-pass/lens-786-new.mem) | [Identical](../../codebase/output/neo-pass/lens-786-new.log) |
+| DSC00636 | [4.56 s, 2.097 GB](../../codebase/output/neo-pass/lens-636-old.mem) | [4.68 s, 1.459 GB](../../codebase/output/neo-pass/lens-636-trial.mem) | [4.48 s, 1.483 GB](../../codebase/output/neo-pass/lens-636-new.mem) | [Identical](../../codebase/output/neo-pass/lens-636-new.log) |
+
+**Integrated repeat.** Started on ca3ae643 plus the remap and diagnostic changes.
+The d73a6131 checkpoint during the queue changed no worker code. [20 distinct RAWs](../../codebase/output/grain-native-readback/batch-queue-Rp6UEk/queue/delivery.json)
+matched all 20 original CPU file hashes. Last publication 444.89 s,
+[queue](../../codebase/output/grain-native-readback/batch-queue-Rp6UEk/queue/queue.json)
+445.03 s. 7.78–32.97 s per photo, 767 progress states with no early
+100%. Up to 0.755 s between Rendering HDR updates. Finishing to
+publication took up to 3.32 s without a change, outside tile work.
+Use the 204-tile Clean Grain check separately for V1-082.
+
+11 remaps used the direct file, one other image spilled normally,
+eight stayed in RAM. [1,765 readings](../../codebase/output/grain-native-readback/batch-queue-Rp6UEk/memory.json),
+354 ms max interval, every worker counted. App peak 1.694 GB, last
+0.668 GB. Minimum available 4.209 GB, secondary Mach low 1.992 GB,
+normal pressure throughout. On DSC00636, worker peak in the first
+6.5 s fell from 1.347 to 0.765 GB and app peak 1.996 to 1.419 GB.
+Publication 32.44 → 32.97 s. DSC00786 published in 30.54 s with
+4.810 GB minimum available. Earlier outside activity differed.
+The change reduces simultaneous allocations. A new warning during
+delivery remains untested. No extra file retention or encoder change.
+
+[Separate smoke](../../codebase/output/grain-native-readback/batch-queue-smoke-9Nsqpd/queue-smoke/delivery.json)
+on d73a6131 with the same remap. Sony 33.61 s, Canon 16.44 s.
+Independent full-size [Sony Proof](../../codebase/output/grain-native-readback/batch-queue-smoke-9Nsqpd/queue-smoke/proof-1.json)
+35.18 s, [Canon Proof](../../codebase/output/grain-native-readback/batch-queue-smoke-9Nsqpd/queue-smoke/proof-2.json)
+15.93 s after source preparation. Both byte-identical. Peak app
+1.796 GB, reserve 4.123 GB, Mach low 2.027 GB. All 446 samples normal.
+T3 activity at launch. [Focused tests](../../codebase/output/neo-pass/lens-tests.log)
+passed all 125 batch, Lensfun and signed RAW cases.
+
 ## December 21, 2026 — Launch and quit on the Neo
 
 V1-030, b719442e plus timing probes. 8 GB A18 Pro on AC, disposable

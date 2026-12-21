@@ -1,3 +1,11 @@
+## December 21 — Default RAW source scratch
+
+The low-memory unified [batch remap](memory-and-caches.md#december-21--batch-lensfun-overlap)
+writes directly to the source file already needed for delivery.
+Keep the exact Lensfun strips and the separate output needed for
+serial retry. No changes to the renderer decision, Proof, ceiling
+or publication. Preserve the warning in V1-083.
+
 ## December 21 — Bounded native unpack for resize
 
 Resized GPU export and Proof unpack the native creative capture into

@@ -1,3 +1,13 @@
+## December 21 — Batch Lensfun overlap
+
+For ungraded batch RAWs on unified-memory machines up to 8 GiB,
+write a large Lensfun output into the job's existing source spill.
+Use the 256 MiB spill threshold and check disk space first. Finish
+normalisation before flushing and reopening the same file read-only.
+Retain normal spilling for copies and changed views. Close maps
+before deleting scratch. Keep session sharing, saved grades, other
+machines and all limits unchanged. [Neo incident and source checks](../../technical/performance-table.md#december-21-2026--default-raw-remap-on-the-neo).
+
 ## December 21 — Large resize scratch
 
 Keep the existing GPU and host reservations. On the 42 MP portrait

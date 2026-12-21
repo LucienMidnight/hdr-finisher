@@ -18,14 +18,19 @@ import numpy as np
 
 SOURCE_SPILL_BYTES = 256 * 1024 * 1024
 _batch_source_buffers = ContextVar("batch_source_buffers", default=False)
+_lens_scratch = ContextVar("lens_scratch", default=None)
 
 
 @contextmanager
-def batch_source_buffers():
+def batch_source_buffers(*, lens_scratch=None):
+    # Only a batch worker with job-owned scratch can adopt the remap as
+    # its final source. Other callers only request anonymous mappings.
     token = _batch_source_buffers.set(True)
+    lens_token = _lens_scratch.set(lens_scratch)
     try:
         yield
     finally:
+        _lens_scratch.reset(lens_token)
         _batch_source_buffers.reset(token)
 
 
@@ -42,6 +47,20 @@ def mapped_source_array(shape, dtype=np.float32, *, order="C"):
 def empty_source_array(shape, dtype=np.float32):
     output = mapped_source_array(shape, dtype)
     return np.empty(shape, dtype=dtype) if output is None else output
+
+
+def empty_lens_array(shape):
+    scratch = _lens_scratch.get()
+    if scratch is None or math.prod(shape) * np.dtype(np.float32).itemsize < SOURCE_SPILL_BYTES:
+        return empty_source_array(shape)
+    directory = Path(scratch.enter_context(tempfile.TemporaryDirectory(prefix="batch-source-")))
+    frame = DeliveryFrame(directory / "lens.rgb", shape)
+    frame.check_space()
+    output = frame._open_map("w+")
+    # Only this exact array may be adopted. A transformed copy or even
+    # a different view must take the normal spill path.
+    output._batch_lens_frame = frame
+    return output
 
 
 def source_float32(source, *, copy=True):

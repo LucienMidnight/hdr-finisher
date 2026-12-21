@@ -16,7 +16,7 @@ import numpy as np
 from .import_bands import run_bands
 
 from .color import aces2065_to_acescg, transform_float32_bounded
-from .delivery_frames import empty_source_array, source_float32
+from .delivery_frames import empty_lens_array, empty_source_array, source_float32
 from .dng_color import D60_XYZ, XYZ_D60_TO_ACESCG, chromatic_adaptation_matrix
 from .lens_correction import correct_frame, native_lens_database
 from .models import LensCorrectionSettings, RawImportSettings
@@ -590,7 +590,7 @@ def _apply_raw_corrections(
             cancelled=cancelled,
             consume_input=True,
             progress=progress,
-            allocate_output=empty_source_array,
+            allocate_output=empty_lens_array,
             to_acescg=aces2065_to_acescg if legacy_aces else None,
         )
         diagnostic("raw", "development_lens", photo={"id": str(path), "name": path.name},

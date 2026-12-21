@@ -791,3 +791,30 @@ def test_large_avif_memory_warning_gates_on_ram_and_megapixels():
     assert _large_avif_memory_warning((8334, 12000, 3), ram_bytes=32 * 1024**3) is None
     warning = _large_avif_memory_warning((6354, 9600, 3), ram_bytes=8 * 1024**3)
     assert warning is not None and "50 MP" in warning and "HDR JPEG XL" in warning
+
+
+def test_lens_remap_becomes_read_only_batch_source_without_copy(monkeypatch):
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+    from hdr_finisher import batch_export, delivery_frames
+
+    shape = (137, 128, 3)
+    pixels = np.linspace(-1, 2, np.prod(shape), dtype=np.float32).reshape(shape)
+    monkeypatch.setattr(delivery_frames, "SOURCE_SPILL_BYTES", pixels.nbytes)
+    with ExitStack() as scratch, ExitStack() as maps:
+        with delivery_frames.batch_source_buffers(lens_scratch=scratch):
+            assert not isinstance(delivery_frames.empty_lens_array((1, 1, 3)), np.memmap)
+            image = delivery_frames.empty_lens_array(shape)
+            image[:] = pixels
+        file = Path(image.filename)
+        session = SimpleNamespace(image=image, retouch_original=image, sdr_reference_image=image[::-1],
+                                  render_cache=SimpleNamespace())
+        batch_export._spill_worker_source(session, scratch, maps)
+        del image
+        assert session.image is session.retouch_original is session.render_cache.image
+        assert session.image.mode == "r" and file.samefile(session.image.filename)
+        assert session.image.tobytes() == pixels.tobytes()
+        assert session.sdr_reference_image.tobytes() == pixels[::-1].tobytes()
+        assert not file.samefile(session.sdr_reference_image.filename)
+        assert not isinstance(delivery_frames.empty_lens_array(shape), np.memmap)
+    assert not file.exists()

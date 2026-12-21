@@ -102,7 +102,8 @@ def instrument(folder, task):
         assert not adjustments.hdr.highlight_section_enabled and not session.denoise.enabled
         assert settings.quality == 100 and settings.guarantee_hdr_peak and settings.jpegxl_precision == "uint16"
         receipt.update(shape=list(session.image.shape), fingerprint=session.source_fingerprint_sha256,
-                       white=session.hdr_reference_white_nits)
+                       white=session.hdr_reference_white_nits,
+                       source_backing=Path(getattr(session.image, "filename", None) or "memory").name)
         frames = render(session, settings, adjustments, directory, **options)
         frame, = frames
         assert list(frame.shape) == receipt["shape"]

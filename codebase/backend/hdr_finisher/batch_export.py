@@ -490,12 +490,18 @@ def _spill_worker_source(session, scratch, maps, skip=()):
                and pixels.nbytes >= SOURCE_SPILL_BYTES and id(pixels) not in skip}
     if not sources:
         return
-    directory = Path(scratch.enter_context(tempfile.TemporaryDirectory(prefix="batch-source-")))
+    directory = None
     replacements = {}
     for field, source in sources.items():
         key = id(source)
         if key not in replacements:
-            frame = DeliveryFrame.spill(directory / f"{field}.rgb", source)
+            frame = getattr(source, "_batch_lens_frame", None)
+            if frame is not None:
+                source.flush()
+            else:
+                if directory is None:
+                    directory = Path(scratch.enter_context(tempfile.TemporaryDirectory(prefix="batch-source-")))
+                frame = DeliveryFrame.spill(directory / f"{field}.rgb", source)
             replacements[key] = maps.enter_context(frame.map("r"))
         setattr(session, field, replacements[key])
     del source, pixels
@@ -510,6 +516,7 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
     from .projects import open_document, validate_saved_document
     from .exporters import build_export_backends, publish_export_exclusive
     from .capabilities import probe_capabilities
+    from .app_memory import machine_memory, NEO_RAM, unified_memory
     from .delivery_frames import batch_source_buffers
     from .export_timing import export_clock
     store = SessionStore(grade_import_parallel=True)
@@ -521,7 +528,10 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
         source_path = Path(photo["source_path"])
         document = validate_saved_document(photo["grade"]) if photo.get("grade") else None
         skip = ()
-        with source_work(priority=20, cancelled=cancelled), batch_source_buffers():
+        # Ungraded RAWs have no retouch or saved transforms that could
+        # require a second spill. Keep larger systems on the RAM path.
+        direct = document is None and unified_memory() and machine_memory() <= NEO_RAM
+        with source_work(priority=20, cancelled=cancelled), batch_source_buffers(lens_scratch=scratch if direct else None):
             shared_session = (_open_shared_source(shared_source, source_path.resolve() if document else source_path, document, maps)
                               if shared_source is not None else None)
             if shared_session is not None:

@@ -2816,7 +2816,7 @@
       "suite": "python",
       "area": "batch",
       "purpose": "Result-based batch orchestration checks; tiny disposable sources only.",
-      "test_count": 39,
+      "test_count": 40,
       "seconds": {
         "windows": 77.6426,
         "mac": 13.9616
