@@ -941,7 +941,7 @@
       try { return await reduceNative(check,action,timing,partsFor,reduce,display,scratch); }
       finally { scratch?.close(); }
     }
-    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels, prepareOnly = false) {
+    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels, prepareOnly = false, pairedGuide = null) {
       const targetSize = !guide && !displayRegion && !residentOnly ? outWidth + "x" + outHeight : null;
       let buildingFit = false;
       const canPrepare = () => (!foregroundRuns || (buildingFit && foregroundFit === targetSize)) && current();
@@ -1010,7 +1010,7 @@
           let hit = false, nativeCores = 0;
           const stages = {};
           const timing = (label, ms) => { stages[label] = (stages[label] || 0) + ms; };
-          let companion;
+          let companion, extraGuide;
           try {
             if (displayRegion) {
               const bytes = [...missing.values()].reduce((sum,r) => sum+r.width*r.height*pixelBytes,0);
@@ -1039,10 +1039,31 @@
                   retained:Boolean(filteredCache)
                 },action);
               }
+              // Both consumers need the original float planes. Add the guide
+              // to the same native walk, preserving the order of contributions
+              // within each grid. Never use the compact zoom representation.
+              if (pairedGuide) {
+                const {width, height} = pairedGuide;
+                const rows = rowsPerBuffer(width, pixelBytes);
+                if (rows && !(fittedGuide?.width === width && fittedGuide.height === height)) {
+                  extraGuide = { width, height, bandWidth: width, bands: [] };
+                  try {
+                    await allocateBands(fullBands(width,height,rows),extraGuide.bands,
+                      "High ISO reduced planes",pixelBytes,action,{reclaim:false});
+                    check();
+                  } catch (error) {
+                    if (!error.grainReason) throw error;
+                    releaseFit(extraGuide);
+                    extraGuide = null;
+                  }
+                }
+              }
               if (!displayRegion && !guide && !residentOnly) {
                 companion = await prepareMiddleZoom(levels,outWidth*outHeight*pixelBytes,action,check);
               }
-              const grids = [{width:outWidth,height:outHeight,bands}, ...(companion ? [companion] : [])];
+              const grids = [{width:outWidth,height:outHeight,bands}];
+              if (extraGuide) grids.push(extraGuide);
+              if (companion) grids.push(companion);
               nativeCores = await reduceGrids(grids,check,action,timing,Boolean(displayRegion));
             }
             check();
@@ -1050,6 +1071,10 @@
             if (displayRegion) displayed = picture;
             else if (guide) fittedGuide = picture;
             else {
+              if (extraGuide) {
+                releaseFit(fittedGuide);
+                fittedGuide = extraGuide;
+              }
               fitted = picture;
               builtFit = !hit;
               restoredFit = hit;
@@ -1059,7 +1084,7 @@
             renderer.recordStage(displayRegion ? "high-iso-display-planes" : "high-iso-fit-planes",
               {durationMs:performance.now()-start,width:outWidth,height:outHeight,region:displayRegion,
                 reusedPixels,nativeCores,background:prepareOnly,
-                cacheHit:hit,lens:Boolean(header.lens),stages,middleZoom:companion?.longEdge,middleZoomBytes:companion?.bytes});
+                cacheHit:hit,lens:Boolean(header.lens),stages,pairedGuide:extraGuide?.width,middleZoom:companion?.longEdge,middleZoomBytes:companion?.bytes});
           } catch (error) {
             if (!displayRegion && !guide && error.name === "AbortError") {
               globalThis.HDRDiagnostics?.event?.("denoise","high_iso_fit_cancelled",{
@@ -1070,10 +1095,12 @@
             }
             if (!response?.bodyUsed) await response?.body?.cancel().catch(()=>{});
             bands.forEach(band => band.sum.release());
+            releaseFit(extraGuide);
             releaseFit(companion);
             throw error;
           }
         }
+        if (pairedGuide) return; // Blend only when each consumer is ready.
         if (prepareOnly) {
           // Publish a disk hit before preparing the optional middle. The
           // caller schedules another idle turn so a Fit draw can take over.
@@ -1119,6 +1146,11 @@
         } catch (error) { out.release(); throw error; }
       },prepareOnly,targetSize);
       return prepareOnly ? pending.finally(queueFitSave) : pending;
+    }
+    function prepareFitAndGuide(frame, guide, current, action, levels) {
+      if (hasFit(frame.width,frame.height)
+          || (fittedGuide?.width === guide.width && fittedGuide.height === guide.height)) return;
+      return fit(frame.width,frame.height,null,current,action,false,null,false,levels,false,guide);
     }
     const prepareFit = (w,h,current,levels) => fit(w,h,null,current,null,false,null,false,levels,true);
     function clearPictures() {
@@ -1189,7 +1221,7 @@
       return pending;
     }
     return {get width() { return sceneWidth; }, get height() { return sceneHeight; },
-      get geometryKey() { return geometryKey; }, native,writeNativeLens,writeDelivery,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+      get geometryKey() { return geometryKey; }, native,writeNativeLens,writeDelivery,fit,prepareFit,prepareFitAndGuide,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

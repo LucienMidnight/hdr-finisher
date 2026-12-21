@@ -312,6 +312,11 @@ async function main() {
         for (const [label, selector, target, denoiseControl] of SLIDERS.filter(([label]) => filter.test(label))) {
           const slider = await reveal(page, selector), value = Number(await slider.inputValue());
           assert.ok(await slider.isEnabled(), selector);
+          // The side panel can finish changing the Fit rectangle between
+          // Apply and the next input. Keep both observations, before edits.
+          if (values['guide-samples'] && values.geometry && !photo.beforeFirstDrag && zoom === 'Fit') {
+            photo.beforeFirstDrag = await releaseSample(page, path.dirname(output), path.basename(output), name + '-before-drag');
+          }
           const zoomTarget = zoom === '100' ? (label === 'Clarity' ? 12 : target * .5)
             : zoom === '74' || zoom === '165' ? target * .75 : target;
           const next = Math.abs(value - zoomTarget) < Math.abs(target) * .05 ? target * .4 : zoomTarget;

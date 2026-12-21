@@ -2,6 +2,11 @@
 
 ## December 21 — Luminance after perspective
 
+[Paired reduction](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) plus 2db4771e cut preparation by 7.42 s and Apply by 4.86 s
+in the matched runs. Luminance at Fit 70 ms first and 19.0/s over
+the gesture. 124.1% 102 ms and 13.6/s. Clarity remains 7/s at Fit.
+Keep the reserve failure at 1.231 GB.
+
 [Fit and native comparison](../performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo)
 on DSC05622. Heavy separate passes drew 19.4/s at Fit, 14.8/s at 124.1%.
 Clarity at Fit about 7/s. Removing a 4–8 s second native walk helped

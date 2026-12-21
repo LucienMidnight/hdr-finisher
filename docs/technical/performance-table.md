@@ -1,3 +1,49 @@
+## December 21, 2026 — One Deep Clean native pass on the Neo
+
+V1-030, V1-031, V1-120. Same heavy 42 MP Sony, 1408 × 794, AC and
+[separate guide control](#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo).
+On 2db4771e plus the [joint reduction](../../codebase/output/neo-pass/both.json)
+the existing foreground Fit adds the full precision 1024 grid for HSL
+or Bloom when both are needed and memory admission permits. Each grid
+receives the same contributions in the same order. Use separate preparation
+on refusal. Keep disk hits, idle, interactive, measurement, delivery and
+native paths separate. No new cache or quality level. This removes the
+second assembly of 216 native cores (117 after crop). It cannot shorten
+the sensor search or the ungraded zoom-out on DSC00786.
+
+Enable to exact 34.39 → 26.97 s, perspective Apply 14.42 → 9.56 s against
+confirmed dimensions alone. First Luminance 70 ms at Fit, 19.0 changes/s,
+81 ms to settle. At 124.1%, 102 ms, 13.6/s and 131 ms to settle.
+Clarity at Fit remained 7.0/s. Halo on/off 21.29 / 21.33 s. Six matching
+Fit rectangles were byte-identical, as was the full visible 124.1% digest.
+Apply was 1011 rather than 1015 points wide. The entire 2022 × 1282
+RGB image matches the central rectangle of the earlier disputed 2030 × 1282
+capture in shared. Keep that comparison separate from identical rectangles.
+
+[Independent readings](../../codebase/output/neo-pass/both.mem)
+at about 250 ms. Peak 3.113 GB, 39 warnings, minimum available 1.231 GB
+at 58.38 s, Mach 1.231 GB and percentage 2.577 GB. App then 2.975 GB,
+largest helper charged 1.939 GB against 111 MB working set. Keep the
+separate-pass control low of 1.128 GB. Resource limits unchanged.
+[47 focused tests](../../codebase/output/neo-pass/both-tests.log) passed.
+
+[Repeated joint walk](../../codebase/output/neo-pass/layout.json)
+and [separate control](../../codebase/output/neo-pass/layout-control.json)
+on 2db4771e with a second capture immediately before the first gesture.
+Both use the same extended driver. The first joint capture at Apply
+reproduced shared byte for byte. Before input, Fit changed from 1015
+to 1011 points and the second capture matched the first integrated run byte for byte.
+At that same pre-input rectangle the control PNG is byte-identical.
+All other compared Fit captures and both native digests also agree.
+Separate control 35.63 s enable and 14.25 s Apply, joint 26.78 s and 9.47 s.
+Opening varied by 0.74 s. The removed second walks took 8.51 s and 4.33 s. Luminance at Fit 21.0/s, at 124.1% 15.0/s.
+No quality, timing, reserve or input assertion removed. Keep the timing
+of the Fit layout change for the physical review.
+
+[layout](../../codebase/output/neo-pass/layout.mem) peak 3.095 GB. Low 1.351 GB. Mach and percentage then 1.351 / 2.749 GB. Warning samples 4.
+
+[layout-control](../../codebase/output/neo-pass/layout-control.mem) peak 3.252 GB. Low 1.086 GB. Mach and percentage then 1.087 / 2.405 GB. Warning samples 39.
+
 ## December 21, 2026 — Deep Clean geometry and live guides on the Neo
 
 V1-030 / V1-031 / V1-115. DSC05622.ARW 42 MP, Lensfun Auto, HDR,

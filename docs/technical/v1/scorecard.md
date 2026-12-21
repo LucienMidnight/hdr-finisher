@@ -204,7 +204,7 @@ For cold and warm actions without another timing rule, investigate changes
 over 15% and 30 ms to exclude ordinary variation. Keep the existing 5%
 Deep Clean rule. Record first presentation separately from readiness.
 
-- [x] 7 · [Cold method switch and resident Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom). Check geometry separately.
+- [x] 7 · [Cold method switch and resident Fit](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom). [Heavy geometry and live controls](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) measured separately.
 - [ ] 2 · RAW open and repeat.
 - [x] 1 · Three launches and missing backend passed.
 - [x] 3 · [Single and scrolling](../performance-table.md#december-21-2026--library-single-and-camera-dng-on-the-neo). All 50 appeared. Keep isolated initial gap and V1-119 reserve failures.

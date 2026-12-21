@@ -10,6 +10,12 @@ now share the prepared Deep Clean selector's confirmed guide dimensions
 for the current source. They can reconstruct from the native planes even
 when the RAW proxy has been evicted. Never guess a transformed size.
 
+The [integrated pass](../../technical/performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo)
+uses one native walk for the requested full precision Fit and 1024
+guide once the confirmed dimensions are available. Both remain distinct
+grids. Declined extra storage falls back to separate work. The optional
+zoom scheduling trial was removed. Keep the reserve failure open.
+
 ## December 21 — Native Clean Grain tile coverage
 
 The previous readiness check asked for tiles in the padding around

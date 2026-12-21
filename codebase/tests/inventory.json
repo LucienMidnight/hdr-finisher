@@ -1208,7 +1208,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 0.1831,
         "mac": 0.1213

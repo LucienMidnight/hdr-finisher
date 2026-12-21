@@ -13583,6 +13583,19 @@
       return source;
     }
 
+    async prepareDeepCleanGuide(grain, proxy, source, options, current) {
+      // The real guide source supplies rounded dimensions after geometry.
+      // Only join a foreground Grade Fit that needs both grids anyway.
+      if (!grain?.highIso || !options?.gradeFitBase || !options.gradePreview
+          || options.tier === "interactive" || options.residentHighIsoFit
+          || options.delivery || options.deliveryGuide || options.beforeDeliverySubmit
+          || options.measureOnly || options.scopeAnalysis || options.noiseView
+          || proxy.region || proxy.coreOnly || proxy.longEdge <= source.longEdge
+          || proxy.longEdge >= grain.nativeEdge || !current()) return;
+      await grain.highIso.prepareFitAndGuide(proxy, source, current, options.action,
+        options.grainZoomLevels && (() => options.grainZoomLevels(proxy.longEdge)));
+    }
+
     hslFrameMapSize(proxy, sourceSize, options) {
       return proxy.nativeFrameSize || options?.nativeFrameSize || (
         proxy.longEdge >= Math.max(sourceSize?.width || 0, sourceSize?.height || 0) ? proxy : null
@@ -13687,6 +13700,10 @@
           pin = this.gpuAllocator?.pin(source.allocatorEntry);
           let mapSource = source;
           if (grain?.gpu && !reusable && !compactReference) {
+            if (grain.highIso && sourceLane === lane) {
+              await this.prepareDeepCleanGuide(grain, proxy, source, options, valid);
+              if (!valid()) return null;
+            }
             const clean = controls.method === "clean_grain";
             if (clean && this.reducedGrainKey(source, selector, guideControls) === this.reducedGrainKey(source, selector)
                 && options?.gradeFitBase && options.tier !== "interactive"
@@ -13888,6 +13905,10 @@
           if (source.allocatorEntry) rawPin = this.gpuAllocator?.pin(source.allocatorEntry);
           let prepared = source;
           if (useGpuGrain) {
+            if (grain.highIso && sourceLane === rendition) {
+              await this.prepareDeepCleanGuide(grain, proxy, source, options, current);
+              if (!current()) return null;
+            }
             reduced = await this.ensureDenoiseGrainReduced({ ...source, lane: rendition }, revision, current, false,
               options?.signal, options?.action, guide ? () => selector.cache.grain === grain && !grain.stale : undefined,
               undefined, undefined, selector,

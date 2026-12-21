@@ -65,6 +65,14 @@ for the viewer and edit queue to settle. Live cadence counts changed GPU
 pictures observed at refresh, not display scanout. This does not test
 pixel parity or High ISO delivery.
 
+Add `--geometry --neighbourhood --guide-samples --settled-hash` to compare
+Deep Clean with the HSL, Detail and Bloom recipe. Use `--zooms Fit,124.1`
+and `--filter "Luminance|Clarity"` for the focused replay. The Apply clip
+can change as the panel settles. Compare both the initial capture and
+the one before first input at the same bounds. Keep the actual first
+change and release timestamps separate from the diagnostic screenshots.
+The 124.1% digest covers the full visible tiled texture.
+
 ## Saved Peak Fit drag replay
 
 Save the local DSC05622 edit document, without a surrounding `desired` wrapper,

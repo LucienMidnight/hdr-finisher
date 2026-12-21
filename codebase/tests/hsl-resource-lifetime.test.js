@@ -337,3 +337,26 @@ test("Deep Clean reuses confirmed guide geometry after proxy eviction, without r
   grain.stale = true;
   assert.ok((await load()).texture);
 });
+
+test("Deep Clean shares a foreground Fit with the requested guide and leaves other consumers alone", async () => {
+  const { renderer } = rendererHarness();
+  const requests = [];
+  const grain = { nativeEdge: 7968, highIso: {
+    async prepareFitAndGuide(frame, source, current, action, levels) {
+      requests.push([frame.width, frame.height, source.width, source.height, await levels()]);
+    },
+  } };
+  const fit = {width:1285, height:858, longEdge:1285};
+  const guide = {width:1024, height:684, longEdge:1024};
+  const run = (changes, frame=fit, current=()=>true) => renderer.prepareDeepCleanGuide(
+    grain, frame, guide, {gradePreview:true,gradeFitBase:true,grainZoomLevels:async edge=>[edge], ...changes},current);
+  await run({});
+  for (const change of [{gradeFitBase:false}, {gradePreview:false}, {tier:"interactive"}, {delivery:true},
+    {residentHighIsoFit:true}, {deliveryGuide:{}}, {beforeDeliverySubmit:()=>{}}, {measureOnly:true},
+    {scopeAnalysis:true}, {noiseView:true}]) await run(change);
+  await run({}, guide);
+  await run({}, {...fit,region:{}});
+  await run({}, {...fit,longEdge:7968});
+  await run({}, fit, ()=>false);
+  assert.deepEqual(requests, [[1285,858,1024,684,[1285]]]);
+});
