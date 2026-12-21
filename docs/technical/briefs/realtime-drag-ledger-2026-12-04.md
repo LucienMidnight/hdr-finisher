@@ -1,5 +1,16 @@
 # Realtime Grade drag ledger
 
+## December 21 — Native Grade revisits
+
+V1-115. [Allocation and pan measurements](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo).
+Returning to two prepared views after edits no longer uploads
+their padded originals. Texture pan to sharp fell from 266 to
+128 ms without Bloom and 264 to 117 ms with Bloom. First movement
+unchanged. Earlier Film Grain retirement saved 32 MB on a new pan.
+Sharing 16 MiB across four uploads did not cut the peak and was
+discarded. Keep the warning run as a reserve failure. Check the
+next natural warning on the retained code. No slider cadence changes.
+
 ## December 21 — Live memory warnings
 
 V1-115. [Grade memory incidents](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo). On the first zoom and pan, macOS

@@ -3,9 +3,12 @@
 The previous readiness check asked for tiles in the padding around
 a source transfer that no draw used. The [Neo trace](../../technical/performance-table.md#december-21-2026--native-source-reuse-on-the-neo)
 found 24 reads versus 35 or 42 tiles in the padded area. Remember
-the actual packed reads of a complete native view. A partial pan
-cannot replace that list. Check source, preparation and view before
-reuse and still plan all current reads. Even one pixel over a missing
+the actual packed reads of each complete native view, bounded by the
+number of cached tiles. A partial pan cannot replace a full list.
+Keep only keys so the allocator remains free to evict. Check source,
+preparation, pixel controls and view before reuse. Plan every current
+read again. [Returning to a view](../../technical/performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)
+now skips a large upload while its tiles remain. Even one pixel over a missing
 tile boundary requires the source again. Reconstruction, blend and
 delivery are unchanged.
 

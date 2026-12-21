@@ -1187,7 +1187,16 @@ test("a padded Clean Grain request can reuse the validated reads but a wider til
   const key = prefix + "|512,512";
   gpu.denoiseTiles.set(key, core);
   assert.equal(source(), null);
-  frame.reads = { ...rect, prefix, keys: [key] };
+  const remember = (region, keys) => gpu.rememberNativeDenoiseSource({ ...frame, region }, selector,
+    prefix, keys && new Map(keys.map(k => [k, {}])));
+  remember(rect, [key]);
+  const other = { ...rect, x: 1792 };
+  const otherKey = prefix + "|2048,512";
+  gpu.denoiseTiles.set(otherKey, { ...core });
+  remember(other, [otherKey]);
+  assert.deepEqual(Array.from(source().entries), [core], "return to the first view without another raw upload");
+  remember({ ...rect, x: 0 }, null);
+  assert.deepEqual(Array.from(source().entries), [core], "a partial pan cannot replace complete coverage");
   const candidate = source();
   assert.deepEqual(Array.from(candidate.entries), [core]);
   gpu.nativeDenoiseBudget = () => 3 * core.byteSize;
@@ -1206,4 +1215,9 @@ test("a padded Clean Grain request can reuse the validated reads but a wider til
   selector.cache.grain.fitKey = "test";
   gpu.denoiseTiles.delete(key);
   assert.equal(source(), null);
+  const otherSource = gpu.residentNativeDenoiseSource({ ...other,
+    denoiseCoreCoverage: { x: 2048, y: 512, width: 1024, height: 512 } },
+    options, "test", "hdr", 4000, "{}", "source");
+  assert.deepEqual(Array.from(otherSource.entries), [gpu.denoiseTiles.get(otherKey)],
+    "losing a core in one view leaves the other view usable");
 });

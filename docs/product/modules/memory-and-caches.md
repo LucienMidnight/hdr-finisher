@@ -1,3 +1,30 @@
+## December 21 — Grade memory on Apple silicon
+
+The CPU and GPU [share physical RAM](https://developer.apple.com/videos/play/wwdc2020/10686/).
+Avoid uploading data for a view whose filtered tiles are still
+available. Release idle Film Grain data before replacing it when
+none of its pixels can be used. Keep work in flight charged until
+GPU completion. [Neo measurements](../../technical/performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)
+cover the first view, new area and return trips separately. The
+smaller upload chunks trial did not reduce the first-pan peak.
+
+Use [process footprint](https://developer.apple.com/videos/play/wwdc2024/10173/)
+across the app for the app limit. Avoid adding the GPU resource
+ledger again to the measured footprint. Apple's [memory pressure](https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac)
+accounts for swap activity, wired memory and file caches as well
+as free memory. Keep pressure notifications and current VM pressure
+alongside the app's reserve estimate. Neither estimate guarantees
+the next allocation will succeed. A warning can arrive after the
+first low sample. Protect visible tiles on reclamation.
+
+Scaling remains as agreed on November 22. The app defaults to 4 GB
+on macOS and 6 GB on standard Windows (16 GB Windows minimum).
+Extra installed RAM allows a larger limit in Settings. GPU work
+also needs measured graphics headroom. Batch export defaults to one
+photo worker below 16 GiB or when RAM is unknown, three at 16 GiB
+and above. CPU work can overlap while GPU delivery stays serial.
+This review did not change those policies or measure batch speed.
+
 ## December 21 — macOS memory warnings
 
 At every existing desktop memory poll, take the stronger of current
@@ -1913,11 +1940,11 @@ app behaves when the machine runs short.
 1. **One total for the whole app.** Every RAM cache is a share of a single
    app-wide budget. Adding or enlarging a cache means taking room from another
    share or asking Steve to raise the total.
-2. **Fixed sizes that scale down, never up.** Total physical RAM can be read
-   reliably on every platform; free RAM cannot, because other apps change it
-   from second to second. Sizes depend on total RAM only to protect small
-   machines. Large machines do not get bigger caches, because speed is limited
-   by the disk and GPU, not by how much is held in memory.
+2. **Size caches from the configured app limit.** The platform defaults
+   use the same cache shares. Raising the limit in Settings grows the
+   variable shares. Keep fixed working allowances and thumbnail limits.
+   Total RAM bounds the setting and small-machine protections. Check
+   current pressure separately before committing more work.
 3. **Caches are limited by bytes and drop the least recently needed first.**
    Visible photos, then the selected photo and its neighbours, keep priority.
    Redrawing an older photo when scrolling back is acceptable.

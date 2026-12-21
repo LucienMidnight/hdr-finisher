@@ -2,15 +2,35 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · V1-115 allocation review
+
+[Measured on the Neo](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)
+against 3f84a843. Reuse each complete view's cached Clean Grain
+tiles and retire disjoint Film Grain buffers before replacement.
+Live resources on the first pan fell by 32 MB. First movement
+and first visits were within 15% or 30 ms of baseline. Repeat
+pan sharpened in 130 ms, down from 280 ms. Eight visible native
+hashes matched. Both standard navigation and short reversals
+passed without gaps. Timing and allocation traces are separate.
+
+Keep the 2 GB reserve and existing limits. The rejected smaller
+transfer trial crossed the reserve under pressure. The retained
+code passed at normal pressure. At the next natural warning check
+both estimates, app footprint, outstanding uploads and reclaim
+against the first low sample. Avoid forcing pressure on Steve's Mac.
+
+[Node](../../../codebase/output/v1-115/overlap/all-node.log) passed 2,008
+with one skip. [Python](../../../codebase/output/v1-115/overlap/all-python.log)
+passed 5,728 with 117 skips and the existing Starlette warning.
+Inventory matched all 466 files.
+
 ## December 21 · Live pressure follow-up
 
 V1-117 verified on `5fde1e8f`. [Panel review](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo).
 V1-115 remains open. [Grade memory incidents](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo). The desktop relay worked
 twice and the low preceded the trim twice. The integrated control
 passed under normal pressure. Keep the warning runs as failures.
-Next decision is whether to trade warm pan revisits for a smaller
-first native allocation on a busy Neo. Keep presentation and the
-2 GB reserve unchanged.
+The allocation review above preserves warm revisits.
 
 [Node](../../../codebase/output/v1-117-panels/all-node.log) and
 [Python](../../../codebase/output/v1-117-panels/all-python.log)

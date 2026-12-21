@@ -1,3 +1,11 @@
+## December 21 — Replacing Film Grain data while panning
+
+After a replacement passes the memory checks, release an idle
+Film Grain buffer first if the key changed or the areas are disjoint.
+Keep partial overlaps available for fallback and never replace
+a buffer in active use. The existing limit and grain calculation
+stay the same. [Neo allocation measurements](../../technical/performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo).
+
 ## December 4, 2026 — Late Film edits with Local masks
 
 When you drag a late Film slider, Grade can reuse the picture it already

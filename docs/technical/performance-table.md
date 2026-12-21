@@ -1,3 +1,68 @@
+## December 21, 2026 — Native Grade allocation overlap on the Neo
+
+V1-115, 8 GB Neo on AC, 1408 × 794 at 2×. Heavy V1-114 grade
+on DSC05622.ARW (42 MP), HDR, Scopes collapsed. One standard
+19-step run each on [3f84a843](../../codebase/output/v1-115/overlap/before/workflow.json)
+and [this change](../../codebase/output/v1-115/overlap/after/workflow.json).
+Milliseconds from last input to sharp detail at 100%. First movement
+is timed separately. Allow 15% or 30 ms for variation. Both runs
+reached exact on every step, with no uncovered frames, previous
+grade in motion, hidden graphs or CPU fallbacks. Each took 20
+bounded peak readings.
+
+| Action | Sharp before | Sharp after | First move before | First move after |
+| --- | ---: | ---: | ---: | ---: |
+| Exposure to first zoom | 1094 | 1029 | 19 | 13 |
+| Pan to a new area | 847 | 829 | 16 | 17 |
+| Exposure, Ready, repeat zoom | 291 | 124 | 17 | 13 |
+| Repeat pan | 280 | 130 | 16 | 13 |
+| Halation to zoom | 324 | 110 | 18 | 17 |
+| Texture to pan without Bloom | 266 | 128 | 113 | 114 |
+| Bloom repeat to zoom | 308 | 111 | 19 | 18 |
+| Texture to pan with Bloom | 264 | 117 | 112 | 115 |
+
+First visits were within noise. Repeat visits no longer needed a
+large source transfer. Independent app peak was 2.418 → 2.316 GB
+and the GPU allocator peaked at 773,026,856 → 741,428,120 bytes.
+Both passed their limits. Normal macOS pressure throughout.
+Minimum available by the existing reserve check was 3.264 → 3.694 GB.
+The secondary Mach low was 1.595 → 1.770 GB. Under normal pressure
+the check uses the kernel percentage estimate. At warning it uses
+the more conservative Mach estimate. Keep both readings and the
+2 GB threshold. Outside activity varies between runs.
+
+**Allocation evidence.** Separate [instrumented driver](../../codebase/output/v1-115/overlap/grade-workflow.js)
+runs collected live WebGPU resource sizes, planned reads and settled
+image hashes. All eight 2054 × 1282 pictures matched byte for byte
+across [baseline](../../codebase/output/v1-115/overlap/trace-before/workflow.json),
+[Clean Grain reuse](../../codebase/output/v1-115/overlap/trace-reuse/workflow.json)
+and [both changes](../../codebase/output/v1-115/overlap/trace-film/workflow.json).
+These sizes describe live resources, separate from physical footprint.
+
+* Each view read 24 packed tiles. They shared four. All 44 fit
+  already, but only the last rectangle remembered which tiles
+  were needed. Keeping validated read lists cut large uploads from
+  eight to two. Three 117 MB and three 89 MB uploads avoided add
+  up to 619 MB of transfers across the run. Peak measurement work
+  remained separate.
+* Retiring a disjoint Film Grain buffer before replacement removed
+  about 32 MB of overlap on the first pan. Peak live resources fell
+  from 1010 to 978 MB there. With both changes, repeat pan fell
+  from 1010 to 889 MB and return zoom from 972 to 823 MB.
+* [Rapid reversals](../../codebase/output/v1-115/overlap/reversals/workflow.json)
+  passed 23 steps. The previous picture held still for 34–115 ms on
+  three rapid Exposure changes. All movement used the current grade.
+  No coverage gaps. Minimum available 3.694 GB, app peak 2.330 GB.
+
+**Rejected trial.** [Smaller transfer chunks](../../codebase/output/v1-115/overlap/trace-compact/workflow.json)
+shared 16 MiB across four uploads. Concurrent staging dropped from
+about 68 to 18 MB, but first-pan live resources still peaked at
+1010 MB. Three warning periods crossed the reserve (1.152, 1.109
+and 0.744 GB). First pan took 1182 ms under pressure. Do not use
+this run to infer the cost of chunking. No chunking change retained.
+The final runs passed at normal pressure only. V1-115 stays open
+for the next natural warning on the retained code.
+
 ## December 21, 2026 — Grade memory incidents on the Neo
 
 V1-115 on `5fde1e8f`, 8 GB Neo, 1408 × 794 at 2×, AC.

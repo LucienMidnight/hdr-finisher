@@ -148,6 +148,10 @@
       height: (bottom === frame.height ? bottom : Math.floor(bottom / edge) * edge) - y };
   }
 
+  function nativeRegionKey({ x, y, width, height }) {
+    return [x, y, width, height].join(",");
+  }
+
   function nativeDenoiseCoreKey(prefix, { x, y }) {
     return `${prefix}|${x},${y}`;
   }
@@ -3926,6 +3930,30 @@
       return proxy.coreOnly || bytes <= limit ? { cores, evict, reserved, padding } : refuse("pinned");
     }
 
+    rememberNativeDenoiseSource(proxy, selector, prefix, completeCores) {
+      const { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
+        width, height, pixelFormat, workingSpace } = proxy;
+      // A packed prefix includes the frame, epoch, algorithm and pixel controls.
+      // Store only keys. A pan must neither retain textures nor defeat eviction.
+      const previous = this.nativeDenoiseCoreSource;
+      const reads = previous && previous.preparation === selector.generation && previous.readPrefix === prefix
+        ? previous.reads : new Map();
+      if (completeCores?.size) {
+        const regionKey = nativeRegionKey(proxy.region);
+        reads.delete(regionKey);
+        for (const [key, keys] of reads) {
+          if (!keys.every(k => this.denoiseTiles.get(k)?.ready)) reads.delete(key);
+        }
+        reads.set(regionKey, [...completeCores.keys()]);
+        // Overlapping views can produce many rectangles from the same tiles.
+        // Bound the history by the number of resident cores, even on long pans.
+        while (reads.size > this.denoiseTiles.size) reads.delete(reads.keys().next().value);
+      }
+      this.nativeDenoiseCoreSource = { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
+        width, height, pixelFormat, workingSpace, preparation: selector.generation, regionTransport: true,
+        readPrefix: prefix, reads };
+    }
+
     residentNativeDenoiseSource(region, options, sessionId, lane, longEdge, geometrySignature, sourceIdentity) {
       const saved = this.nativeDenoiseCoreSource;
       const selector = this.denoiseSourceSelector;
@@ -3943,16 +3971,15 @@
       const packedPrefix = this.nativePackedDenoisePrefix(options, saved, selector);
       const prefixes = [packedPrefix, this.nativeDenoiseCorePrefix(saved, selector, endpoints, false)].filter(Boolean);
       const { x, y, width, height } = region;
-      // The transport rectangle includes reconstruction padding. At the same
-      // view we can start from the last validated set of actual consumers.
-      // This is only an admission hint: planTiledNativeInputs checks every
-      // current read again and requires a source for even one missing core.
-      const { reads, ...metadata } = saved;
-      const sameRegion = reads && x === reads.x && y === reads.y && width === reads.width && height === reads.height;
+      // Transport includes unused padding. A complete draw at this region
+      // can suggest a smaller set. The tile planner still checks every read
+      // for the new grade before allowing a draw without the original.
+      const { reads, readPrefix, ...metadata } = saved;
+      const keys = packedPrefix && readPrefix === packedPrefix && reads.get(nativeRegionKey(region));
       const ready = entries => entries.length && entries.every(entry => entry?.ready);
       let entries;
-      if (sameRegion && packedPrefix && reads.prefix === packedPrefix) {
-        const held = reads.keys.map(key => this.denoiseTiles.get(key));
+      if (keys) {
+        const held = keys.map(key => this.denoiseTiles.get(key));
         if (ready(held)) entries = held;
       }
       if (!entries) {
@@ -7362,15 +7389,9 @@
           if (entry?.nativeCore) entry.ready = true;
         }
         if (!preparedCores && !proxy.coreOnly && viewerTiles && proxy.region) {
-          const { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
-            width, height, pixelFormat, workingSpace } = proxy;
-          // Keep identities only. The allocator can still evict any unpinned
-          // tile. A partial pan can reuse output tiles with no source reads.
-          const { x, y, width: w, height: h } = proxy.region;
-          const reads = nativeCores?.size && !reusedTiles.length && packedGpuCores
-            ? { x, y, width: w, height: h, prefix: storagePrefix, keys: [...nativeCores.keys()] } : null;
-          this.nativeDenoiseCoreSource = { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
-            width, height, pixelFormat, workingSpace, preparation: denoiseSelector.generation, regionTransport: true, reads };
+          // A partial pan may reuse output tiles without reading their source.
+          this.rememberNativeDenoiseSource(proxy, denoiseSelector, storagePrefix,
+            packedGpuCores && !reusedTiles.length ? nativeCores : null);
         }
       }
       if (viewerTiles) {
@@ -13341,6 +13362,13 @@
         || bytes + otherGrowth > (limits.app_headroom_bytes ?? Infinity)) return null;
       if (this.filmCheckpointBytes(slot) + reservedCheckpointBytes + bytes > FILM_SPATIAL_INPUT_MAX_BYTES && evictableOther > 0) {
         this.evictGpuCacheEntry("film-checkpoint", otherGrainSlot, true);
+      }
+      // A miss can still fall back to a partially overlapping memo if
+      // allocation fails. Only retire an old buffer that cannot serve any
+      // requested pixels. The allocator keeps its charge through the fence.
+      const prior = this.filmCheckpoints.get(slot);
+      if (prior && (prior.key !== key || !graphScaleContract().intersectPassRect(prior.region, region))) {
+        this.retireIdleFilmCheckpoint(slot);
       }
       const reservation = allocator.reserve({ kind: "film-input", bytes });
       try {

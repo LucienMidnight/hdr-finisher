@@ -42,6 +42,10 @@ after Texture. The [Navigator replay](../performance-table.md#december-20-2026--
 passed all 19 steps at normal pressure. The [December 21 run](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)
 passed 25 steps on `749b2bad`. V1-115 recorded two [live warnings](../performance-table.md#december-21-2026--grade-memory-incidents-on-the-neo).
 Both triggered reclamation after the low. Keep both reserve failures.
+[Native allocation review](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)
+reduced first-pan overlap by 32 MB and repeat-pan time from 280 to
+130 ms. Normal pressure passed. The smaller upload trial failed
+the reserve and was discarded. Next check a natural warning.
 The runner bounds inspector copies to 1 MiB for the two Grade tests. V1-116 needs physical evidence for a
 wider frame seen in isolated window capture. For V1-117 use the
 [whole-drag results](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).

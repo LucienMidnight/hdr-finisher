@@ -473,6 +473,20 @@ test("Film Grain cache shares the 96 MiB Film checkpoint allowance and yields to
   preview.releaseFilmInput(memo, false);
   assert.equal(preview.filmCheckpoints.get("tiled-grain"), zoom);
   assert.ok(preview.filmCheckpointBytes() + next + 8_820_240 <= cap);
+
+  const allocate = x => preview.allocateGrainCache("tiled-grain", "view", { ...view, x }, 0, next, false, true);
+  const held = preview.acquireGrainCache("tiled-grain", "view", view);
+  assert.equal(allocate(3000), null, "a reader owns the old memo");
+  preview.releaseFilmInput(held, false);
+  const partial = allocate(700);
+  assert.ok(partial);
+  assert.equal(preview.filmCheckpoints.get("tiled-grain"), zoom, "keep overlapping fallback until publication");
+  preview.releaseFilmInput(partial, false);
+  const replacement = allocate(3000);
+  assert.ok(replacement);
+  assert.equal(preview.filmSpatialInputs.has(zoom), false, "avoid holding the disjoint memo during rendering");
+  assert.equal(preview.filmCheckpoints.get("direct-grain"), memo, "Fit stays warm");
+  preview.releaseFilmInput(replacement, false);
 });
 
 test("encodePreparedDenoiseBatch packs multiple packed cores into one compute pass and one uniform buffer", () => {
