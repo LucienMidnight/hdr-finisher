@@ -1,3 +1,27 @@
+## December 21, 2026 — Shared Sony development on the Neo
+
+V1-030 / V1-119. On 558918b5 plus this change, Single can join
+an in-flight Bayer thumbnail before reduction under the same grant.
+No speculative 2560 image. Native remains separate. A request after
+reduction still uses the previous handoff. Keep the failure record
+for the actual sizes and respect prior refusals.
+
+Compared with [strips](../../codebase/output/quick-library-check/neo-strip/report.json),
+[the same 20 steps](../../codebase/output/quick-library-check/neo-joined/report.json)
+reached DSC00264 sharp in **1,480 vs 2,180 ms**. Two GPU developments
+became one. GPU time 1,966 → 1,126 ms, source 336 → 341 ms, preparation
+2,572 → 1,781 ms including work before selection. Direct reception
+also changed between runs. DJI cold 5.150 and 5.314 s, returns first
+10 and 17 ms, sharp 133 and 115 ms. No fallbacks or missing steps.
+Frame and timer gaps up to 169 and 177 ms.
+
+364 samples, app peak 2.834 GB at 17.15 s with 1.718 GB GPU helper,
+0.499 GB renderer. At that peak percentage 2.663 GB, Mach 1.343 GB,
+normal pressure. This passed the current rule. Larger peak than the
+previous run at warning. Do not infer recovery. Keep early Canon
+cadence and previous [reserve failures](#december-21-2026--library-single-and-camera-dng-on-the-neo).
+[39 Node checks](../../codebase/output/neo-pass/join-tests.log).
+
 ## December 21, 2026 — Library Single and camera DNG on the Neo
 
 Development on 094710ea, 1408 × 794, new disposable mixed Library each

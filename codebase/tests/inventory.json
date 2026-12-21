@@ -1446,7 +1446,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 38,
+      "test_count": 39,
       "seconds": {
         "windows": 0.323,
         "mac": 0.2211

@@ -985,7 +985,7 @@
     return result.model;
   }
 
-  async function developRaw({ mosaic, meta, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
+  async function developRaw({ mosaic, meta, joinSizes, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
     const sharedContext = context || await gpu();
     await preparePipelines(sharedContext, beforeSubmit?.local);
     const cleanup = !meta.pixel_cleanup_applied && meta.raw_import_settings?.pixel_cleanup?.remove_hot_pixels && meta.pixel_cleanup;
@@ -1165,6 +1165,9 @@
           budget:()=>memoryBudget-liveBytes,permit:beforeSubmit|| (async()=>{}),signal,peaks,samples,timings});
         planes.forEach(release);planes.splice(0,3,...repaired);await stage("retouch");
       }
+      // Single can join a thumbnail during AHD. Both preview sizes
+      // are already reserved and share exactly these finished planes.
+      joinSizes?.();
       const reduced = {};
       for (const edge of edges) {
         const [rh, rw] = reducedSize(meta, edge);
@@ -1253,7 +1256,7 @@
   }
   // `consume` runs inside this development's GPU lease with full-size planes
   // still on the GPU, so their memory stays reserved until they are uploaded.
-  async function scheduledDevelopment({mosaic, meta, lensData, edges, background = false, syncStages = false, importance = () => 30, grant = null, consume = null}, signal) {
+  async function scheduledDevelopment({mosaic, meta, lensData, edges, sharedJob, background = false, syncStages = false, importance = () => 30, grant = null, consume = null}, signal) {
     // Keep the approved reservation; requesting fewer products must not remove
     // headroom used by full-source RGB preparation. Only development is tiered.
     let retained = false;
@@ -1264,8 +1267,9 @@
     const edgeColour = !meta.rgb && highlight?.enabled && highlight.method === "edge_colour_v1";
     const canonical=value=>Array.isArray(value) ? value.map(canonical) : value && typeof value==='object'
       ? Object.fromEntries(Object.keys(value).sort().map(name=>[name,canonical(value[name])])) : value;
-    const key=JSON.stringify(canonical([meta.path,meta.identity,meta.failure_revision,meta.source_quality,
-      meta.raw_import_settings,meta.repairs,[...edges].sort((left,right)=>left-right)]));
+    const keyFor=sizes=>JSON.stringify(canonical([meta.path,meta.identity,meta.failure_revision,meta.source_quality,
+      meta.raw_import_settings,meta.repairs,[...sizes].sort((left,right)=>left-right)]));
+    let key=keyFor(edges);
     // GPU failure rule (master PRD, November 6): work that already failed on the
     // GPU this session goes straight to the CPU; other work keeps the GPU.
     if(gpuRejectedWork.has(key))throw Object.assign(Error('GPU result was rejected earlier this session; using the CPU.'),{gpuUnavailable:true,gpuInvalidPixels:true});
@@ -1276,6 +1280,19 @@
     const allocations=allocationScope(context);
     const work={state:context.state,grant,lossCounted:false};
     activeGpuWorks.set(key,work);
+    const joinSizes=()=>{
+      if(!sharedJob || !grant || work.lossCounted)return;
+      for(const size of sharedJob.edges){
+        if((size!==640 && size!==2560) || edges.includes(size) || sharedJob.results.has(size))continue;
+        const combined=keyFor([...edges,size]);
+        // A joined request must never bypass the GPU failure policy.
+        if([combined,keyFor([size])].some(k=>gpuRejectedWork.has(k)||gpuFailures.has(k)||activeGpuWorks.has(k)))continue;
+        activeGpuWorks.delete(key);
+        key=combined;
+        activeGpuWorks.set(key,work);
+        edges.push(size);
+      }
+    };
     const url = `/api/delivery/gpu/raw-budget/${id}`;
     const lease = async release => {
       local();
@@ -1342,7 +1359,7 @@
         beforeSubmit.local=local;
         root.HDRLibraryScenes?.stage(meta.path,"Developing photo");
         try {
-          const result=await (meta.rgb ? root.HDRLibraryRGB.develop : developRaw)({mosaic, meta, lensData, edges, beforeSubmit, syncStages, signal, context:allocations.context, memoryBudget:bytes,direct:background && !!meta.rgb && !meta.dng_warp && !meta.dng_linear && !edges.includes(100000) && !root.HDRLibraryProfileLegacy,keepNative:!!consume});
+          const result=await (meta.rgb ? root.HDRLibraryRGB.develop : developRaw)({mosaic, meta, lensData, edges, joinSizes, beforeSubmit, syncStages, signal, context:allocations.context, memoryBudget:bytes,direct:background && !!meta.rgb && !meta.dng_warp && !meta.dng_linear && !edges.includes(100000) && !root.HDRLibraryProfileLegacy,keepNative:!!consume});
           try{
             await allocations.check();
             // Validate downloaded scenes before drawing or deferring their save.
@@ -1735,7 +1752,7 @@
       finally {for(const {picture} of entries)for(const texture of picture.textures || [])texture.destroy();}
     }
     };
-    gpuResult = await scheduledDevelopment({mosaic, meta, lensData, syncStages:!!root.HDRLibraryProfile, background:liveScene, importance, grant, edges, consume:nativeMode ? finish : null}, signal);
+    gpuResult = await scheduledDevelopment({mosaic, meta, lensData, sharedJob, syncStages:!!root.HDRLibraryProfile, background:liveScene, importance, grant, edges, consume:nativeMode ? finish : null}, signal);
     if (sharedJob && grant) {
       // A Single request can join a thumbnail while the GPU is working.
       // Both sizes are reserved. Finish the newly requested size before

@@ -615,3 +615,33 @@ test('releasing a screen for detail preserves a replacement that arrives during 
  directScenes.set(key,{native:true});
  assert.equal(await release('photo','grade'),false);assert.equal(directScenes.size,1);
 });
+
+test('Single joining a RAW thumbnail can reduce both admitted sizes from one development', async () => {
+ const source=require('node:fs').readFileSync(require.resolve('../frontend/library-gpu-raw'),'utf8');
+ const fn=source.slice(source.indexOf('  function allocationScope('),source.indexOf('  async function develop(path,'));
+ const sharedJob={edges:new Set([640]),results:new Map()};
+ const drawn=[];
+ const context={performance,crypto:require('node:crypto').webcrypto,DOMException,
+  serial:task=>task(),gpu:async()=>{},rawBudget:()=>60,
+  root:{HDRLibraryScenes:{reclaim:async()=>{},stage(){}}},
+  fetch:async()=>({ok:true,json:async()=>({granted:true})}),
+  developRaw:async({edges,joinSizes})=>{
+    sharedJob.edges.add(2560);
+    sharedJob.edges.add(100000);
+    joinSizes();
+    drawn.push([...edges]);
+    return {timings:{}};
+  }};
+ compileScheduled(context,fn);
+ const run=()=>context.run({meta:{path:"photo"},edges:[640],sharedJob,grant:'x',background:true},new AbortController().signal);
+ await run();
+ assert.deepEqual(drawn,[[640,2560]]);
+ assert.equal(context.activeGpuWorks.size,0);
+ sharedJob.results.set(2560,{});
+ await run();
+ assert.deepEqual(drawn[1],[640]);
+ sharedJob.results.clear();
+ context.gpuRejectedWork.add(JSON.stringify(['photo',null,null,null,null,null,[2560]]));
+ await run();
+ assert.deepEqual(drawn[2],[640]);
+});

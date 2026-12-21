@@ -1,3 +1,10 @@
+### December 21, 2026 — Single joining a RAW thumbnail
+
+Use the finished camera planes for a newly requested Single picture
+when the thumbnail is still developing. Share only the same source,
+recipe, grant and reserved preview sizes. Preserve native isolation,
+GPU failure handling and the later handoff after reduction starts.
+
 ### December 21, 2026 — Corrected camera DNGs
 
 A mandatory camera correction requires the full decoder even for a
