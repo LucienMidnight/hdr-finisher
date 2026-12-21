@@ -1,3 +1,72 @@
+## December 21 — Cold zoom and Film Look review
+
+V1-031, code at `7505eeb8`. **Ready** describes the visible picture.
+A zoomed view can be sharp while the whole photo still needs work.
+In [Steve's Neo session](../../technical/performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)
+the 2.9 s Clean Grain hold occurred while frames continued. The later
+Deep Clean cancellations and delay before Film Look appeared are a
+separate observation. After warm-up, all 14 movements started within
+18 ms. Steve accepts that brief transition from soft to sharp.
+
+When zooming out leaves the sharp patch without a usable base,
+`setCustomZoom` can request just the destination above Fit for Deep
+Clean. `preview-pipeline.js` currently refuses that held viewport for
+other methods. Clean Grain can therefore wait for a whole Fit even
+at 582%. Test a fully covered native destination before building Fit
+in this case. Keep the old view stationary until every required tile
+of the current grade is ready. The session did not record which
+coverage check failed.
+
+**Which older results still apply**
+
+- [November 30 Clean Grain](../../technical/performance-table.md#november-30-2026--first-clean-grain-zoom-and-preview-peak-macbook-neo)
+  showed the appeal of doing more in one pass. On DSC05622, Fit cost
+  5.6 s versus 5.2 s and first 35% zoom fell from 7.0 to 1.4 s in
+  that change group. Today's automatic Grade uses the display grid
+  for intermediate Clean Grain views. On large sources under
+  [Grade cache trimming](memory-and-caches.md#december-14--large-grade-photos-on-unified-memory)
+  the full Clean Grain pass skips optional zoom sizes. A smaller
+  workspace alone does not imply trimming. The [fixed half-resolution
+  trial](#december-4-2026--bounded-grade-scheduling) failed the HDR
+  comparison at 74%.
+- [Deep Clean, formerly High ISO](../../technical/performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)
+  can still share one optional intermediate level with Fit. The
+  2817 px example cost 212 MB and helped several zooms. Near native,
+  or without an admitted level, Grade uses the requested visible
+  region. The [failed colour comparison](../../technical/performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo)
+  at the same width was a **Fine Grain** experiment. Keep each
+  method's approved sampling grid.
+- The [December 19 zoom cover](#december-19-2026--keep-the-whole-picture-during-zoom-out)
+  and [December 20 Navigator rule](#december-20--panning-after-an-edit)
+  have different purposes. A complete earlier view can cover certain
+  cold zooms. After an edit the Navigator outline can move while
+  the photo waits for current coverage. Neither permits an older
+  grade to count as ready.
+
+**Other editors, checked December 21.** Treat the
+[September review §3.3](../../technical/archive/preview-performance-architecture-feedback-2026-09-22.md#33-what-the-competitors-do-instead)
+as an architectural hypothesis and the
+[October comparison](../archive/Photo_Library_PRD_2026-10-09.md#appendix-a-what-other-apps-do-when-you-zoom-in)
+as a browsing comparison. Public documentation supports narrower claims.
+
+- Lightroom Classic can [prepare Library 1:1 previews](https://helpx.adobe.com/lightroom-classic/desktop/technical-support/performance-guidelines/optimize-performance-lightroom.html).
+  In [Develop](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-options.html)
+  optional Smart Preview editing returns to originals at 100%.
+- [Capture One Enhanced Denoise](https://support.captureone.com/hc/en-us/articles/35840235353117-Enhanced-Denoise)
+  computes once in the background, shows progress and reuses the
+  result across variants. Separate the reusable work from later edits.
+  Copying its sidecar storage would be a separate product decision.
+- [darktable 5.6](https://docs.darktable.org/usermanual/5.6/en/special-topics/opencl/multiple-devices/)
+  separates navigation and histogram processing from the main image.
+- [DxO PhotoLab](https://userguides.dxo.com/en/photolab/edit-pictures-with-the-customize-tab)
+  offers DeepPRIME in a loupe or across the viewer and warns of full-view
+  cost. Showing a different denoise method outside a loupe would change
+  our editing experience.
+
+These examples support separating immediate navigation from detailed
+rendering. They establish no universal rule about which RAW pixels an
+editor reads or whether it prepares every zoom size on enable.
+
 ## December 21 — Keep native detail through short zoom-outs
 
 During compact Clean Grain navigation above 100%, draw beyond the
@@ -144,11 +213,10 @@ To keep this bounded, Clean Grain prepares just the visible tile's input
 and sampling margin on the display grid, using native reconstruction as
 the source. It does not allocate a full reduced photo for the viewport.
 
-Steve will judge the changed below-100% preview by eye. Its color
-difference numbers are still recorded in the review. Nothing in this
-decision relaxes native zoom, Export, Proof, HDR ceiling, memory or Clean
-Grain requirements. This implementation is on the local feature branch
-and is not merged.
+The branch review recorded colour differences for Steve's visual check
+below 100%. Native zoom, Export, Proof, HDR ceiling, memory and Clean
+Grain requirements remain unchanged. See the [current routing](#december-21--cold-zoom-and-film-look-review)
+for the Deep Clean exception to the display grid.
 
 On the local Steve-test fix, automatic custom zooms from above Fit to below
 100% no longer fill in the offscreen photo or upload a whole source just to
@@ -403,6 +471,9 @@ handoff is covered by a stalled-GPU regression. [Measurements](../../technical/p
 
 ## December 1, 2026 — Grade pans immediately
 
+> The [December 20 rule](#december-20--panning-after-an-edit) supersedes
+> the prior-edit behaviour below for single-view Navigator pans.
+
 Steve removed the 200 ms pan hold from November 30 (`6546554f`). On heavy
 grades, the picture follows the pan without freezing or snapping back.
 Newly exposed areas may briefly show the prior edit while the visible tiles
@@ -482,8 +553,10 @@ noise model belongs to one size.
 
 ## November 30: middle zooms prepared with Fit
 
-Clean Grain's cost is cleaning the whole native photo; reducing it to a
-display size is nearly free. The Fit pass therefore also fills the middle-zoom
+> Historical route. See the [current zoom review](#december-21--cold-zoom-and-film-look-review)
+> for the display grid and large-source exception.
+
+In this trial, the Fit pass also filled the middle-zoom
 sizes (25%, 35% and 45% on the minimum Mac), prioritized by the real zoom
 policy at 35%, 45% and 68% first on the same canonical `nativeEdge / 2^(step/2)`
 step table. At the time, native tiles and reduced pictures shared one Denoise
@@ -973,7 +1046,9 @@ failed the reserve check.
    `desktop/main.js` creates the hidden `gpu-delivery.html` window; delivery
    implementation and qualification are recorded in Export and Proof.
 2. Measure Crop and Rotate cost if Steve finds them slow.
-3. Preview settling, as its own piece of work.
+3. **V1-031 · Cold zoom and Film Look.** Test [sharing an unfinished
+   Fit](denoise.md#december-21--unfinished-fit-work) with the next compatible
+   draw before adding preparation at enable. See the [replay plan](../../technical/v1/scorecard.md#december-21-neo-performance-pass).
 4. Linux HDR gradient dithering.
 5. The "Later" performance rows, when Steve asks.
 6. Narrow Grade's out-of-memory/timeout retry classification to established

@@ -202,6 +202,29 @@ Steve's [manual check on ba2c37d4](../performance-table.md#december-21-2026--col
 found warm zoom acceptable. Initial zoom, delayed Film Look and the
 2.9 s Clean Grain hold remain open under V1-031.
 
+**Next controlled replay · rows 4–6.** From a cold DSC05293 HDR session
+on the Neo, enable Clean Grain around 886% and repeat the 869% → 582%
+move. Record coverage at the first input, the reason for each hold,
+completed strips and checkpoint hits. Test drawing the [native
+destination](../../product/modules/preview-and-gpu.md#december-21--cold-zoom-and-film-look-review)
+when whole-photo coverage is missing. Include a reversal, an off-centre
+anchor and a return to Fit. Separately switch to Deep Clean
+at 43.7%, move to 49% and exercise Film stock preview, commit and
+Escape during Fit preparation. Include a run without Film changes,
+a warm repeat and an incompatible change such as a photo switch.
+Stock input timing will be scripted because the manual log lacks it.
+
+Link input, draw, [Fit identity](../../product/modules/denoise.md#december-21--unfinished-fit-work)
+and cancellation reason. Compare first usable view, latest stock
+visible, first moving frame, longest hold and exact settle. Include
+all time from enable and compare the same sequence without zoom.
+Count fresh sensor filtering separately. Compare matching Fit reuse
+against current behaviour first. Only trial earlier preparation if a
+cold gap remains. Reject a gain bought by delaying editing, changing
+the final picture, moving an old Navigator grade or breaking the
+[existing memory policy](../../product/modules/memory-and-caches.md).
+Keep both host readings, app peak and GPU allocations on that timeline.
+
 Follow-up on rows 4–6. Steve reported pixelation before zoom settled.
 [Three short zoom-outs](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
 kept the native picture. Large jumps and cold reduced views can still

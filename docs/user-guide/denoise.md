@@ -48,9 +48,11 @@ While you zoom, Grade can show the denoised Fit picture enlarged until sharp det
 
 In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and evens it out most at 100%. Changing Splotch Size can require fresh preparation. **Even out harsh specks** at **×2.5** in Pixel cleanup is a separate RAW setting.
 
-Clean Grain prepares the full photo when you enable the method
-or change a setting that affects the preparation. You can then zoom and pan
-using that result. The first preparation at Fit can take as long as at 100%.
+With Clean Grain or Deep Clean, the area you see can be sharp before
+the whole photo is ready. The first time you zoom out or pan to another
+part of a large photo, the picture may pause or briefly look softer while
+Grade prepares the detail. Repeating the move is usually quicker. Changing
+a cleanup setting or the photo’s geometry can mean another wait.
 
 Check bright edges, faces, lashes and fine dark hair at 100%. Clean Grain
 reduces wide colour pulls around bright lights and still works on narrow
