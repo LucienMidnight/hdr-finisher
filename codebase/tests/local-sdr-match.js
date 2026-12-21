@@ -10,6 +10,80 @@ const output = path.resolve("output/review/n4-local-match");
 const headroom = process.argv.includes("--headroom");
 const baseline = process.argv.includes("--baseline");
 
+// Same eye and lashes crop as tools/perf_prototypes/review_artifacts.py.
+// Exercise real Grade saving on a test copy, including a switch to another RAW.
+async function eyeMatch(page) {
+  const reuse = require("./helpers/reuse-test-photo.cjs");
+  const sources = new Map(["_DSC7970.ARW", "DSC05622.ARW"].map(name =>
+    [name, reuse(name, path.resolve("output/local-match-eye", name))]));
+  const open = async name => {
+    const photo = sources.get(name);
+    const from = performance.now();
+    await page.evaluate(async photo => {
+      state.appPreferences.gradeAutosave = false;
+      await openDesktopSelection({ kind: "source", ...await desktop.grantSourcePath(photo) });
+      activateWorkflowTab("grade");
+    }, photo);
+    await settle("hdr");
+    const source = await page.evaluate(() => state.editDocument.source.durable_path);
+    assert.equal(source, photo);
+    console.log(name, "open to exact", Math.round(performance.now() - from));
+    return photo;
+  };
+  const settle = lane => page.waitForFunction(lane => {
+    const a = state.acceptedPresentation;
+    return a?.lane === lane && a.exact && a.transport === "WebGPU" && !a.fallback && !state.gradeOpen
+      && a.generation === state.previewGeneration[lane] && a.gradeKey === currentWholeFrameKey(lane)
+      && presentationCoversView(lane, a) && previewIdleNow();
+  }, lane, { timeout: 60000 });
+  const original = "_DSC7970.ARW";
+  const file = await open(original);
+  await page.evaluate(async () => {
+    const { width, height } = state.session.source;
+    if (width < 7000 || height < 4000) throw Error("Unexpected Sony orientation");
+    const local = newLocalAdjustment("brush");
+    local.name = "Eye and lashes";
+    local.mask.leaf.strokes = [{ points: [{ x: 4922 / width, y: 1280 / height }],
+      radius: .023, hardness: .5, flow: 1, opacity: 1, erase: false }];
+    local.hdr_grade.exposure = .4;
+    if (!await queueEditCommand("create_local", { local })) throw Error("Could not create eye mask");
+    state.selectedLocalId = local.id;
+    state.selectedSubMaskId = null;
+    setGradeMode("local");
+    await switchLane("sdr");
+    renderLocalAdjustments();
+  });
+  await settle("sdr");
+  const local = () => page.evaluate(() => state.editDocument.local_adjustments[0]);
+  const before = await local();
+  const response = page.waitForResponse(r => r.request().method() === "POST"
+    && /\/local\/[^/]+\/sdr-match$/.test(new URL(r.url()).pathname));
+  const start = performance.now();
+  await page.locator("#local-sdr-match").click();
+  const reply = await response;
+  assert.ok(reply.ok(), await reply.text());
+  await page.waitForFunction(() => !state.localSdrMatchBusy && selectedLocal()?.sdr_match);
+  await settle("sdr");
+  console.log("Local Match to exact", Math.round(performance.now() - start));
+  const matched = await local();
+  assert.deepEqual(matched.mask, before.mask);
+  assert.deepEqual(matched.hdr_grade, before.hdr_grade);
+  assert.notDeepEqual(matched.sdr_grade, before.sdr_grade);
+  assert.ok(await page.evaluate(() => HDRGradeSaving.save({ waitForDisk: true })));
+  await page.locator("#view-hdr").click();
+  await settle("hdr");
+  await open("DSC05622.ARW");
+  assert.equal(await local(), undefined);
+  assert.ok(fs.existsSync(file + ".hdrf"));
+  await open(original);
+  assert.deepEqual(await local(), matched);
+  await page.locator("#view-sdr").click();
+  await settle("sdr");
+  await page.evaluate(() => closePhotoInGrade());
+  assert.equal(await page.evaluate(() => Boolean(state.session)), false);
+  console.log("PASS eye mask, local Match, saved grade, next RAW and reopen");
+}
+
 (async () => {
   fs.mkdirSync(output, { recursive: true });
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "n4-local-delivery-"));
@@ -22,6 +96,10 @@ const baseline = process.argv.includes("--baseline");
     const page = await browser.newPage({ viewport: { width: 1408, height: 794 } });
     await page.goto(process.env.HDR_FINISHER_URL || "http://127.0.0.1:8799");
     await page.waitForFunction(() => state.gpuPreview?.available);
+    if (process.argv.includes("--eye")) {
+      await eyeMatch(page);
+      return;
+    }
     const base = new URL(page.url()).origin;
     const response = await page.request.post(`${base}/api/session`, { multipart: {
       file: { name: "local-match.tiff", mimeType: "image/tiff",

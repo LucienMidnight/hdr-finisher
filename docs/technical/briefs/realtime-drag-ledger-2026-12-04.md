@@ -1,5 +1,14 @@
 # Realtime Grade drag ledger
 
+## December 21 — Luminance after perspective
+
+[Fit and native comparison](../performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo)
+on DSC05622. Heavy separate passes drew 19.4/s at Fit, 14.8/s at 124.1%.
+Clarity at Fit about 7/s. Removing a 4–8 s second native walk helped
+setup only. An unmodified control also missed the first drag. Using the confirmed
+1024 guide size after reclaim took first change from 4,326 to 119 ms.
+18.2/s on that Fit drag still leaves room for improvement.
+
 ## December 21 — Intermediate Grade and Compare
 
 [24 live Amount gestures](../performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo)

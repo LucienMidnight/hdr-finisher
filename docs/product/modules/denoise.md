@@ -1,3 +1,15 @@
+## December 21 — Deep Clean guide and Fit trial on the Neo
+
+[Heavy geometry replay](../../technical/performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo)
+found duplicate assembly with HSL Edge Feather and Bloom. A full precision
+second grid in the native walk saved 6–8 s on enable and about 4 s on Apply
+in the trial. Two trials missed live Luminance and
+one Apply capture differed. A separate control also missed the drag.
+It reloaded the 1024 proxy in 2.737 s after release. HSL and Bloom
+now share the prepared Deep Clean selector's confirmed guide dimensions
+for the current source. They can reconstruct from the native planes even
+when the RAW proxy has been evicted. Never guess a transformed size.
+
 ## December 21 — Native Clean Grain tile coverage
 
 The previous readiness check asked for tiles in the padding around

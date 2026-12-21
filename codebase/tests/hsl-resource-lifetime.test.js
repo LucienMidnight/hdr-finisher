@@ -309,3 +309,31 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   assert.deepEqual(wideTileAllowed, [true, false, true], "only the magnified Grade guide uses smaller scratch");
   await settle();
 });
+
+test("Deep Clean reuses confirmed guide geometry after proxy eviction, without retaining its texture", async () => {
+  const { renderer } = rendererHarness();
+  const proxy = { sessionId: "photo", sourceEpoch: 4, workingSpace: "acescg" };
+  const grain = { gpu: true, highIso: {}, nativeEdge: 7968 };
+  const geometry = '{"perspective_horizontal":12}';
+  const selector = renderer.denoiseSourceSelector = { selected: "resolved",
+    cache: { grain, preparedFrame: JSON.stringify(["photo", "hdr", geometry, "source"]) } };
+  let loads = 0;
+  renderer.loadProxy = async () => ({ ...proxy, longEdge: 1024, width: 1024, height: 649,
+    texture: { id: ++loads }, allocatorEntry: {}, pixelFormat: "rgba16float" });
+  const load = (lane = "hdr", shape = geometry, options = {}, current = true) =>
+    renderer.loadGrainGuide(proxy, lane, 1024, shape, 1, "source", { isCurrent: () => current },
+      selector, { gradePreview: true, ...options });
+  await load("hdr", geometry, {}, false);
+  assert.ok((await load()).texture, "a cancelled response cannot seed the guide");
+  const frame = await load();
+  assert.equal(loads, 2);
+  assert.deepEqual([frame.width, frame.height, frame.texture, frame.allocatorEntry], [1024, 649, undefined, undefined]);
+  for (const request of [() => load("sdr"), () => load("hdr", "{}"),
+    () => load("hdr", geometry, { delivery: true }), () => load("hdr", geometry, { beforeDeliverySubmit() {} }),
+    () => load("hdr", geometry, { gradePreview: false })]) assert.ok((await request()).texture);
+  proxy.sourceEpoch++;
+  assert.ok((await load()).texture);
+  assert.equal((await load()).sourceEpoch, 5);
+  grain.stale = true;
+  assert.ok((await load()).texture);
+});

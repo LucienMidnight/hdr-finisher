@@ -13558,6 +13558,31 @@
       this.releaseBloomEntry(entry?.base);
     }
 
+    // Deep Clean supplies the pixels from its own planes. A transformed
+    // guide still needs the exact size reported by the backend at this
+    // edge. Keep only that description on the prepared selector, so
+    // reclaiming the proxy cannot force another RAW warp during a drag.
+    async loadGrainGuide(proxy, lane, edge, geometry, revision, identity, request, selector, options) {
+      const grain = selector?.cache?.grain;
+      const eligible = grain?.gpu && grain.highIso && !grain.stale && options?.gradePreview
+        && !options.delivery && !options.beforeDeliverySubmit && !options.deliveryGuide
+        && selector === this.denoiseSourceSelector && selector.selected === "resolved"
+        && selector.cache.preparedFrame === JSON.stringify([proxy.sessionId, lane, geometry, identity])
+        && Number.isSafeInteger(proxy.sourceEpoch) && proxy.workingSpace && edge < grain.nativeEdge;
+      const known = eligible && grain.guideFrame;
+      if (known && known.sourceEpoch === proxy.sourceEpoch && known.workingSpace === proxy.workingSpace
+          && known.longEdge === edge && known.geometrySignature === geometry && known.lane === lane
+          && known.sessionId === proxy.sessionId && known.sourceIdentity === identity) return known;
+      const source = await this.loadProxy(proxy.sessionId, lane, edge, geometry, revision, identity, request);
+      if (eligible && source && source.sourceEpoch === proxy.sourceEpoch && source.workingSpace === proxy.workingSpace
+          && Math.max(source.width, source.height) === edge && request.isCurrent()) {
+        const { width, height, sourceEpoch, workingSpace, pixelFormat } = source;
+        grain.guideFrame = { width, height, sourceEpoch, workingSpace, pixelFormat, longEdge: edge,
+          sessionId: proxy.sessionId, sourceIdentity: identity, lane, geometrySignature: geometry, byteSize: 0 };
+      }
+      return source;
+    }
+
     hslFrameMapSize(proxy, sourceSize, options) {
       return proxy.nativeFrameSize || options?.nativeFrameSize || (
         proxy.longEdge >= Math.max(sourceSize?.width || 0, sourceSize?.height || 0) ? proxy : null
@@ -13652,11 +13677,11 @@
             && !options.deliveryGuide && HSL_MAP_EDGE === BLOOM_EDGE
             && this.cleanGrainGuideFrame(proxy, lane, identity, geometry, adjustments.shared?.geometry, native, selector);
           const source = reusable || (!compactReference && options?.deliveryGuide) || guide
-            || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
+            || await this.loadGrainGuide(proxy, sourceLane, HSL_MAP_EDGE, geometry,
             editRevision, identity, { hslFrameSource: !compactReference,
               bloomFrameSource: compactReference ? { controls: compactGuideControls(guideControls) } : undefined,
               signal: options?.signal, isCurrent: valid,
-              beforeSubmit: options?.beforeDeliverySubmit });
+              beforeSubmit: options?.beforeDeliverySubmit }, !compactReference ? selector : null, options);
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
               || Math.max(source.width, source.height) !== Math.min(HSL_MAP_EDGE, nativeEdge)) return null;
           pin = this.gpuAllocator?.pin(source.allocatorEntry);
@@ -13855,10 +13880,10 @@
           const guide = useGpuGrain && sourceLane === rendition && options?.gradePreview
             && !options.beforeDeliverySubmit && !options.deliveryGuide && !geometryFixed
             && this.cleanGrainGuideFrame(proxy, rendition, identity, geometry, recipe.shared?.geometry, nativeSize, selector);
-          const source = options?.deliveryGuide || guide || await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
+          const source = options?.deliveryGuide || guide || await this.loadGrainGuide(proxy, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
             bloomFrameSource: compact, signal: options?.signal,
             isCurrent: current, beforeSubmit: options?.beforeDeliverySubmit,
-          });
+          }, useGpuGrain ? selector : null, options);
           if (!source || !current() || (proxy.sourceEpoch != null && source.sourceEpoch !== proxy.sourceEpoch)) return null;
           if (source.allocatorEntry) rawPin = this.gpuAllocator?.pin(source.allocatorEntry);
           let prepared = source;

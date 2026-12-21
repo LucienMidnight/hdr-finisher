@@ -8,7 +8,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { chromium } = require('playwright');
-const { gesture, matrixSource, settledPictureHash, ZOOMS } = require('./grade-realtime-matrix.js');
+const { gesture, matrixSource, settledPictureHash, ZOOMS, RECIPE, releaseSample } = require('./grade-realtime-matrix.js');
 
 const PHOTOS = ['DSC05622.ARW', '_DSC7970.ARW'];
 const SLIDERS = [
@@ -33,6 +33,10 @@ function installProbe() {
       probe.stages.push({ stage, at: performance.now(), durationMs, encodeMs, tier, sourceRoute,
         visibleCount, denoiseTileHits, denoiseTileResolves, nativeDenoiseCores, detailGlobalCacheMisses });
     }
+    if (probe.row && stage !== 'tiled-render' && !stage.startsWith('high-iso-')) {
+      const { reason, tier, longEdge, durationMs } = detail || {};
+      probe.stages.push({ stage, at: performance.now(), reason, tier, longEdge, durationMs });
+    }
     return original.call(this, stage, detail);
   };
   addEventListener('message', event => {
@@ -51,6 +55,12 @@ function installProbe() {
         if (type === 'pointerdown' && hit && event.isTrusted) row.pointer = event.pointerId;
         if (type === 'input' && hit && row.pointer != null) {
           row.inputs.push(performance.now());
+          if (row.selector.startsWith('#denoise-high-iso-')) {
+            const runtime = state.denoiseRuntime.hdr;
+            (row.inputStates ??= []).push({ status: runtime.status, original: runtime.showOriginal,
+              selected: Boolean(liveGradeGrainSelected('hdr')), generation: runtime.generation,
+              interacting: state.previewScheduler?.interacting, pending: state.denoiseInputQueue?.running });
+          }
         }
         if (type === 'pointerup' && event.isTrusted && row.pointer === event.pointerId) {
           row.release = performance.now();
@@ -75,7 +85,7 @@ function installProbe() {
         && presentationCoversView('hdr', a) ? a?.gradeKey : null);
     return {
       key: a?.gradeKey, generation: a?.generation, sourceSerial: a?.sourceSerial,
-      session: state.session?.session_id, zoom: zoom(), scroll: scroll(), edge: a?.processedLongEdge,
+      refusals: { ...state.gpuDraftRefusals }, session: state.session?.session_id, zoom: zoom(), scroll: scroll(), edge: a?.processedLongEdge,
       route: a?.grainRoute, transport: a?.transport, execution: a?.execution,
       tiledSource: a?.execution === 'tiled' ? renderer.tiledExecutionMetrics?.sourceRoute : null,
       exact: a?.exact === true && a?.generation === state.previewGeneration.hdr
@@ -143,7 +153,10 @@ function installProbe() {
   probe.finish = () => {
     const { stageStart, ...row } = probe.row;
     probe.row = null;
-    return { ...row, stages: probe.stages.slice(stageStart), last: evidence() };
+    const transfers = performance.getEntriesByType('resource')
+      .filter(e => e.responseEnd >= row.inputs[0] && e.duration > 100)
+      .map(e => ({ path: new URL(e.name).pathname, start: e.startTime, duration: e.duration }));
+    return { ...row, transfers, stages: probe.stages.slice(stageStart), last: evidence() };
   };
 }
 
@@ -179,7 +192,7 @@ async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run with tests/run-in-electron.js under the shared GPU lock');
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/performance/high-iso-matrix.json' },
-    photo: { type: 'string' }, geometry: { type: 'boolean' },
+    photo: { type: 'string' }, geometry: { type: 'boolean' }, neighbourhood: { type: 'boolean' }, 'guide-samples': { type: 'boolean' },
     zooms: { type: 'string', default: [...ZOOMS, '165'].join(',') },
     filter: { type: 'string' }, 'settled-hash': { type: 'boolean' },
   } });
@@ -226,6 +239,9 @@ async function main() {
               && spec.selector?.startsWith('#denoise-high-iso-')) {
             result.settledPicture = await settledPictureHash(page);
           }
+          if (completed && values['guide-samples'] && spec.method && spec.zoom === 'Fit') {
+            result.capture = await releaseSample(page, path.dirname(output), path.basename(output), name + '-' + photo.rows.length);
+          }
           photo.rows.push(result);
           const { settleMs, liveFps, readyMs, actionToPictureMs, last } = result;
           console.log(JSON.stringify({ name, action: spec.name, zoom: spec.zoom, settleMs, liveFps,
@@ -242,6 +258,23 @@ async function main() {
       photo.source = await page.evaluate(() => ({ width: state.session.source.width, height: state.session.source.height,
         lens: state.editDocument?.source?.raw_import_settings?.lens }));
       if (await page.evaluate(() => !state.dockCollapsed)) await page.locator('#dock-collapse').click();
+      if (values.neighbourhood) {
+        photo.neighbourhood = { hsl: RECIPE.hsl, detail: RECIPE.detail, bloom: 45 };
+        await run({ name: 'Apply HSL, detail and Bloom', method: null }, () => page.evaluate(async look => {
+          const adjustments = structuredClone(state.adjustments);
+          const g = adjustments.hdr;
+          g.hsl_section_enabled = g.detail_section_enabled = g.bloom_section_enabled = true;
+          Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, look.hsl);
+          Object.assign(g.detail, look.detail);
+          g.bloom.amount = look.bloom;
+          __highIsoMatrix.mark();
+          if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Look rejected');
+          syncControlsFromState();
+        }, photo.neighbourhood));
+        assert.ok(await page.evaluate(() => state.adjustments.hdr.bloom.amount === 45
+          && state.adjustments.hdr.detail.texture_amount === 25
+          && state.adjustments.hdr.hsl.channels.find(c => c.id === 'red').recipe.edge_feather === 48));
+      }
       await (await reveal(page, '#denoise-method')).selectOption('high_iso');
       assert.equal(await page.locator('#denoise-bypass').getAttribute('aria-pressed'), 'false');
 

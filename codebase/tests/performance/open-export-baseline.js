@@ -775,6 +775,18 @@ async function proofOnce(page, format, log, memory) {
       report.windowsMemory = {roles, relay, observer: memory.samples.slice(), main};
       assert.equal(memory.child.exitCode, null, 'Windows observer stopped early');
     }
+    if (process.argv.includes('--reopen')) {
+      await page.evaluate(async () => {
+        activateWorkflowTab('grade');
+        await closePhotoInGrade();
+        if (state.session) throw Error('Grade did not close');
+      });
+      const repeat = {};
+      await openPhoto(page, photo, log, memory, repeat, expectedGrade);
+      report.reopen = repeat.open;
+      assert.deepEqual(report.reopen.session.source, report.open.session.source);
+      console.log(JSON.stringify({ reopen: { firstMs: report.reopen.firstMs, exactMs: report.reopen.exactMs } }));
+    }
     report.wholeRunPeak = memory.peak(0, Date.now());
     if (sets > 1) {
       // Maintain the same open document, with no pressure calls or forced cleanup.

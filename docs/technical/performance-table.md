@@ -1,3 +1,116 @@
+## December 21, 2026 — Deep Clean geometry and live guides on the Neo
+
+V1-030 / V1-031 / V1-115. DSC05622.ARW 42 MP, Lensfun Auto, HDR,
+Scopes collapsed, 1408 × 794, new disposable app each time on AC.
+[Ordinary](../../codebase/output/neo-pass/geometry.json) on 34f48d53.
+[Heavy](../../codebase/output/neo-pass/neighbour.json) adds HSL red
+Edge Feather 48, Texture 25, Clarity 28, Sharpen 35 and Bloom 45.
+Before captures heavy enable 34.41 s and perspective Apply 16.88 s.
+Apply starts after the perspective draft. Halo changes the pilot and
+the search weights, so a new filter is required.
+
+On that same revision plus captures, [two passes](../../codebase/output/neo-pass/two-pass.json)
+made the 1024 guide and the 1285 Fit separately. Filtering was reused
+but both rebuilt 216 native cores. The second pass alone was 8.30 s.
+After geometry both rebuilt 117. [Combined trial](../../codebase/output/neo-pass/joint.json)
+adds the requested guide's own full-precision grid to the existing
+native walk. No change to sample order inside either grid. Keep disk
+hits, actual dimensions, current source and grant, and separate guide
+work if admission refuses. No reuse of lower precision zoom terms.
+No change to the 61 × 61 search or the ungraded DSC00786 method switch.
+
+The [fresh separate-pass control](../../codebase/output/neo-pass/control.json)
+also missed every Fit Luminance change. Selector ready and live requests
+pending, first change 4.326 s after input, 2.855 s after release.
+A 1024 source took 2.737 s after release. Apply itself requested that
+source twice for 2.660 and 2.816 s. The preview can reclaim either
+proxy at a warning. Feeding Deep Clean's existing guide needs the
+dimensions confirmed by the backend after rounding, not the RAW warp
+again. [Confirmed size](../../codebase/output/neo-pass/descriptor.json)
+on 34f48d53 plus this change retains just the description on the
+prepared selector. No texture, grant or allocator hold. Check epoch,
+source, geometry, working space, lane, edge and session. Delivery,
+CPU and Clean Grain unchanged. Apply used one 2.646 s guide fetch.
+First Fit Luminance in 119 ms with no 1024 reload. Opening the control
+was itself slower (7.41 vs 6.22 s). Use direct transfer evidence to
+attribute the removed work.
+
+Whole actions to exact in seconds. Slider entries are first change ms /
+changed pictures per second across the gesture / release to exact ms.
+Compare heavy columns with each other. **All seven displayed Fit
+captures** including crop, controls, return and both halo states and
+the 124.1% Luminance visible texture digest matched exactly.
+
+| Action | Ordinary | Heavy separate | Heavy with confirmed guide size |
+| --- | ---: | ---: | ---: |
+| Open ungraded RAW to Fit · Fit | 6.212 | 5.930 | 6.220 |
+| Apply HSL, detail and Bloom · Fit | — | 2.306 | 2.461 |
+| Cold High ISO enable to Fit · Fit | 25.772 | 33.339 | 34.386 |
+| Perspective and crop · Fit | 6.842 | 16.965 | 14.417 |
+| Luminance · Fit | 91 / 24.4 / 58 | 67 / 19.4 / 92 | 119 / 18.2 / 91 |
+| Clarity · Fit | 35 / 18.3 / 47 | 33 / 7.0 / 0 | 36 / 7.0 / 0 |
+| Zoom to 124.1% · 124.1 | 1.828 | 1.481 | 1.544 |
+| Luminance · 124.1 | 48 / 20.2 / 84 | 88 / 14.8 / 84 | 88 / 13.9 / 108 |
+| Clarity · 124.1 | 34 / 16.5 / 32 | 33 / 16.5 / 51 | 32 / 16.5 / 47 |
+| Return to Fit · Fit | 0.071 | 0.095 | 0.076 |
+| Stronger light-halo cleanup on · Fit | 21.354 | 25.076 | 26.207 |
+| Stronger light-halo cleanup off · Fit | 21.254 | 25.455 | 26.069 |
+
+[First joint trial](../../codebase/output/neo-pass/paired.json)
+gave 27.25 s enable and 12.95 s Apply but 29.59 s turning on the
+stronger halo option. The grid finished at 25.0 s. A background
+attempt skipped an inadmissible middle zoom at 29.6 s. The elapsed
+difference alone does not assign cause. [Optional storage trial](../../codebase/output/neo-pass/shared.json)
+checked spare capacity before filtering for an optional zoom. 122 warning
+samples, zero live Luminance at Fit and native and one different Apply
+capture at the same clip. Following captures and native digest matched.
+Removed that change. After correcting an unused error cleanup, the
+joint-only run took 24.93 s enable and 12.10 s Apply but still had a
+3.895 s first Fit Luminance and zero changed frames during that drag.
+All seven captures and native digest matched the original. Keep the
+failed runs. The separate-pass control above isolated the reload.
+
+Independent observations near 250 ms. GB decimal. Treat every low
+below 2 as a failure even when geometry, coverage and exactness pass.
+
+| Run | Peak app | Available low | Mach / percentage there | Warning samples |
+| --- | ---: | ---: | --- | ---: |
+| [geometry](../../codebase/output/neo-pass/geometry.mem) | 2.833 | 1.370 | 1.370 / 2.921 | 4 |
+| [neighbour](../../codebase/output/neo-pass/neighbour.mem) | 3.304 | 1.308 | 1.308 / 2.749 | 9 |
+| [two-pass](../../codebase/output/neo-pass/two-pass.mem) | 2.988 | 1.439 | 1.439 / 3.178 | 16 |
+| [paired](../../codebase/output/neo-pass/paired.mem) | 3.367 | 0.931 | 0.931 / 2.147 | 62 |
+| [shared](../../codebase/output/neo-pass/shared.mem) | 2.843 | 1.172 | 1.172 / 2.577 | 122 |
+| [joint](../../codebase/output/neo-pass/joint.mem) | 2.926 | 1.368 | 1.368 / 2.921 | 40 |
+| [control](../../codebase/output/neo-pass/control.mem) | 3.275 | 1.128 | 1.128 / 2.491 | 41 |
+| [descriptor](../../codebase/output/neo-pass/descriptor.mem) | 3.121 | 1.420 | 1.420 / 3.006 | 35 |
+
+
+## December 21, 2026 — Matched eye, recovery and Scopes on the Neo
+
+V1-030, V1-031 and V1-115 on 34f48d53 with the eye probe. Disposable
+[_DSC7970.ARW](../../codebase/output/neo-pass/eye2.log), Fit 6.317 s.
+A masked eye with +0.4 EV in HDR reached exact SDR after local Match HDR
+in 2.163 s. The HDR controls and mask stayed intact, SDR changed,
+and the saved settings survived the next RAW (DSC05622, 6.313 s, no
+inherited mask) and reopen (4.596 s). First harness attempt addressed a
+missing submask. Corrected selection before measuring. Separate
+[synthetic retouch](../../codebase/output/neo-pass/retouch.log) passed
+click and painted stroke, bounded source against reload, undo, redo,
+cancel, retry, enable and remove. These are separate application sessions.
+
+[Peak toggle](../../codebase/output/neo-pass/scopes.log) and
+[region](../../codebase/output/neo-pass/region.log) covered hide, reopen,
+lane change, preview replacement and Shift+R. [Built-in](../../codebase/output/neo-pass/peak.log)
+and [DSC01287.exr](../../codebase/output/neo-pass/peak-photo.log) direct
+and tiled maxima agreed. The 7968-pixel example retained the editing
+canvas and scope source. One readback matched 16. Measurement took 122 ms
+and remains labelled an estimate. The preview alone read 17.01% low.
+Keep the accurate path. All six sessions stayed normal (quarter-second
+observations in the matching .mem files). Eye peak 2.033 GB, low 4.553 GB
+with independent Mach low 2.249 GB. Other five peaks 0.847–1.597 GB,
+available at least 4.810 GB. These focused controls do not cover a
+Scopes-open heavy zoom during a warning.
+
 ## December 21, 2026 — Intermediate Clean Grain on the Neo
 
 V1-031 / V1-115 on ae733355 plus the lane and release probes. A
