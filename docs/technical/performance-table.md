@@ -17,6 +17,170 @@ reached sharp in 1.643 s. This is a coverage check, not a speed gain.
 at requested 250 ms, peak app 2.640 GB, minimum selected 2.663 GB and
 Mach 1.282 GB. Normal pressure. Keep earlier warning failures.
 
+### Unified-memory reservations and live Grade
+
+V1-083, V1-115, V1-118 through V1-120. From d558cf37, the
+[original admission](../../codebase/output/neo-pass/reserve/host-before.log)
+could spend host reserve while inside the app cap. 85715f03 uses
+spare host room for new backend leases and optional graphics work.
+Keep renewals, route-specific preflights and exact foreground inputs.
+[Backend cases](../../codebase/output/neo-pass/reserve/shared.log)
+include competition, partial grants and changing pressure.
+
+DSC05622.ARW HDR, 1408 × 794, Lensfun Auto, HSL, detail, Bloom,
+perspective, crop, zoom and both halo changes. Same recipe as
+[the previous input lifetime check](#december-21-2026--deep-clean-input-lifetime-on-the-neo).
+All runs below used the 1 MiB inspector limit. Independent paired host
+samples about every 250 ms, decimal units. Logs, host checks and paired
+samples share each result's name with .log, .host and .mem extensions.
+
+* **Rejected** [hard cap on foreground graphics](../../codebase/output/neo-pass/reserve/deep.json).
+  At the first of five warning samples the percentage estimate gave
+  2.749 GB, Mach 1.520 GB. App 2.710 GB including GPU helper 1.960 GB,
+  renderer 277 MB and Python 194 MB. Four repeat admission checks,
+  zoom 2.823 s. A 1024 source took 2.194 s. No live Luminance change,
+  first picture after 3.772 s. Failed. The earlier [19-step replay](../../codebase/output/neo-pass/reserve/grade/workflow.json)
+  on this trial passed at normal pressure. That did not exercise the failure.
+* **Rejected** [all non-evicting requests treated as optional](../../codebase/output/neo-pass/reserve/probe.json).
+  Live feedback returned. At halo enable, no retained filtered sensor
+  or paired guide. Two 117-core passes, 13.72 and 16.07 s filtering,
+  40.27 s total. Keep the non-evicting filter and requested guide under
+  their original app and GPU checks. 115 warning readings. At the
+  low, 1.062 GB Mach vs 2.319 GB percentage, app 2.842 GB including
+  2.193 GB GPU helper.
+* The [allocation trace](../../codebase/output/neo-pass/reserve/ledger.patch)
+  exposed a different problem. With another draw active, every
+  1024 × 649 Bloom pass kept 21.3 MB of private images, a 5.3 MB
+  previous prefix and temporary Deep Clean blends. [Regression cases](../../codebase/output/neo-pass/reserve/bloom-before.log)
+  failed before e8c16cab and [passed after](../../codebase/output/neo-pass/reserve/bloom-after.log).
+  After the last submit, charge those private images through their own
+  fence. Retain shared maps and the visible canvas.
+* [Same trace on e8c16cab code](../../codebase/output/neo-pass/reserve/short.json).
+  At 124.1%, sampled pending retirements 425.8 → 100.1 MB, private
+  preview blends 138.2 → 5.3 MB, graphics ledger 1,705.8 → 1,351.8 MB.
+  These peaks overlap. Whole app peak 2.970 → 2.683 GB. Halo on 21.04 s,
+  one pass. Same settled native Luminance texture as 453b7a3c. 57 warnings,
+  first during initial Fit with 1.291 GB Mach against 2.749 GB percentage.
+  At the low, 1.181 GB against 2.577 GB, app 2.565 GB including GPU
+  helper 1.834 GB. macOS security scanning overlapped this run. Use the
+  trace for object lifetimes only. Neither comparison establishes a speed
+  gain or reserve recovery. No forced pressure.
+
+### Integrated Neo checks at e8c16cab
+
+Locked disposable runs on AC. Real drivers without the allocation probe.
+Normal macOS pressure unless marked. Available means the kernel percentage
+while normal and the conservative Mach reading at warning. The two lows
+can occur at different times. They must never be added. Keep a 2 GB floor.
+
+* [Deep Clean](../../codebase/output/neo-pass/reserve/verify.json) · [414 samples](../../codebase/output/neo-pass/reserve/verify.mem).
+  App peak 2.677 GB versus 2.977 on the earlier same-driver 453b7a3c.
+  At the selected low of 3.092 GB, app 2.677 GB including GPU helper
+  1.949 GB, renderer 253 MB and Python 197 MB. Mach low 1.536 GB.
+  First Fit 25.20 s, Apply 9.12 s, zoom 1.35 s, return 63 ms, halo
+  19.99 / 20.24 s. One exact paired guide per pass. At 124.1%, first
+  Luminance change 103 ms, 22 changes at 14.8/s, settle 82 ms, whole
+  texture identical to the 453b7a3c control. Both traced trials and
+  even the rejected drag ended at that same hash. The live check matters.
+* [Heavy Grade replay](../../codebase/output/neo-pass/reserve/replay/workflow.json).
+  Scopes collapsed, 19 exact steps, 15 live controls with first change
+  15.8–85.5 ms, including immediate Texture pans before and after Bloom.
+  248 readings, peak 2.340 GB, last 2.204 GB, selected low 3.608 GB
+  and Mach low 1.748 GB. No reserve warning. Keep the previous separate
+  reopened Scopes, lane and overlay checks. No physical-panel claim.
+* [Bloom](../../codebase/output/neo-pass/reserve/bloom.log) and
+  [cropped lamps and Grain](../../codebase/output/neo-pass/reserve/crop.log).
+  Zero differing Direct/Tiled pixels over 4,199,425 samples. All four
+  scenarios passed CPU/GPU agreement and byte-identical Proof for each
+  renderer. Independent process peaks 1.914 and 1.774 GB. Selected lows
+  4.295 and 4.553 GB, Mach lows 2.083 and 2.178 GB. The CPU arms are
+  planned controls. No unexpected fallback.
+* [50 MP queue](../../codebase/output/grain-native-readback/batch-queue-smoke-RdrRcY/queue-smoke/queue.json).
+  Original Q100 16-bit HDR JPEG XL, DSC00636.ARW in 34.40 s then
+  IMG_7723.CR3 in 16.12 s. Automatic CPU strips. Validation and both
+  fresh full-size Proofs exact. [452 samples](../../codebase/output/grain-native-readback/batch-queue-smoke-RdrRcY/memory.json),
+  maximum interval 346 ms, peak 1.864 GB including a 1.346 GB Python
+  worker. Selected low 4.553 GB and Mach low 2.157 GB. Two inputs only.
+  Keep the [prior sustained run and failures](#december-21-2026--default-raw-remap-on-the-neo).
+* [Grouped Library](../../codebase/output/quick-library-check/neo-reserve-grid/report.json)
+  33/33, frame and main-thread gaps 50/79 ms, peak app 2.629 GB, selected
+  low 3.522 GB, Mach low 1.789 GB. [Single](../../codebase/output/quick-library-check/neo-reserve-single2/report.json)
+  10 forward and back, 150/181 ms, 2.715 GB peak, 3.264 GB selected,
+  1.633 GB Mach. 365 readings per run. No source fallback.
+
+### V1-119 · All files on the Neo
+
+Two unchanged 90 s all-files surveys, camera grant changes through
+e8c16cab plus the delivery-only release. Same 30 s first scroll.
+[First](../../codebase/output/quick-library-check/neo-reserve-all/report.json)
+**failed 49/50**. DSC01287.exr waited 26.006 s, decoded in 849 ms and
+lost its turn during GPU development as the view scrolled. No decode
+error. Peak app 2.684 GB, selected low 3.264 GB and Mach 1.440 GB in
+365 samples. Frame/main-thread gaps 52/90 ms.
+[Repeat](../../codebase/output/quick-library-check/neo-reserve-recheck/report.json)
+50/50. EXR at 28.158 s. App 2.539 GB peak, 3.694 GB selected, 1.817 GB
+Mach in 366 samples. No reportable frame gaps, longest main-thread block
+68 ms. No fallback in either. Both pressure-normal.
+
+The [failed grant sequence](../../codebase/output/quick-library-check/neo-reserve-all/photos.json)
+put AVIF beside the large TIFF, leaving the edited Sony CPU request
+waiting until 9.8 s after the first grant. The [repeat](../../codebase/output/quick-library-check/neo-reserve-recheck/photos.json)
+fit the CPU request alongside the TIFF at 7.1 s, as in the prior
+neo-grid run. Its two 48 MP DNGs finished by 21.9 s versus 25.2.
+No spare slot guaranteed for the EXR. Same failure pattern as
+[December 16](#december-16-2026--first-scroll-exr-on-macbook-neo).
+Keep the original order, DNG exclusion, real host grants, cancellation
+and scroll. A repeat alone does not establish reliable coverage.
+
+### V1-118 · Native Sony transfer ownership
+
+Unchanged [DSC08360 settings](#december-21-2026--native-jpeg-and-visible-proof-on-the-neo),
+Q85/Q88, two GPU exports plus full Delivered each time. 1408 × 794 on AC,
+50% and 100% before delivery. The first launcher rejected an invalid
+report directory before opening a photo. All completed runs agree on
+both float32 images, encoder inputs and file SHA-256 ee100430e379…
+including 3ded8c50's earlier file. Independent samples at about 250 ms.
+
+* [e8c16cab](../../codebase/output/open-export-baseline/neo-reserve-native.json).
+  Export 8.34 / 7.29 s, Proof 7.56 s, peak app 2.759 GB. Spotlight was
+  busy at launch. [207 readings](../../codebase/output/neo-pass/reserve/full.mem).
+  Two warnings, 1.637 GB Mach vs 3.178 GB percentage at the first,
+  app 2.103 GB. The GPU reported completion 133 ms earlier. The Python
+  process grew from 336 MB to 1.086 GB in the next 246 ms.
+* [Rejected native strip finish](../../codebase/output/open-export-baseline/neo-reserve-bands.json).
+  The [trial](../../codebase/output/neo-pass/reserve/direct.patch)
+  used the existing 32-row finish before the same HTTP handoff. Export
+  8.01 / 6.92 s, Proof 6.90 s. Lower GPU helper peak, 1.630 → 1.504 GB,
+  but [app peak](../../codebase/output/neo-pass/reserve/bands.mem)
+  2.954 GB including Python 1.496 GB. Warning 1.806 vs 3.522 GB.
+  Removed. Keep the approved finishing, peak and upload paths.
+* The owner remapped each returned transfer before copying its RGB.
+  With 6,024 × 4,024 pixels, two RGBA transfers of 388 MB and two
+  RGB pictures of 291 MB could overlap. [Six ownership failures](../../codebase/output/neo-pass/reserve/pair-before.log).
+  Use the owner's view and release its mapping before validating the
+  detached RGB, with cleanup on error. [Broker checks](../../codebase/output/neo-pass/reserve/pair-after.log).
+* [Separate release](../../codebase/output/open-export-baseline/neo-reserve-confirmed.json).
+  Export 7.68 / 6.80 s, Proof 7.22 s. [199 readings](../../codebase/output/neo-pass/reserve/confirmed.mem).
+  Peak Python 812 MB versus 1,386 MB before, peak app 2.516 GB.
+  One warning 30 ms after GPU completion, 1.396 GB Mach against
+  2.921 GB percentage. GPU helper 1.174 GB, renderers 552 and 280 MB,
+  Python 203 MB. Next sample 230 ms later normal at 4.209 GB with
+  2.444 GB Mach. The largest delivery renderer fell from 552 to
+  120 MB as the backend started processing. The remaining overlap
+  precedes release. No claim of reserve recovery or speedup.
+* Resized DSC04375 with repairs, 4,000 px Ultra HDR JPEG and the
+  1,000-nit guarantee. [Control](../../codebase/output/neo-pass/reserve/resize.json)
+  9.00 / 8.20 s export, 8.88 / 8.52 s Proof at 3 / 2 GiB.
+  [Separate release](../../codebase/output/neo-pass/reserve/resized2.json)
+  9.58 / 8.79 s, 8.25 / 8.56 s. System background jobs active at launch.
+  Identical GPU file and Proof at both caps and across runs, 986.77 nits.
+  CPU agreement passed. [340 samples](../../codebase/output/neo-pass/reserve/resize.mem)
+  and [346 samples](../../codebase/output/neo-pass/reserve/resized2.mem),
+  app peak 2.388 → 2.193 GB, selected low 2.749 → 2.835 GB, Mach low
+  1.365 → 1.271 GB. Both normal. Keep the separate warning and earlier
+  report-only encoding fidelity finding. Do not compare speeds under
+  different background loads.
+
 ## December 21, 2026 — Cold zoom and Film handoff on the Neo
 
 V1-031. MacBook Neo A18 Pro 8 GB, locked 1408 × 794 disposable Electron,

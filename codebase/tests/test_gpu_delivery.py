@@ -33,6 +33,26 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
         monkeypatch.setenv("HDR_FINISHER_TEST_MODE", "1")
         monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
         monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    # Check the actual shared mappings while the detached RGB pictures
+    # are validated, including when receiver and owner share a process.
+    outputs = []
+    allocate = gpu_delivery.DeliveryMemory.allocate
+    validate = gpu_delivery._validate_delivery_rgb
+
+    def track(memory, shape, pixels=None):
+        result = allocate(memory, shape, pixels)
+        if len(shape) == 3 and shape[2] == 4:
+            outputs.append(memory.owned[-1])
+        return result
+
+    def check_detached(image, lane, *args, **kwargs):
+        assert len(outputs) == 2
+        assert [h.buf is not None for h in outputs] == [False, lane == "hdr"]
+        assert image.flags.c_contiguous and image.flags.owndata
+        return validate(image, lane, *args, **kwargs)
+
+    monkeypatch.setattr(gpu_delivery.DeliveryMemory, "allocate", track)
+    monkeypatch.setattr(gpu_delivery, "_validate_delivery_rgb", check_detached)
     settings=ExportSettings()
     if mode == "resized":
         settings.output_finishing = OutputFinishingSettings(resize_mode="long_edge", long_edge=3)

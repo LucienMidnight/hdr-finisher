@@ -493,6 +493,7 @@ def _render_pair(frame, owner, settings, adjustments):
     invalid_delivery = False
     memory_refused = False
     memory = DeliveryMemory()
+    transfers = {}
     resources = []
     try:
         if policy["effective_force_cpu"]:
@@ -621,7 +622,14 @@ def _render_pair(frame, owner, settings, adjustments):
                 resources.append(release)
                 output_releases[lane] = release
         else:
-            lane_memory = {lane: memory.allocate((output[1], output[0], 4))[0] for lane in lanes}
+            # Each transfer has its own lifetime. Keep the owner's view
+            # instead of attaching the same mapping again on receipt.
+            lane_memory = {}
+            for lane in lanes:
+                owner_memory = DeliveryMemory()
+                resources.append(owner_memory.close)
+                lane_memory[lane], transfers[lane] = owner_memory.allocate((output[1], output[0], 4))
+                output_releases[lane] = owner_memory.close
         raw_memory = None
         if raw:
             sensor_body = raw["body"]
@@ -684,7 +692,12 @@ def _render_pair(frame, owner, settings, adjustments):
                 image = _map_delivery_output(lane_memory[lane], release, lend_file=not grain_trial)
                 resources.remove(release)
             else:
-                image = memory.attach(lane_memory[lane])[..., :3].copy()
+                # Detach before validation. The other lane must not need
+                # room for two full RGBA mappings plus both RGB copies.
+                image = transfers.pop(lane)[..., :3].copy()
+                release = output_releases[lane]
+                release()
+                resources.remove(release)
                 ceiling = delivery_ceiling_nits(adjustments) if adjustments.hdr.highlight_section_enabled else None
                 _validate_delivery_rgb(image, lane, request, ceiling=ceiling)
             images[lane] = image
@@ -723,6 +736,8 @@ def _render_pair(frame, owner, settings, adjustments):
             try: (directory / "cancelled").touch()
             except OSError: pass
             _remove_delivery_directory(directory)
+        # Drop any views left by a failed or cancelled job before unmapping.
+        transfers.clear()
         memory.close()
         for release in resources:
             release()

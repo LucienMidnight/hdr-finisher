@@ -1,3 +1,15 @@
+## December 21 — Paired GPU transfer lifetime
+
+For shared memory output, the delivery owner reads each completed RGBA
+mapping directly, copies out its independent RGB picture, then closes
+the transfer before validating that picture. Keep the other transfer
+until its turn. Cancelled and failed jobs release remaining mappings.
+This removes a second attachment and avoids holding both full transfers
+through the second copy. Keep both validated pictures for the existing
+pair cache, CPU recovery rules, file-backed jobs, pixel checks, exact
+Proof and budgets. [Native and resized results](../../technical/performance-table.md#v1-118--native-sony-transfer-ownership)
+still include a low at the end of the native GPU upload.
+
 ## December 21 — Native Ultra HDR JPEG transfers on small unified memory
 
 On an 8 GB unified-memory host a 24 MP whole upload pushed the app to
