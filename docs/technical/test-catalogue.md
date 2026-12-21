@@ -2539,7 +2539,7 @@ brush mask interaction. Runs assertions and captures in an isolated Electron app
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Compare live and refreshed values, accessible text, stock overrides, stage summaries and changed indicators in both lanes. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5166,7 +5166,7 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 
 #### `tests/control-panel-polish.js`
 
-Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Compare live and refreshed values, accessible text, stock overrides, stage summaries and changed indicators in both lanes. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

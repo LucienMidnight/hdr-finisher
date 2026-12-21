@@ -1,3 +1,34 @@
+## December 21, 2026 — Grade control updates on the Neo
+
+V1-117 on the 8 GB Neo, AC, 1408 × 794 at 2×. A [focused copy](../../codebase/output/v1-117-panels/probe.cjs)
+of the real-time matrix timed input dispatch from capture through
+bubble. One gesture per control at Fit on DSC05622.ARW with the
+authored grade and Scopes collapsed. [Before, e6f53bed](../../codebase/output/v1-117-panels/before/matrix.json)
+and [with the panel changes](../../codebase/output/v1-117-panels/final/matrix.json).
+Mean milliseconds per input exclude deferred paint and GPU work.
+Draws count live updates across each gesture. Apply the usual
+15% / 30 ms noise allowance to gesture comparisons.
+
+| Control | Inputs | Before ms | After ms | Live draws before → after |
+|---|---:|---:|---:|---:|
+| Tint | 60 | 4.79 | 1.31 | 26 → 45 |
+| Compression target | 18 | 5.42 | 2.38 | 17 → 18 |
+| Shadows | 34 | 3.11 | 1.49 | 21 → 26 |
+| HSL saturation | 32 | 3.26 | 1.52 | 22 → 26 |
+| Print | 28 | 8.80 | 1.85 | 25 → 25 |
+| Halation | 55 | 8.15 | 1.68 | 35 → 42 |
+| Film Grain | 30 | 8.71 | 1.89 | 27 → 24 |
+
+All 13 finished exact in both runs, first live change within 153 ms.
+Clarity, Local Exposure, Local fan and Clean Grain were already
+1.25–1.82 ms per input. Curves and wheel pad gestures use separate
+pointer handlers. Print and Film Grain show why faster input alone
+doesn't guarantee more pictures. No claim about 100% cadence here.
+[Panel checks](../../codebase/output/v1-117-panels/panel-check.log)
+compared 18 HDR/SDR edits against full refresh. The
+[HSL test](../../codebase/output/v1-117-panels/hsl-check.log)
+also passed the finished color and Proof/export checks.
+
 ## December 21, 2026 — Neo pressure relay and delivery checks
 
 V1-115 and V1-083, `749b2bad`, 8 GB Neo on AC,

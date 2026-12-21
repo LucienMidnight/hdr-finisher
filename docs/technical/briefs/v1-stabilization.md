@@ -2,6 +2,14 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## December 21 · Cross-module review
+
+V1-117 expanded the panel optimization to Tone, Exposure Bands, Color,
+Highlight Compression, wheel sliders and Film Look. Both HSL panels
+reuse wheel geometry. [Grade control measurements](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo) covers 13 representative
+gestures and the limits of the result. V1-115 still needs recovery
+evidence during a real macOS warning.
+
 ## December 21 · Overnight handoff
 
 On `stabilization/v1`, tested through `749b2bad`. Local commits only.

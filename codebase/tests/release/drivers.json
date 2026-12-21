@@ -2516,11 +2516,11 @@
         "masks"
       ],
       "tier": "area",
-      "protects": "Solo title visibility and edit retention, default marks against the rails and compact slider disclosures, Tint spectra, HSL sampling and reset groups, Control Panel title tokens, permanent control-panel tracks, constant content widths, overflow-only thumbs and arrows, rendition tabs, brush actions and export fields.",
+      "protects": "HDR and SDR slider updates against full panel refreshes, Solo title visibility and edit retention, default marks against the rails and compact slider disclosures, Tint spectra, HSL sampling and reset groups, Control Panel title tokens, permanent control-panel tracks, constant content widths, overflow-only thumbs and arrows, rendition tabs, brush actions and export fields.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.",
+      "brief": "Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. Compare live and refreshed values, accessible text, stock overrides, stage summaries and changed indicators in both lanes. Also checks Global and Local Solo, visible module titles after folding, keyboard range controls, synchronized Tone and Sharpen options, default marks touching standard and compact rails without moving the next row, unchanged grades, HDR/SDR/Local Tint at rest and moved, HSL button state and channel Reset, Tone rail stability, native brush interaction and Export fields.",
       "expectedMinutes": {
         "win": null,
         "mac": null

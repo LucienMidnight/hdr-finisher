@@ -1,3 +1,14 @@
+## December 21 — Updating Grade controls during a drag
+
+Slider input updates the edited value, affected readouts, resets and
+lane state. Tone keeps peak inputs current and draws the graph once
+per frame. Compression endpoints refresh together. Film sliders update
+their stock override and stage summary. Presets, stock changes and other
+compound edits still reconcile the full panel. HSL keeps the source
+and result rings mounted and updates their colors and range handles.
+Local and global edits share that wheel. Rendering and grade values
+are unchanged.
+
 ## December 21 — Tiled Grade presentation
 
 For a stationary, full detail tiled drag, start the newest pending edit

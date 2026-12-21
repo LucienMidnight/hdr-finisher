@@ -132,7 +132,8 @@ test('Tone inputs update readouts and preview immediately but paint the affected
   els:{controlRows:[],viewButtons:[],sectionBypasses:[],gradeModifiedSummary:{},curveGroupState:{},
    curveReset:{closest:()=>null},highlightCompressionGraph:{},sdrHighlightCompressionGraph:{}},
   document:{querySelector:()=>null,querySelectorAll:()=>[]},
-  controlGroups:{},defaultAdjustments:()=>({hdr:{exposure:0},sdr:{exposure:0}}),
+  controlGroups:{'hdr-tone':['hdr.exposure']},defaultAdjustments:()=>({hdr:{exposure:0},sdr:{exposure:0}}),
+  getValueByPath:source=>source.hdr.exposure,
   setValueByPath:(_adjustments,path,value)=>{const [lane,key]=path.split('.');adjustments[lane][key]=value;},
   syncRangeControlFromState:noOp,updateControlReadouts:()=>readouts.push(adjustments.hdr.exposure),
   syncHighlightCompressionMinimum:noOp,syncHighlightCompressionSourcePeak:noOp,syncSdrHighlightCompressionSourcePeak:noOp,
@@ -144,15 +145,15 @@ test('Tone inputs update readouts and preview immediately but paint the affected
   renderHslPanels:noOp,renderFilmGrainChroma:noOp,renderFilmStockControls:noOp,renderFilmStockDots:noOp,
   renderGeometryResetState:noOp,laneCurvesModified:()=>false,syncDesktopDocumentState:noOp,
  });
- c.commitAdjustmentValue('hdr.exposure',.1,{deferToneUi:true});
- c.commitAdjustmentValue('hdr.exposure',.2,{deferToneUi:true});
+ c.commitAdjustmentValue('hdr.exposure',.1,{rangeGroup:'hdr-tone'});
+ c.commitAdjustmentValue('hdr.exposure',.2,{rangeGroup:'hdr-tone'});
  assert.deepEqual(readouts,[.1,.2]);
  assert.deepEqual(previews,[.1,.2]);
  assert.deepEqual(graphs,[]);
  assert.equal(frames.size,1);
  frames.values().next().value();
  assert.deepEqual(graphs,[['hdr',.2]]);
- c.commitAdjustmentValue('hdr.exposure',.3,{deferToneUi:true});
+ c.commitAdjustmentValue('hdr.exposure',.3,{rangeGroup:'hdr-tone'});
  c.flushToneControlState();
  assert.deepEqual(graphs,[['hdr',.2],['hdr',.3]]);
  assert.equal(frames.size,0);

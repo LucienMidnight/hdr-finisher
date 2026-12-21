@@ -273,19 +273,42 @@ function hslSync(ui){
 }
 
 function hslWheel(ui){
-  const svg=ui.host.querySelector('svg'),e=HDRHSL,c=hslChannel(ui);svg.replaceChildren();if(!c)return;
+  const svg=ui.host.querySelector('svg'),e=HDRHSL,c=hslChannel(ui);
+  if(!c){svg.replaceChildren();ui.wheel=null;return;}
   const node=(tag,attrs,parent=svg)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n;};
   const pt=(h,r)=>{const a=hslWheelAngle(h)*Math.PI/180;return [160+r*Math.cos(a),160+r*Math.sin(a)];};
   const arc=(a,b,r)=>{const steps=Math.max(2,Math.ceil(Math.abs(b-a)/2));return Array.from({length:steps+1},(_,i)=>`${i?'L':'M'}${pt(a+(b-a)*i/steps,r).join(' ')}`).join(' ');};
   const rgb=h=>e.fromLab([.72,.22*Math.cos(h*Math.PI/180),.22*Math.sin(h*Math.PI/180)]);
   const css=v=>`rgb(${v.map(x=>Math.round(e.clamp(e.encode(x))*255)).join(' ')})`;
-  for(let h=0;h<360;h+=3){const v=rgb(h+1.5),weight=c.kind==='all'?1:e.selection(v,c.recipe.ranges).weight;
-    node('path',{d:arc(h,h+3.6,118),stroke:css(v),'stroke-width':26,fill:'none',opacity:.65+.35*weight});
-    const result=ui.scope==='global'?e.applyChannels(v,hslOwner(ui).hsl.channels):e.applyPixel(v,c.recipe);
-    node('path',{d:arc(h,h+3.6,88),stroke:css(result),'stroke-width':16,fill:'none'});
+  // Ring geometry and input colours are fixed. Share the same SVG nodes
+  // across sliders, picker changes and channel switches within this panel.
+  if(ui.wheel?.svg!==svg){
+    svg.replaceChildren();
+    const segments=[];
+    for(let h=0;h<360;h+=3){
+      const value=rgb(h+1.5);
+      const outer=node('path',{d:arc(h,h+3.6,118),stroke:css(value),'stroke-width':26,fill:'none'});
+      const inner=node('path',{d:arc(h,h+3.6,88),'stroke-width':16,fill:'none'});
+      segments.push({value,outer,inner});
+    }
+    const title=node('text',{x:160,y:155,'text-anchor':'middle',fill:'currentColor'});
+    node('text',{x:160,y:178,'text-anchor':'middle',fill:'currentColor',class:'hsl-polar-caption'}).textContent='outer: source · inner: result';
+    ui.wheel={svg,segments,title,handles:node('g',{})};
   }
-  node('text',{x:160,y:155,'text-anchor':'middle',fill:'currentColor'}).textContent=c.name;
-  node('text',{x:160,y:178,'text-anchor':'middle',fill:'currentColor',class:'hsl-polar-caption'}).textContent='outer: source · inner: result';
+  const wheel=ui.wheel;
+  const channels=ui.scope==='global'?hslOwner(ui).hsl.channels:null;
+  for(const {value,outer,inner} of wheel.segments){
+    const weight=c.kind==='all'?1:e.selection(value,c.recipe.ranges).weight;
+    const opacity=String(.65+.35*weight);
+    if(outer.getAttribute('opacity')!==opacity)outer.setAttribute('opacity',opacity);
+    const stroke=css(channels?e.applyChannels(value,channels):e.applyPixel(value,c.recipe));
+    if(inner.getAttribute('stroke')!==stroke)inner.setAttribute('stroke',stroke);
+  }
+  if(wheel.title.textContent!==c.name)wheel.title.textContent=c.name;
+  const handleKey=JSON.stringify([c.kind,c.recipe.ranges,ui.range,c.recipe.hue]);
+  if(wheel.handleKey===handleKey)return;
+  wheel.handles.replaceChildren();
+  wheel.handleKey=handleKey;
   if(c.kind==='all')return;
   const handleTips = {
     move: 'Drag to move the whole band to another colour.',
@@ -293,14 +316,14 @@ function hslWheel(ui){
     feather: 'Drag to change how far the selection fades into nearby hues.',
     target: 'Drag to shift the selected colours toward this hue.',
   };
-  const handle=(kind,h,r,i,label)=>{const group=node('g',{'data-hsl-handle':kind,'data-range':i,tabindex:0,role:'slider','aria-label':label,'aria-valuemin':0,'aria-valuemax':360,'aria-valuenow':e.wrap(h)}),p=pt(h,r);
+  const handle=(kind,h,r,i,label)=>{const group=node('g',{'data-hsl-handle':kind,'data-range':i,tabindex:0,role:'slider','aria-label':label,'aria-valuemin':0,'aria-valuemax':360,'aria-valuenow':e.wrap(h)},wheel.handles),p=pt(h,r);
     group.dataset.tooltip=handleTips[kind.replace(/-?1$/, '')];
     if(kind.startsWith('edge')){const a=pt(h,r-9),b=pt(h,r+9);node('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'transparent','stroke-width':16},group);node('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'currentColor','stroke-width':4},group);}
     else{node('circle',{cx:p[0],cy:p[1],r:11,fill:'transparent'},group);node('circle',{cx:p[0],cy:p[1],r:kind.startsWith('feather')?4:6,fill:kind==='move'?css(rgb(h)):'currentColor',stroke:'currentColor','stroke-width':2},group);}
   };
   c.recipe.ranges.forEach((r,i)=>{const radius=r.subtract?96:142;
-    node('path',{d:arc(r.center-r.width-r.feather,r.center+r.width+r.feather,radius),stroke:'currentColor','stroke-width':6,fill:'none',opacity:.25,'data-hsl-handle':'move','data-range':i});
-    node('path',{d:arc(r.center-r.width,r.center+r.width,radius),stroke:'currentColor','stroke-width':5,fill:'none','stroke-dasharray':r.subtract?'4 3':'none','data-hsl-handle':'move','data-range':i});
+    node('path',{d:arc(r.center-r.width-r.feather,r.center+r.width+r.feather,radius),stroke:'currentColor','stroke-width':6,fill:'none',opacity:.25,'data-hsl-handle':'move','data-range':i},wheel.handles);
+    node('path',{d:arc(r.center-r.width,r.center+r.width,radius),stroke:'currentColor','stroke-width':5,fill:'none','stroke-dasharray':r.subtract?'4 3':'none','data-hsl-handle':'move','data-range':i},wheel.handles);
     handle('move',r.center,radius,i,`${r.subtract?'Excluded':'Included'} range centre`);
     if(i===ui.range){for(const side of [-1,1]){handle(`edge${side}`,r.center+side*r.width,radius,i,side<0?'Range start':'Range end');handle(`feather${side}`,r.center+side*(r.width+r.feather),radius,i,side<0?'Hue softness start':'Hue softness end');}if(!r.subtract)handle('target',r.center+c.recipe.hue,88,i,'Hue shift target');}
   });

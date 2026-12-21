@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 21 — Grade panel review
+
+[Grade control measurements](../performance-table.md#december-21-2026--grade-control-updates-on-the-neo). The previous optimization covered Detail,
+Black and White, Vignette and Bloom. Film edits still refreshed the
+whole panel twice. Tone deferred too much work to the next frame.
+Update dependent controls only and keep HSL wheel paths between edits.
+Mean dispatch fell from 3.11–8.80 to 1.31–2.38 ms across seven
+sliders. Keep the full refresh for compound edits. Check presentation
+separately if Film Grain at Fit still feels slow.
+
 ## December 21 — Pressure relay
 
 V1-115. [Neo replay](../performance-table.md#december-21-2026--neo-pressure-relay-and-delivery-checks)

@@ -59,7 +59,7 @@ function readControlValue(control) {
   return numeric ? filmStockUiValue(control.dataset.path, Number(control.value), false) : control.value;
 }
 
-function commitAdjustmentValue(path, value, { manual = false, deferToneUi = false } = {}) {
+function commitAdjustmentValue(path, value, { manual = false, rangeGroup = null } = {}) {
   if (globalThis.HDRGradeSaving?.replacing?.()) return;
   const resolvedPath = resolveAdjustmentPath(path);
   if (manual) {
@@ -73,11 +73,15 @@ function commitAdjustmentValue(path, value, { manual = false, deferToneUi = fals
     state.adjustments.sdr.linked_to_hdr = false;
   }
   const filmPath = resolvedPath.match(/^(hdr|sdr)\.film_look\.([^.]+)$/);
+  // Sliders only edit one Film value and its override. Stock, push/pull,
+  // selectors and diagnostic switches can change other controls too.
+  const filmSlider = filmPath && rangeGroup === "film-look" && path.startsWith("current.")
+    && filmPath[2] !== "push_pull" && !state.filmSelectDraft;
   if (filmPath) {
     const film = state.adjustments[filmPath[1]].film_look;
     if (filmPath[2] === "film_stock") HDRFilmCharacter.select(film, value);
     else HDRFilmCharacter.set(film, filmPath[2], value);
-    syncControlsFromState();
+    if (!filmSlider) syncControlsFromState();
   } else setValueByPath(state.adjustments, path, value);
   // Only one film look diagnostic map can be on screen at a time.
   if (value === true && /film_look\.(halation|grain)_view_map$/.test(resolvedPath)) {
@@ -94,28 +98,17 @@ function commitAdjustmentValue(path, value, { manual = false, deferToneUi = fals
   }
   if (resolvedPath.includes(".tone_equalizer_")) drawToneEqualizerEditor(resolvedPath.startsWith("sdr.") ? "sdr" : "hdr");
   syncRangeControlFromState(path);
-  // A scalar edit inside these modules has one readout and one Reset.
-  // Presets, lane changes and edits that can move other controls still
-  // reconcile the whole panel, including any pending Tone work.
   const module = path.startsWith("current.") ? path.split(".")[1] : null;
-  const isolated = !state.filmSelectDraft && toneControlStateFrame === null && Object.hasOwn(moduleResetGroups, module);
-  updateControlReadouts(isolated ? path : null);
-  if (isolated) {
-    const defaults = defaultAdjustments();
-    for (const row of els.controlRows) {
-      if (row.dataset.controlPath === path) row.classList.toggle("modified", isPathModified(path, defaults));
-    }
-    renderModuleReset(module, defaults);
-    renderLaneModified(state.currentView, defaults);
-    syncDesktopDocumentState();
-  } else if (deferToneUi) {
-    // These values are used by the render, not just the graphs. Keep them
-    // current before queuing preview work, even if the controls paint later.
-    syncHighlightCompressionMinimum();
-    if (els.highlightCompressionGraph) syncHighlightCompressionSourcePeak();
-    if (els.sdrHighlightCompressionGraph) syncSdrHighlightCompressionSourcePeak();
-    scheduleToneControlState(resolvedPath.split(".")[0]);
-  } else renderControlState();
+  const laneSlider = /^(hdr|sdr)-(tone|color|equalizer|highlights)$/.test(rangeGroup);
+  const moduleSlider = module && Object.hasOwn(moduleResetGroups, module)
+    && (module !== "film_look" || filmSlider)
+    && (module !== "color_grading" || rangeGroup === "color-grading");
+  if (!state.filmSelectDraft && (moduleSlider || laneSlider)) {
+    renderSliderChange(path, module, rangeGroup);
+  } else {
+    updateControlReadouts();
+    renderControlState();
+  }
   if (path.startsWith("shared.overlay_")) {
     markGlobalEditDirty();
     if (path === "shared.overlay_mode") refreshOverlayAndScopesImmediately();
@@ -231,7 +224,11 @@ function clearToneControlStateFrame() {
 
 function flushToneControlState() {
   if (toneControlStateFrame === null) return;
-  renderControlState({ highlightLanes: toneControlStateLanes });
+  const lanes = toneControlStateLanes;
+  clearToneControlStateFrame();
+  if (lanes.has("hdr")) renderHighlightCompressionControls();
+  if (lanes.has("sdr")) renderSdrHighlightCompressionControls();
+  refreshHslSelection();
 }
 
 function renderLaneModified(lane, defaults) {
@@ -243,6 +240,8 @@ function renderLaneModified(lane, defaults) {
 }
 
 const moduleResetGroups = {
+  film_look: () => els.filmLookReset?.closest(".control-group"),
+  color_grading: () => els.colorGradingReset?.closest(".control-group"),
   detail: () => document.querySelector(".detail-group"),
   black_and_white: () => document.querySelector(".black-and-white-group"),
   bloom: () => els.bloomReset?.closest(".control-group"),
@@ -256,13 +255,59 @@ function renderModuleReset(module, defaults) {
   moduleResetGroups[module]()?.classList.toggle("modified", modified);
 }
 
-function renderControlState({ highlightLanes = null } = {}) {
+function renderGroupReset(group, defaults) {
+  const modified = controlGroups[group].some(path => isPathModified(path, defaults));
+  const output = document.querySelector(`[data-modified-count="${group}"]`);
+  if (output) output.textContent = "";
+  output?.closest(".control-group")?.classList.toggle("modified", modified);
+}
+
+function renderSliderChange(path, module, group) {
+  const defaults = defaultAdjustments();
+  const lane = module ? state.currentView : path.split(".")[0];
+  // Moving either endpoint can clamp its neighbour in the same edit.
+  const endpoints = ["hdr.highlight_compression_start_nits", "hdr.highlight_compression_target_nits"];
+  const paths = endpoints.includes(path) ? endpoints : [path];
+  for (const changed of paths) updateControlReadouts(changed);
+  for (const row of els.controlRows) {
+    const key = row.dataset.controlPath;
+    if (paths.includes(key)) row.classList.toggle("modified", isPathModified(key, defaults));
+  }
+  if (module) {
+    renderModuleReset(module, defaults);
+    if (module === "film_look") {
+      const key = path.split(".")[2];
+      renderFilmStockDots(key);
+      renderFilmPanel(key);
+    } else if (module === "color_grading") {
+      const wheel = document.querySelector(`[data-path="${path}"]`)?.closest(".grading-wheel");
+      if (wheel) renderColorWheel(wheel);
+    }
+  } else {
+    renderGroupReset(group, defaults);
+    if (group === "hdr-tone" || group === "sdr-tone") {
+      // Keep render inputs current even when the graph paints next frame.
+      syncHighlightCompressionMinimum();
+      if (els.highlightCompressionGraph) syncHighlightCompressionSourcePeak();
+      if (els.sdrHighlightCompressionGraph) syncSdrHighlightCompressionSourcePeak();
+      scheduleToneControlState(lane);
+    } else {
+      if (group === "hdr-highlights") renderHighlightCompressionControls();
+      if (group === "sdr-highlights") renderSdrHighlightCompressionControls();
+      refreshHslSelection();
+    }
+  }
+  renderLaneModified(lane, defaults);
+  syncDesktopDocumentState();
+}
+
+function renderControlState() {
   clearToneControlStateFrame();
   const draft=state.filmSelectDraft;
   if (draft && state.adjustments !== draft.before) {
     const preview=state.adjustments;
     state.adjustments=draft.before;
-    try { return renderControlState({ highlightLanes }); } finally { state.adjustments=preview; }
+    try { return renderControlState(); } finally { state.adjustments=preview; }
   }
   renderHslPanels();
   const defaults = defaultAdjustments();
@@ -272,30 +317,20 @@ function renderControlState({ highlightLanes = null } = {}) {
   renderFilmGrainChroma();
   renderFilmStockControls();
   renderFilmStockDots();
-  if (!highlightLanes || highlightLanes.has("hdr")) renderHighlightCompressionControls();
-  if (!highlightLanes || highlightLanes.has("sdr")) renderSdrHighlightCompressionControls();
+  renderHighlightCompressionControls();
+  renderSdrHighlightCompressionControls();
   els.controlRows.forEach((row) => {
     row.classList.toggle("modified", isPathModified(row.dataset.controlPath, defaults));
   });
-  for (const [group, paths] of Object.entries(controlGroups)) {
-    const count = paths.filter((path) => isPathModified(path, defaults)).length;
-    const output = document.querySelector(`[data-modified-count="${group}"]`);
-    if (output) output.textContent = "";
-    output?.closest(".control-group")?.classList.toggle("modified", count > 0);
-  }
+  for (const group of Object.keys(controlGroups)) renderGroupReset(group, defaults);
   renderGeometryResetState(defaults);
   for (const lane of ["hdr", "sdr"]) renderLaneModified(lane, defaults);
-  const currentLaneDefaults = defaults[state.currentView];
   els.gradeModifiedSummary.textContent = "";
   const curvesModified = laneCurvesModified(state.currentView, defaults);
   els.curveGroupState.textContent = "";
   els.curveReset.closest(".control-group")?.classList.toggle("modified", curvesModified);
-  const filmModified = !valuesEqual(state.adjustments[state.currentView]?.film_look, currentLaneDefaults.film_look);
   if (els.filmLookState) els.filmLookState.textContent = "";
-  els.filmLookReset?.closest(".control-group")?.classList.toggle("modified", filmModified);
-  const gradingModified = !valuesEqual(state.adjustments[state.currentView]?.color_grading, currentLaneDefaults.color_grading);
   if (els.colorGradingState) els.colorGradingState.textContent = "";
-  els.colorGradingReset?.closest(".control-group")?.classList.toggle("modified", gradingModified);
   if (els.vignetteState) els.vignetteState.textContent = "";
   for (const module of Object.keys(moduleResetGroups)) renderModuleReset(module, defaults);
   els.sectionBypasses.forEach((button) => {
@@ -572,11 +607,11 @@ function bindFilmGrainPattern() {
   });
 }
 
-function renderFilmStockDots() {
+function renderFilmStockDots(changedKey = null) {
   if (typeof HDRFilmCharacter === "undefined") return;
   const film = state.adjustments?.[state.currentView]?.film_look;
   if (!film) return;
-  for (const key of HDRFilmCharacter.tracked) {
+  for (const key of changedKey ? [changedKey] : HDRFilmCharacter.tracked) {
     if (key === "halation_enabled" || key === "grain_enabled") continue;
     const control = document.querySelector(`[data-path="current.film_look.${key}"]`);
     let heading = control?.closest(".control-row")?.querySelector(".control-heading");
@@ -625,14 +660,9 @@ function renderFilmStockDots() {
 }
 
 // Panel presentation only: never writes the saved Film Look or renderer data.
-function renderFilmPanel() {
+function renderFilmPanel(changedKey = null) {
   const film = state.adjustments?.[state.currentView]?.film_look;
   if (!film) return;
-  for (const key of ["halation_enabled", "grain_enabled"]) {
-    const control = document.querySelector(`[data-path="current.film_look.${key}"]`);
-    const label = control?.parentElement.querySelector(".film-toggle-state");
-    if (label) label.textContent = film[key] ? "Enabled" : "Disabled";
-  }
   const character = HDRFilmCharacter.character(film);
   const slide = film.film_stock !== "none" && character.default_paper === null;
   const text = key => {
@@ -645,7 +675,7 @@ function renderFilmPanel() {
     return option?.textContent || id.split("_").map(word => word === "typeii" ? "Type II" : word[0].toUpperCase()+word.slice(1)).join(" ");
   };
   const paper = paperName(film.print_paper === "default" ? character.default_paper : film.print_paper);
-  const facts = document.getElementById("film-stock-facts");
+  const facts = !changedKey && document.getElementById("film-stock-facts");
   if (facts) {
     const estimate = status => status && status !== "Confirmed" ? " · estimate" : "";
     const amount = character.defaults.grain_amount;
@@ -671,12 +701,19 @@ function renderFilmPanel() {
     print:slide ? "No print" : paper+(film.stock_print_warmth ? film.stock_print_warmth > 0 ? " · Warm" : " · Cool" : ""),
     scan:(film.lab_levels ? "Lab levels" : "Clean")+(film.scan_sharpening ? ` · Sharpen ${film.scan_sharpening}` : "")};
   for (const [name, keys] of Object.entries(stageKeys)) {
+    if (changedKey && !keys.includes(changedKey)) continue;
     const stage = document.querySelector(`[data-film-section="${name}"]`);
     if (!stage) continue;
     const summary = stage.querySelector(".film-stage-summary"); summary.textContent = summaries[name]; summary.title = summaries[name];
     const count = keys.filter(key => (film.stock_overrides || []).includes(key)).length;
     const modified = stage.querySelector(".film-stage-mod");
     modified.textContent = count ? "\u2022" : ""; modified.title = count ? `${count} modified controls` : "";
+  }
+  if (changedKey) return;
+  for (const key of ["halation_enabled", "grain_enabled"]) {
+    const control = document.querySelector(`[data-path="current.film_look.${key}"]`);
+    const label = control?.parentElement.querySelector(".film-toggle-state");
+    if (label) label.textContent = film[key] ? "Enabled" : "Disabled";
   }
   document.querySelectorAll("[data-film-push]").forEach(button => {
     button.disabled = !state.session;

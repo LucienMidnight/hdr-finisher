@@ -926,7 +926,8 @@ function bindEvents() {
     }
     if (bindFilmSelectPreview(control)) return;
     const transactionOwnedControl = control.dataset.path === "shared.geometry.straighten_angle";
-    const deferToneUi = control.type === "range" && Boolean(control.closest('[data-group="hdr-tone"], [data-group="sdr-tone"]'));
+    const rangeGroup = control.type === "range" ? control.closest("[data-group]")?.dataset.group : null;
+    const deferToneUi = rangeGroup === "hdr-tone" || rangeGroup === "sdr-tone";
     control.addEventListener("pointerdown", () => {
       if (transactionOwnedControl) return;
       beginGlobalEditGesture(control);
@@ -968,7 +969,7 @@ function bindEvents() {
         updateCropDraftControl(control.dataset.path, value);
         return;
       }
-      commitAdjustmentValue(control.dataset.path, value, { deferToneUi });
+      commitAdjustmentValue(control.dataset.path, value, { rangeGroup });
     });
   });
   document.getElementById("hdr-compression-use-display")?.addEventListener("click", useHighlightDisplayPeak);

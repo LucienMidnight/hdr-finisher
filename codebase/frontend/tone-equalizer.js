@@ -159,8 +159,8 @@ function updateToneEqualizerFromPointer(clientX, clientY, rect, startingNodes, l
     }
   });
   state.adjustments[lane].tone_equalizer_nodes = normalizeToneEqualizerNodes(nodes);
-  syncControlsFromState();
-  drawToneEqualizerEditor(lane);
+  syncToneEqualizerControls(lane);
+  drawToneEqualizerEditor(lane, { syncControls: false });
   invalidatePreview(lane);
   debouncePreview(lane);
 }

@@ -282,6 +282,58 @@ async function assertSoloTitleVisible(trigger) {
 
 // Steve's December 19 notes #07 and #08: the Tint spectrum stays visible, and
 // HSL sampling, selection and channel reset read as separate groups.
+// Compare incremental feedback with a clean panel refresh on a disposable
+// grade. Run synchronously so no queued save can see the temporary values.
+async function verifySliderFeedback(page) {
+ const result = await page.evaluate(() => {
+  const lane = state.currentView, original = state.adjustments;
+  const refresh = () => { syncControlsFromState(); renderControlState(); };
+  const read = () => ({
+   values: [...els.valueOutputs].map(out => [out.dataset.valuePath, out.textContent]),
+   sliders: [...els.controls].filter(el => el.type === "range").map(el =>
+    [el.dataset.path, el.value, el.getAttribute("aria-valuetext"), el.disabled]),
+   modified: [...document.querySelectorAll(".control-row.modified,.control-group.modified,[data-wheel-range].modified")]
+    .map(el => el.dataset.controlPath || el.dataset.group || el.dataset.wheelRange),
+   overrides: [...document.querySelectorAll("[data-stock-reset]:not([hidden])")].map(el => el.dataset.stockReset),
+   stages: [...document.querySelectorAll(".film-stage-summary,.film-stage-mod")].map(el => [el.textContent, el.title]),
+  });
+  const paths = [lane + ".tint",lane + ".tint_hue",lane + ".exposure","current.color_grading.shadows.luminance_ev",
+   "current.film_look.grain_amount","current.film_look.halation_amount","current.film_look.print_contrast"];
+  if (lane === "hdr") paths.push("hdr.tone_equalizer_smoothing","hdr.highlight_compression_target_nits","hdr.highlight_compression_start_nits");
+  else paths.push("sdr.highlight_compression_start_percent");
+  const errors = [];
+  try {
+   state.adjustments = structuredClone(original);
+   HDRFilmCharacter.select(state.adjustments[lane].film_look,"kodak_portra_800");
+   refresh();
+   for (const path of paths) {
+    const el = document.querySelector(`input[data-path="${path}"]`);
+    if (el?.type !== "range") throw Error("Missing slider " + path);
+    const old = el.value;
+    el.value = path.endsWith("target_nits") ? el.min : el.value === el.max ? el.min : el.max;
+    if (el.value === old) throw Error("No movement " + path);
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+    flushToneControlState();
+    const fast = read();
+    refresh();
+    const full = read();
+    for (const key of Object.keys(fast)) {
+     if (JSON.stringify(fast[key]) !== JSON.stringify(full[key])) {
+      const i = full[key].findIndex((v,i)=>JSON.stringify(v)!==JSON.stringify(fast[key][i]));
+      errors.push({path,key,live:fast[key][i],refreshed:full[key][i]});
+     }
+    }
+   }
+   return {errors,count:paths.length,lane};
+  } finally {
+   state.adjustments = original;
+   refresh();
+  }
+ });
+ assert.deepEqual(result.errors, []);
+ console.log("PASS",result.lane,result.count,"slider refresh comparisons");
+}
+
 async function verifyTintRailAndHslGroups(page) {
  const tint = await page.evaluate(() => {
   const read = input => {
@@ -421,6 +473,7 @@ async function verifyTintRailAndHslGroups(page) {
   await solo.click();
   assert.equal(await page.evaluate(() => JSON.stringify(state.adjustments)), beforeSolo);
   await verifyTintRailAndHslGroups(page);
+  await verifySliderFeedback(page);
   await page.locator('[data-group="color-grading"] .group-toggle').click();
   await page.screenshot({path:path.join(output,'global.png')});
   const positions=await page.evaluate(()=>{
@@ -429,6 +482,7 @@ async function verifyTintRailAndHslGroups(page) {
   });
   await page.evaluate(()=>switchLane('sdr'));
   assert.equal(await page.evaluate(()=>document.querySelector('.grade-rail').scrollTop),positions.top,'SDR tab changed control-panel scroll');
+  await verifySliderFeedback(page);
   await page.evaluate(()=>switchLane('hdr'));
   await selectLocalDraft(page,"brush");
   await solo.click();
