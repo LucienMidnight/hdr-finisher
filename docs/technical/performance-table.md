@@ -1,6 +1,68 @@
+## December 21, 2026 — Sony and mixed editing endurance on the Neo
+
+453b7a3c. Same development build, AC, shared lock, isolated 1408 × 794
+sessions. Native Clean Grain Q100 16-bit PQ JXL, GPU plus CPU finish.
+Each +0.25 EV file matched its exact approved reference. Each +0.50 EV
+reopen restored the saved grade before editing. Those files passed real
+decode, validation, PQ, depth and dimensions without an independent
+hash. All eight saves survived subsequent operations. Both HDR and SDR
+previews freshly accepted per edit, queues empty through five seconds
+idle. No fallback or pressure warning. Each row measures a whole session.
+
+[Two edits of DSC00636.ARW](../../codebase/output/neo-pass/extended-pair.log),
+217.25 s. Grid to exact Fit 7.764 s then 41 ms in the same open session.
+Export to publication 58.28 and 56.00 s. Updated grid after another
+586 and 463 ms including file inspection. Background previews and idle
+took a further 38.93 and 38.00 s. [851 samples](../../codebase/output/neo-pass/extended-pair/memory.jsonl)
+at most 401 ms apart. App peak 2.140 GB, settled 1.780 then 1.756 GB.
+Minimum available 4.381 GB, independent Mach low 2.106 GB.
+
+[Six mixed edits](../../codebase/output/neo-pass/extended-mixed.log).
+Sony, Canon, Olympus twice, 535.51 s including the initial grid wait.
+First grid to final idle 534.95 s against 502.01 s on December 15.
+The builds span the colour correction. Across all six, 28.16 s of
+the difference came after thumbnail return, 8.02 s in delivery and
+3.01 s saved reaching exact Fit. All returns 415–630 ms to updated grid,
+then 40.62–44.76 s to both previews and observed idle. No claim of
+improved speed. Reopening after a photo change has a real cost.
+
+| Original | Grid to exact Fit, first / reopen | Publication, first / reopen | Settled app GB, first / reopen |
+|---|---:|---:|---:|
+| Sony 50 MP | 8.11 / 13.26 s | 59.12 / 56.53 s | 1.769 / 1.824 |
+| Canon 24 MP | 3.07 / 7.02 s | 21.73 / 22.38 s | 2.129 / 2.218 |
+| Olympus 16 MP | 2.47 / 5.03 s | 18.47 / 18.67 s | 2.283 / 2.306 |
+
+[2,095 readings](../../codebase/output/library-grade-mixed-l9vaVP/memory.jsonl)
+at most 482 ms apart. Peak app 3.131 GB during first Canon preparation,
+2.322 GB charged to the largest Electron helper. Minimum available
+2.921 GB, independent Mach low 1.539 GB. The reserve follows the
+existing host estimate at normal pressure. Two rounds do not establish
+indefinite stability or warning recovery. Keep the original 1.089 GB
+default Sony incident and previous Grade and Library warnings open.
+
+## December 21, 2026 — Extended production queue on the Neo
+
+453b7a3c, AC, disposable 1408 × 794 build. [One production queue](../../codebase/output/grain-native-readback/batch-production-six-p3mSlE/queue.json)
+on six distinct cold workers. Original Sony DSC00636.ARW, Canon
+IMG_7723.CR3 and Olympus P1010004.ORF twice, +0.25 EV, Clean Grain,
+native Q100 16-bit PQ JXL, 1000 nits. Fixture preparation precedes
+the queue clock and observer. No experimental broker. The production path retains its normal checks.
+
+Six admissions, every worker charged. [Published files](../../codebase/output/grain-native-readback/batch-production-six-p3mSlE/results.json)
+and finished frames exact. Both maps for Sony and Olympus and the one
+applicable Canon map exact. All tiled GPU plus CPU finish without
+fallback. Queue 210.01 s. Publication intervals 60.47, 24.62, 20.58,
+60.66, 23.95 and 19.66 s. Largest progress gap during tile completion
+0.734 s. Halfway estimate 106 s for 104.20 s remaining. No early 100%.
+[862 readings](../../codebase/output/grain-native-readback/batch-production-six-p3mSlE/memory.json),
+maximum interval 306 ms, app peak 2.216 GB, percentage minimum 4.209 GB
+and Mach low 2.038 GB. Normal pressure throughout.
+The separate full-size Proof check remains on the earlier build.
+
 ## December 21, 2026 — Clean Grain window replacement on the Neo
 
-Local development from 12242e26, AC, locked disposable 1408 × 794,
+Compact trials from 12242e26, AC, locked disposable 1408 × 794,
+final driver on the product changes committed through 453b7a3c,
 DSC05622.ARW HDR, Amount with hidden Scopes. A 12 × 16 pixel origin
 shift at 74% missed coverage. The old source (125 MB) and prepared
 bands (102 MB) could overlap the new allocations. Retire eligible
@@ -40,6 +102,11 @@ light-halo cleanup on and off. AC 1408 × 794. Compare with the same
 DevTools control (admit-dc) peaked at 3.200 GB. Limiting diagnostic
 copies affects the test launcher only. Independent quarter-second
 host observations include the app tree. All numbers use decimal GB.
+The [allocation probe](../../codebase/output/neo-pass/admit-detail.patch)
+was removed for final-dc on the product changes committed through 453b7a3c.
+Keep the [initial probe](../../codebase/output/neo-pass/admit-instrument.patch)
+and corresponding .mem, .host and .log traces under output/neo-pass
+for the intermediate Clean Grain and Deep Clean trials.
 
 | Run | Enable s | Apply s | Zoom s | Peak app | Available low | Mach low |
 |---|---:|---:|---:|---:|---:|---:|
@@ -70,6 +137,7 @@ Local 12242e26 plus the compact Grade lifetime changes. AC, 1408 × 794,
 4200 × 2800 generated TIFF, disposable app under the GPU lock. The
 [first run](../../codebase/output/neo-pass/scale12.log) failed the 15%
 agreement check at 37.3%. [Ownership trace](../../codebase/output/neo-pass/scaleprobe.log)
+with [device instrumentation](../../codebase/output/neo-pass/scaleprobe.patch)
 located 11.34 MB of Film input and 0.92 MB of analysis graph textures
 missing from the test's owner list. Chromium owns 34.57 MB of canvas
 buffers outside the GPUDevice wrappers. As in phase5-peak-agreement,

@@ -1,5 +1,16 @@
 # Realtime Grade drag ledger
 
+## December 21 — Compact Grade lifetimes through 453b7a3c
+
+Same DSC05622.ARW HDR at 1408 × 794. [Clean Grain Amount](../performance-table.md#december-21-2026--clean-grain-window-replacement-on-the-neo)
+held and settled exact at all six zooms, also exact against control.
+First response 15–253 ms. At 74% release took 537 ms including 476 ms
+of tiled GPU wait. [Deep Clean](../performance-table.md#december-21-2026--deep-clean-input-lifetime-on-the-neo)
+reached 17 changes/s at Fit and 15 at 124.1% for Luminance, 7.1 and
+16.5 for Clarity. Lower input residency leaves earlier cadence and
+physical SDR checks open. See the measured warnings before drawing
+conclusions about memory pressure.
+
 ## December 21 — Integrated Grade on 5268b289
 
 [Integrated replay](../performance-table.md#december-21-2026--integrated-editing-on-the-neo) passed coverage and first-response checks. Texture

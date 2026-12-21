@@ -46,8 +46,14 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
    to the next photo, cancel a second job and continue editing.
 
 Windows navigation and physical Linux remain listed in the scorecard.
-The six-file repeat and extended editing endurance still need separate
-long-run approval. Do not ask for intermediate hands-on checks.
+The [six-file queue](../performance-table.md#december-21-2026--extended-production-queue-on-the-neo)
+and [two Sony and six mixed edits](../performance-table.md#december-21-2026--sony-and-mixed-editing-endurance-on-the-neo)
+passed on 453b7a3c. Twelve zoom cycles held steady. On the 8 GB profile,
+earlier retirement saved 255 MB at peak in Clean Grain and 114–157 MB
+in Deep Clean. Keep the exact algorithm and existing separate limits.
+Cold switching and intermediate release waits still matter. The one
+hands-on pass above remains. Normal-pressure runs leave the earlier
+warning incidents open, including the 1.270 GB Deep Clean trial.
 
 ## December 21 · V1-115 allocation review
 
