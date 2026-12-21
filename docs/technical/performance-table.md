@@ -1,3 +1,41 @@
+## December 21, 2026 — Cold and warm zoom during editing on the Neo
+
+V1-031. Steve's manual HDR session on ba2c37d4, DSC05293.ARW, 8 GB
+Neo. Local renderer log from 16:01:26 to 16:04:41 WIB. No capture or
+controlled timing comparison. Steve found the short blur to sharp
+transition acceptable after Film Look appeared. Initial zoom motion
+was jerky, once visibly stuck, and Film Look was delayed.
+
+* Clean Grain enabled at 886% in 933 ms. At 16:02:13–19 two 1456 px
+  reductions were superseded. The third took 2.205 s. Zoom from 869%
+  to 582% recorded a 2.901 s stationary hold and 2.918 s to first
+  picture, with a 17.6 ms worst frame gap. The app was still drawing.
+* Switch to Deep Clean at 43.7% at 16:02:35.533. Method ready in
+  2.452 s. Whole-picture preparation was still pending. Zoom to 49%
+  took 9.173 s to sharp including motion.
+* Before the successful 1456 × 972 presentation at 16:03:37.686,
+  nine foreground Fit cancellations summed to 20.300 s and six
+  background cancellations to 5.797 s. These are interrupted task
+  durations. Some were necessary, and the sum is not a saving estimate.
+  Filtered sensor reuse was logged from 16:03:13.557. The final Grade
+  draw took 7.738 s. Its parameter allocation grew by 25,286,840 bytes,
+  exactly the Film stock buffer size. No event records the stock click
+  or proves which edit caused each cancellation.
+* From 16:04:12 through 16:04:39 all 14 zoom gestures started in
+  3.1–17.4 ms with zero hold. Eleven settled, three were superseded.
+  The renderer reused 1456, 2817 and native 7968 px views. The two
+  tiled encode refusals on 2817 px belonged to already superseded zoom
+  actions. No logged memory pressure during the sequence.
+
+For the next replay, distinguish first visible change, completion of
+reusable Fit and middle levels, and presentation of the latest Film
+selection. Count interrupted native passes separately from sensor
+filtering. Check whether matching Fit work can continue through a
+downstream grade change while the old presentation is cancelled.
+Keep the first usable picture, cancellation, separate memory limits
+and existing warning evidence. Compare the complete enable → Film →
+first zoom sequence, including time paid up front.
+
 ## December 21, 2026 — Magnified zoom-out on the Neo
 
 V1-031. Steve saw a badly pixelated preview before motion settled on

@@ -198,6 +198,10 @@ already counted in unified memory a second time. The module PRD owns limits.
 
 ## December 21 Neo performance pass
 
+Steve's [manual check on ba2c37d4](../performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)
+found warm zoom acceptable. Initial zoom, delayed Film Look and the
+2.9 s Clean Grain hold remain open under V1-031.
+
 Follow-up on rows 4–6. Steve reported pixelation before zoom settled.
 [Three short zoom-outs](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo)
 kept the native picture. Large jumps and cold reduced views can still
