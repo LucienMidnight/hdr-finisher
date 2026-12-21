@@ -309,6 +309,8 @@
     };
     const compiled = window.HDRHighIsoGpu;
     const nativeLayers = compiled.GRADE_PLANE_LAYERS;
+    const compactGrade = () => !beforeDeliveryTile && filteredCache
+      && renderer.observeGradeMemory && renderer.grainMemorySample?.compactGrainFit;
     function evictCore(nextUse) {
       let key = tileCache.keys().next().value;
       if (nextUse) {
@@ -318,9 +320,12 @@
           if (use > latest) { key = held; latest = use; }
         }
       }
+      releaseCore(key);
+    }
+    function releaseCore(key) {
       const entry = tileCache.get(key);
       tileCache.delete(key);
-      entry.dispose();
+      entry?.dispose();
     }
     const tileBytes = compiled.CORE_EDGE ** 2 * nativeLayers * 16;
     let limit;
@@ -594,11 +599,19 @@
         }
         return {area,input,parts,tile};
       });
+      // On the compact Grade profile the filtered Bayer remains available
+      // for zoom and geometry. Retire each developed core after its last
+      // submitted Fit read, before allocating the following view.
+      const retire = !display && compactGrade();
       const nextUse = key => uses.get(key)?.[0] ?? Infinity;
       const read = key => uses.get(key).shift();
       for (const {area,input,parts,tile} of plan) {
         await onScene(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),
           timing,{input,nextUse,read,fitScratch,tile},display,Boolean(fitScratch));
+        if (retire) for (const core of input.tiles) {
+          const key = String(core);
+          if (nextUse(key) === Infinity) releaseCore(key);
+        }
       }
       return work.length;
     }
@@ -630,6 +643,16 @@
           return outputEntry(out,area);
         } catch (error) { out.release(); throw error; }
       },Boolean(probeSignal));
+    }
+    function retireRemappedCores(viewport) {
+      // A completed viewport blends the corrected planes directly. Keep
+      // those planes for live controls, but no second copy of their inputs.
+      if (!tileCache.size || !compactGrade()) return;
+      for (const core of sceneTiles(viewport,true)) {
+        const entry = nativeRemaps.get(String(fields(core)));
+        if (!entry || !covers(entry.bounds,intersect(core,viewport))) return;
+      }
+      for (const key of tileCache.keys()) releaseCore(key);
     }
     function writeNativeLens(area, viewport, controls, current, action, encode, destination, destinationOrigin) {
       return run(current, async check => {
@@ -697,6 +720,7 @@
             entry.readers++;
             reads.push({entry,part:intersect(area,bounds)});
           }
+          if (misses) retireRemappedCores(viewport);
           const origin = { x: area.x - (destinationOrigin?.x || 0), y: area.y - (destinationOrigin?.y || 0) };
           const parameters = encode(encoder => reads.map(({entry,part}) => dispatch(encoder,
             "native",part,{0:view(entry.owner.resource),2:destination.createView()},

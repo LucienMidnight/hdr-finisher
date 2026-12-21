@@ -107,7 +107,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 36 | 0.6387 | 0.6811 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0108 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 30 | 0.1427 | 0.0622 |  |
-| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0475 |  |
+| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 6 | unknown | 0.0475 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0161 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0035 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0066 |  |

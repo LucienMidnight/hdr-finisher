@@ -1,3 +1,36 @@
+## December 21, 2026 — Deep Clean input lifetime on the Neo
+
+DSC05622.ARW, HDR, Lensfun Auto, HSL, detail and Bloom, perspective
+and crop, Luminance and Clarity, 124.1%, return to Fit, stronger
+light-halo cleanup on and off. AC 1408 × 794. Compare with the same
+1 MiB inspector capture setting throughout this table. The unbounded
+DevTools control (admit-dc) peaked at 3.200 GB. Limiting diagnostic
+copies affects the test launcher only. Independent quarter-second
+host observations include the app tree. All numbers use decimal GB.
+
+| Run | Enable s | Apply s | Zoom s | Peak app | Available low | Mach low |
+|---|---:|---:|---:|---:|---:|---:|
+| [Retain inputs](../../codebase/output/neo-pass/bounded-dc.json) | 25.016 | 9.272 | 1.396 | 3.091 | 3.178 | 1.562 |
+| [Retire, instrumented](../../codebase/output/neo-pass/remap-dc.json) | 27.013 | 10.003 | 1.580 | 2.934 | 3.350 | 1.638 |
+| [Retire, ordinary driver](../../codebase/output/neo-pass/final-dc.json) | 24.591 | 9.432 | 1.426 | 2.977 | 3.092 | 1.480 |
+
+All three ran under normal pressure. V1-120 remains open. The
+[Fit-only trial](../../codebase/output/neo-pass/early-dc.mem) with
+unbounded inspector had nine warning readings, minimum 1.270 GB
+vs 2.835 GB by percentage. Retain prior failures. No forced pressure.
+
+After first Fit, 416 MB of developed cores became releasable, 443 MB
+after geometry. At native zoom, 145 MB of inputs fell to 31 MB while
+292 MB of corrected planes stayed. Actual peak savings were 114–157 MB.
+Exact 124.1% settled Luminance SHA-256 starts 2244a75fa395 in each case.
+The instrumented run exceeded 5%. Of 2.00 s extra on enable, 1.26 s
+was earlier unchanged sensor filtering. Of 0.73 s on Apply, 0.42 s
+was late development. Fresh development can cost time. In the ordinary
+run all three whole actions were within 5%, with 0.22 s extra late
+development on Apply. No speed claim. Fit and native Luminance showed
+17 and 15 changes/s, Clarity 7.1 and 16.5. Halo switches still took
+20.19 and 20.67 s. Exact sensor filtering is unchanged.
+
 ## December 21, 2026 — Neo scale endurance
 
 Local 12242e26 plus the compact Grade lifetime changes. AC, 1408 × 794,

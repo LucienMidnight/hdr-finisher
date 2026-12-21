@@ -1,3 +1,15 @@
+## December 21 — Deep Clean core lifetime on the compact Grade profile
+
+Keep the filtered Bayer, prepared Fit planes, exact guide and corrected
+viewport. With the filtered sensor available in compact Grade, release
+each developed input core after its last scheduled Fit read. After all
+corrected tiles cover a native viewport, release the remaining developed
+inputs. Disposal follows submitted work. A later geometry or pan may need
+fresh development from the retained sensor. Delivery, a resident-only
+source and larger profiles retain their previous strategy. The
+[Neo replay](../../technical/performance-table.md#december-21-2026--deep-clean-input-lifetime-on-the-neo)
+kept the exact Luminance picture. Warning headroom remains open.
+
 ## December 21 — Deep Clean guide and Fit trial on the Neo
 
 [Heavy geometry replay](../../technical/performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo)

@@ -112,3 +112,58 @@ test("High ISO Fit cache yields at the current readback without copying or uploa
   await save;
   assert.deepEqual(f.events, ["reserve", [0,4], "map", "destroy", "release"]);
 });
+
+test("a compact Deep Clean Fit frees developed cores after their last overlapping remap", async () => {
+  for (const compact of [true, false]) {
+    const tileCache = new Map(), events = [];
+    const context = vm.createContext({
+      tileCache, compactGrade: () => compact,
+      header:{ lens:true }, scene:null, sceneWidth:3, sceneHeight:1,
+      rect: (x,y,width,height) => ({x,y,width,height}), nonempty: () => true,
+      sceneTiles: () => [0,1,2],
+      nativeInput: area => ({ tiles: [[area], [area+1]] }),
+      async onScene(area,check,action,use,timing,{input,read}) {
+        for (const core of input.tiles) {
+          const key = String(core);
+          read(key);
+          if (!tileCache.has(key)) {
+            events.push("load " + key);
+            tileCache.set(key,{dispose: () => events.push("release " + key)});
+          }
+        }
+        await Promise.resolve();
+        events.push("done " + area);
+      },
+    });
+    vm.runInContext(declarations("releaseCore", "reduceNative"), context);
+    assert.equal(await context.reduceNative(null,null,null,() => [1],null,false,{}),3);
+    const expected = ["load 0","load 1","done 0","release 0","load 2","done 1","release 1",
+      "load 3","done 2","release 2","release 3"];
+    assert.deepEqual(events,compact ? expected : expected.filter(event => !event.startsWith("release")));
+    assert.equal(tileCache.size,compact ? 0 : 4);
+  }
+});
+
+test("Deep Clean keeps native inputs until the remapped view has complete coverage", () => {
+  const tileCache = new Map([["a",{}],["b",{}]]);
+  const nativeRemaps = new Map();
+  const keys = [];
+  let compact = false;
+  const context = vm.createContext({
+    tileCache, nativeRemaps, compactGrade: () => compact, fields: r => [r.x],
+    sceneTiles: () => [{x:0,y:0,width:8,height:4},{x:8,y:0,width:8,height:4}],
+    releaseCore(key) { keys.push(key); tileCache.delete(key); },
+    intersect: (a,b) => ({x:Math.max(a.x,b.x),y:0,width:Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x),height:4}),
+  });
+  vm.runInContext(declarations("covers", "retireRemappedCores"), context);
+  const view = {x:4,y:0,width:10,height:4};
+  nativeRemaps.set("0",{bounds:{x:4,y:0,width:4,height:4}});
+  nativeRemaps.set("8",{bounds:{x:8,y:0,width:6,height:4}});
+  context.retireRemappedCores(view);
+  compact = true;
+  context.retireRemappedCores({...view,width:11});
+  assert.deepEqual(keys,[]);
+  context.retireRemappedCores(view);
+  assert.deepEqual(keys,["a","b"]);
+  assert.equal(nativeRemaps.size,2);
+});
