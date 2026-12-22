@@ -1469,8 +1469,7 @@ def test_selected_scene_transfers_atomic_gpu_ownership_and_yields(tmp_path, monk
 
 
 def test_deleted_spool_is_recreated_and_gpu_delivery_stays_available(monkeypatch):
-    # Steve, Nov 23: an agent run's temp cleanup deleted the spool while the
-    # app was open; every renderer poll then raised and exports fell to the CPU.
+    # Simulate removal between renderer polls while the app stays open.
     import os, shutil
     from pathlib import Path
     monkeypatch.setenv(gpu_delivery.ROOT_ENV, "")

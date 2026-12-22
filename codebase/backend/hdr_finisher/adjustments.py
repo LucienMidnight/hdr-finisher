@@ -1941,10 +1941,10 @@ def _apply_film_look(
     image: np.ndarray, adjustments: AdjustmentState, kind: PreviewKind, *, include_grain: bool = True,
     frame_window: FrameWindow | None = None, source_pixel_scale: float = 1.0,
 ) -> np.ndarray:
-    """Lens -> scatter -> halation -> negative/grain -> print -> scan.
+    """Resolution scatter -> halation -> negative/grain -> print -> scan.
 
-    Look Strength mixes the completed module once. Detail structure remains
-    an independent finishing operation, followed by the caller's Bloom and Vignette.
+    Look Strength mixes the completed module once. The caller applies
+    Bloom and Vignette after this mix.
     """
     branch = adjustments.hdr if kind == PreviewKind.HDR else adjustments.sdr
     look = branch.film_look

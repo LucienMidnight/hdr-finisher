@@ -832,10 +832,8 @@ def create_gpu_delivery_router():
     scheduler.gpu_draw_room = 640*640*64 + 64*1024*1024
 
     def beat():
-        # The renderer's heartbeat proves the spool is alive. Something outside
-        # the app (an agent run's temp cleanup, macOS temp purging) can delete
-        # the folder; recreate it so GPU delivery keeps working instead of
-        # failing every poll and silently sending exports to the CPU.
+        # Temporary storage can be purged while the app is running. Restore
+        # the spool before polling so exports can still use the GPU.
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         (root / "heartbeat").touch()
 
