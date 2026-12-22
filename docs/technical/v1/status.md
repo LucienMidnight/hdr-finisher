@@ -8,18 +8,16 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 25 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 23 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-122** — Finish grouped checks and unpacked Mac verification for Electron 45.8.2.
+**Next · V1-123** — Verify the actual Pillow, HEIF and libheif versions and apply the smallest supported security fix.
 
-**Finish when** — Record the tested versions and check preload isolation, startup, shutdown, WebGPU, HDR, recovery, memory and encoded Proof. Identify remaining target checks for V1-051.
+**Finish when** — Document fixed versions and test orientation, ICC, metadata, SDR bases, gain maps and delivered results. Verify packaged libraries under V1-051.
 
-Neo coordinator on b99e79ff · [Approved order](../briefs/v1-stabilization.md#v1-work-order). Isolate Electron and preserve the December 18 comparison build.
+[Electron 45 checkpoint](../briefs/v1-stabilization.md#december-22--v1-122-electron-runtime) on 4d12d0b4. Keep decoder updates isolated. Preserve V1-119 and check the [decoder requirements](../../product/modules/import-and-raw.md#decoder-security).
 
 ## Current work
 
-- **V1-122 · Move to a supported, patched Electron runtime** (P1, All, active)
-- **V1-128 · Keep the selected Single picture through presentation** (P1, Neo, open)
 - **V1-123 · Resolve image-decoder security advisories** (P1, All, open)
 - **V1-124 · Secure Python test and build tools** (P1, All, open)
 - **V1-125 · Resolve remaining applicable security findings** (P1, All, open)

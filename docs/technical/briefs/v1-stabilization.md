@@ -83,7 +83,26 @@ deliberate validation fault triggered Grade recovery.
 
 [Library evidence](../performance-table.md#december-22-2026--electron-45-on-the-neo)
 keeps reserve failures under V1-119 and a separate presentation failure
-under V1-128. Grouped verification and unpacked Mac check pending.
+under V1-128. Runtime commit `da18de01`, grouped verification on `4d12d0b4`.
+The [editor](../../../codebase/output/v1-122/editor.log) passed 2,029
+checks with one Windows skip after correcting shifted source references
+in the tooltip catalogue. Text stayed identical. [Desktop](../../../codebase/output/v1-122/desktop.log)
+passed 73. [Python](../../../codebase/output/v1-122/python.log) passed
+5,689 parallel and 53 serial, with 117 skips and the existing Starlette
+test-client warning. Inventory and maintenance passed. Separate negative
+checks rejected a stale Flatpak recipe and a stale offline archive.
+
+Both unbundled Mac Electron ZIPs matched their published SHA-256.
+The development apps lack complete bundle signatures. Verify the
+[locally signed app](../../../codebase/output/v1-122/build.log) separately.
+A fresh [backend](../../../codebase/output/v1-122/backend.log) and
+unpacked arm64 build passed strict signature and embedded revision checks.
+The framework and [running app](../../../codebase/output/v1-122/smoke.log)
+both reported 45.8.2. Open, edit, save, export, overwrite and cancellation
+passed. The screen reached 851 points, skipping 1440 × 900, 1600 × 900
+and 1920 × 1080. The smoke test disables GPU rendering. Hardware checks
+above used the development app. Removed the temporary build and kept
+local receipts. Scratch remained 42.4 GB. No installer or publication.
 
 ### Single presentation during a memory poll
 
@@ -95,7 +114,9 @@ Library then applied the earlier answer to the finished picture and
 discarded it. Confirm a busy answer before discarding a selected surface
 for other work. [Focused checks](../../../codebase/output/v1-122/after.log)
 keep Grade preemption, genuine delivery requests and memory limits in
-force. The display check and timing limits are unchanged.
+force. On 4d12d0b4 all 21 sharp presentations passed, including the TIFF.
+The independent system reserve check failed again under V1-119.
+The display check and timing limits are unchanged.
 
 ## December 21 · Neo performance pass from b719442e
 
