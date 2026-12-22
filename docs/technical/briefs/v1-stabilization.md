@@ -41,7 +41,8 @@ comparison evidence. Neither qualifies a new runtime.
    for external actions. Existing build, testing and publication rules
    in [AGENTS.md](../../../AGENTS.md) still apply.
 
-**After release.** General package updates and broad changes to RAW, colour
+**First after release.** Start [v1.1 Grade performance](v1-1-grade-performance.md)
+from the qualified v1 build. General package updates and broad changes to RAW, colour
 science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.

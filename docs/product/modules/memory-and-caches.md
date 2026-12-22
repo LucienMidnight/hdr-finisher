@@ -2109,6 +2109,13 @@ actual retained bytes every 500 ms. Disk and dedicated VRAM remain separate.
 
 ## 5. Disk allowances
 
+**V1.1 direction, December 22.** Steve accepts a local SSD for scratch as
+a minimum on all platforms. Originals can live on slower or network storage.
+Start with the system drive and investigate a user-selectable alternative.
+The [scratch trials](../../technical/briefs/v1-1-grade-performance.md#scratch-storage--how-much-should-live-on-disk)
+will compare reuse after RAM eviction with recalculation. The following
+v1 allowances remain in force.
+
 Disk caches do not count toward RAM. Sizes are user settings in the Library
 pictures window (1, 2, 5, 10 or 20 GB) unless noted.
 

@@ -8,6 +8,8 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
   December 22 decision on v1 requirements and v1.1 deferrals.
 - [Current handoff](v1/status.md) shows the phase, next task and dependencies.
   Generated from the [issue register](v1/issues.jsonl).
+- [First v1.1 project](briefs/v1-1-grade-performance.md) covers Grade zoom,
+  reusable Denoise, SSD scratch, simpler Film grain and artistic algorithms.
 - [Repository maintenance](briefs/v1-stabilization.md#repository-maintenance) records the audit, dependency inventory and trade-offs.
 - [V1 work order](briefs/v1-stabilization.md#v1-work-order) covers security,
   design tokens, stabilisation, review, freeze, qualification and publication.

@@ -374,6 +374,13 @@ defines how to verify each step. Track progress in the
 
 ### V1.1 and later
 
+**First after v1 ships, Steve, December 22.** Start the
+[Grade performance project](../technical/briefs/v1-1-grade-performance.md).
+Prioritise smooth zoom and 30 fps during navigation and slider movement.
+Explore reusable Denoise results, a single luminance map for Film grain,
+simpler artistic algorithms and local SSD scratch. Allow initial preparation
+for expensive effects. Keep v1 requirements unchanged.
+
 Use the qualified v1 build as the reference. Update general dependencies,
 RAW development, colour science and codecs one at a time. Bring an update
 forward only for a specific security, compatibility or correctness need.
