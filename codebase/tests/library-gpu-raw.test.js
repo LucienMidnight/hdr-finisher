@@ -438,6 +438,28 @@ for(const cancelAll of [false,true])test(`shared samples release after ${cancelA
 });
 
 
+test('large completed transfers collect before grant release and preserve a retained decode', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../frontend/library-gpu-raw'), 'utf8');
+  const events = [], decodedSources = new Map();
+  const context = {
+    DOMException, AbortController, decodedSources, cachedDirect:()=>null,
+    root: {gc: async () => { events.push('collect'); throw Error('collection unavailable'); }},
+    fetch: async url => { events.push('release '+url.split('/').at(-1)); },
+    develop: async (path, edge, ...rest) => {
+      const job = rest.at(-1);
+      const body = {byteLength:path==='small' ? 1024 : 88_958_112, transfer:() => events.push('detach '+path)};
+      job.source = {token:path,body};
+      if (path === 'retained') decodedSources.set(path,job.source);
+      return {edge};
+    },
+  };
+  require('node:vm').runInNewContext(source.slice(source.indexOf('  const LIMIT = 2, waiting'),source.indexOf('  const warmup ='))+';this.request=thumbnail;',context);
+  for (const name of ['retained','large','small']) {
+    await context.request(name,640,null,{liveScene:true});
+  }
+  assert.deepEqual(events,['detach large','collect','release large','detach small','release small']);
+});
+
 test('shared samples release before CPU fallback',async()=>{
  const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync(require.resolve('../frontend/library-gpu-raw'),'utf8');
  let enter,release,releases=0;

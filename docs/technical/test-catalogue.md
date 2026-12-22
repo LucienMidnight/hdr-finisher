@@ -131,7 +131,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0751 | 0.043 |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0173 | 0.0101 |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0383 | 0.0098 |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 39 | 0.323 | 0.5187 |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 40 | 0.323 | 0.4509 |  |
 | tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.1847 | 0.1233 |  |
 | tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 27 | 0.076 | 0.0384 |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | 0.0941 |  |

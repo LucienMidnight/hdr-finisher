@@ -1,3 +1,18 @@
+## December 22 · Camera RAW preview memory
+
+Library Bayer previews compute the two green estimates and the direction
+votes in strips of 512 output rows. Overlap covers neighbouring samples.
+Keep sensor coordinates for interpolation, white balance, measurements
+and lens correction. For large corrected previews, reduce rows horizontally
+as they finish. Run the usual vertical filter once. Repairs and native
+detail still need whole corrected planes. Keep the full-plane path when
+strip storage plus the requested intermediate sizes would cost as much.
+
+Single can still join while the sensor is being developed. Freeze sizes
+at the start of reduction, which can now occur during lens correction.
+Later demand keeps the existing additional pass under the same grant.
+Keep the native and delivery paths separate. See the [Neo checks](../../technical/performance-table.md#december-22-2026--library-raw-preview-memory-on-the-neo).
+
 ## December 22 · Paired Clean Grain previews
 
 Build Previews and the background redraw after a Grade save can use one

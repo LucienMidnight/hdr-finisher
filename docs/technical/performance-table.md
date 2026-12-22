@@ -1,3 +1,74 @@
+## December 22, 2026 — Library RAW preview memory on the Neo
+
+V1-119. MacBook Neo A18 Pro, 8 GB, 1408 × 794 at 2×, Electron 45.8.2
+and Chromium 156.0.8078.159. Development from `eb892e82`. Plain
+Electron with fresh profiles, the frozen mixed v1 folder, 90 s runs,
+30 s first scroll. Independent 250 ms process samples and both macOS
+availability readings. Original order, camera grants, DNG exclusion,
+500 ms Grade handoff and limits throughout.
+
+**Where the wait comes from.** In the [control](../../codebase/output/quick-library-check/v119-survey/report.json)
+all 50 appeared. EXR at 26.73 s. The following Sony DSC06615 failed
+reserve at 1.840 GB under warning against 3.178 GB by percentage.
+The EXR transfer was 508.68 MB, below the 512 MB sharp cache threshold.
+[Earlier cleanup](../../codebase/output/quick-library-check/v119-cleanup/report.json)
+passed 50/50, EXR 26.05 s. [Single](../../codebase/output/quick-library-check/v119-single/report.json)
+still failed at 1.128 GB background and 1.054 GB selected on DSC00264.
+Peak GPU process charge 2.042 GB. All 20 steps correct. DJI_0072 started
+in the background ahead of the selected DJI_0071, which took 9.70 s to
+sharp. A job held for system reserve allows later requests to proceed.
+
+**Storage.** [Demosaic strips alone](../../codebase/output/quick-library-check/v119-strips/report.json)
+passed Single with 3.350 GB available at normal pressure. The 42 MP
+Sony's allocated GPU peak fell from 1,211 to 1,042 MB. Rejected
+[separate lens channels](../../codebase/output/neo-pass/v119/lens-diff.log)
+after the signed pixels differed by up to 3.58 × 10⁻⁷ in the first
+plane checked. Kept the original RGB calculation and reduced corrected
+rows as they finished. Peak **757 MB** within the same 1,424 MB grant
+estimate. [Exact strip check and CPU comparison](../../codebase/output/neo-pass/v119/lens-rows.log)
+matched both synthetic preview sizes, peaks and samples bit for bit.
+Five camera files including two with lens correction passed HDR and SDR
+tolerances. Highest p99.9 was 0.0667 HDR and 0.0755 SDR.
+
+**Final grid.** [All 50](../../codebase/output/quick-library-check/v119-rows-grid/report.json)
+appeared. Frame and timer gaps 50 / 68 ms. App peak 2.816 GB, available
+minimum 3.865 GB, secondary Mach low 2.021 GB. All 364 samples normal.
+[Grant sequence](../../codebase/output/quick-library-check/v119-rows-grid/photos.json)
+put AVIF alongside the TIFF. After the first large grant, the edited
+Sony CPU job started at 6.73 s. The two 48 MP DJIs then ran consecutively
+until 21.49 s. The EXR waited 23.85 s and appeared at 28.07 s after
+folder open. The [earlier 49/50 miss](#v1-119--all-files-on-the-neo)
+remains relevant. No fixed margin before the scroll.
+
+**Final Single.** [Open and all 20 steps](../../codebase/output/quick-library-check/v119-rows-single/report.json)
+passed without source fallback. Frame / timer gaps 83 / 114 ms. App
+peak 2.644 GB, available minimum 3.780 GB, secondary Mach low 1.916 GB.
+All 364 samples normal. The [grant history](../../codebase/output/quick-library-check/v119-rows-single/photos.json)
+still shows lower-priority DSC00264 starting before selected DJI_0072.
+The TIFF developed twice around a cancelled background DNG. It took
+5.026 s to sharp. DJI_0071 and DJI_0072 took 5.297 and 4.196 s, then
+the Sony took 1.612 s. The Sony's GPU process peak in background
+development was 1.476 GB. No scheduler rule changed.
+
+**50 MP Build Previews.** Same DSC00636 Clean Grain pair as the
+[previous reserve failure](#december-22-2026--build-previews-with-clean-grain-on-the-neo).
+Inspector response copies off, Mac host tracing on.
+[Cleanup only](../../codebase/output/dec22-pair/v119-cleanup/result.json)
+10.508 s, app peak 2.503 GB. [Final](../../codebase/output/dec22-pair/v119-rows/result.json)
+10.867 s, app peak 1.966 GB. Allocated RAW GPU peak 1,424 to 882 MB.
+Both stored responses matched the earlier hashes and lengths. Minimum
+available 4.209 GB, Mach low 2.028 GB in the final 62 normal samples.
+No speed claim. [Return from Grade](../../codebase/output/dec22-pair/v119-grade/run.log) on the
+16 MP Olympus after the thumbnail was ready took 8.10 s to the second
+[background write](../../codebase/output/dec22-pair/v119-grade/backend.log),
+excluding the idle check. App peak 2.517 GB and 3.522 GB minimum
+available, secondary Mach low 1.610 GB. All 91 samples normal. This
+does not cover an immediate switch before the thumbnail is ready.
+
+Keep the earlier warning failures. On the next natural warning check
+both host readings, outstanding grants and per-process charges through
+the following photo. The Mach reading governs during warning.
+
 ## December 22, 2026 — Sony delivery memory on the Neo
 
 V1-118 and V1-033. MacBook Neo A18 Pro, 8 GB on AC, 1408 × 794 at 2×.

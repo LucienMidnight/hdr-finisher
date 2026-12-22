@@ -60,7 +60,7 @@
     b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>,   // ACEScg -> BT.2020 rows
     misc: vec4<f32>,        // calibration gain, lens flags, gain grid w, h
     lensc: vec4<f32>,       // lens coordinate grid w, h, offset in the lens buffer
-    dispatch: vec4<u32>,    // row offset for bounded background submissions
+    dispatch: vec4<u32>,    // RAW uses yzw for first row, green and vote scratch origins
   };
   @group(0) @binding(0) var<uniform> p: P;
   fn W() -> i32 { return i32(p.dims.x); }
@@ -284,7 +284,7 @@
     let g = g0 + vec3<u32>(0u, p.dispatch.y, 0u);
     let c = i32(g.x); let r = i32(g.y);
     if (c >= W() || r >= H()) { return; }
-    let i = u32(r * W() + c);
+    let i = u32((r - i32(p.dispatch.z)) * W() + c);
     if (FC(r, c) == 1u) { let v = px(r, c); greenHorizontal[i] = v; greenVertical[i] = v; return; }
     if (r < 2 || c < 2 || r >= H() - 2 || c >= W() - 2) { greenHorizontal[i] = 0; greenVertical[i] = 0; return; }
     let ctr = px(r, c);
@@ -301,7 +301,7 @@
   @group(0) @binding(10) var<storage, read> greenVertical: array<i32>;
   fn px(r: i32, c: i32) -> i32 { return ints[u32(r * W() + c)]; }
   fn gd(r: i32, c: i32, d: u32) -> i32 {
-    let index = u32(r * W() + c);
+    let index = u32((r - i32(p.dispatch.z)) * W() + c);
     return select(greenHorizontal[index], greenVertical[index], d == 1u);
   }
   fn clip16(v: i32) -> i32 { return min(v, 65535); }
@@ -339,14 +339,14 @@
     return vec3<i32>(i32(64.0 * (116.0 * y - 16.0)), i32(64.0 * 500.0 * (x - y)), i32(64.0 * 200.0 * (y - z)));
   }`;
 
-  const HOMOGENEITY_BODY = /* wgsl */ `
+  const homogeneityBody = (row = 'r') => /* wgsl */ `
   @group(0) @binding(3) var<storage, read_write> homo: array<u32>;
   @compute @workgroup_size(16, 16)
   fn main(@builtin(global_invocation_id) g0: vec3<u32>) {
     let g = g0 + vec3<u32>(0u, p.dispatch.y, 0u);
     let c = i32(g.x); let r = i32(g.y);
     if (c >= W() || r >= H()) { return; }
-    let i = u32(r * W() + c);
+    let i = u32(${row} * W() + c);
     if (r < 4 || c < 4 || r >= H() - 4 || c >= W() - 4) { homo[i] = 0u; return; }
     var ld: array<array<u32, 4>, 2>; var ab: array<array<f32, 4>, 2>;
     let offs = array<vec2<i32>, 4>(vec2<i32>(0, -1), vec2<i32>(0, 1), vec2<i32>(-1, 0), vec2<i32>(1, 0));
@@ -368,7 +368,7 @@
     homo[i] = h.x | (h.y << 8u);
   }`;
 
-  const HOMOGENEITY = COMMON + AHD_RGB + ahdLab("i32") + HOMOGENEITY_BODY;
+  const HOMOGENEITY = COMMON + AHD_RGB + ahdLab("i32") + homogeneityBody("(r - i32(p.dispatch.w))");
 
   // Turned picture <-> sensor coordinates, as LibRaw turns its output.
   const TURN = /* wgsl */ `
@@ -413,7 +413,7 @@
 
   // After signed lens correction: the calibration, then
   // the full-source measurements Grade takes (exact peaks, strided sample).
-  const FINISHING = /* wgsl */ `
+  const finishingSource = (row = "r") => /* wgsl */ `
   @group(0) @binding(4) var<storage, read_write> outR: array<f32>;
   @group(0) @binding(5) var<storage, read_write> outG: array<f32>;
   @group(0) @binding(6) var<storage, read_write> outB: array<f32>;
@@ -423,7 +423,7 @@
   fn finish(value: vec3<f32>, r: i32, c: i32) {
     var aces = value;
     aces = aces * p.misc.x;
-    let i = u32(r * W() + c);
+    let i = u32(${row} * W() + c);
     outR[i] = aces.x; outG[i] = aces.y; outB[i] = aces.z;
     let top = max(aces.x, max(aces.y, aces.z));
     let luma = dot(vec3<f32>(0.2722287, 0.6740818, 0.0536895), aces);
@@ -440,6 +440,7 @@
     }
   }`;
 
+  const FINISHING = finishingSource();
   const COMBINE = COMMON + AHD_RGB + TURN + LENS + FINISHING + /* wgsl */ `
   @group(0) @binding(3) var<storage, read> homo: array<u32>;
   fn border(r: i32, c: i32) -> vec3<i32> {
@@ -467,7 +468,7 @@
         var hm = vec2<u32>(0u);
         for (var y = r - 1; y <= r + 1; y++) {
           for (var x = c - 1; x <= c + 1; x++) {
-            let h = homo[u32(y * W() + x)]; hm.x += h & 0xffu; hm.y += (h >> 8u) & 0xffu;
+            let h = homo[u32((y - i32(p.dispatch.w)) * W() + x)]; hm.x += h & 0xffu; hm.y += (h >> 8u) & 0xffu;
           }
         }
         if (hm.x != hm.y) { cam = rgbd(r, c, select(0u, 1u, hm.y > hm.x)); }
@@ -543,7 +544,7 @@
         }
         return out;
       }`;
-    const vote = interpolate + ahdLab("f32") + HOMOGENEITY_BODY;
+    const vote = interpolate + ahdLab("f32") + homogeneityBody();
     const output = interpolate + /* wgsl */ `
       @group(0) @binding(3) var<storage, read> homo: array<u32>;
       @group(0) @binding(4) var output: texture_storage_2d<rgba32float, write>;
@@ -653,7 +654,7 @@
     return remapSample(k, t, true);
   }`;
 
-  const REMAP = COMMON + TURN + LENS + LENS_REMAP + FINISHING + /* wgsl */ `
+  const REMAP = COMMON + TURN + LENS + LENS_REMAP + finishingSource("(r - i32(p.dispatch.y))") + /* wgsl */ `
   @group(0) @binding(1) var<storage, read> inR: array<f32>;
   @group(0) @binding(2) var<storage, read> inG: array<f32>;
   @group(0) @binding(3) var<storage, read> inB: array<f32>;
@@ -985,7 +986,7 @@
     return result.model;
   }
 
-  async function developRaw({ mosaic, meta, joinSizes, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
+  async function developRaw({ mosaic, meta, joinSizes, preview = false, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
     const sharedContext = context || await gpu();
     await preparePipelines(sharedContext, beforeSubmit?.local);
     const cleanup = !meta.pixel_cleanup_applied && meta.raw_import_settings?.pixel_cleanup?.remove_hot_pixels && meta.pixel_cleanup;
@@ -1054,17 +1055,15 @@
       const coarse = make(cw * chh * 4), dilated = make(cw * chh * 4), counts = make(16);
       const wgX = Math.ceil(w / 16), wgY = Math.ceil(h / 16);
       const partials = make(wgX * wgY * 6 * 4);
-      // One submit per pass. Splitting a pass into eight-row bands and awaiting
-      // the whole queue after each band made every stage wait for the other
-      // development and for draws, so two developments never overlapped and
-      // each pass cost hundreds of milliseconds. A whole pass is far shorter
-      // than the preemption deadline, so the permit is checked once, before it.
-      const run = async (name, entries, x, y) => {
+      // Check the permit before each submission. Use full passes except for
+      // the preview strips that bound demosaic and lens scratch.
+      const run = async (name, entries, x, y, dispatch = [0, 0, 0, 0]) => {
         const pipe = pipelines[name];
-        const group = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: entries.flatMap((buffer, binding) => buffer ? [{ binding, resource: { buffer } }] : []) });
+        const group = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: entries.flatMap((value, binding) =>
+          value ? [{ binding, resource: value.buffer ? value : { buffer: value } }] : []) });
         if (beforeSubmit) await beforeSubmit();
         beforeSubmit?.local?.("raw-"+name.toLowerCase());
-        if (name !== "REDUCE") device.queue.writeBuffer(uniform, 21 * 16, new Uint32Array([0, 0, 0, 0]));
+        if (name !== "REDUCE") device.queue.writeBuffer(uniform, 21 * 16, new Uint32Array(dispatch));
         const encoder = device.createCommandEncoder(); const pass = encoder.beginComputePass();
         pass.setPipeline(pipe); pass.setBindGroup(0, group); pass.dispatchWorkgroups(x, y); pass.end();
         device.queue.submit([encoder.finish()]);
@@ -1100,9 +1099,13 @@
       await device.queue.onSubmittedWorkDone();
       for (const buffer of [mosaicBuf, norm, clip, coarse, dilated, counts, partials]) release(buffer);
 
-      const greenHorizontal = make(n * 4), greenVertical = make(n * 4);
-      await run("GREEN", [uniform, ints, greenHorizontal, greenVertical], wgX, wgY);
-      const homo = make(n * 4);
+      // Only the Library preview uses strips. COMBINE reads votes one row
+      // away. A vote reads green up to two rows away. Pad each dependency
+      // by one 16-row workgroup and keep sensor coordinates for all maths.
+      const rows = preview && h > 576 ? 512 : h;
+      const greenBytes = Math.min(h, rows + 64) * w * 4;
+      const greenHorizontal = make(greenBytes), greenVertical = make(greenBytes);
+      const homo = make(Math.min(h, rows + 32) * w * 4);
       // LibRaw builds this table once in float32. GPU pow approximations can
       // change the integer Lab votes and choose the other demosaic direction.
       const table = new Float32Array(65536), f = Math.fround;
@@ -1112,15 +1115,24 @@
       }
       const labTable = make(table.byteLength);
       device.queue.writeBuffer(labTable, 0, table);
-      await run("HOMOGENEITY", [uniform, ints, greenHorizontal, homo, labTable, null, null, null, null, null, greenVertical], wgX, wgY);
-      await device.queue.onSubmittedWorkDone();
-      release(labTable);
-      await stage("demosaic");
-      const planes = [make(n * 4), make(n * 4), make(n * 4)];
+      const planes = [];
       const peaks = make(16); let samples = make((edgeColour ? Math.max(n, sw * sh * 3) : sw * sh * 3) * 4);
       const grid = make(lens ? lensData.byteLength : 4);
       if (lens) device.queue.writeBuffer(grid, 0, lensData.buffer, lensData.byteOffset, lensData.byteLength);
-      await run("COMBINE", [uniform, ints, greenHorizontal, homo, ...planes, peaks, samples, grid, greenVertical], wgX, wgY);
+      for (let row = 0; row < h; row += rows) {
+        const end = Math.min(h, row + rows);
+        const voteRow = Math.max(0, row - 16), greenRow = Math.max(0, row - 32);
+        const groups = (start, padding) => Math.ceil((Math.min(h, end + padding) - start) / 16);
+        await run("GREEN", [uniform, ints, greenHorizontal, greenVertical], wgX, groups(greenRow, 32), [0, greenRow, greenRow, 0]);
+        await run("HOMOGENEITY", [uniform, ints, greenHorizontal, homo, labTable, null, null, null, null, null, greenVertical],
+          wgX, groups(voteRow, 16), [0, voteRow, greenRow, voteRow]);
+        if (end === h) { await device.queue.onSubmittedWorkDone(); release(labTable); }
+        await stage("demosaic");
+        if (!row) planes.push(make(n * 4), make(n * 4), make(n * 4));
+        await run("COMBINE", [uniform, ints, greenHorizontal, homo, ...planes, peaks, samples, grid, greenVertical],
+          wgX, groups(row, 0), [0, row, greenRow, voteRow]);
+        if (end < h) await stage("combine_colour_measure");
+      }
       await device.queue.onSubmittedWorkDone();
       for (const buffer of [ints, greenHorizontal, greenVertical, homo]) release(buffer);
       let edgeDiagnostics = null;
@@ -1148,7 +1160,42 @@
         preTcaNoiseModel=await measurePreTca(device,planes,meta,memoryBudget-liveBytes,own,release,signal,
           bytes=>{peakBytes=Math.max(peakBytes,liveBytes+bytes);},beforeSubmit?.local);
       }
-      if (lensFlags & 2) {
+      // Lens correction needs all source neighbours. Its output only needs
+      // complete rows for the horizontal filter. Keep full planes for repairs,
+      // native detail or when the intermediates would cost more than the result.
+      const reduce = async (src, dst, inLen, outLen, across, axis) => {
+        const settings = own(device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+        device.queue.writeBuffer(settings, 0, new Uint32Array([inLen, outLen, across, axis]));
+        await run("REDUCE", [settings, src, dst], Math.ceil(outLen / 16), Math.ceil(across / 16));
+        release(settings);
+      };
+      const horizontal = new Map();
+      if (preview && (lensFlags & 2) && !meta.repairs?.length && rows < h) {
+        joinSizes?.();
+        const widths = edges.map(edge => reducedSize(meta, edge)[1]);
+        if (w * rows + h * widths.reduce((a,b) => a+b, 0) < n) {
+          const strip = planes.map(() => make(w * rows * 4));
+          edges.forEach((edge,i) => horizontal.set(edge, planes.map(() => make(h * widths[i] * 4))));
+          for (let row = 0; row < h; row += rows) {
+            const count = Math.min(rows, h - row);
+            await run("REMAP", [uniform, ...planes, ...strip, peaks, samples, grid],
+              wgX, Math.ceil(count / 16), [0, row, 0, 0]);
+            await stage("lens");
+            for (const [edge, mid] of horizontal) {
+              const rw = reducedSize(meta, edge)[1];
+              // Each strip starts on a 512-row boundary, so even odd widths
+              // meet the storage binding alignment of 256 bytes.
+              for (let k = 0; k < 3; k++)
+                await reduce(strip[k], {buffer:mid[k], offset:row * rw * 4}, w, rw, count, 0);
+            }
+            await stage("reduce");
+          }
+          await device.queue.onSubmittedWorkDone();
+          strip.forEach(release);
+          planes.forEach(release);
+        }
+      }
+      if ((lensFlags & 2) && !horizontal.size) {
         // Lens geometry reads neighbours, so it runs as its own pass.
         const corrected = [make(n * 4), make(n * 4), make(n * 4)];
         await run("REMAP", [uniform, ...planes, ...corrected, peaks, samples, grid], wgX, wgY);
@@ -1165,21 +1212,17 @@
           budget:()=>memoryBudget-liveBytes,permit:beforeSubmit|| (async()=>{}),signal,peaks,samples,timings});
         planes.forEach(release);planes.splice(0,3,...repaired);await stage("retouch");
       }
-      // Single can join a thumbnail during AHD. Both preview sizes
-      // are already reserved and share exactly these finished planes.
-      joinSizes?.();
+      // Freeze joined sizes at the first reduction. Later demand is handled
+      // by the existing extra-size pass under the same source grant.
+      if (!horizontal.size) joinSizes?.();
       const reduced = {};
       for (const edge of edges) {
         const [rh, rw] = reducedSize(meta, edge);
         reduced[edge] = { height: rh, width: rw, planes: [] };
-        for (const plane of planes) {
-          const mid = make(h * rw * 4), out = make(rh * rw * 4);
-          for (const [src, dst, inLen, outLen, across, axis] of [[plane, mid, w, rw, h, 0], [mid, out, h, rh, rw, 1]]) {
-            const settings = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-            own(settings);
-            device.queue.writeBuffer(settings, 0, new Uint32Array([inLen, outLen, across, axis]));
-            await run("REDUCE", [settings, src, dst], Math.ceil(outLen / 16), Math.ceil(across / 16));
-          }
+        for (let k = 0; k < 3; k++) {
+          const mid = horizontal.get(edge)?.[k] ?? make(h * rw * 4), out = make(rh * rw * 4);
+          if (!horizontal.size) await reduce(planes[k], mid, w, rw, h, 0);
+          await reduce(mid, out, h, rh, rw, 1);
           await device.queue.onSubmittedWorkDone();
           release(mid);
           reduced[edge].planes.push(out);
@@ -1359,7 +1402,7 @@
         beforeSubmit.local=local;
         root.HDRLibraryScenes?.stage(meta.path,"Developing photo");
         try {
-          const result=await (meta.rgb ? root.HDRLibraryRGB.develop : developRaw)({mosaic, meta, lensData, edges, joinSizes, beforeSubmit, syncStages, signal, context:allocations.context, memoryBudget:bytes,direct:background && !!meta.rgb && !meta.dng_warp && !meta.dng_linear && !edges.includes(100000) && !root.HDRLibraryProfileLegacy,keepNative:!!consume});
+          const result=await (meta.rgb ? root.HDRLibraryRGB.develop : developRaw)({mosaic, meta, lensData, edges, preview:!edges.includes(100000), joinSizes, beforeSubmit, syncStages, signal, context:allocations.context, memoryBudget:bytes,direct:background && !!meta.rgb && !meta.dng_warp && !meta.dng_linear && !edges.includes(100000) && !root.HDRLibraryProfileLegacy,keepNative:!!consume});
           try{
             await allocations.check();
             // Validate downloaded scenes before drawing or deferring their save.
@@ -1860,12 +1903,12 @@
             // The final tier has fenced. A direct picture may keep its
             // backend token, but only a requeued decode owns source bytes.
             if(!cached && body){
-              const large=body.byteLength>(root.HDRLibraryRAM?.limit('sharp') ?? 512_000_000);
+              // Use the transfer worker's 64 MiB cleanup interval. The sharp
+              // cache limit missed a 509 MB EXR just before the next RAW.
+              const large=body.byteLength>=64*1024**2;
               body.transfer?.(0);
-              // Avoid carrying the completed tile scratch into the next
-              // large transfer. Desktop exposes asynchronous V8 collection.
               if(large && typeof root.gc==='function'){
-                try { await root.gc({type:'major',execution:'async'}); }
+                try { await root.gc({type:'major',execution:'async',flavor:'last-resort'}); }
                 catch { /* Collection is optional. Always release the source claim. */ }
               }
             }

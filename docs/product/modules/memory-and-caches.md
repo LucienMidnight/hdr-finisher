@@ -1,3 +1,14 @@
+## December 22 — Library RAW previews
+
+Keep the full camera reservation, import and system reserves and corrected
+DNG exclusion. [Bayer preview strips](photo-library.md#december-22--camera-raw-preview-memory)
+reduce actual temporary GPU storage within that reservation. On completion,
+discard the transferred source after all users finish. For transfers of
+at least 64 MiB also collect dead buffers before returning, as in the
+upload worker. The sharp cache allowance still applies to a decoded source
+explicitly retained for retry. A completed 509 MB EXR previously fell just
+below the sharp cache threshold for cleanup.
+
 ## December 22 — Hidden delivery window
 
 Tiled delivery omits the display copy. On unified-memory machines up

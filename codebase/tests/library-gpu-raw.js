@@ -41,6 +41,38 @@ fs.copyFileSync(path.join(root, 'tests', 'fixtures', 'sdr_gradient.png'), png);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     const frame = page.frame({ url: /\/library(?:\?|$)/ }) || page.mainFrame();
     await frame.waitForFunction(() => window.HDRLibraryGpuRaw, null, { timeout: 60000 });
+    // A narrow, odd-sized sensor makes every row cheap to compare, including
+    // the seams and a partial final workgroup. Check signed pixels before
+    // display, full-sensor measurements and the actual scratch allocation.
+    const strips = await frame.evaluate(async () => {
+      const width = 127, height = 5507, n = width * height;
+      const codes = Uint16Array.from({length:n}, (_, i) => (i * 1873 ^ (i >> 3)) & 16383);
+      const identity = [[1,0,0],[0,1,0],[0,0,1]];
+      const meta = {
+        width, height, flip:6, sample_stride:7, cfa_raw:[0,1,3,2], cfa_rgb:[0,1,1,2],
+        raw_black:[512,512,512,512], raw_white:[16383,16383,16383,16383],
+        rgb_black:[512,512,512], rgb_white:[16383,16383,16383], wb:[2,1,1.5],
+        threshold:0.95, calibration_gain:1, camera_to_acescg:identity, xyz_cam:identity, acescg_to_bt2020:identity,
+      };
+      // Different subpixel offsets per colour expose a swapped or overwritten plane.
+      meta.lens_grid = {coordinate_width:2, coordinate_height:2};
+      const lensData = new Float32Array([0,width-1].flatMap(y => [0,height-1].flatMap(x =>
+        [x+.25,y-.75,x-.5,y+.5,x+.75,y+.25])));
+      const run = (preview,edges=[640,2560]) => HDRLibraryGpuRaw.developRaw({mosaic:new Uint8Array(codes.buffer),meta,lensData,edges,preview});
+      const full = await run(false), banded = await run(true);
+      const same = (a,b) => {
+        const x = new Uint32Array(a), y = new Uint32Array(b);
+        return x.length === y.length && x.every((v,i) => v === y[i]);
+      };
+      for (const edge of [640,2560]) {
+        if (!full.reduced[edge].planes.every((plane,c) => same(plane,banded.reduced[edge].planes[c])))
+          throw Error('Different RAW pixels across preview strips at '+edge);
+      }
+      if (!same(full.samples.buffer,banded.samples.buffer) || JSON.stringify(full.peaks)!==JSON.stringify(banded.peaks))
+        throw Error('Different RAW measurements across preview strips');
+      return {full:full.memory_peak_bytes, banded:banded.memory_peak_bytes};
+    });
+    assert.ok(strips.banded < strips.full, JSON.stringify(strips));
     const result = await frame.evaluate(async ({ photos, png }) => {
       const settings = await (await fetch('/api/library/cache-settings')).json();
       const rows = [];
