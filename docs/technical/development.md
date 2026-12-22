@@ -152,10 +152,10 @@ node --test tests/*.test.js
 
 Run `npm run check:maintenance` from `codebase`. It uses Node and Git to
 check tracked paths (including Windows names and case), current local
-Markdown file links, public release references, application versions, npm
+Markdown file links, manual section links, public release references, application versions, npm
 locks, offline Flatpak tarball hashes, the tooltip catalogue and v1 status.
 Stage new linked files first. Review historical evidence, external URLs and
-section anchors separately. A catalogue mismatch can mean unapplied edits.
+technical section anchors separately. A catalogue mismatch can mean unapplied edits.
 Compare the text before regenerating. For Python cleanup, an optional
 `ruff check --select E9,F401,F811,F841 backend` identifies syntax errors,
 unused imports and local assignments. Review findings before changing them.
@@ -346,8 +346,10 @@ The API is not versioned. When changing a Pydantic model or route:
 - Preserve request validation and clear user-facing errors.
 - Add or update API tests.
 - Update Architecture and any affected module guide.
-- Consider stored local browser state migration.
+- Before v1, document incompatible project or preference changes. Do not add migrations.
 
 ## Dependency and encoder updates
+
+The [v1 dependency review](briefs/v1-stabilization.md#dependency-review) separates verified lock changes from upgrades needing hardware and output checks.
 
 Native encoders affect file compliance, metadata, and decoded color. Pin or record versions, retain upstream licenses, run upstream/real-media checks, and update third-party notices. A binary merely starting successfully is not enough; require real encode, inspect, and decode evidence.

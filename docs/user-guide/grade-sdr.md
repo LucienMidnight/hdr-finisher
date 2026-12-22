@@ -172,7 +172,7 @@ This is a simple global compression, not a perceptual appearance model. Strong w
 The five-control Tone block uses the placed display rendition and the
 photographic-grey Center/Width anchor described above.
 
-SDR Curves work from 0 to 1 rather than the HDR logarithmic upper range. Luma changes brightness; RGB curves change channel balance. Curves are stored independently per branch.
+The graph uses the [same scale as HDR](grade-hdr.md#curves). The shaded area beyond SDR white stays editable. Match copies the HDR points once. You can then adjust the SDR points independently. Use Luma for brightness or individual channels for colour balance.
 
 ## Match HDR film look
 

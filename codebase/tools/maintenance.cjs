@@ -56,14 +56,36 @@ if (!sources.has(`https://github.com/electron/electron/releases/download/v${flat
 const release = read('RELEASE_NOTES.md').match(/^# HDR Finisher (\d+\.\d+\.\d+)/)?.[1];
 if (!release || !read('README.md').includes(`/releases/tag/v${release})`) ||
     !read('README.md').includes(`Download ${release}`)) report('README release link and release notes disagree');
+const manual = /^(?:README\.md|AGENTS\.md|docs\/(?:[^/]+\.md|(?:getting-started|setup|user-guide|concepts|workflows)\/.*\.md))$/;
+const headings = new Map();
+function hasSection(file, fragment) {
+  if (!headings.has(file)) {
+    const titles = read(file).replace(/^```[^]*?^```/gm, '').matchAll(/^#{1,6} (.+)$/gm);
+    const slugs = new Set();
+    for (const [, title] of titles) {
+      const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-');
+      let slug = base;
+      for (let i = 1; slugs.has(slug); i++) slug = base + '-' + i;
+      slugs.add(slug);
+    }
+    headings.set(file, slugs);
+  }
+  return headings.get(file).has(fragment);
+}
+
 const current = /^(?:[^/]+\.md|docs\/(?!product\/archive\/|technical\/(?:archive|audits|reports|research|reviews|evidence|incidents|briefs)\/|design\/v1-).+\.md)$/;
 for (const file of files.filter(f => current.test(f) || f === 'docs/technical/briefs/v1-stabilization.md')) {
   const doc = read(file).replace(/^```[^]*?^```/gm, '');
   for (const [, url] of doc.matchAll(/\]\(([^)\n]+)\)/g)) {
-    if (/^(?:[a-z]+:|#|\/\/)/i.test(url)) continue;
-    const target = path.join(path.dirname(file), decodeURIComponent(url.replace(/^<|>$/g, '').split(/[?#]/)[0])).replace(/\/$/, '');
+    const local = url.replace(/^<|>$/g, '');
+    if (/^(?:[a-z]+:|\/\/)/i.test(local)) continue;
+    const [relative, fragment] = local.split('#');
+    const target = relative ? path.join(path.dirname(file), decodeURIComponent(relative.split('?')[0])).replace(/\/$/, '') : file;
     if (/^(codebase\/)?output\//.test(target)) continue;
     if (!paths.has(target)) report(`${file}: ${target}`);
+    else if (fragment && manual.test(file) && target.endsWith('.md') && !hasSection(target, decodeURIComponent(fragment))) {
+      report(`${file}: missing section ${target}#${fragment}`);
+    }
   }
 }
 for (const error of problems) console.error(error);

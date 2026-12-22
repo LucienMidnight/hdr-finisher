@@ -1,10 +1,12 @@
 # Release checks
 
-From `codebase`:
+From `codebase`, inspect the plan first. Only run an approved release check.
+Use the shared GPU lock for execution. On macOS and Linux replace the
+Windows Python path below with `.venv/bin/python`.
 
 ```powershell
 npm run test:release -- --release --plan
-npm run test:release -- --release
+.venv/Scripts/python.exe tools/gpu-run-lock.py --label focused-release --minutes 75 -- npm run test:release -- --release
 ```
 
 A release selects core plus regression drivers for areas changed since the

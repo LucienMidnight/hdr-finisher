@@ -210,14 +210,9 @@ Small drags move a point by a quarter of the pointer distance for the
 first 16 pixels on each axis. After that, the point moves at pointer
 speed. Hold **Ctrl** for fine movement throughout the drag.
 
-Curves are independent for HDR and SDR. Enable them and select Luma, Red, Green, or Blue.
+HDR and SDR use the same graph scale. You can edit the points separately, or copy the HDR points with **Match HDR**. Select Luma, Red, Green or Blue.
 
-The HDR curve domain places diffuse white at the midpoint:
-
-- Below the active project reference white, the domain is linear relative to the `0.18` anchor.
-- Above the active project reference white, it is logarithmic through the 10,000-nit PQ range.
-
-That makes the upper half useful for HDR stops rather than spending most of the graph on a small numerical interval. Curves use monotone cubic interpolation between 2–16 control points; endpoint x positions are fixed.
+The graph gives the shadows room and compresses the highlights. Reference white sits a little to the right of centre. The labels in nits follow the project reference white. Curves use 2–16 points, with the left and right endpoints fixed horizontally. See [how the graph is scaled](../concepts/color-pipeline.md#curves).
 
 Use Luma first for tonal shape. RGB channel curves alter color balance and can cause channel-specific clipping or hue shifts.
 
