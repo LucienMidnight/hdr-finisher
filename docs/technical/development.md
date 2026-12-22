@@ -66,7 +66,8 @@ first; `HDR_FINISHER_SETUP_PYTHON` can name that interpreter. Windows uses
 tools on macOS, or the compiler/CMake/NASM/pkg-config dependencies listed in the
 Desktop release Linux job. Setup installs CMake into the Mac venv.
 
-Setup creates `codebase/.venv`, installs `requirements-dev.txt`, runs `npm install`
+Setup creates `codebase/.venv`, installs `requirements-dev.txt`, checks Python
+dependency consistency with `pip check`, then runs `npm install`
 in `codebase` and `codebase/desktop`, fetches the pinned ExifTool runtime, and
 builds macOS/Linux encoders with their upstream checks. First setup can take
 several minutes. A recipe/architecture fingerprint and executable hashes let
@@ -74,6 +75,13 @@ subsequent worktrees reuse the validated native tools beside the main checkout.
 Unknown old binaries are rebuilt once. Build scratch is removed on success or
 failure; upstream scripts always receive a space-free physical build path.
 Windows continues using the committed encoder executables.
+
+Building the four in-tree libraries requires setuptools 84.2.1 and a C
+compiler. On Windows install Visual Studio Build Tools with Desktop
+development with C++ and the Windows SDK. The compiler helpers use
+setuptools to find MSVC. After changing the build tools, compile in a
+fresh directory so an existing library cannot satisfy the timestamp
+check. Desktop release jobs check Python dependencies before building.
 
 ### One machine settings file
 
@@ -200,7 +208,11 @@ For grouped verification, use `.venv/bin/python tools/test-python.py --durations
 (Windows: `.venv/Scripts/python.exe`). After finding a slow group, pass only
 its test paths while iterating. This still uses the same isolation fixtures
 and assertions. Reserve a full-suite rerun for the grouped final changes.
-Setup installs `pytest-xdist==3.8.0` via `requirements-dev.txt` on every platform.
+Setup installs pytest 9.2.0 and pytest-xdist 3.8.0 via `requirements-dev.txt`
+on every platform. When selecting a single parameter with a long string,
+use its current test ID from `python -m pytest tests --collect-only -q`
+in the project environment. Pytest 9.2 shortens generated IDs for strings
+over 100 characters.
 Use the phased runner above by default. Pass `--serial` to that runner for a serial diagnostic.
 
 The runner executes `pytest tests -q -m "not serial" -n auto --maxprocesses=4

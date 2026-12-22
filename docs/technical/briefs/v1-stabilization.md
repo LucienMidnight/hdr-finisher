@@ -46,6 +46,52 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-124 Python tools
+
+Neo coordinator from `18dd98df`. Pin pytest 9.2.0 and setuptools 84.2.1
+on Python 3.12. The [pytest temporary-directory fix](https://github.com/advisories/GHSA-6w46-j5rx-g56g)
+starts at 9.0.3 and the [Windows wheel installation fix](https://github.com/advisories/GHSA-xmj3-9gf7-h52w)
+at 84.1.0. These replace 8.4.2 and 81.0.0. Local setup changed only those
+two packages. Keep xdist 3.8.0, automatic memory limits and the existing
+PyInstaller range. The tested builder used 6.22.3. The Flatpak pyvips
+build already supplies setuptools 84.2.1. Its wheel matched the SHA-256
+in both the manifest and PyPI.
+
+Used two clean Mac arm64 environments on Python 3.12.16. One held other
+project packages at the previous versions. The other resolved the full
+requirements afresh. Both passed `pip check`, as did the updated checkout.
+The fresh resolution also passed the two profile tests and
+[64 API and native cases](../../../codebase/output/v1-124/fresh-target.log).
+Other newly resolved libraries were confined to that environment.
+
+Before adding the new regression, both runners collected 5,807 parallel
+and 53 serial cases, or 5,543 and 53 in portable mode. A first comparison
+command passed a shell variable as arguments by mistake. Corrected it
+and compared both phases. Three long string labels changed under
+[pytest's shorter IDs](https://docs.pytest.org/en/stable/reference/reference.html#confval-parametrize_long_str_id_strategy).
+With full labels requested for comparison, every ID and marker matched.
+Keep the normal short labels. The [runner checks](../../../codebase/output/v1-124/target.log)
+cover profile cleanup, worker counts and a miniature portable run.
+The latter exercises the real xdist hook at 3 GiB available on an
+8 GiB machine, verifies one worker and runs serial checks last.
+
+All four [native libraries](../../../codebase/output/v1-124/compile.log)
+compiled from scratch and loaded their exported functions. C and C++
+research probes compiled, linked and ran. The MSVC factory loaded and
+selected DLL output. V1-051 still needs actual Windows compilation.
+Local setup and the three desktop release jobs now check installed
+requirements. The Windows steps chain commands so npm cannot mask
+a Python failure. [PowerShell 7.7.1 on the Neo](../../../codebase/output/v1-124/pwsh.log)
+ran the two workflow steps with substitute commands. Both success cases
+and all six injected failures returned the expected status.
+
+[Python](../../../codebase/output/v1-124/python.log) passed 5,690 parallel
+and 54 serial checks with 117 skips. All 5,861 IDs were accounted for.
+Pytest also reported 178 passing subtests within those cases. The existing
+Starlette test-client warning remains with the HTTP review. [Editor](../../../codebase/output/v1-124/editor.log)
+passed 2,029 with one Windows skip. [Desktop](../../../codebase/output/v1-124/desktop.log)
+passed 73. Refreshed the inventory and catalogue.
+
 ## December 22 · V1-123 image decoders
 
 Neo coordinator from `1a1a8049`. The Mac loaded Pillow 11.3.0,

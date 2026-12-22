@@ -6,6 +6,14 @@ The security and token work is approved for v1 and remains open.
 The October remediation plan and the private Mac build do not set the
 current release sequence.
 
+## December 22, 2026 · Python test and build security
+
+Use pytest 9.2.0 and setuptools 84.2.1 with pytest-xdist 3.8.0 on Python
+3.12. Setup and desktop release builds check dependencies before compiling.
+Preserve automatic memory limits, separate serial checks and portable
+selection. [V1-124 evidence](../../technical/briefs/v1-stabilization.md#december-22--v1-124-python-tools)
+includes clean installs, compiler discovery and the low-memory runner test.
+
 ## December 22, 2026 · Electron 45
 
 Desktop and offline Flatpak pin Electron 45.8.2. Check the actual running
@@ -587,10 +595,9 @@ investigation; the test remains failing.
    Windows, Linux and the Neo. Keep the Library pressure failures open.
 2. **Decoders (V1-123).** Apply the [import requirements](import-and-raw.md#decoder-security)
    to the libraries actually loaded on each target.
-3. **Build and test security (V1-124).** Validate fixed pytest and setuptools
-   versions in clean environments, including the Windows compiler helper,
-   phased runner, test selection and memory policy. Change CI or packaging
-   tools as needed for security and compatibility.
+3. **Build and test security (V1-051).** Verify fresh Windows MSVC builds
+   of the four libraries and C/C++ research helpers. Repeat the desktop
+   and offline Flatpak builds on the frozen sources.
 4. **Remaining advisories (V1-125).** Re-audit the browser tools, desktop
    and Flatpak lockfiles and the shipped runtime. For each finding record affected versions, exposure
    in the app or build, resolution and evidence. Resolve applicable

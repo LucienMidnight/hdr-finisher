@@ -6437,12 +6437,13 @@
       "suite": "python",
       "area": "pytest",
       "purpose": "Exercise pytest shutdown itself, including Windows' open-file restriction.",
-      "test_count": 1,
+      "test_count": 2,
       "seconds": {
         "windows": 8.424,
-        "mac": 1.063
+        "mac": 4.1081
       },
       "markers": [
+        "serial",
         "slow"
       ],
       "requirements": [],

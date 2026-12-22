@@ -14,9 +14,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Confirm test selection, memory policy, compiler helpers and build compatibility. Record platform checks still due under V1-051.
 
+Neo from 18dd98df. Both clean setups, compiler probes, selection, memory and full suites passed. Verify the unpacked app with a fresh native build.
+
 ## Current work
 
-- **V1-124 · Secure Python test and build tools** (P1, All, open)
+- **V1-124 · Secure Python test and build tools** (P1, All, active)
 - **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
 
