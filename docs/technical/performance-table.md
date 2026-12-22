@@ -9,6 +9,10 @@ requested 640 and 2560 together. GPU medians were 1.630 s for HEIC,
 claim about selection-to-display time or a change in speed.
 [Native zoom](../../codebase/output/v1-123/native.log) reused detail
 within budget. Only the deliberate device loss exercised CPU recovery.
+[Repeat on `4fcb83b4`](../../codebase/output/v1-123/source-final.log)
+with both updates and the resize fix passed all 36 comparisons.
+Same Neo and settings, GPU medians 1.498 s HEIC, 1.782 s AVIF
+and 0.203 s JXL.
 
 ## December 22, 2026 — Electron 45 on the Neo
 

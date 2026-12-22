@@ -126,6 +126,16 @@ three wheels omitted CFFI from the temporary folder. Both platforms
 resolved with the existing CFFI and pycparser versions. No other
 dependency changes. `pip check` passed.
 
+Verified `4fcb83b4` on the Neo. The combined [Library repeat](../../../codebase/output/v1-123/source-final.log)
+passed all 36 HDR and SDR comparisons. The [unpacked arm64 build](../../../codebase/output/v1-123/build.log)
+passed strict signature and embedded revision checks. The [Mac smoke test](../../../codebase/output/v1-123/smoke.log)
+and the [Flatpak check script run against the Mac backend](../../../codebase/output/v1-123/sidecar.log)
+reported Pillow 13.0.0, pillow-heif 1.9.0, libheif 1.23.7, libde265 1.1.3
+and libvips 8.18.8. Project open, metadata, save, export, overwrite,
+cancel and shutdown passed. The software smoke test skipped 1440 × 900,
+1600 × 900 and 1920 × 1080 at the screen’s 851-point height.
+V1-051 retains the frozen packages and physical hardware checks.
+
 ## December 22 · V1-122 Electron runtime
 
 Neo coordinator from `b99e79ff`. Keep the December 18 installer and the

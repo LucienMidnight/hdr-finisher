@@ -8,17 +8,14 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 23 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 22 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-123** — Verify the actual Pillow, HEIF and libheif versions and apply the smallest supported security fix.
+**Next · V1-124** — Test fixed pytest and setuptools versions in clean environments. Update affected constraints and setup or CI instructions.
 
-**Finish when** — Document fixed versions and test orientation, ICC, metadata, SDR bases, gain maps and delivered results. Verify packaged libraries under V1-051.
-
-Neo coordinator from 1a1a8049. Both decoder updates and horizontal-first resizing passed source checks. Verify the packaged Mac backend next.
+**Finish when** — Confirm test selection, memory policy, compiler helpers and build compatibility. Record platform checks still due under V1-051.
 
 ## Current work
 
-- **V1-123 · Resolve image-decoder security advisories** (P1, All, active)
 - **V1-124 · Secure Python test and build tools** (P1, All, open)
 - **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
