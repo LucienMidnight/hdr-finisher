@@ -80,7 +80,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/film-presets.test.js | Film stock fact chips remain in place until the displayed stock facts change | 7 | 0.0391 | 0.0229 |  |
 | tests/film-select-preview.test.js | arrows are temporary; a changed commit makes exactly one undo to the opening value | 8 | 0.0036 | 0.0035 |  |
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
-| tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0833 |  |
+| tests/font-tokens.test.js | size tokens never go below the minimum | 4 | 0.1347 | 0.0797 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
 | tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 52 | 9.1337 | 23.4001 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |
@@ -227,7 +227,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 0.244 | 0.1192 | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
 | tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 40 | 77.6426 | 14.5626 | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.105 | 0.0577 |  |
-| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | 3.1721 | 1.4418 |  |
+| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 11 | 3.1721 | 1.4344 |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0127 | 0.0036 |  |
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.208 | 0.0573 |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0004 | 0.0001 | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
@@ -443,7 +443,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 14 | 2.8089 | 0.9221 |  |
 | tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 25 | 0.1792 | 0.2734 |  |
 | tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 28 | 0.0992 | 0.0401 | Conditional skip: specks._native_veto() is None; pytest.skip("Native Bayer veto unavailable") |
-| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 60 | 9.2426 | 3.6789 |  |
+| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 62 | 9.2426 | 3.8878 |  |
 | tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 37 | 20.7767 | 7.8212 | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 1.0761 | 0.4878 |  |
 | tests/test_retouch_parallel.py | Parallel score lanes preserve the serial candidate scores and donor ordering. | 3 | 0.0086 | 0.0052 |  |
@@ -469,7 +469,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_source_space_luminance_mask.py | A luminance mask under straighten or perspective is finished before the warp. | 7 | 0.8683 | 0.5431 |  |
 | tests/test_source_tile_api.py | Phase 3: the bounded source-tile transport contract. | 16 | 7.2548 | 2.0511 | Conditional skip: probe.status_code == 409; pytest.skip(f"tile path declined this geometry: {probe.json()['detail']}") |
 | tests/test_subprocess_utils.py | Checks subprocess utils behavior and regression contracts. | 1 | 0.0006 | 0.0002 |  |
-| tests/test_test_inventory.py | The everyday inventory must cover every collected source file. | 1 | 0.0553 | 0.0157 |  |
+| tests/test_test_inventory.py | The everyday inventory must cover every collected source file. | 2 | 0.0553 | 0.0172 |  |
 | tests/test_test_photos.py | Corpus validation uses tiny disposable files, never the private photos. | 5 | 0.0576 | 0.0129 |  |
 | tests/test_tiff_interpretation.py | Generated oriented / custom-gamma TIFF fixtures, before loader changes. | 23 | 0.2783 | 0.1488 |  |
 | tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 37 | 0.4265 | 0.1845 |  |
@@ -513,7 +513,7 @@ Settled saved HDR grade, AVIF and Ultra HDR Proof, Force SDR on the same file an
 
 #### `tests/batch-export-ui.js`
 
-Batch preset versions, saved setting round trip, filename examples, Grid/Preview and Quick export dialog. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Check batch presets, saved settings, filename examples, Grid and Preview. Switch Quick export presets, inspect the matching warning and verify Escape allows a clean reopen.
 
 - Expected minutes: Windows 0.479; Mac 0.267.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1442,7 +1442,7 @@ MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Ex
 
 #### `tests/batch-export-ui.js`
 
-Batch preset versions, saved setting round trip, filename examples, Grid/Preview and Quick export dialog. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Check batch presets, saved settings, filename examples, Grid and Preview. Switch Quick export presets, inspect the matching warning and verify Escape allows a clean reopen.
 
 - Expected minutes: Windows 0.479; Mac 0.267.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1840,7 +1840,7 @@ Focused Stage A check. All generated photos live in disposable test output. Runs
 
 #### `tests/photo-library-stage-b.js`
 
-Stage B exercises only disposable copies, never the owner's photo folders. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Use disposable copies to check Library organisation and Details. Replace a tag query while typing, dismiss suggestions and select with the keyboard. Check the saved result.
 
 - Expected minutes: Windows 0.271; Mac 0.103.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4075,7 +4075,7 @@ highlight lane 4k. Launches the native Electron shell with a disposable profile 
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): C://Users//Steve//Desktop//_DSC2743.hdrfinisher.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Read-only HDR_FINISHER_TEST_PROJECT and its matching source. Use the configured release project.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `desktop/tests/multi-window.js`
@@ -5409,7 +5409,7 @@ Solid HDR/SDR endpoint-channel pixels, global/local Option/Alt gestures, current
 
 #### `tests/ui-picker-help-selects.js`
 
-Check nearby delayed help across workflows at normal and minimum window sizes, including matching Exposure label and slider help and separate typing instructions on the value. Check photo picker cursors, select popups and keyboard operation in an isolated Electron app. Inspect the first assertion and run log on failure.
+Check nearby delayed help at normal and minimum window sizes, named sliders in closed panels, separate value-entry help and disabled Quality. Exercise photo picker cursors, popup placement and keyboard navigation.
 
 - Expected minutes: Windows 1.263; Mac 0.436.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

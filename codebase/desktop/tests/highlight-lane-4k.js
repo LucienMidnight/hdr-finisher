@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { _electron: electron } = require("playwright");
 
-const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desktop\\_DSC2743.hdrfinisher";
+const project = process.env.HDR_FINISHER_TEST_PROJECT;
+assert.ok(project, "Set HDR_FINISHER_TEST_PROJECT to a read-only project with its matching source.");
 
 function presentation(page, predicate, timeout = 180000) {
   return page.evaluate(({ source, timeout }) => new Promise((resolve, reject) => {

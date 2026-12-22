@@ -875,11 +875,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Photo picker cursor lifecycle, delayed help on labels and sliders, separate value-entry help, customizable select popups and keyboard behaviour across workflows and minimum-size windows.",
+      "protects": "Slider names and help, delayed tooltips, picker cursors and keyboard menus",
       "launch": {
         "method": "electron"
       },
-      "brief": "Check nearby delayed help across workflows at normal and minimum window sizes, including matching Exposure label and slider help and separate typing instructions on the value. Check photo picker cursors, select popups and keyboard operation in an isolated Electron app. Inspect the first assertion and run log on failure.",
+      "brief": "Check nearby delayed help at normal and minimum window sizes, named sliders in closed panels, separate value-entry help and disabled Quality. Exercise photo picker cursors, popup placement and keyboard navigation.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -2835,7 +2835,7 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
-        "Source inputs/fixtures referenced by driver (originals read-only): C://Users//Steve//Desktop//_DSC2743.hdrfinisher."
+        "Read-only HDR_FINISHER_TEST_PROJECT and its matching source. Use the configured release project."
       ],
       "platforms": {
         "os": [
@@ -11858,11 +11858,11 @@
         "library"
       ],
       "tier": "area",
-      "protects": "Stage B exercises only disposable copies, never the owner's photo folders.",
+      "protects": "Library organisation and tag suggestions on disposable copies",
       "launch": {
         "method": "electron"
       },
-      "brief": "Stage B exercises only disposable copies, never the owner's photo folders. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Use disposable copies to check Library organisation and Details. Replace a tag query while typing, dismiss suggestions and select with the keyboard. Check the saved result.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -14729,11 +14729,11 @@
         "library"
       ],
       "tier": "core",
-      "protects": "Batch preset versions, saved setting round trip, filename examples, Grid/Preview and Quick export dialog.",
+      "protects": "Quick export preset selection, warnings and dialog cleanup",
       "launch": {
         "method": "electron"
       },
-      "brief": "Batch preset versions, saved setting round trip, filename examples, Grid/Preview and Quick export dialog. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Check batch presets, saved settings, filename examples, Grid and Preview. Switch Quick export presets, inspect the matching warning and verify Escape allows a clean reopen.",
       "expectedMinutes": {
         "win": null,
         "mac": null

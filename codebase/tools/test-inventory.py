@@ -6,7 +6,8 @@ From codebase (PowerShell):
   node --test --test-reporter=./tools/test-inventory-reporter.cjs tests/*.test.js > output/test-inventory-node.jsonl
   .venv/Scripts/python.exe tools/test-inventory.py
 
-Use a clean output/test-inventory directory for each measurement. Timings are
+For isolated reports pass --report-dir DIR and put test-inventory/python-*.json
+and test-inventory-node*.jsonl under DIR. Use a fresh directory for each run. Timings are
 summed setup/call/teardown or Node test durations, not parallel wall time.
 Collection-only refreshes counts without changing measured timing baselines.
 """
@@ -56,21 +57,33 @@ def mark_slow(reports):
         path.write_bytes(''.join(additions.get(i, '') + line for i, line in enumerate(text.splitlines(keepends=True))).encode('utf-8'))
 
 
+def update_seconds(previous, machine, records, python):
+    seconds = {'windows': None, 'mac': None, **previous}
+    if python and not any('outcome' in record for record in records):
+        return seconds
+    seconds[machine] = round(sum(
+        record['seconds'] if python else record['details']['duration_ms'] / 1000
+        for record in records
+    ), 4)
+    return seconds
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mark-slow', action='store_true', help='add slow markers to functions with measured cases over 5 seconds')
+    parser.add_argument('--report-dir', type=Path, default=ROOT / 'output')
+    parser.add_argument('--changed-only', action='store_true',
+                        help='keep existing durations for files with unchanged inventory metadata')
     options = parser.parse_args()
     previous = {entry['file']: entry for entry in json.loads(DEST.read_text(encoding='utf-8'))['files']} if DEST.exists() else {}
     timing_platform = {'Windows': 'windows', 'Darwin': 'mac'}.get(platform.system(), 'linux')
     reports = {}
-    for path in sorted(ROOT.glob('output/test-inventory/python-*.json')):
+    for path in sorted(options.report_dir.glob('test-inventory/python-*.json')):
         for nodeid, item in json.loads(path.read_text(encoding='utf-8-sig')).items():
             if nodeid not in reports or 'outcome' in item:
                 reports[nodeid] = item
-    if options.mark_slow:
-        mark_slow(reports)
     node = defaultdict(list)
-    for report in sorted(ROOT.glob('output/test-inventory-node*.jsonl')):
+    for report in sorted(options.report_dir.glob('test-inventory-node*.jsonl')):
         raw = report.read_bytes()
         current = defaultdict(list)
         for line in raw.decode('utf-16' if raw.startswith(b'\xff\xfe') else 'utf-8-sig').splitlines():
@@ -78,12 +91,22 @@ def main():
             if item.get('file') and item['details'].get('type') != 'suite':
                 current[Path(item['file']).name].append(item)
         node.update(current)
+    collected = defaultdict(list)
+    for nodeid, record in reports.items():
+        collected[nodeid.split('::')[0].replace('\\', '/')].append(record)
+    paths = discover()
+    for path in paths:
+        relative = path.relative_to(ROOT).as_posix()
+        if not (collected[relative] if path.suffix == '.py' else node[path.name]):
+            parser.error(f'Missing report for {relative}. Run both complete suites before refreshing.')
+    if options.mark_slow:
+        mark_slow(reports)
     entries = []
-    for path in discover():
+    for path in paths:
         relative = path.relative_to(ROOT).as_posix()
         source = path.read_text(encoding='utf-8-sig')
         python = path.suffix == '.py'
-        records = [v for k, v in reports.items() if k.split('::')[0].replace('\\', '/') == relative] if python else node[path.name]
+        records = collected[relative] if python else node[path.name]
         markers = set()
         notes = []
         if python:
@@ -102,8 +125,8 @@ def main():
         label = path.stem.removeprefix('test_').removesuffix('.test').replace('_', ' ').replace('-', ' ')
         if not purpose:
             purpose = 'Checks ' + label + ' behavior and regression contracts.'
-        seconds = {'windows': None, 'mac': None, **previous.get(relative, {}).get('seconds', {})}
-        seconds[timing_platform] = round(sum(v.get('seconds', 0) if python else v['details']['duration_ms'] / 1000 for v in records), 4) if records and (not python or any('outcome' in v for v in records)) else None
+        old = previous.get(relative, {})
+        seconds = update_seconds(old.get('seconds', {}), timing_platform, records, python)
         entries.append({
             'file': relative, 'suite': 'python' if python else 'node',
             'area': label.split()[0], 'purpose': purpose,
@@ -113,6 +136,8 @@ def main():
             'requirements': sorted(markers & {'gpu', 'needs_test_photos', 'needs_native_helper', 'windows_only', 'mac_only', 'posix_only'}),
             'platform_notes': sorted(set(notes)),
         })
+        if options.changed_only and old and {**old, 'seconds': seconds} == entries[-1]:
+            entries[-1] = old
     DEST.write_text(json.dumps({'schema_version': 1, 'measurement': {
         'platform': platform.system(), 'machine': platform.node(),
         'common_requirements': {'python': 'Project .venv with setup-pinned dependencies; pytest-xdist for phased runner.', 'node': 'Node and installed project dependencies; subprocess/tooling tests also use Git and the project Python.'},

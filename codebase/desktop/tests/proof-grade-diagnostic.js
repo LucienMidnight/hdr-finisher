@@ -4,7 +4,8 @@ const path = require("node:path");
 const { leaveSavedGradeAsIs } = require("../../tests/helpers/saved-grade-notice");
 const { _electron: electron, chromium } = require("playwright");
 
-const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desktop\\_DSC2743.hdrfinisher";
+const project = process.env.HDR_FINISHER_TEST_PROJECT;
+assert.ok(project, "Set HDR_FINISHER_TEST_PROJECT to a read-only project with its matching source.");
 
 (async () => {
   const output = path.resolve(__dirname, "../output/proof-grade-diagnostic");

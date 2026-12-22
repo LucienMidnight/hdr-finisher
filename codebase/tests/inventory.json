@@ -732,10 +732,10 @@
       "suite": "node",
       "area": "font",
       "purpose": "size tokens never go below the minimum",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.1347,
-        "mac": 0.0833
+        "mac": 0.0797
       },
       "markers": [],
       "requirements": [],
@@ -2859,10 +2859,10 @@
       "suite": "python",
       "area": "bloom",
       "purpose": "Bloom map determinism, frame-relative sampling, and CPU delivery identity.",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 3.1721,
-        "mac": 1.4418
+        "mac": 1.4344
       },
       "markers": [
         "parametrize"
@@ -6534,10 +6534,10 @@
       "suite": "python",
       "area": "render",
       "purpose": "Checks render cache behavior and regression contracts.",
-      "test_count": 60,
+      "test_count": 62,
       "seconds": {
         "windows": 9.2426,
-        "mac": 3.6789
+        "mac": 3.8878
       },
       "markers": [
         "parametrize"
@@ -6959,10 +6959,10 @@
       "suite": "python",
       "area": "test",
       "purpose": "The everyday inventory must cover every collected source file.",
-      "test_count": 1,
+      "test_count": 2,
       "seconds": {
         "windows": 0.0553,
-        "mac": 0.0157
+        "mac": 0.0172
       },
       "markers": [],
       "requirements": [],
