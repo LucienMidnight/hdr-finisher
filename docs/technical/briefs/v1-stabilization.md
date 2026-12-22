@@ -107,6 +107,30 @@ passed 2,035 with one skip.
 passed 5,711 parallel and 54 serial with 117 skips and the existing
 Starlette warning. Maintenance passed.
 
+### V1-119 · Library RAW transfers
+
+The coordinator traced `eb892e82` on the Neo and retained `af39f67e`.
+[Grid, Single, Build Previews and Grade return](../performance-table.md#december-22-2026--library-raw-preview-memory-on-the-neo)
+passed at normal pressure. Cleanup alone missed the reserve in Single.
+Separate lens channels changed pixels. The retained strip path kept the
+original RGB calculation and passed the exact comparison. Preserve the
+prior warning lows and the 30 s first scroll. The EXR still has little
+margin when two 48 MP DNGs and a six-second CPU job run before it.
+
+Keep the [system reserve exception](../archive/briefs/library-resource-scheduler-design-2026-10-30.md)
+pending Steve’s decision. A large background job can still pass a
+selected photo that is waiting for memory. Holding those background
+jobs may delay filmstrip pictures. If approved, protect visible work
+and the fast lane. At the next natural warning record both host readings,
+process charges and unspent grants through the next photo. Preserve
+the 500 ms immediate Grade return fallback.
+
+[Node](../../../codebase/output/neo-pass/v119/fast/node.log) passed
+2,036 with one skip. [Python](../../../codebase/output/neo-pass/v119/fast/python.log)
+passed 5,711 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Refreshed the 466-file inventory. Catalogue and
+maintenance passed.
+
 ## December 22 · Memory and performance review
 
 Steve requested a [focused rerun](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)

@@ -32,6 +32,14 @@ from 571 to 236 MB. Both final checks kept GPU output and Proof exact
 with at least 3.092 GB available at normal pressure. V1-118 awaits
 natural warning coverage for both. Keep V1-115 and V1-120 open.
 
+[V1-119 Library RAW previews](../performance-table.md#december-22-2026--library-raw-preview-memory-on-the-neo)
+on `af39f67e`. GPU allocation peaked at
+757 MB for the 42 MP Sony and 882 MB for the 50 MP Sony. Grid 50/50,
+Single 20/20, longest frame / timer gaps 83 / 114 ms. Final checks
+passed at normal pressure. The EXR appeared at 28.07 s before the 30 s
+scroll. The first TIFF took 5.03 s to sharpen in Single. Keep the
+variable wait, background priority and earlier warning failures open.
+
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |
 | Cold launch and quit | Time to usable window, backend health and clean exit. Include missing backend. | [Electron 45](../performance-table.md#december-22-2026--electron-45-on-the-neo) first launch after install 6.03 s, then 2.09–2.18 s. [Dec 16 lifecycle](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) passed three launches and missing backend. [Dec 21 visibility check](../performance-table.md#december-21-2026--launch-and-quit-on-the-neo) reached an enabled Add in 2.03–2.55 s. |
