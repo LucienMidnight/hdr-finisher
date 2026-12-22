@@ -187,12 +187,11 @@ def test_disappearing_raw_disposes_decode_and_leaves_lane_running(tmp_path, monk
     pipe = SimpleNamespace(send=send, recv=recv, poll=lambda _: True, close=lambda: None)
     process = SimpleNamespace(start=lambda: None, is_alive=lambda: False, join=lambda **_: None)
     context = SimpleNamespace(Pipe=lambda: (pipe, pipe), Process=lambda **_: process)
-    admitted = {}
+    scheduler = library_scheduler.Scheduler()
+    scheduler.update(available=4_000_000_000, ram=8 * 1024**3)
     monkeypatch.setattr(library_raw.multiprocessing, 'get_context', lambda _: context)
     monkeypatch.setattr(library_raw, 'SharedMemory', lambda *, name: finished if name == str(vanished) else next_decoded)
-    monkeypatch.setattr(library_scheduler, 'scheduler', SimpleNamespace(
-        jobs=admitted, ask=lambda key, *_a, **_kw: admitted.update({key: SimpleNamespace(granted=True)}),
-        change=lambda *_: None, finish=lambda key, **_: admitted.pop(key, None), disconnect=lambda _: None))
+    monkeypatch.setattr(library_scheduler, 'scheduler', scheduler)
     monkeypatch.setattr('hdr_finisher.library_estimates.estimate_details', lambda *_: (1, 'test'))
     service = RawBrowsing(tmp_path / 'cache')
     monkeypatch.setattr(service, 'start', lambda: None)
@@ -212,7 +211,7 @@ def test_disappearing_raw_disposes_decode_and_leaves_lane_running(tmp_path, monk
             assert finished.closed and finished.unlinked
             assert not next_decoded.closed and not next_decoded.unlinked
             assert accepted == [str(vanished), str(remaining)]
-            assert service.failure is None and not admitted
+            assert service.failure is None and not scheduler.jobs
     finally:
         service.close()
 

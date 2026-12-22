@@ -367,7 +367,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.2549 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 3.0355 |  |
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9462 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
-| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 13 | 0.2345 | 0.0598 |  |
+| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 15 | 0.2345 | 0.0659 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 8.9209 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 9.9722 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.1299 |  |
@@ -391,7 +391,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | 0.6482 |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | 0.0005 |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 76 | 23.3658 | 5.3381 | needs_native_helper; needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 61 | 0.1277 | 0.0246 |  |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 65 | 0.1277 | 0.0292 |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 10 | 1.624 | 0.1574 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | 1.8189 |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | 1.3307 |  |

@@ -1,3 +1,18 @@
+## December 22 · Selected photo priority
+
+Steve approved letting filmstrip pictures finish later when the selected
+photo is waiting for the system memory reserve. Keep the selection separate
+from other visible photos even when a filmstrip request becomes the selection.
+While it waits, hold new background developments above the existing 64 MB
+threshold. Small previews, other visible photos and Grade keep their usual
+admission checks. An ordinary grid wait does not trigger this hold.
+
+On a measured shortage, ask a running large background development to stop
+at its next safe point. Keep charging it until release. Waiting for a fresh
+reading alone does not interrupt running work. Recheck the hold whenever
+the selection changes, the window hides or a request ends. See the
+[Neo checks](../../technical/performance-table.md#december-22-2026--selected-library-photo-priority-on-the-neo).
+
 ## December 22 · Camera RAW preview memory
 
 Library Bayer previews compute the two green estimates and the direction

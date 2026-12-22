@@ -37,8 +37,11 @@ on `af39f67e`. GPU allocation peaked at
 757 MB for the 42 MP Sony and 882 MB for the 50 MP Sony. Grid 50/50,
 Single 20/20, longest frame / timer gaps 83 / 114 ms. Final checks
 passed at normal pressure. The EXR appeared at 28.07 s before the 30 s
-scroll. The first TIFF took 5.03 s to sharpen in Single. Keep the
-variable wait, background priority and earlier warning failures open.
+scroll. The first TIFF took 5.03 s to sharpen in Single.
+[Selected photo priority](../performance-table.md#december-22-2026--selected-library-photo-priority-on-the-neo)
+passed 20/20 and 50/50 at normal pressure. The Sony yielded to the
+selected DJI. EXR at 28.32 s. Keep the variable first screen and
+earlier warning failures open.
 
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |

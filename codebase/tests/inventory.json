@@ -5246,12 +5246,14 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 13,
+      "test_count": 15,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.0598
+        "mac": 0.0659
       },
-      "markers": [],
+      "markers": [
+        "parametrize"
+      ],
       "requirements": [],
       "platform_notes": []
     },
@@ -5629,10 +5631,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
-      "test_count": 61,
+      "test_count": 65,
       "seconds": {
         "windows": 0.1277,
-        "mac": 0.0246
+        "mac": 0.0292
       },
       "markers": [],
       "requirements": [],

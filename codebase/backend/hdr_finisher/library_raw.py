@@ -203,10 +203,26 @@ class RawBrowsing:
         self._report()
         return app_memory.claim(self.raw_owner,'raw',sum(v[1] for v in self.raw.values())+needed)
 
-    def _read(self):
-        # One reader is I/O bound; parallel seeks hurt USB-drive foreground reads.
+    @staticmethod
+    def _decode_admitted(job):
         from .library_scheduler import scheduler, priority_class
         from .library_estimates import estimate_details
+
+        # The same grant covers reading and decoding. Selection can change
+        # between those stages even when both priorities map to "now".
+        grant_id = "raw-decode-" + job["key"]
+        cls = priority_class(job["priority"])
+        selected = job["priority"] == 0
+        if grant_id not in scheduler.jobs:
+            amount, reason = estimate_details(job["path"], "cpu")
+            scheduler.ask(grant_id, "raw-reader", job["path"], "cpu", amount, cls,
+                          size_reason=reason, selected=selected)
+        scheduler.change(grant_id, "raw-reader", cls, selected=selected)
+        grant = scheduler.jobs.get(grant_id)
+        return grant is not None and grant.granted is not None
+
+    def _read(self):
+        # One reader is I/O bound; parallel seeks hurt USB-drive foreground reads.
         lower_thread_priority()
         while True:
             with self.cv:
@@ -218,12 +234,7 @@ class RawBrowsing:
                     self.cv.wait(.025)
                     continue
                 job = candidates[0]
-                grant_id='raw-decode-'+job['key']
-                if grant_id not in scheduler.jobs:
-                    amount, reason=estimate_details(job['path'],"cpu")
-                    scheduler.ask(grant_id,"raw-reader",job['path'],"cpu",amount,priority_class(job['priority']),size_reason=reason)
-                scheduler.change(grant_id,"raw-reader",priority_class(job['priority']))
-                if scheduler.jobs[grant_id].granted is None:
+                if not self._decode_admitted(job):
                     self.cv.wait(.05)
                     continue
                 # One partial mapping only. On reprioritization release it before
@@ -325,8 +336,7 @@ class RawBrowsing:
         log("picture_raw_browse_ready", path=path, decode_ms=meta["decode_ms"], unpack_ms=meta["unpack_ms"], native_threads=meta["native_threads"], read_ms=meta["read_ms"])
 
     def _lane(self, index):
-        from .library_scheduler import scheduler, priority_class
-        from .library_estimates import estimate_details
+        from .library_scheduler import scheduler
         context = multiprocessing.get_context("spawn")
         connection, child = context.Pipe()
         process = context.Process(target=worker_main, args=(child, index == 0), daemon=True,
@@ -353,13 +363,7 @@ class RawBrowsing:
                         self.cv.wait(.025)
                         continue
                     job = candidates[0]
-                    grant_id='raw-decode-'+job['key']
-                    if grant_id not in scheduler.jobs:
-                        amount, reason=estimate_details(job['path'],"cpu")
-                        scheduler.ask(grant_id,"raw-reader",job['path'],"cpu",amount,priority_class(job['priority']),size_reason=reason)
-                    scheduler.change(grant_id,"raw-reader",priority_class(job['priority']))
-                    grant=scheduler.jobs.get(grant_id)
-                    if grant is None or grant.granted is None:
+                    if not self._decode_admitted(job):
                         self.cv.wait(.05)
                         continue
                     # Selected development takes every free CPU. Neighbours share

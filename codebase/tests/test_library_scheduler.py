@@ -958,3 +958,65 @@ def test_host_reserve_keeps_the_unused_part_of_a_sampled_grant():
     # Do not charge the already measured 100 MB twice.
     s.update(available=3*GB, ram=8*GB, total=1_100_000_000)
     assert next_photo.ready.is_set()
+
+
+def test_selected_wait_preserves_small_and_visible_work_then_releases_the_queue():
+    s = fresh(3*GB)
+    s.update(available=3*GB, ram=8*GB)
+    selected = s.ask("selected", "window", "selected.dng", "source", 2*GB, selected=True)
+    assert selected.reason == "system reserve"
+    background = ask(s, "background", 500_000_000, "soon", "cpu")
+    assert not background.ready.is_set()
+    quick = ask(s, "quick", FAST_BYTES, "eventually", "quick")
+    small = ask(s, "small", FAST_BYTES, "eventually")
+    visible = ask(s, "visible", 200_000_000, "now")
+    assert all(j.ready.is_set() for j in (quick, small, visible))
+    for j in (quick, small, visible):
+        s.finish(j.id)
+    assert not background.ready.is_set()
+    s.update(available=4*GB, ram=8*GB)
+    assert selected.ready.is_set() and not background.ready.is_set()
+    s.finish(selected.id)
+    assert background.ready.is_set()
+
+
+def test_selected_wait_only_stops_a_large_running_development_at_its_safe_point():
+    s = fresh(3*GB)
+    s.update(available=4*GB, ram=8*GB)
+    events = []
+    running = s.ask("large", "strip", "large.arw", "source", GB, "eventually", events.append)
+    small = s.ask("small", "strip", "small.jpg", "source", FAST_BYTES, "eventually", events.append)
+    assert running.ready.is_set() and small.ready.is_set()
+    selected = s.ask("photo", "viewer", "photo.dng", "source", 1_500_000_000, selected=True)
+    assert [e["id"] for e in events if e["type"] == "gpu-preempt"] == ["large"]
+    assert not selected.ready.is_set() and running.granted is not None
+    s.finish(running.id, outcome="cancelled")
+    assert selected.ready.is_set() and small.ready.is_set()
+
+
+def test_selected_host_wait_ends_on_cancellation_or_hiding_the_window():
+    for cancel in (True, False):
+        s = fresh()
+        s.update(available=3*GB, ram=8*GB)
+        s.ask("selected", "viewer", "photo.dng", "source", 2*GB, selected=True)
+        background = ask(s, "other", 500_000_000, "eventually")
+        assert not background.ready.is_set()
+        if cancel:
+            s.finish("selected", outcome="cancelled")
+        else:
+            s.set_visible("viewer", False)
+        assert background.ready.is_set()
+
+
+def test_selected_wait_for_fresh_sample_pauses_new_work_without_interrupting_running_work():
+    s = fresh(4*GB)
+    events = []
+    running = s.ask("running", "strip", "large.arw", "source", GB, "eventually", events.append)
+    selected = s.ask("photo", "viewer", "photo.dng", "source", 1_745_000_000,
+                     host_reserve=2*1024**3, selected=True)
+    queued = ask(s, "next", 500_000_000, "eventually")
+    assert selected.reason == "system reserve" and not queued.ready.is_set()
+    assert running.ready.is_set() and not any(e["type"] == "gpu-preempt" for e in events)
+    s.update(available=6*GB, ram=8*GB)
+    assert selected.ready.is_set() and running.ready.is_set()
+    assert not any(e["type"] == "gpu-preempt" for e in events)

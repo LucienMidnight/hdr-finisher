@@ -9,6 +9,11 @@ upload worker. The sharp cache allowance still applies to a decoded source
 explicitly retained for retry. A completed 509 MB EXR previously fell just
 below the sharp cache threshold for cleanup.
 
+[Selected photo priority](photo-library.md#december-22--selected-photo-priority)
+changes which Library development waits. Keep the entire outstanding
+grant charged until the background work releases it, including time
+spent reaching a safe stopping point.
+
 ## December 22 — Hidden delivery window
 
 Tiled delivery omits the display copy. On unified-memory machines up

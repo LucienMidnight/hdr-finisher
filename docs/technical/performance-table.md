@@ -1,3 +1,32 @@
+## December 22, 2026 — Selected Library photo priority on the Neo
+
+V1-119. Development from `e8532900` with the approved priority change.
+Same [Neo and mixed v1 setup](#december-22-2026--library-raw-preview-memory-on-the-neo),
+8 GB A18 Pro, 1408 × 794 at 2×, Electron 45.8.2, Chromium 156.0.8078.159.
+Plain Electron, fresh profiles, 90 s per run, original order and 30 s
+first scroll, both host readings and independent process samples.
+
+**[Single](../../codebase/output/quick-library-check/v119-priority/report.json).**
+Opened in 417 ms. Ten steps forward and ten back passed in 37.828 s
+including driver pauses (previously 40.362 s). Input to sharp picture
+was 2.426 s for the TIFF, 4.847 and 4.953 s for the DJI pair, then
+1.324 s for DSC00264. [Grant history](../../codebase/output/quick-library-check/v119-priority/photos.json)
+shows the background Sony yielding after 600 ms for selected DJI_0071.
+DJI_0072 and the Sony then started in that order, each before selection.
+DJI_0072 itself took longer than the earlier 4.196 s. The run confirms
+the handoff but cannot establish a repeatable speed gain. Longest frame
+and timer gaps 51 and 74 ms. Peak app charge 2.751 GB, minimum available
+3.780 GB, secondary Mach low 1.854 GB. All 367 samples normal.
+
+**[Grid](../../codebase/output/quick-library-check/v119-priority-grid/report.json).**
+All 50 appeared. [DSC01287.exr](../../codebase/output/quick-library-check/v119-priority-grid/photos.json)
+appeared at 28.317 s and DSC06615 at 29.535 s. Little margin remains.
+No recorded frame gap, longest timer delay 67 ms. Peak app charge
+2.838 GB, minimum available 3.951 GB, secondary Mach low 1.960 GB.
+All 364 samples normal. Neither run used a source fallback. The normal
+pressure check uses the kernel percentage. Keep the earlier reserve
+failures open until the next natural warning.
+
 ## December 22, 2026 — Library RAW preview memory on the Neo
 
 V1-119. MacBook Neo A18 Pro, 8 GB, 1408 × 794 at 2×, Electron 45.8.2

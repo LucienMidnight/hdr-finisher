@@ -425,3 +425,35 @@ def test_camera_dng_waits_for_import_headroom_even_at_thumbnail_size(tmp_path, m
     source = replace(source, rejection=linear_dng.DngRejection("bad_metadata", "invalid"))
     assert library_estimates.estimate_details(path) == (7*w*h, "")
     assert library_grants.grant_estimate(path, "source", 4_000_000_000, 640)[2] == 0
+
+
+@pytest.mark.parametrize("promote", [False, True])
+def test_selected_reserve_wait_holds_large_background_development(tmp_path, monkeypatch, promote):
+    scheduler = Scheduler()
+    scheduler.update(available=3_730_000_000, ram=8 * 1024**3)
+    monkeypatch.setattr(library_grants, "scheduler", scheduler)
+    monkeypatch.delenv("HDR_FINISHER_DESKTOP_SECRET", raising=False)
+    # The 42 MP Sony fits by 6 MB. The selected DJI is 15 MB short.
+    sizes = {"dji.dng": 1_745_000_000, "sony.arw": 1_724_000_000}
+    monkeypatch.setattr(library_grants, "grant_estimate",
+                        lambda path, *args: (sizes[Path(path).name], "", 0))
+    app = FastAPI()
+    router = APIRouter()
+    library_grants.add_routes(router, type("Marks", (), {"source_path": staticmethod(Path)})())
+    app.include_router(router)
+    with TestClient(app) as client, client.websocket_connect("/grants") as window:
+        for _ in range(3):
+            window.receive_json()
+        window.send_json(dict(type="ask", id="dji", path=str(tmp_path / "dji.dng"),
+                              priority=80 if promote else 0))
+        assert window.receive_json()["reason"] == "system reserve"
+        if promote:
+            window.send_json(dict(type="priority", id="dji", priority=0))
+        window.send_json(dict(type="ask", id="sony", path=str(tmp_path / "sony.arw"), priority=80))
+        notice = window.receive_json()
+        assert (notice["type"], notice["id"]) == ("waiting", "sony")
+        # An ordinary visible grid picture carries the same 'now' class,
+        # but lets the waiting filmstrip use otherwise idle space.
+        window.send_json(dict(type="priority", id="dji", priority=10))
+        notice = window.receive_json()
+        assert (notice["type"], notice["id"]) == ("granted", "sony")

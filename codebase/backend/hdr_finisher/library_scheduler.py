@@ -49,6 +49,7 @@ class Job:
     peak: int | None = None
     baseline: int | None = None
     requested_cls: str = "now"
+    selected: bool = False
     order: int = 0
     saving: str = ""
     floor: bool = False
@@ -75,11 +76,15 @@ class Job:
         return self.kind in {"source", "cpu"} and self.cls != "Grade" and not self.saving
 
     @property
+    def large_development(self):
+        return (self.kind in {"source", "cpu", "edge-cpu"} and self.cls != "Grade"
+                and not self.saving and self.estimate > FAST_BYTES)
+
+    @property
     def heavy_mezzanine(self):
         # One decoded mezzanine at a time across all Library windows. The
         # existing fast-work threshold distinguishes small pictures.
-        return (self.kind in {"source", "cpu", "edge-cpu"} and self.cls != "Grade"
-                and not self.saving and self.estimate > FAST_BYTES
+        return (self.large_development
                 and Path(self.path.split("|copy|", 1)[0]).suffix.lower()
                 in {".tif", ".tiff", ".exr", ".pfm", ".hdr"})
 
@@ -294,7 +299,7 @@ class Scheduler:
                         job.gpu_bytes = 0
                         if job.notify: job.notify(dict(type='gpu-preempt',id=job.id))
 
-    def _preempt_development_place(self, cls, mezzanine=False):
+    def _preempt_development_place(self, cls, mezzanine=False, large_only=False):
         """Give a development place to a photo of a higher priority class.
 
         Decision 18's safe point: the window stops the job and requeues it
@@ -304,6 +309,7 @@ class Scheduler:
         limit = CLASSES[cls]
         candidates = [j for j in self.jobs.values()
                       if j.granted is not None and (not mezzanine or j.heavy_mezzanine)
+                      and (not large_only or j.large_development)
                       and (j.development or j.kind == "edge-cpu") and CLASSES[j.cls] > limit]
         if not candidates:
             return
@@ -354,7 +360,7 @@ class Scheduler:
                 if self.clock()-seen > seconds:
                     self.disconnect(owner)
 
-    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0, native_transfer=False, host_reserve=0):
+    def ask(self, id, owner, path, kind, estimate, cls="now", notify=None, size_reason="", order=None, gpu_bytes=0, gpu_unified=False, payload_bound=0, native_transfer=False, host_reserve=0, selected=False):
         if cls not in CLASSES:
             raise ValueError("Unknown Library priority")
         with self.lock:
@@ -382,6 +388,7 @@ class Scheduler:
             elif job.gpu_unified:
                 job.estimate += job.gpu_bytes
             job.requested_cls = cls
+            job.selected = selected
             if owner in self.hidden and cls != "Grade":
                 job.cls = "eventually"
             job.order = job.sequence if order is None else int(order)
@@ -391,13 +398,14 @@ class Scheduler:
             self._pump()
             return job
 
-    def change(self, id, owner, cls, order=None):
+    def change(self, id, owner, cls, order=None, selected=False):
         if cls not in CLASSES:
             raise ValueError("Unknown Library priority")
         with self.lock:
             job = self.jobs.get(id)
             if job and job.owner == owner:
                 job.requested_cls = cls
+                job.selected = selected
                 job.cls = "eventually" if owner in self.hidden and cls != "Grade" else cls
                 if order is not None: job.order = int(order)
                 self._pump()
@@ -610,6 +618,7 @@ class Scheduler:
         headroom = None if self.available is None else max(0, self.available-reserve-
             sum(self._outstanding(j) for j in running))
         now_waiting = False
+        selection_waiting = False
         memory_reasons = {"room", "measured memory", "reclaiming memory"}
         waiting = [j for j in self.jobs.values() if j.granted is None and not j.fast and not j.blocked]
         # Normal queuing is not a shortage. Only protect a memory wait after
@@ -670,6 +679,8 @@ class Scheduler:
                 reason = "system reserve"
             elif headroom is not None and job.estimate + max(0, job.host_reserve - reserve) > headroom:
                 reason = "system reserve"
+            elif selection_waiting and job.cls in {"soon", "eventually"} and job.large_development:
+                reason = "higher priority photo first"
             elif job.kind == "upkeep" and (self.grade_bytes or any(CLASSES[j.cls] < CLASSES[job.cls] for j in running)
                     or any(j.granted is None and not j.blocked and CLASSES[j.cls] < CLASSES[job.cls]
                            for j in self.jobs.values())):
@@ -746,6 +757,15 @@ class Scheduler:
                         self._preempt_development_place(job.cls)
                 elif job.development and any(j.development and CLASSES[j.cls] < CLASSES[job.cls] for j in running):
                     reason = "visible photos first"
+            # A selected photo can miss the reserve by less than one
+            # background RAW needs. Protect its turn without blocking other
+            # visible photos, small previews or Grade. Recompute every pump
+            # so cancellation, hiding or moving away frees the turn at once.
+            if reason == "system reserve" and job.cls == "now" and job.selected:
+                selection_waiting = True
+                # A pending fresh sample alone is no reason to interrupt work.
+                if not job.host_reserve or self.sample_started >= job.asked:
+                    self._preempt_development_place(job.cls, large_only=True)
             if reason in ("room", "measured memory") and job.cls == "now":
                 # The photo on screen never waits on memory that background work
                 # is holding: the lower-class development stops at its safe point
@@ -836,7 +856,7 @@ class Scheduler:
             sample["run"] = max(sample["run"], round((now - job.granted) * 1000))
             return
         fields = dict(request=job.id, owner=job.owner, path=job.path,
-            kind=job.kind, priority_class=job.cls, estimate_bytes=job.estimate, gpu_estimate_bytes=job.gpu_bytes, gpu_unified=job.gpu_unified, saving=job.saving,
+            kind=job.kind, priority_class=job.cls, selected=job.selected, estimate_bytes=job.estimate, gpu_estimate_bytes=job.gpu_bytes, gpu_unified=job.gpu_unified, saving=job.saving,
             decoder_estimate_bytes=job.decoder_bytes, source_payload_bound=job.payload_bound,
             alone=job.alone, floor=job.floor, measured_total_bytes=self.total,
             unmeasured_grant_bytes=sum(self._outstanding(j) for j in self.jobs.values() if j.granted is not None),

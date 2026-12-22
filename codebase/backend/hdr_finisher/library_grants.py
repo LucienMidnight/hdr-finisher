@@ -135,7 +135,8 @@ async def backend_grant(path, kind="source", priority=10, token=None, cancelled=
             kind, amount, reason = await asyncio.to_thread(exposure_reservation,path,scheduler.ceiling)
         else:
             amount, reason, reserve = await asyncio.to_thread(grant_estimate, path, kind, scheduler.ceiling, edge)
-        job = scheduler.ask(token, "backend", str(path), kind, amount, priority_class(priority), size_reason=reason, host_reserve=reserve)
+        job = scheduler.ask(token, "backend", str(path), kind, amount, priority_class(priority),
+                            size_reason=reason, host_reserve=reserve, selected=priority == 0)
         try:
             while job.granted is None:
                 if job.outcome == "needs more memory" or job.reason == "needs more memory":
@@ -224,9 +225,13 @@ def add_routes(router, marks):
                     amount, reason, reserve = await asyncio.to_thread(
                         grant_estimate, path, kind, scheduler.ceiling, edge, gpu if unified else 0)
                     payload = await asyncio.to_thread(source_payload_bound, path, kind, edge, amount, reason) if gpu and unified else 0
+                    # Single and Compare use zero. Visible grid cells also
+                    # have class "now", but must not hold spare capacity.
+                    priority = int(command.get("priority", 10))
                     scheduler.ask(id,owner,path,kind,amount,
-                        "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"),
-                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload, native_transfer=edge == 100000, host_reserve=reserve)
+                        "now" if kind=="quick" and amount>64_000_000 else priority_class(priority),notify,reason,order=command.get("order"),
+                        gpu_bytes=gpu, gpu_unified=unified, payload_bound=payload, native_transfer=edge == 100000,
+                        host_reserve=reserve, selected=priority == 0)
                 elif action == "reclaimed":
                     scheduler.reclaimed(command.get("epoch"), owner, command.get("released", 0))
                 elif action == "gpu-done":
@@ -234,7 +239,8 @@ def add_routes(router, marks):
                 elif action in {"finish","cancel"}:
                     scheduler.finish(id,owner,command.get("outcome","finished") if action=="finish" else "cancelled")
                 elif action == "priority":
-                    scheduler.change(id,owner,priority_class(int(command["priority"])),order=command.get("order"))
+                    priority = int(command["priority"])
+                    scheduler.change(id, owner, priority_class(priority), order=command.get("order"), selected=priority == 0)
         except (WebSocketDisconnect,asyncio.TimeoutError):
             pass
         except (KeyError,ValueError,TypeError) as error:
