@@ -4315,10 +4315,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 122,
+      "test_count": 124,
       "seconds": {
         "windows": 8.91,
-        "mac": 6.5328
+        "mac": 6.958
       },
       "markers": [
         "parametrize",
@@ -6143,10 +6143,10 @@
       "suite": "python",
       "area": "native",
       "purpose": "Checks native source stream behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 22,
       "seconds": {
         "windows": 0.1964,
-        "mac": 0.108
+        "mac": 0.093
       },
       "markers": [
         "parametrize"

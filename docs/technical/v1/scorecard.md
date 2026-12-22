@@ -22,8 +22,10 @@ Chromium 156.0.8078.159. [Grade feedback and SDR zoom](../performance-table.md#d
 passed the sampled image checks. Heavy 124.1% Amount and a possible
 physical flash remain for Steve. The 2 GB reserve failed across the
 slider and zoom probes. The [repaired Sony resize](../performance-table.md#december-22-2026--resized-sony-sdr-transfer-on-electron-45)
-fell back to CPU at the second source upload. Keep V1-115, V1-118 and
-V1-120 open. The earlier normal-pressure results remain historical.
+initially fell back to CPU at the second source upload. With the
+[approved wait](../performance-table.md#december-22-2026--resized-sony-sdr-memory-wait)
+both caps stayed on GPU with exact Proof. The low of 1.185 GB came
+before SDR. Keep V1-115, V1-118 and V1-120 open.
 
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |

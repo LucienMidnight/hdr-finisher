@@ -1,3 +1,12 @@
+## December 22 — Resized SDR source admission
+
+The [approved wait](export-and-proof.md#december-22--memory-between-hdr-and-sdr)
+rechecks the native stream estimate with the same working set and
+reserve of at least 2 GiB or 15% of host RAM, whichever is larger.
+A missing reading cannot clear a measured refusal. No reservation or
+cache grows. The separate 2 GB system floor still failed during HDR
+work on the [Neo](../../technical/performance-table.md#december-22-2026--resized-sony-sdr-memory-wait).
+
 ## December 22 — Library linear DNG preview admission
 
 Steve approved the same fresh host reading and import reserve for a

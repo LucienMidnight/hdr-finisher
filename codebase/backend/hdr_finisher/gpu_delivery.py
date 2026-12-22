@@ -154,6 +154,46 @@ def session(identity):
         return _sessions.get(identity)
 
 
+def wait_for_resized_sdr_memory(frame, refused, measure):
+    """Recheck admission before sending any SDR bytes, within the same GPU turn."""
+    from .library_diagnostics import log
+    from .resource_preflight import FULL_PREVIEW_MAX_DIMENSION
+
+    handoff = getattr(frame, "_resize_handoff", None)
+    if (handoff is None or max(refused.width, refused.height) > FULL_PREVIEW_MAX_DIMENSION
+            or refused.safely_available_bytes is None
+            or refused.safely_available_bytes >= refused.estimated_peak_bytes):
+        return refused
+    directory, job = handoff
+
+    def pending():
+        return (job.get("received") == ["hdr"] and not job.get("invalid_pixels")
+                and session(frame.session_id) is frame and time.monotonic() >= _activity["until"]
+                and directory.exists() and not (directory / "cancelled").exists())
+
+    # Large resizes release the native texture before finishing HDR. The OS
+    # may still charge it when SDR requests the source again. Never hold the
+    # broker lock during sleep or let an unknown reading undo a measured low.
+    if not pending():
+        return refused
+    start = time.monotonic()
+    deadline = start + 2.0
+    result = refused
+    while (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(min(0.1, remaining))
+        if not pending() or time.monotonic() >= deadline:
+            break
+        current = measure()
+        if current.safely_available_bytes is None or time.monotonic() > deadline or not pending():
+            break
+        result = current
+        if current.allowed:
+            break
+    log("gpu_delivery_resized_sdr_wait", duration_ms=round((time.monotonic() - start) * 1000),
+        admitted=result.allowed)
+    return result
+
+
 def _atomic(path, value):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(value), encoding="utf-8")
@@ -1128,6 +1168,10 @@ def create_gpu_delivery_router():
             metadata={"lens_correction": {"pre_tca_noise_model": value["pre_tca_noise_model"]}}
             if "pre_tca_noise_model" in value else {},
             render_cache=SessionRenderCache(image, reference, color_context=context))
+        # Compare the photo itself, excluding any added frame or border.
+        if (value.get("photo_output") and value.get("native") and value["photo_output"] != value["native"]
+                and value.get("lanes") == ["hdr", "sdr"]):
+            frame._resize_handoff = (directory, value)
         with _lock: _sessions[value["id"]] = frame
         active[value["id"]] = (directory, value)
         # The worker needs both the fixed limit and what is free right now.

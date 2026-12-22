@@ -1,3 +1,41 @@
+## December 22, 2026 — Resized Sony SDR memory wait
+
+V1-118 and V1-033. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×,
+Electron 45.8.2 on `06d8d9b4` plus the approved wait. Repeated the
+[earlier refusal](#december-22-2026--resized-sony-sdr-transfer-on-electron-45)
+recipe with `gpu-delivery-repeat.js --cpu`, hidden network recording off.
+Fresh sessions for each cap and the CPU comparison. Times include
+publication or creation of the full-size Proof artifact. Steve still
+judges the visible wait.
+
+The [GPU job log](../../codebase/output/neo-pass/sdr-wait/sony.backend)
+recorded no wait at the 3 GiB admission cap. Export 8.504 s, Proof
+7.484 s. At 2 GiB, the new check waited 314 ms during export and
+105 ms during Proof. Both continued on the GPU. Total 8.461 s and
+8.063 s respectively, including the waits. The caps are test settings.
+No claim of a speed gain against the failed run.
+
+[Repeat and forced CPU comparison](../../codebase/output/neo-pass/sdr-wait/sony.json).
+All four GPU files kept the December 21 hash `f29c7d05…` and decoded
+peak 986.77 nits. Forced CPU 10.319 s and 10.561 s, peak 985.27 nits.
+Each Proof matched its export exactly. CPU/GPU HDR ΔE ITP mean 0.0098,
+p99.9 0.0330 and SDR ΔE 2000 mean 0.0081, p99.9 0.0322. The separate
+lossy JPEG fidelity diagnostics remain under V1-014 and V1-015.
+
+**Reserve failed.** [Independent census](../../codebase/output/neo-pass/sdr-wait/sony.mem)
+found 17 samples below 2 GB. Worst at 8.47 s in the first export,
+1.185 GB Mach under warning versus 2.749 GB by percentage. App peak
+2.260 GB including 1.631 GB in the GPU process. Subtracting worker
+duration from completion and adding stage times places the end of
+HDR drawing near 8.43 s and first SDR request near 8.99 s. These are
+approximate alignments to a 250 ms census. At the smaller cap the first
+low was also before each wait. At that transition the [horizontal pass](../../codebase/frontend/gpu-delivery-finishing.js)
+needs about 746 MB for the capture, a 784-row band and the horizontal
+result alone. This is calculated storage, excluding driver overhead.
+Check what else remains charged after retiring the native source and
+creative graph. Keep the separate SDR upload check. Waiting cannot
+protect earlier work.
+
 ## December 22, 2026 — Grade feedback and SDR zoom on Electron 45
 
 V1-031, V1-115 and V1-120. MacBook Neo A18 Pro, 8 GB on AC, 1408 × 794

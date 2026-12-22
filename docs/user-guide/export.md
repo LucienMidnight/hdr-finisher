@@ -275,6 +275,11 @@ The report compares hashes, MIME type, caching headers, format signatures, gain-
 Progress appears in the status bar. Open **Advanced settings** at the bottom
 of Export Settings to inspect the export log.
 
+When resizing a photo for export or Proof, the app may pause for up to
+two seconds between the HDR and SDR versions. This gives the GPU time
+to release memory. If there still isn't enough room, the app can switch
+to the CPU. Your memory settings stay the same.
+
 In a batch, the bar advances as Clean Grain finishes sections of each photo.
 The time left is an estimate. It can change if a photo needs another pass
 to keep its highlights within the limit. The batch reaches 100% only when

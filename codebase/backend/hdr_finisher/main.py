@@ -493,7 +493,7 @@ from .batch_export_api import create_batch_router
 app.include_router(create_batch_router(store, desktop_path_grants, bool(desktop_authoring_secret)))
 from .delivery import create_delivery_router
 app.include_router(create_delivery_router())
-from .gpu_delivery import create_gpu_delivery_router
+from .gpu_delivery import create_gpu_delivery_router, wait_for_resized_sdr_memory
 app.include_router(create_gpu_delivery_router())
 from .denoise_measurement import create_router as create_denoise_measurement_router, proxy_model, scene_noise_floor, with_noise_floor
 app.include_router(create_denoise_measurement_router(store))
@@ -1782,10 +1782,16 @@ def webgpu_proxy_stream(
         _guard_preview_resources(session, long_edge)
     elif long_edge > FULL_PREVIEW_BASELINE_DIMENSION:
         source = native_stream[0]
-        estimate = estimate_native_source_stream_resources(
-            width=source.shape[1], height=source.shape[0], max_dimension=long_edge,
-            resources=detect_memory_resources(), chunk_bytes=PROXY_STREAM_CHUNK_BYTES,
-        )
+
+        def measure_stream():
+            return estimate_native_source_stream_resources(
+                width=source.shape[1], height=source.shape[0], max_dimension=long_edge,
+                resources=detect_memory_resources(), chunk_bytes=PROXY_STREAM_CHUNK_BYTES,
+            )
+
+        estimate = measure_stream()
+        if not estimate.allowed and kind == PreviewKind.SDR:
+            estimate = wait_for_resized_sdr_memory(session, estimate, measure_stream)
         if not estimate.allowed:
             raise HTTPException(status_code=507, detail=estimate.reason)
     try:

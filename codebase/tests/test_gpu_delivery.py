@@ -193,6 +193,53 @@ def test_native_gain_map_transfer_scope(tmp_path, monkeypatch, format_name, thre
         assert gpu_delivery.session(job["id"]) is None
 
 
+@pytest.mark.parametrize("resize", [True, False])
+def test_only_resized_second_lane_waits_for_measured_room(tmp_path, monkeypatch, resize):
+    from hdr_finisher import main
+    from hdr_finisher.render_cache import encode_rgba_proxy
+    from hdr_finisher.resource_preflight import GIB, ResourceSnapshot
+
+    app = _broker(tmp_path, monkeypatch)
+    app.get("/source/{session_id}/{kind}")(main.webgpu_proxy_stream)
+    frame = _frame()
+    frame.image = np.linspace(0, 1, 8 * 5000 * 3, dtype=np.float32).reshape(8, 5000, 3)
+    settings = ExportSettings()
+    if resize:
+        settings.output_finishing = OutputFinishingSettings(resize_mode="long_edge", long_edge=2500)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        identity = job["id"]
+        try:
+            low = ResourceSnapshot(8 * GIB, 2 * GIB, "test")
+            high = ResourceSnapshot(8 * GIB, 3 * GIB, "test")
+            readings = iter([low, low, low, high])
+            monkeypatch.setattr(main, "detect_memory_resources", lambda: next(readings))
+            source = f"/source/{identity}/sdr?long_edge=5000"
+            assert client.get(source).status_code == 507  # HDR still outstanding
+            width, height = job["output"]
+            pixels = np.full((height, width, 4), .18, dtype="<f4").tobytes()
+            endpoint = f"/api/delivery/gpu/{identity}/pixels/hdr"
+            if resize:
+                endpoint += f"?row=0&rows={height}"
+            assert client.post(endpoint, content=pixels).status_code == 204
+            assert client.get(f"/source/{identity}/hdr?long_edge=5000").status_code == 507
+            response = client.get(source)
+            if resize:
+                assert response.status_code == 200
+                assert response.content == encode_rgba_proxy(frame.image)[0]
+            else:
+                assert response.status_code == 507
+                assert next(readings) is high
+        finally:
+            client.post(f"/api/delivery/gpu/{identity}/complete", json={"error": "end of stream check"})
+        assert pending.result(timeout=5) is None
+
+
 @pytest.mark.parametrize("bad", [False, True])
 def test_resized_socket_rows_reassemble_exact_rgba_and_keep_validation(tmp_path, monkeypatch, bad):
     from hdr_finisher import delivery_frames

@@ -1,3 +1,15 @@
+## December 22 · Memory between HDR and SDR
+
+Steve approved up to two seconds of waiting for resized exports and
+Proof when the native SDR source stream is short of host memory after
+HDR has been received. Recheck the same preflight every 100 ms before
+sending pixels. Continue the same GPU job as soon as room is confirmed.
+End the wait on cancellation, retirement, Grade activity or an unknown
+reading. Keep the original refusal and fallback if room cannot be
+confirmed. This adds no GPU retry. Native-size jobs, a frame alone,
+ordinary previews, pixel validation and delivery limits are unchanged.
+See the [Sony replay](../../technical/performance-table.md#december-22-2026--resized-sony-sdr-memory-wait).
+
 ## December 22 · Resize order
 
 Keep horizontal filtering before vertical for tall photos, including

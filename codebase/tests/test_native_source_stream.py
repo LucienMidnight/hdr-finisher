@@ -117,3 +117,44 @@ def test_transformed_stream_keeps_the_full_host_preflight(monkeypatch):
         main.webgpu_proxy_stream("transformed-test", PreviewKind.HDR, long_edge=5000,
             format="rgba16f", edit_revision=0, geometry_signature=None, perspective_draft_base=False)
     assert refused.value.status_code == 507
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "cancel", "unknown", "retired", "grade", "oversized"])
+def test_resized_sdr_wait_stops_without_sending_pixels(tmp_path, monkeypatch, outcome):
+    from hdr_finisher import gpu_delivery
+
+    frame = SimpleNamespace(session_id="resize", _resize_handoff=(tmp_path, {"received": ["hdr"]}))
+    monkeypatch.setattr(gpu_delivery, "_sessions", {"resize": frame})
+    monkeypatch.setattr(gpu_delivery, "_activity", {"until": 0})
+    elapsed = 0.0
+
+    def sleep(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+        if outcome == "cancel":
+            (tmp_path / "cancelled").touch()
+        if outcome == "retired":
+            gpu_delivery._sessions.clear()
+        if outcome == "grade":
+            gpu_delivery._activity["until"] = elapsed + 1
+
+    monkeypatch.setattr(gpu_delivery, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=sleep))
+    edge = 20000 if outcome == "oversized" else 5000
+
+    def estimate(available):
+        return estimate_native_source_stream_resources(
+            width=edge, height=8, max_dimension=edge, chunk_bytes=main.PROXY_STREAM_CHUNK_BYTES,
+            resources=ResourceSnapshot(8 * GIB, available, "test"))
+
+    def measure():
+        assert outcome in {"timeout", "unknown"}
+        return estimate(None if outcome == "unknown" else 2 * GIB)
+
+    refusal = estimate(2 * GIB)
+    assert gpu_delivery.wait_for_resized_sdr_memory(frame, refusal, measure) == refusal
+    if outcome == "timeout":
+        assert elapsed == pytest.approx(2)
+    elif outcome == "oversized":
+        assert elapsed == 0
+    else:
+        assert 0 < elapsed < 2

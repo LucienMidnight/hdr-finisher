@@ -61,13 +61,27 @@ reproduced the SDR source refusal with the hidden recorder disabled.
 The host guard refused before the transfer. Check room between lanes
 as well as the previous end-of-upload low. Preserve the refusal when
 there is insufficient room and keep all confirmation and output checks.
-A wait of up to two seconds before falling back is awaiting Steve's
-decision. It would leave the earlier reserve violation unresolved.
 
 [Node](../../../codebase/output/neo-pass/v1031-dec22/fast/node.log)
 passed 2,032 with one skip.
 [Python](../../../codebase/output/neo-pass/v1031-dec22/fast/python.log)
 passed 5,701 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Inventory and maintenance passed.
+
+### V1-118 · Resized delivery wait
+
+Steve approved up to two seconds for the resized SDR stream after HDR.
+The [Neo replay](../performance-table.md#december-22-2026--resized-sony-sdr-memory-wait)
+stayed on GPU and kept exact Proof. The wait ran twice at the smaller
+cap. V1-118 remains open for the earlier HDR peak and the SDR upload.
+A broker fixture lacked resize dimensions. Jobs without both sizes
+skip the wait. [Broker and stream tests](../../../codebase/output/neo-pass/sdr-wait/broker.log)
+and the [delivery smoke check](../../../codebase/output/neo-pass/sdr-wait/smoke.log)
+passed.
+[Node](../../../codebase/output/neo-pass/sdr-wait/fast/node.log)
+passed 2,032 with one skip.
+[Python](../../../codebase/output/neo-pass/sdr-wait/fast/python.log)
+passed 5,709 parallel and 54 serial with 117 skips and the existing
 Starlette warning. Inventory and maintenance passed.
 
 ## December 22 · Memory and performance review
