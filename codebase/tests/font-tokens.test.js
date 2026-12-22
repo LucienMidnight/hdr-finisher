@@ -172,20 +172,10 @@ test('design check catches literal and mixed UI styles without treating image da
  assert.deepEqual(styleFindings('button svg{width:var(--chevron-size);fill:currentColor}a{border-radius:var(--radius-1) 0;box-shadow:var(--plate-lift)}','new.css'),[]);
 });
 
-test('editor, Library, launcher, Proof and splash cannot add hardcoded styles during V1-126',()=>{
- const pending={
-  '../backend/hdr_finisher/main.py':{colour:3,type:1},
-  '../desktop/main.js':{native:1},
-  '../desktop/lib/splash-window.js':{native:1},
- };
- const files=[...sources,...fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!sources.includes(f)), '../backend/hdr_finisher/main.py', '../desktop/main.js',
-  '../desktop/lib/splash-window.js','../../docs/design/component-sheet.html'];
+test('editor, Library, launcher, Proof and splash use the approved styles',()=>{
+ const files=[...sources,...fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!sources.includes(f)),
+  '../backend/hdr_finisher/main.py', '../desktop/main.js', '../desktop/lib/splash-window.js',
+  '../../docs/design/component-sheet.html'];
  const findings=files.flatMap(file=>styleFindings(fs.readFileSync(path.join(dir,file),'utf8'),file));
- const counts={};
- for(const {file,kind} of findings){
-  counts[file]??={};
-  counts[file][kind]=(counts[file][kind]||0)+1;
- }
- const excess=findings.filter(({file,kind})=>counts[file][kind]>(pending[file]?.[kind]??0));
- assert.deepEqual(excess,[]);
+ assert.deepEqual(findings,[]);
 });

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -70,6 +71,19 @@ def test_external_proof_link_is_read_only_and_tokenized(monkeypatch, tmp_path: P
     assert page.status_code == 200
     assert "read-only browser proof" in page.text
     assert "/api/" not in page.text
+    # An external browser has no desktop authorization. All page styles
+    # must resolve through public, local assets, just like the proof image.
+    sheets = re.findall(r'<link\b[^>]*href="([^"]+)"', page.text)
+    assert sheets
+    css = ""
+    for url in sheets:
+        assert url.startswith("/static/")
+        response = client.get(url)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/css")
+        css += response.text
+    for token in re.findall(r"var\((--[\w-]+)\)", page.text):
+        assert re.search(rf"{re.escape(token)}\s*:", css)
     assert delivered.status_code == 200
     assert delivered.content == b"proof-bytes"
 

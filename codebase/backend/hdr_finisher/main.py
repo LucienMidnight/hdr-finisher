@@ -2868,11 +2868,12 @@ def external_proof_page(token: str) -> HTMLResponse:
     label = "AVIF gain map" if link.format == "avif_gain_map" else "JPEG Ultra HDR"
     html = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HDR Finisher Delivery Proof</title><style>
-html,body{{margin:0;min-height:100%;background:#0d1011;color:#eef2f2;font:14px system-ui,sans-serif}}
+<title>HDR Finisher Delivery Proof</title>
+<link rel="stylesheet" href="/static/visual-tokens.css?v={_asset_version()}"><style>
+html,body{{margin:0;min-height:100%;background:var(--proof-page-background);color:var(--proof-page-text);font:var(--proof-page-font)}}
 main{{display:grid;min-height:100vh;place-items:center;padding:24px;box-sizing:border-box}}
 figure{{margin:0;max-width:100%;text-align:center}}img{{display:block;max-width:100%;max-height:calc(100vh - 90px);object-fit:contain}}
-figcaption{{padding-top:12px;color:#b9c3c3}}
+figcaption{{padding-top:12px;color:var(--proof-page-caption)}}
 </style></head><body><main><figure><img src="/proof/{token}/media" alt="HDR Finisher delivery proof">
 <figcaption>{label} · read-only browser proof · link expires after 15 minutes</figcaption></figure></main></body></html>"""
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})

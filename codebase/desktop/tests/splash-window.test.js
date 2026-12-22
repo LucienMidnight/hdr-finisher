@@ -3,6 +3,14 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createSplashWindow } = require('../lib/splash-window');
 
+test('desktop startup uses the exact theme surface for each supported window', () => {
+  const { themes, splash } = require('../lib/window-backgrounds').readWindowBackgrounds(false);
+  assert.equal(splash, '#000000');
+  assert.equal(themes.get('modern-dark'), '#0c0c0c');
+  assert.equal(themes.get('default-light'), '#eaeaea');
+  assert.equal(themes.get('studio-gray'), '#2e2e2e');
+});
+
 test('an unavailable splash is diagnosed, but normal splash teardown is quiet', async t => {
   const warnings = t.mock.method(console, 'warn', () => {});
   class FailedWindow extends EventEmitter {

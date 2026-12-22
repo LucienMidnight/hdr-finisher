@@ -154,9 +154,14 @@ button plates. Use the complete `--plate-primary` face with its
 `--plate-primary-edge`, keeping the separate Batch and Library edges.
 The same rule covers the existing slider fills, switches, interaction
 states, translucent surfaces, shadows and filters. Only the
-[listed recipes](../technical/briefs/v1-stabilization.md#proposed-values-for-steve)
+[listed recipes](../technical/briefs/v1-stabilization.md#approved-finishes)
 may use `color-mix()`, in the shared palette. New recipes need approval.
 Control styles and scripts consume the finished values.
+
+Keep the `--app` colour in each theme and `--splash-background` in
+six-digit hex so Electron can read them before the first page loads.
+The read-only browser Proof uses its own shared `--proof-page-*` values
+to keep its fixed surround and system text independent of theme settings.
 
 November 26: exact-value extraction centralizes the fixed wheel/rail spectra,
 shared `space-*` scale, graph-selection ink and Retouch overlays in the runtime

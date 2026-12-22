@@ -8,6 +8,10 @@ Proof checks](../../technical/briefs/v1-stabilization.md#december-22--v1-123-ima
 
 ## December 22 · Interface maintenance
 
+Steve approved keeping the external browser Proof surround, caption and
+14 px system text unchanged. The page loads those values from the local
+shared palette. The read-only link, expiry and served bytes are unchanged.
+
 Quick export updates the saved-grade and HDR compatibility warning for the selected preset. Escape releases the dialog. Format help follows the active format and JPEG XL High fidelity explains the fixed precision. File generation and validation are unchanged.
 
 ## December 21 — Paired GPU transfer lifetime

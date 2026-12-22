@@ -8,8 +8,12 @@ current release sequence.
 
 The [V1-126 review](../../technical/briefs/v1-stabilization.md#december-22--v1-126-design-tokens)
 includes the pre-paint window backgrounds, splash mark, browser launcher
-and read-only browser Proof surround. Preserve the splash's independent
-dark startup palette and the light window's distinct pre-paint colour.
+and read-only browser Proof surround. On December 22 Steve approved
+matching the editor and Library window backgrounds to their theme before
+the first paint. Default Light uses the same #eaeaea on both sides of
+startup, correcting the previous #ededed. The splash keeps its black
+window and independent dark palette. Electron reads the opaque theme
+and splash colours once from the same stylesheet bundled with the splash.
 Steve approved keeping the launcher’s 9 px control and 18 px card corners,
 and the 54 × 46 px splash mark in the shared geometry on December 22.
 

@@ -34,6 +34,8 @@ const { DEFAULT_APPLICATION_PREFERENCES, defaultAppMemoryBytes, sanitizeApplicat
 
 const { leaveCurrentPhoto } = require(app.isPackaged ? "./shared/photo-transition" : "../frontend/photo-transition");
 const { createSplashWindow } = require("./lib/splash-window");
+const { readWindowBackgrounds } = require("./lib/window-backgrounds");
+const windowBackgrounds = readWindowBackgrounds(app.isPackaged);
 
 if (!app.isPackaged) app.setVersion(require("./package.json").version);
 
@@ -1263,7 +1265,7 @@ async function createWindow(role = "main") {
     ...windowChromeOptions(),
     // Library uses native chrome, including Windows snap.
     ...(isMain ? {} : { frame: true }),
-    backgroundColor: ({ "default-light": "#ededed", "studio-gray": "#2e2e2e", "modern-dark": "#0c0c0c" })[applicationPreferences.theme] || "#000000",
+    backgroundColor: windowBackgrounds.themes.get(applicationPreferences.theme) || windowBackgrounds.splash,
     icon: path.join(__dirname, "assets", "icon.png"),
     title: isMain ? "HDR Finisher" : "HDR Finisher — Library",
     webPreferences: {
@@ -1677,6 +1679,7 @@ if (!gotLock) {
       const windowCreating = createWindow();
       splash = createSplashWindow({
         BrowserWindow, app,
+        backgroundColor: windowBackgrounds.splash,
         icon: path.join(__dirname, "assets", "icon.png"),
         isShuttingDown: () => shuttingDown,
         onVisible: () => libraryStage("splash_visible", { duration_ms: Date.now() - libraryAppStarted }),

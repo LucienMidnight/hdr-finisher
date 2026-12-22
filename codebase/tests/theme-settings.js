@@ -3,6 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const {defaultAppMemoryBytes} = require('../desktop/lib/application-preferences');
 const minimum = defaultAppMemoryBytes();
+const backgrounds = require('../desktop/lib/window-backgrounds').readWindowBackgrounds(false).themes;
 const out = process.env.HDR_FINISHER_REVIEW_DIR ? path.join(process.env.HDR_FINISHER_REVIEW_DIR, 'theme-settings') : path.resolve(__dirname, '../output/review/theme-settings');
 fs.mkdirSync(out, {recursive:true});
 (async () => {
@@ -37,8 +38,9 @@ fs.mkdirSync(out, {recursive:true});
    await page.waitForFunction(t => document.querySelector('#library-frame').contentDocument.documentElement.dataset.theme === t, theme);
    palettes[theme] = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
-    return Object.fromEntries(['--panel','--text','--muted','--border'].map(k => [k,style.getPropertyValue(k).trim()]));
+    return Object.fromEntries(['--app','--panel','--text','--muted','--border'].map(k => [k,style.getPropertyValue(k).trim()]));
    });
+   assert.equal(backgrounds.get(theme),palettes[theme]['--app'], `${theme} window matches the app before first paint`);
    assert.equal(await page.locator('.theme-option').count(),3);
    await page.keyboard.press('Tab');
    await page.locator(`[data-theme-option="${theme}"]`).focus();

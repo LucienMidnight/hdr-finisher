@@ -3410,36 +3410,25 @@ showing the previous edit. V1-116 and V1-117 track those issues. Keep
 the [first Bloom case](../../technical/performance-table.md#december-20-2026--first-bloom-with-clean-grain-on-the-neo)
 separate because the heavy grade already uses HSL Feather.
 
-## 5. Open work, in order
+## December 22 · Design token review
 
-### December 22 · Design token review
+Steve approved the existing corners, icons, logos, gradients, shadows
+and effects under [V1-126](../../technical/briefs/v1-stabilization.md#december-22--v1-126-design-tokens).
+Keep the lower corners square where only the top corners are rounded.
+Relative icon dimensions follow the text or tile size. The shared
+palette supplies complete button plates and the other
+[approved finishes](../../technical/briefs/v1-stabilization.md#approved-finishes).
+The selected accent drives the strong and low ramp directly.
 
-**V1-126.** Complete this after the security work and before resuming
-performance work. Use the [guidelines](../../design/HDR_Finisher_Design_Guidelines.md),
+Use the [guidelines](../../design/HDR_Finisher_Design_Guidelines.md),
 [component sheet](../../design/component-sheet.html) and
-[runtime tokens](../../../codebase/frontend/visual-tokens.css). Start with
-the [audit findings](../../technical/briefs/v1-stabilization.md#coverage-and-results).
-Consolidate identical uses. For missing values, show Steve the purpose,
-exact value and why an existing token cannot match it. Obtain approval
-before adding a token or exception. Preserve the current appearance.
+[runtime tokens](../../../codebase/frontend/visual-tokens.css) together.
+Keep image and data colours separate. New tokens, blends or exceptions
+still need Steve’s approval. Compare all three themes and relevant
+display scales, including disabled, focus, selected and hover states,
+generated controls, dialogs and splash.
 
-Compare all three themes and relevant display scales, including disabled,
-focus, selected and hover states, generated controls, dialogs and splash.
-Keep image and data colours separate. Extend automated checks to catch
-new hardcoded styles and colour mixing.
-
-Steve approved all existing corner, icon and logo sizes on December 22.
-Keep the lower corners square on controls with only the top corners rounded. Relative
-icon dimensions must continue to follow the text or tile size.
-Steve approved the existing gradients as complete button plates, along
-with the other [listed finishes and effects](../../technical/briefs/v1-stabilization.md#proposed-values-for-steve).
-Only the shared palette may blend the approved colour pairs. New recipes
-require approval. Custom accents must still update all finishes.
-
-The first pass reuses the disabled opacity, chevron, 17 px glyph and
-mask values. The active accent now drives the existing strong and low
-palette entries directly. Review the [outstanding values](../../technical/briefs/v1-stabilization.md#proposed-values-for-steve)
-before changing any remaining controls.
+## 5. Open work, in order
 
 ### Existing Grade checks
 

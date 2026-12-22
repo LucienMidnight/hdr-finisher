@@ -5774,11 +5774,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "theme persistence, Settings readability and menu boundaries",
+      "protects": "window background agreement, theme persistence, Settings readability and menu boundaries",
       "launch": {
         "method": "electron"
       },
-      "brief": "theme persistence, Settings readability and menu boundaries. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "window background agreement, theme persistence, Settings readability and menu boundaries. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

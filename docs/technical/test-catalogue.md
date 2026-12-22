@@ -5391,7 +5391,7 @@ Seeded linked SDR grade, live HDR edits, unlink, SDR global/local edits, one Und
 
 #### `tests/theme-settings.js`
 
-theme persistence, Settings readability and menu boundaries. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+window background agreement, theme persistence, Settings readability and menu boundaries. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.267; Mac 0.099.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

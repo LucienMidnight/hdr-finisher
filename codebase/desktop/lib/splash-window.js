@@ -2,7 +2,7 @@ const path = require("path");
 
 // The startup splash: a small black window that opens straight away and shows
 // real startup steps while the main window loads hidden behind it.
-function createSplashWindow({ BrowserWindow, app, icon, isShuttingDown, onVisible }) {
+function createSplashWindow({ BrowserWindow, app, icon, backgroundColor, isShuttingDown, onVisible }) {
   const window = new BrowserWindow({
     width: 600,
     height: 300,
@@ -14,7 +14,7 @@ function createSplashWindow({ BrowserWindow, app, icon, isShuttingDown, onVisibl
     minimizable: false,
     fullscreenable: false,
     show: false,
-    backgroundColor: "#000000",
+    backgroundColor,
     title: "HDR Finisher",
     icon,
     webPreferences: {

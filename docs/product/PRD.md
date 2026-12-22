@@ -416,7 +416,6 @@ in section 3 stand.
 | [Match during editing](#v1-manual-testing) | V1-025 | Grade |
 | First Clean Grain drag at 100%, zoom flicker and export waits | V1-031 and V1-033 | Grade and Export |
 | Clean Grain portrait and lettering, pan after editing | V1-105 and V1-116 | Denoise and Preview |
-| Missing design tokens | Review proposed values before introduction under V1-126 | Grade and Desktop |
 | Fast Film Look, Grain, Looks and separate Bloom | V1-053 and V1-054 before main | Film Look and Grade |
 | Match SDR highlights and stronger headroom | V1-055, separate from PC fit safety in V1-019 | Grade |
 | Desaturation, Tone, Black & White, HSL and local hue | V1-056 through V1-059 | Grade |

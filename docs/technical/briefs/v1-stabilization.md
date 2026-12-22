@@ -66,10 +66,9 @@ themes. This first pass needed no new values.
 
 The [fast check](../../../codebase/tests/font-tokens.test.js) exercises
 deliberately bad examples and accepts data colours and token-based
-controls. The interim check limits findings by file and category while
-review is open. It cannot distinguish a replacement within the same
-count. Remove the pending entries as the values are approved and
-extracted. Preserve system colours in forced-colour mode.
+controls. The final check has no outstanding allowances by file
+or category. Only the named sRGB pairs and proportions below are
+approved in the palette. Preserve system colours in forced-colour mode.
 
 Electron on the Neo compared the live editor and embedded Library against
 `647bd6e5` at 1408 × 794 with 1, 1.25, 1.5 and 2 device pixel ratios.
@@ -109,14 +108,15 @@ font-relative 1 em tool and 46% folder. The product mark is 31 × 26 px,
 the wordmark 131 × 40 px with a 26 px compact height, and the splash
 mark 54 × 46 px. The splash background illustration is artwork.
 
-### Proposed values for Steve
+### Approved finishes
 
 Steve approved the primary button gradient as part of the plate and
 extended the same decision to the existing finishes, shadows and
 brightness effects on December 22. The exception covers these recipes in
 the shared palette only. Expanded values matched the previous styles in
 all six affected sources. The focused tests rejected unapproved blends,
-including a changed percentage under an existing name. A fixed swatch cannot track a custom accent or
+including a changed percentage under an existing name.
+A fixed swatch cannot track a custom accent or
 the theme behind translucent controls. Use the original sRGB shares
 below. The second colour contributes the remainder.
 
@@ -154,11 +154,28 @@ rows. Hover brightness is 1.08
 is 1 and window glyphs use brightness(0) with 72%, 28% or 96% inversion
 (dark/gray, light, hover). These effects have no matching material.
 
-The browser Proof surround, text and caption have no matching palette
-entries. Preserve #0d1011, #eef2f2, #b9c3c3 and 14 px system-ui,
-sans-serif. Desktop pre-paint uses #0c0c0c, #ededed and #2e2e2e
-(Modern Dark, Default Light and Studio Gray) and black for splash and
-fallback. Light differs from the app surface (#eaeaea).
+### Startup and browser Proof
+
+Steve approved keeping the browser Proof surround, text and caption
+at #0d1011, #eef2f2, #b9c3c3 and 14 px system-ui, sans-serif. Keep
+black for the initial splash and fallback. He authorized correction
+of a mismatch in Default Light. Its native window used #ededed before
+the editor and Library painted #eaeaea. The background now comes from
+the same theme value in both places. Modern Dark and Studio Gray still
+start at #0c0c0c and #2e2e2e. This is the only appearance change and
+is outside the page comparison.
+
+The Neo comparison against `647bd6e5` found zero differences in the
+sampled page styles and sizes across the themes, states, accents and
+scales above. The Proof frame loaded its actual stylesheet. The public
+link test fetched the styles and preserved the media bytes. An initial
+single-case filter passed but selected no serial tests (exit 5).
+The six desktop security cases then passed in a single process.
+Theme settings confirmed all three window backgrounds match the app.
+A disposable copy of the packaged folder layout resolved the same
+four colours as development. Actual packaged tests remain in V1-051.
+Local evidence under `codebase/output/v1-126/` includes `approved.log`,
+`window.log`, `proof-page.log` and `focused.log`.
 
 ## December 22 · V1-129 linear DNG previews
 

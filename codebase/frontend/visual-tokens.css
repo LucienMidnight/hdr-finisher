@@ -505,5 +505,10 @@
   --mask-erase: #000;
   --repair-fallback-background: #332819;
   --repair-fallback-text: #fff;
+  --splash-background: #000000;
+  --proof-page-background: #0d1011;
+  --proof-page-text: #eef2f2;
+  --proof-page-caption: #b9c3c3;
+  --proof-page-font: 14px system-ui, sans-serif;
   --splash-log-mask: linear-gradient(180deg, transparent 0, #000 16px);
 }
