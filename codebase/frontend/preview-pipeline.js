@@ -1340,8 +1340,7 @@ async function renderGpuDraftForView(lane, request) {
     const reusable = hasValidWholeBase(canvas, lane)
       && (samePicturePan || (canvas.hdrWholeFrame.key === wholeFrameKey
         && (denoiseActive && denoiseMethod === "clean_grain" || canvas.hdrWholeFrame.edge <= softEdge + 1)));
-    // A Denoise toggle keeps whatever picture of this photo is showing (Steve,
-    // Nov 25): the outgoing view stays until the sharp patch replaces it.
+    // A Denoise toggle keeps whatever picture of this photo is showing: the outgoing view stays until the sharp patch replaces it.
     const showingPicture = canvas.hdrWholeFrame
       || (request.preservePicture && canvas.style.display !== "none" && canvas.width > 1);
     const navigationPatch = canvas.hdrFrameRegion && (request.reason === "zoom-scale" || panPass);

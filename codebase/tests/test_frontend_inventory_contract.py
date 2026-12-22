@@ -35,19 +35,7 @@ def test_frontend_contract_split_preserves_the_reviewed_inventory() -> None:
             and node.name.startswith("test_")
         )
 
-    # 87 since October 7, 2026: checks that pinned only the wording of the
-    # code were retired (Codebase Modularization Sprint, phase 1). What is left
-    # pins page structure, styles, numbers, limits and shader maths.
-    # Peak estimate opt-in was removed in favor of automatic measurement.
-    # November 15, 2026: two tooltip source-wording checks were replaced by
-    # real-app coverage of the shared tooltip controller (sprint item L1).
-    # November 19: the Denoise setup source match is covered by the Electron
-    # preparation, live blend, and recalculation checks.
-    # November 27: shared Curves replaced the old drag source assertion with
-    # live pointer, keyboard, and preview checks (aab6d698).
-    # December 8: the Node viewport geometry test checks visible bounds in
-    # place of the source match for the helper's argument list.
-    # December 10: the Node project-open status test checks the immediate
-    # notice and keeps it through first paint, replacing a source-copy match.
+    # Keep the reviewed structural and numerical contracts accounted for.
+    # Interaction checks live in the corresponding Node and Electron drivers.
     assert len(test_names) == 80
     assert len(test_names) == len(set(test_names))

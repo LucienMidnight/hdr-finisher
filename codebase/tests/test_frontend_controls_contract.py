@@ -227,7 +227,6 @@ def test_grade_readouts_support_bounded_direct_numeric_entry() -> None:
     assert '"sdr.highlight_compression_start_percent": { min: 1, max: 99' in javascript
     assert '"sdr.highlight_compression_manual_peak_percent": { min: 1, max: 1000000' in javascript
     assert 'entryScale: 100' in javascript
-    assert "<b>Click value</b> to type" in html
     assert ".editable-value[data-editing=\"true\"]" in css
     assert ".range-shell.manual-overflow" in css
 

@@ -138,15 +138,32 @@
       input.setAttribute("aria-label", "Add tag · T"); input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", "library-tag-suggestions");
       const suggestions = document.createElement("div"); suggestions.id = "library-tag-suggestions"; suggestions.setAttribute("role", "listbox");
       let index = -1;
-      // Clear this field too: a focused field survives Details redraws (1f4e69ef).
-      const commit = tag => { if (!tag.trim()) return; draft = ""; input.value = ""; index = -1; suggestions.replaceChildren(); input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); void change({ add_tag: tag }).then(() => document.getElementById("library-tag-input")?.focus()); };
+      input.dataset.tooltip = "Type a tag or use the arrow keys to choose one. Press Enter to add it to all selected photos.";
+      function dismissSuggestions() {
+        clearTimeout(tagTimer);
+        tagRequest?.abort();
+        index = -1;
+        suggestions.replaceChildren();
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+      }
+      function commit(tag) {
+        dismissSuggestions();
+        if (!tag.trim()) return;
+        // A focused field survives Details redraws.
+        draft = "";
+        input.value = "";
+        void change({ add_tag: tag }).then(() => document.getElementById("library-tag-input")?.focus());
+      }
       input.addEventListener("input", () => {
-        draft = input.value; clearTimeout(tagTimer); tagRequest?.abort(); tagRequest = new AbortController(); const controller = tagRequest;
+        dismissSuggestions();
+        draft = input.value;
+        const controller = new AbortController();
+        tagRequest = controller;
         tagTimer = setTimeout(async () => {
           try {
             const result = await options.api(`/api/library/tags?q=${encodeURIComponent(draft)}`, undefined, controller.signal);
             if (!input.isConnected || controller.signal.aborted) return;
-            index = -1; suggestions.replaceChildren();
             result.tags.forEach(({ tag, count }, i) => {
               const item = document.createElement("button"); item.type = "button"; item.className = "text-button"; item.id = `library-tag-suggestion-${i}`; item.setAttribute("role", "option"); item.setAttribute("aria-selected", "false"); item.dataset.tag = tag; item.textContent = `${tag} (${count})`;
               item.addEventListener("click", () => commit(tag)); suggestions.append(item);
@@ -162,7 +179,7 @@
           items.forEach((item, i) => item.setAttribute("aria-selected", String(i === index)));
           if (items[index]) input.setAttribute("aria-activedescendant", items[index].id);
         } else if (event.key === "Enter") { event.preventDefault(); commit(items[index]?.dataset.tag || input.value); }
-        else if (event.key === "Escape") { suggestions.replaceChildren(); input.setAttribute("aria-expanded", "false"); input.blur(); }
+        else if (event.key === "Escape") { dismissSuggestions(); input.blur(); }
       });
       section.append(input, suggestions);
       const databaseOnly = list.filter(photo => photo.storage === "database").length;

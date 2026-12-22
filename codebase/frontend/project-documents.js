@@ -482,7 +482,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     && (!applyDefaultWhite || session.edit_document.hdr_reference_white_nits === defaultWhite);
   retireActiveSession(session.session_id, { preservePicture: redevelopment || state.gradeOpen?.keepPicture, retainPreview });
   if (!reuseRawSource) gradeOpening.reset(openingJobId, importedSessionId);
-  // Re-developing the open photo keeps its panels open (Steve, November 25).
+  // Re-developing the open photo keeps its panels open.
   if (!stayOnTab && !redevelopment) collapseGradeModules();
   state.session = session;
   if (!retainPreview) openingStatus?.drawing(session.session_id);

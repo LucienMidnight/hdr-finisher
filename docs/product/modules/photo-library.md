@@ -1,3 +1,7 @@
+## December 22 · Interface maintenance
+
+Changing, accepting or dismissing a tag query clears pending suggestions and the active keyboard choice. A focused field still survives a Details redraw.
+
 ### December 21, 2026 — Memory between camera decode and transfer
 
 A process reading during decode does not mean the entire grant has been

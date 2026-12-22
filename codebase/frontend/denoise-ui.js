@@ -1,5 +1,5 @@
 function loadDenoiseDocument(document) {
-  // One Denoise for both renditions (Steve, December 5, 2026). Each lane keeps
+  // One Denoise for both renditions. Each lane keeps
   // its own preparation, because an authored SDR has its own source pixels.
   const defaults = defaultDenoiseDocument();
   const saved = document?.denoise;
@@ -221,12 +221,10 @@ function renderDenoiseControls() {
   els.denoiseRecalculate.disabled = !editable || ["preparing", "recalculating"].includes(runtime.status);
   renderDenoiseNoiseViewControl();
   renderDenoiseAdvancedVisibility();
-  const labels = { off: "Off", preparing: "Preparing", ready: "Ready", dirty: "Dirty", recalculating: "Recalculating", error: "Error" };
-  if (els.denoiseState) els.denoiseState.textContent = labels[runtime.status] || runtime.status;
   if (renderDenoiseRoute()) return;
-  // Steve, Nov 21: no status while Denoise works normally; only problems.
+  // No status while Denoise works normally; only problems.
   const message = runtime.error || (runtime.status === "error"
-    ? "Denoise could not be prepared. The original pipeline remains available." : "");
+    ? "Denoise could not be prepared. You can keep editing without Denoise." : "");
   els.denoiseStatus.textContent = message;
   els.denoiseStatus.hidden = !message;
 }
@@ -450,7 +448,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
     state.gpuPreview.selectDenoiseSelectorSource(true);
     runtime.status = "ready";
     renderDenoiseControls();
-    // Steve, Nov 25: keep the original on screen until the denoised picture
+    // Keep the original on screen until the denoised picture
     // is ready; no soft whole-picture underlayer or quick pass in between.
     let rendered = await renderGpuDraft(lane, { longEdge, preservePicture: true });
     if (!isCurrent()) return;

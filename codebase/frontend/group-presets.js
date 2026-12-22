@@ -1,5 +1,5 @@
 function groupPresetPaths(groupId) {
-  // Denoise is shared by both renditions (Steve, December 5, 2026).
+  // Denoise is shared by both renditions.
   if (groupId === "denoise") return ["denoise.controls"];
   if (controlGroups[groupId]) return [...controlGroups[groupId]];
   const separator = groupId.indexOf("-");

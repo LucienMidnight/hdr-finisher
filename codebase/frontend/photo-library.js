@@ -630,7 +630,7 @@
     updateDetails(); paintGrid(); paintFilm();
     status(`${state.photos.length.toLocaleString()} photos · ${state.hiddenFiles} unreadable files hidden`);
   }
-  // Assumed colour (Steve, Nov 2): the Details panel names the assumption, and
+  // Assumed colour: the Details panel names the assumption, and
   // an unsupported profile such as ProPhoto RGB gets an amber note.
   function colourNote(photo, meta, frame) {
     const assumed = meta.assumed_interpretation || null, unsupported = meta.unsupported_colour || null;
@@ -847,7 +847,7 @@
     const kept = (cell, index) => index >= start && index < end || index >= keepStart && index < keepEnd && cell.meta && (!cell.fallback || ["library-live","finished-thumbnail"].includes(cell.scene?.route));
     const wanted = new Map(state.photos.slice(keepStart, keepEnd).map((photo, offset) => [photo.path, keepStart + offset]));
     map.shown = new Set(state.photos.slice(start, end).map(photo => photo.path));
-    // Only the view Steve is looking at owns priority. While Single covers
+    // Only the visible view has priority. While Single covers
     // the grid, the grid and filmstrip cells are not "visible": the single
     // photo is now and its two neighbours are soon (6.8). Otherwise a grid
     // cell would keep a development place and memory the single photo needs.
@@ -1172,7 +1172,7 @@
   }
   libraryDesktop?.onMenuCommand?.(({command}) => libraryCommand(command));
   void pasteGrades.refresh().catch(() => {});
-  // Steve, November 1: throw away a photo's stored pictures and develop it
+  // Throw away a photo's stored pictures and develop it
   // again, for a picture that looks wrong and for testing. Grades stay.
   async function refreshThumbnails(paths) {
     refreshStatus(`Refreshing ${plural(paths.length, "photo")}…`);

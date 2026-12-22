@@ -276,7 +276,7 @@ output {
   min-width: 0;
 }
 
-/* Claude's Library mockup: autosave stays visible in the header. */
+/* Keep autosave visible in the Library header. */
 .grade-autosave {
   display: inline-flex;
   align-items: center;
@@ -5067,7 +5067,7 @@ body[data-grade-mode="local"] .local-mask-overlay.editing {
   font-family: var(--font-body);
   font-size: var(--font-size-min);
   font-weight: var(--font-weight-regular);
-  letter-spacing: normal;
+  letter-spacing: var(--tracking-none);
   text-transform: none;
 }
 
@@ -5797,7 +5797,7 @@ body[data-workflow="grade"] .import-workflow-panel { display: none; }
 
 .rail-title-row {
   min-height: 48px;
-  margin: 0 -16px;
+  margin: 0 calc(-1 * var(--space-16));
   padding: 0 var(--space-12) 0 var(--space-16);
   border-bottom: 1px solid var(--hairline);
 }
@@ -5987,7 +5987,7 @@ body[data-workflow="grade"] .import-workflow-panel { display: none; }
   width: min(286px, calc(var(--grade-w) - 28px), calc(100vw - 24px));
   text-align: left;
   text-transform: none;
-  letter-spacing: normal;
+  letter-spacing: var(--tracking-none);
 }
 
 #view-hdr .lane-title-tooltip {
@@ -6691,7 +6691,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: min(300px, calc(100vw - 24px));
   text-align: left;
   text-transform: none;
-  letter-spacing: normal;
+  letter-spacing: var(--tracking-none);
   white-space: normal;
 }
 

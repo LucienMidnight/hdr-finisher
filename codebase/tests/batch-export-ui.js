@@ -2,9 +2,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
-const root=path.resolve(__dirname,'..'), output=path.join(root,'output','batch-export-ui');
+const root=path.resolve(__dirname,'..'), output=process.env.HDR_FINISHER_REVIEW_DIR ? path.join(process.env.HDR_FINISHER_REVIEW_DIR, 'batch-export-ui') : path.join(root,'output','batch-export-ui');
 fs.mkdirSync(output,{recursive:true});
-const folder=fs.mkdtempSync(path.join(output,'photos-'));
+const folder=fs.mkdtempSync(path.join(root, "output", "photos-"));
 const photos=['first.png','second.png','third.png'].map(name=>path.join(folder,name));
 for(const photo of photos)fs.copyFileSync(path.join(root,'tests','fixtures','library_photo.png'),photo);
 (async()=>{
@@ -143,6 +143,13 @@ for(const photo of photos)fs.copyFileSync(path.join(root,'tests','fixtures','lib
     console.log('opening quick');await page.evaluate(paths=>window.batchExport.quick(paths),photos);console.log('quick opened');
     const dialog=page.getByRole('dialog',{name:'Quick export…',exact:true});await dialog.waitFor();
     assert.match(await dialog.innerText(),/3 photos/);assert.match(await dialog.innerText(),/SDR.*PNG/s);
+    await dialog.getByRole('combobox', {name:'Export preset'}).waitFor();
+    await dialog.getByRole('textbox', {name:'Destination folder'}).waitFor();
+    assert.ok(await page.locator('#export-preset').evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent));
+    await page.keyboard.press('Escape');
+    await page.locator('.batch-quick-dialog').waitFor({state:'detached'});
+    await page.evaluate(paths => window.batchExport.quick(paths), photos);
+    await dialog.waitFor();
     await page.screenshot({path:path.join(output,'quick-export.png')});
     await dialog.getByRole('button',{name:'Open Export page',exact:true}).click();await dialog.waitFor({state:'detached'}).catch(async error=>{console.log(await page.locator('#viewer-status-dock').innerText());throw error;});
     await page.locator('.batch-photo').first().click();

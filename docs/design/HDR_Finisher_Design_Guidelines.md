@@ -192,7 +192,7 @@ Title-case panel titles: Afacad 12px, weight 600, no tracking. Group names: sent
 - Keep labels concrete, use sentence case, and include appropriate units (EV, nit, %, K).
 - The toolbar logo is the square mark from the app icon (`assets/brand/hdr-finisher-mark.svg`, the simple icon trimmed to its drawing), 26px high. The Library sidebar chevrons line up with its left edge.
 - The menu button and window controls use Tabler icons: the menu glyph is drawn at 28px, the window controls at 16px, so the primary menu outweighs the quiet system controls.
-- Tooltips name a control only when its label is hidden (including responsive icon-only forms). Explanations, warnings and disabled reasons remain. Full names and values appear only when clipped. Labelled shortcut-only help remains pending Steve’s decision (`KEEP_SHORTCUT_ONLY` in `tooltips.js`).
+- Tooltips name a control only when its label is hidden (including responsive icon-only forms). Explanations, warnings and disabled reasons remain. Full names and values appear only when clipped. Labelled controls retain shortcut-only help pending review.
 - Aim for one or two lines. Explain what changes in the photo, which way to move a control or what an action affects. Keep warnings and reasons an action is unavailable even when they need more space.
 - A slider and its label share the explanation. Keep typing instructions on the editable number. A specific warning on the control takes priority. Keep internal implementation details out of product copy.
 
@@ -530,8 +530,7 @@ is sentence case ("Ctrl fine · Shift snap · …"). The Control Panel has no
 "Both renditions" or "Per rendition" labels. Its two tab plates
 (Global/Local/Retouch and HDR grade/SDR grade) share one design: 30px buttons,
 the full panel width less a fixed 10px inset (`--tab-plate-inset`) from the
-dividers around them. HDR grade and SDR grade carry one-line tooltips after
-600ms.
+dividers around them. HDR grade and SDR grade use the shared 2.5-second help delay.
 
 Historical November 10 follow-up (Default Dark deprecated November 14): Default Dark neutral text is softened to text #d8d8d8,
 body #c8c8c8 and muted #aaaaaa. Neutral text uses WCAG 2.2 SC 1.4.6's

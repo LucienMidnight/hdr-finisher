@@ -637,7 +637,9 @@ function appendLocalMaskSlider(panel, leaf, definition, options = {}) {
   const input = document.createElement("input");
   Object.assign(input, { type: "range", min: String(min), max: String(max), step: String(step), value: String(value), disabled: Boolean(options.disabled) });
   input.setAttribute("aria-label", labelText);
-  heading.dataset.tooltip = localMaskTips[name];
+  heading.dataset.tooltip = options.disabled
+    ? (leaf.type === "hue_range" ? "Sample a colour in the photo first." : "Paint a stroke before adjusting the mask.")
+    : localMaskTips[name];
   input.dataset.localMaskParam = name;
   input.dataset.defaultValue = String(defaultValue);
   if (options.previewBrush) {

@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
-const root = path.resolve(__dirname, ".."), output = path.join(root, "output", "library-stage-b");
+const root = path.resolve(__dirname, ".."), output = process.env.HDR_FINISHER_REVIEW_DIR ? path.join(process.env.HDR_FINISHER_REVIEW_DIR, 'photo-library-stage-b') : path.join(root, "output", "library-stage-b");
 fs.mkdirSync(output, { recursive: true });
-const folder = fs.mkdtempSync(path.join(output, "photos-"));
+const folder = fs.mkdtempSync(path.join(root, "output", "photos-"));
 const fixture = path.join(root, "tests", "fixtures", "library_photo.png");
 for (let i = 0; i < 24; i++) fs.copyFileSync(fixture, path.join(folder, `photo-${String(i).padStart(2, "0")}.png`));
 (async () => {
@@ -16,10 +16,11 @@ for (let i = 0; i < 24; i++) fs.copyFileSync(fixture, path.join(folder, `photo-$
     page.setDefaultTimeout(30000); await page.addInitScript(() => localStorage.setItem("hdr-finisher:library-show-all-files", "true"));
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: "networkidle" });
     const library = page.frame({ url: /\/library(?:\?|$)/ }); assert.ok(library);
-    await library.waitForFunction(() => window.HDRLibrary);
+    await library.waitForFunction(() => window.HDRLibrary && document.body.dataset.libraryReady === "true");
     // Tag suggestions count Library members, so pin these disposable photos.
     await library.evaluate(async folder => {
-      await fetch("/api/library/pins", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: [folder] }) });
+      const response = await fetch("/api/library/pins", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: [folder] }) });
+      if (!response.ok) throw Error(await response.text());
       await HDRLibrary.browse(folder);
     }, folder);
     await library.waitForSelector("#grid-space canvas[data-picture-key]");
@@ -63,6 +64,14 @@ for (let i = 0; i < 24; i++) fs.copyFileSync(fixture, path.join(folder, `photo-$
     });
     await library.waitForSelector("#library-tag-suggestions [role=option]");
     assert.equal(await library.locator("#library-tag-suggestions [role=option]").first().textContent(), "Family (2)");
+    await page.keyboard.press("ArrowDown");
+    const tags = library.locator("#library-tag-input");
+    assert.ok(await tags.getAttribute("aria-activedescendant"));
+    await tags.fill("Famx");
+    assert.equal(await tags.getAttribute("aria-activedescendant"), null);
+    assert.equal(await tags.getAttribute("aria-expanded"), "false");
+    await tags.fill("Fam");
+    await library.waitForSelector("#library-tag-suggestions [role=option]");
     await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
     await library.waitForFunction(() => document.getElementById("library-tag-input").value === "");
     await page.keyboard.press("Escape");

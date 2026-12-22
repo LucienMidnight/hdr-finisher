@@ -647,6 +647,7 @@
       record.type = "button";
       record.className = "shortcut-record";
       record.dataset.shortcutAction = command.id;
+      record.dataset.tooltip = "Click, then press a new shortcut. Backspace or Delete clears it. Escape cancels.";
       record.textContent = displayShortcut(shortcutFor(command.id));
       record.setAttribute("aria-label", `Change shortcut for ${command.label}`);
       record.addEventListener("click", () => beginRecording(command, record));
@@ -654,6 +655,7 @@
       reset.type = "button";
       reset.className = "text-button";
       reset.textContent = "Reset";
+      reset.setAttribute("aria-label", `Reset shortcut for ${command.label}`);
       reset.disabled = !Object.hasOwn(shell.preferences.shortcuts, command.id);
       reset.addEventListener("click", () => {
         delete shell.preferences.shortcuts[command.id];

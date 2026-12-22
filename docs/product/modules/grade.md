@@ -1,3 +1,7 @@
+## December 22 · Interface maintenance
+
+Local, Color wheels and Vignette sliders use their visible labels. Wheel pads announce hue and saturation. Compare, Fit and 100% have no default Grade shortcuts. Double-click a value or press Enter to edit.
+
 ## December 21 — Updating Grade controls during a drag
 
 Slider input updates the edited value, affected readouts, resets and

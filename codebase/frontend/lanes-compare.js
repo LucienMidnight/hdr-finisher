@@ -96,7 +96,7 @@ function setCompareMode(mode) {
     renderComparisonPreview(other, { force: true }).catch(() => null);
   }
   status.post({ id: "compare", severity: "success", message: next === "before"
-    ? "Comparing Before / After. Tap V to switch, hold V to peek, or use a split layout."
+    ? "Comparing Before / After. Use a split layout or your comparison shortcut."
     : "Comparing HDR / SDR." });
 }
 
@@ -148,7 +148,7 @@ async function beginBeforePeek() {
     return;
   }
   els.previewStage.dataset.beforePeek = "true";
-  status.post({ id: "compare", severity: "attention", message: "Showing Before. Press V to return to your grade." });
+  status.post({ id: "compare", severity: "attention", message: "Showing Before. Tap your comparison key again to return to your grade." });
 }
 
 function endBeforePeek() {
@@ -398,7 +398,7 @@ function bindComparisonDivider(stage) {
 
 function beginCompareHold() {
   if (state.compareMode === "before") {
-    // Tap V to switch to Before and tap again to return; hold V to peek.
+    // A tap toggles Before. A hold shows it until release.
     if (!state.session || state.compareLayout !== "single" || state.compareHeld) return;
     state.compareHeld = true;
     state.beforePeekPressedAt = performance.now();
@@ -470,7 +470,7 @@ async function peekOtherLane() {
     return false;
   }
   els.viewerBranchNote.textContent = [branchCopy[other], comparisonDenoiseNotice(other),
-    "Release V to return to the authored preview."].filter(Boolean).join(" ");
+    "Release the comparison key to return to your grade."].filter(Boolean).join(" ");
   return true;
 }
 

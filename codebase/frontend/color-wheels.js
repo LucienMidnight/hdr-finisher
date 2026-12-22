@@ -149,6 +149,9 @@ function renderColorWheel(container) {
   if (tab) tab.setAttribute("aria-label", `${container.dataset.wheel}${modified ? ", modified" : ""}`);
   const puck = container.querySelector(".color-wheel-puck");
   if (!wheel || !puck) return;
+  const pad = container.querySelector(".color-wheel-pad");
+  pad.setAttribute("aria-valuenow", String(wheel.saturation));
+  pad.setAttribute("aria-valuetext", `Hue ${Math.round(wheel.hue)}°, saturation ${Math.round(wheel.saturation)}%`);
   const radius = Math.min(100, Math.max(0, wheel.saturation)) * COLOR_WHEEL_RADIUS;
   const angle = (wheel.hue + 210) * Math.PI / 180;
   puck.style.left = `${50 + Math.cos(angle) * radius}%`;

@@ -1,7 +1,7 @@
 // Run with tests/run-in-electron.js through tools/gpu-run-lock.py.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const out=path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{recursive:true});
+const out=process.env.HDR_FINISHER_REVIEW_DIR ? path.join(process.env.HDR_FINISHER_REVIEW_DIR, 'ui-picker-help-selects') : path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{recursive:true});
 (async()=>{const browser=await chromium.launch();try{
  const page=await browser.newPage(),errors=[],checks=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.HDR_FINISHER_URL);
@@ -82,6 +82,19 @@ const out=path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{re
  await page.evaluate(()=>{document.querySelector('[data-group="hdr-tone"]').classList.remove('collapsed');});
  const highlight='[data-control-path="hdr.highlights"] label';
  await tooltip(page,highlight,'highlights');
+ const gaps = await page.evaluate(() => {
+  const rows = [...document.querySelectorAll('.control-row input[type="range"]')];
+  return rows.filter(input => {
+   const heading = input.closest('.control-row').querySelector('.control-heading label, .instrument-control-label');
+   if (!heading) return false;
+   const named = input.labels.length || input.getAttribute('aria-label') || document.getElementById(input.getAttribute('aria-labelledby'));
+   // Hidden controls cannot show a popover. Check their help source until opened.
+   const help = input.getClientRects().length ? HDRTooltips.textFor(input)
+    : [input, heading].map(el => el.dataset.tooltip || el.dataset.tip || el.dataset.nativeTooltip).find(Boolean);
+   return !named || !help?.trim();
+  }).map(input => input.id || input.dataset.path || input.outerHTML);
+ });
+ assert.deepEqual(gaps, [], 'Grade sliders need accessible names and help, even in closed panels');
  const exposure=page.locator('#hdr-exposure');
  await exposure.scrollIntoViewIfNeeded();
  const help=await exposure.evaluate(slider=>{
@@ -107,6 +120,7 @@ const out=path.resolve('output/review/picker-help-selects');fs.mkdirSync(out,{re
  await tooltip(page,'#export-preset','export-minimum');
  const format=page.locator('#export-format'),previousFormat=await format.inputValue();
  await format.selectOption('sdr_png');
+ assert.ok(await format.evaluate(el => HDRTooltips.textFor(el).includes(document.querySelector('#export-format-note').textContent.trim())));
  await page.waitForFunction(()=>document.querySelector('#export-quality:disabled')?.closest('.disabled-setting')?.dataset.nativeTooltip);
  const quality=await page.locator('#export-quality').evaluate(slider=>{
   const row=slider.closest('.disabled-setting');

@@ -499,7 +499,6 @@ function applyExportOptionTooltips() {
       custom: "One or more controls differ from the selected built-in preset.",
     })[option.value] || "";
   });
-  els.exportFormat.title = els.exportFormat.selectedOptions[0]?.title || "";
   els.exportPreset.title = els.exportPreset.selectedOptions[0]?.title || "";
 }
 
@@ -527,13 +526,7 @@ function renderFormatCards() {
   els.exportQualityRow.classList.toggle("disabled-setting", !qualityApplicable);
   els.exportQualityRow.title = highFidelity ? "High fidelity uses lossless compression; Quality does not apply." : qualityApplicable ? "" : "PNG compression is lossless; the Quality setting does not apply.";
 
-  const sourceMetadataApplicable = true;
-  els.exportMetadataPolicy.disabled = !sourceMetadataApplicable;
-  els.exportMetadataPolicyField.classList.toggle("disabled-setting", !sourceMetadataApplicable);
-  els.exportMetadataPolicyNote.textContent = sourceMetadataApplicable
-    ? "Color, HDR, and gain-map signaling is always retained. ‘All including location’ may expose GPS coordinates."
-    : "Source metadata is unavailable in the current AVIF gain-map combiner; required color and gain-map signaling is still retained.";
-  els.exportMetadataPolicy.title = els.exportMetadataPolicyNote.textContent;
+  els.exportMetadataPolicyNote.textContent = "Color, HDR, and gain-map signaling is always retained. ‘All including location’ may expose GPS coordinates.";
 
   const selectedBitDepth = format === "avif_gain_map"
     ? Number(els.avifBitDepth.value)
@@ -565,7 +558,9 @@ function renderFormatCards() {
   els.exportReferenceWhite.textContent = `HDR reference white: ${projectReferenceWhiteNits()} nits`;
   annotateWebDefaultOptions(format);
   applyExportOptionTooltips();
-  if (!sourceMetadataApplicable) els.exportMetadataPolicy.title = els.exportMetadataPolicyNote.textContent;
+  if (highFidelity) els.jpegxlPrecision.title = format === "jpegxl_hdr"
+    ? "High fidelity uses lossless 12-bit HDR. Turn it off to choose another precision."
+    : "High fidelity uses lossless 8-bit SDR.";
   if (!ditherApplicable) els.exportDithering.title = els.exportDitheringNote.textContent;
   const avifRamWarning = largeAvifMemoryWarning();
   if (avifRamWarning) {

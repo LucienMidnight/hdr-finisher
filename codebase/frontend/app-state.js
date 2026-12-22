@@ -296,7 +296,7 @@ const geometryFullOutputFrames = new Map();
 let localMaskOverlayFrame = 0;
 let pathMarchingAntFrame = 0;
 
-// One Denoise for both renditions (Steve, December 5, 2026).
+// One Denoise for both renditions.
 const defaultDenoiseDocument = () => ({
   schema_version: 2,
   enabled: false,
@@ -994,7 +994,6 @@ const els = {
   denoiseRecalculate: document.getElementById("denoise-recalculate"),
   denoiseAdvancedToggle: document.getElementById("denoise-advanced-toggle"),
   denoiseAdvancedPanel: document.getElementById("denoise-advanced-panel"),
-  denoiseState: document.getElementById("denoise-state"),
   denoiseStatus: document.getElementById("denoise-status"),
   hdrReferenceWhite: document.getElementById("hdr-reference-white"),
   projectOpen: document.getElementById("project-open"),
@@ -1007,7 +1006,6 @@ const els = {
   navigationThumbImage: document.getElementById("navigation-thumb-image"),
   navigationThumbViewport: document.getElementById("navigation-thumb-viewport"),
   appShell: document.querySelector(".app-shell"),
-  workspaceMain: document.querySelector(".workspace-main"),
   sourceSplitter: document.getElementById("source-splitter"),
   gradeSplitter: document.getElementById("grade-splitter"),
   dockSplitter: document.getElementById("dock-splitter"),
@@ -1125,8 +1123,6 @@ const els = {
   perspectiveEditorOverlay: document.getElementById("perspective-editor-overlay"),
   perspectiveGuideSvg: document.getElementById("perspective-guide-svg"),
   perspectiveGuideHandles: document.getElementById("perspective-guide-handles"),
-  gradeModeGlobal: document.getElementById("grade-mode-global"),
-  gradeModeLocal: document.getElementById("grade-mode-local"),
   localAdjustmentGroup: document.getElementById("local-adjustments-group"),
   localPanel: document.getElementById("local-adjustments-panel"),
   localToolButtons: [...document.querySelectorAll("[data-local-tool]")],
@@ -1151,7 +1147,6 @@ const els = {
   localOpacityValue: document.getElementById("local-opacity-value"),
   localGradeOutputs: [...document.querySelectorAll("[data-local-grade-output]")],
   localGradeControls: [...document.querySelectorAll("[data-local-grade]")],
-  localExposureValue: document.getElementById("local-exposure-value"),
   chromeProofImage: document.getElementById("chrome-proof-image"),
   chromeProofWatermark: document.getElementById("chrome-proof-watermark"),
   chromeProofToggle: document.getElementById("chrome-proof-toggle"),
@@ -1202,7 +1197,6 @@ const els = {
   scopeView: document.getElementById("scope-view"),
   technicalView: document.getElementById("technical-view"),
   previewQualityStatus: document.getElementById("preview-quality-status"),
-  exportSheet: document.getElementById("export-sheet"),
   exportConfirmButton: document.getElementById("export-confirm-button"),
   exportStatus: document.getElementById("export-status"),
   exportFilename: document.getElementById("export-filename"),
@@ -1229,7 +1223,6 @@ const els = {
   exportDitheringField: document.getElementById("export-dithering-field"),
   exportDithering: document.getElementById("export-dithering"),
   exportDitheringNote: document.getElementById("export-dithering-note"),
-  exportMetadataPolicyField: document.getElementById("export-metadata-policy-field"),
   exportGuaranteePeakField: document.getElementById("export-guarantee-peak-field"),
   exportGuaranteePeak: document.getElementById("export-guarantee-peak"),
   exportWithFrame: document.getElementById("export-with-frame"),

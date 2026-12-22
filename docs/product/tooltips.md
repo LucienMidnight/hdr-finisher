@@ -10,7 +10,7 @@ Dynamic entries show the JavaScript expression/template, with supporting definit
 
 ## Coverage and limits
 
-This inventory contains **1247 source entries**, not 1247 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
+This inventory contains **1253 source entries**, not 1253 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
 
 Runtime names, paths, errors, backend capability messages, custom album/label meanings and selected values have no finite list of text: their expression is recorded. Arbitrary computed property names, new helper APIs, external content and native operating-system menus are not discoverable by this static scanner. Supporting expressions are conservative and may include strings that are not shown as tooltips. When adding a new tooltip mechanism, extend the extractor and its fixture test.
 
@@ -108,12 +108,13 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
+| Split divider | Drag or press Left or Right to reveal more of either photo. | fixed | codebase/frontend/library-compare.js::#compare-divider · [source](../../codebase/frontend/library-compare.js#L8) |
 | Side by sideTop and bottomSplit | Arrange compared photos side by side, stacked, or split. | fixed | codebase/frontend/library-compare.js::#compare-layout · [source](../../codebase/frontend/library-compare.js#L13) |
 | Side by side | Side by side | name only (selected option, when clipped) | codebase/frontend/library-compare.js:13 · [source](../../codebase/frontend/library-compare.js#L13) |
 | Top and bottom | Top and bottom | name only (selected option, when clipped) | codebase/frontend/library-compare.js:13::2 · [source](../../codebase/frontend/library-compare.js#L13) |
 | Split | Split | name only (selected option, when clipped) | codebase/frontend/library-compare.js:13::3 · [source](../../codebase/frontend/library-compare.js#L13) |
 | Enabled | Show or hide file names, ratings, and flags in Compare view. | fixed | codebase/frontend/library-compare.js:13::4 · [source](../../codebase/frontend/library-compare.js#L13) |
-| button.title | Compare options · C | fixed | codebase/frontend/library-compare.js:11 · [source](../../codebase/frontend/library-compare.js#L11) |
+| button.title | Compare two photos at the same zoom · C | fixed | codebase/frontend/library-compare.js:11 · [source](../../codebase/frontend/library-compare.js#L11) |
 | panel aria-label | Compare options | name only (fallback candidate) | codebase/frontend/library-compare.js:12 · [source](../../codebase/frontend/library-compare.js#L12) |
 
 ### library culling
@@ -133,6 +134,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | element.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/library-culling.js:97::2 · [source](../../codebase/frontend/library-culling.js#L97) |
 | rating aria-label | Star rating | name only (fallback candidate) | codebase/frontend/library-culling.js:107 · [source](../../codebase/frontend/library-culling.js#L107) |
 | input aria-label | Add tag · T | name only (fallback candidate) | codebase/frontend/library-culling.js:138 · [source](../../codebase/frontend/library-culling.js#L138) |
+| input.dataset.tooltip | Type a tag or use the arrow keys to choose one. Press Enter to add it to all selected photos. | fixed | codebase/frontend/library-culling.js:141 · [source](../../codebase/frontend/library-culling.js#L141) |
 
 ### library file commands
 
@@ -182,7 +184,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Strength | Make the clipping marks more visible without changing the photo. | fixed | codebase/frontend/library-overlays.js:39 · [source](../../codebase/frontend/library-overlays.js#L39) |
 | Clipped highlights | Marks areas where at least one colour channel reached its limit: the camera's recorded white level for RAW, or the file's maximum value for JPEG, PNG and TIFF. Detail in that channel is lost. | fixed | codebase/frontend/library-overlays.js:39::2 · [source](../../codebase/frontend/library-overlays.js#L39) |
 | Near-black shadows | Marks areas that are close to black in every colour channel. Detail there may still be recoverable. | fixed | codebase/frontend/library-overlays.js:39::3 · [source](../../codebase/frontend/library-overlays.js#L39) |
-| button.title | kind === "exposure" ? "Show clipped highlights and near-black shadows from the source photo · E" : &#96;${title} options · ${key}&#96; | dynamic expression | codebase/frontend/library-overlays.js:30 · [source](../../codebase/frontend/library-overlays.js#L30) |
+| button.title | kind === "exposure" ? "Show clipped highlights and near-black shadows from the source photo · E" : &#96;Highlight sharp edges in the source photo to check focus · ${key}&#96; | dynamic expression | codebase/frontend/library-overlays.js:30 · [source](../../codebase/frontend/library-overlays.js#L30) |
 | panel aria-label | &#96;${title} options&#96; | dynamic expression | codebase/frontend/library-overlays.js:31 · [source](../../codebase/frontend/library-overlays.js#L31) |
 | item.badge.title | m.unavailable | dynamic expression | codebase/frontend/library-overlays.js:108 · [source](../../codebase/frontend/library-overlays.js#L108) |
 | item.badge.title | e.message | dynamic expression | codebase/frontend/library-overlays.js:127 · [source](../../codebase/frontend/library-overlays.js#L127) |
@@ -571,20 +573,20 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | M | Copy HDR color wheels once. SDR stays editable. | fixed | codebase/frontend/index.html::#color-grading-match-hdr · [source](../../codebase/frontend/index.html#L1422) |
 | ◉ | Toggle Color Grading preview | name only (fallback) | codebase/frontend/index.html:1423 · [source](../../codebase/frontend/index.html#L1423) |
 | Reset | Reset Shadows, Midtones, Highlights wheels, Blending, and Balance. | fixed | codebase/frontend/index.html::#color-grading-reset · [source](../../codebase/frontend/index.html#L1424) |
-| Shadow hue and saturation | Drag around to choose a hue and outward for more colour. | fixed | codebase/frontend/index.html:1428 · [source](../../codebase/frontend/index.html#L1428) |
+| Shadow hue and saturation | Drag around to choose a hue and outward for more colour. Left and right change hue, up and down change saturation. Home resets the whole wheel. | fixed | codebase/frontend/index.html:1428 · [source](../../codebase/frontend/index.html#L1428) |
 | current.color_grading.shadows.hue | Hue angle of the tint added to shadows. | fixed | codebase/frontend/index.html::data-path=current.color_grading.shadows.hue · [source](../../codebase/frontend/index.html#L1428) |
 | current.color_grading.shadows.saturation | Color strength of the tint added to shadows. | fixed | codebase/frontend/index.html::data-path=current.color_grading.shadows.saturation · [source](../../codebase/frontend/index.html#L1428) |
-| Luminance | Brighten or darken the shadow wheel range, in stops. | fixed | codebase/frontend/index.html:1428::2 · [source](../../codebase/frontend/index.html#L1428) |
-| Midtone hue and saturation | Drag around to choose a hue and outward for more colour. | fixed | codebase/frontend/index.html:1429 · [source](../../codebase/frontend/index.html#L1429) |
+| Luminance | Brighten or darken the shadow wheel range, in stops. | fixed | codebase/frontend/index.html::for=current-color-grading-shadows-luminance-ev · [source](../../codebase/frontend/index.html#L1428) |
+| Midtone hue and saturation | Drag around to choose a hue and outward for more colour. Left and right change hue, up and down change saturation. Home resets the whole wheel. | fixed | codebase/frontend/index.html:1429 · [source](../../codebase/frontend/index.html#L1429) |
 | current.color_grading.midtones.hue | Hue angle of the tint added to midtones. | fixed | codebase/frontend/index.html::data-path=current.color_grading.midtones.hue · [source](../../codebase/frontend/index.html#L1429) |
 | current.color_grading.midtones.saturation | Color strength of the tint added to midtones. | fixed | codebase/frontend/index.html::data-path=current.color_grading.midtones.saturation · [source](../../codebase/frontend/index.html#L1429) |
-| Luminance | Brighten or darken the midtone wheel range, in stops. | fixed | codebase/frontend/index.html:1429::2 · [source](../../codebase/frontend/index.html#L1429) |
-| Highlight hue and saturation | Drag around to choose a hue and outward for more colour. | fixed | codebase/frontend/index.html:1430 · [source](../../codebase/frontend/index.html#L1430) |
+| Luminance | Brighten or darken the midtone wheel range, in stops. | fixed | codebase/frontend/index.html::for=current-color-grading-midtones-luminance-ev · [source](../../codebase/frontend/index.html#L1429) |
+| Highlight hue and saturation | Drag around to choose a hue and outward for more colour. Left and right change hue, up and down change saturation. Home resets the whole wheel. | fixed | codebase/frontend/index.html:1430 · [source](../../codebase/frontend/index.html#L1430) |
 | current.color_grading.highlights.hue | Hue angle of the tint added to highlights. | fixed | codebase/frontend/index.html::data-path=current.color_grading.highlights.hue · [source](../../codebase/frontend/index.html#L1430) |
 | current.color_grading.highlights.saturation | Color strength of the tint added to highlights. | fixed | codebase/frontend/index.html::data-path=current.color_grading.highlights.saturation · [source](../../codebase/frontend/index.html#L1430) |
-| Luminance | Brighten or darken the highlight wheel range, in stops. | fixed | codebase/frontend/index.html:1430::2 · [source](../../codebase/frontend/index.html#L1430) |
-| Blending | How smoothly Shadows, Midtones, and Highlights tints overlap. | fixed | codebase/frontend/index.html:1432 · [source](../../codebase/frontend/index.html#L1432) |
-| Balance | Move left to favor shadow colors or right for highlight colors. | fixed | codebase/frontend/index.html:1432::2 · [source](../../codebase/frontend/index.html#L1432) |
+| Luminance | Brighten or darken the highlight wheel range, in stops. | fixed | codebase/frontend/index.html::for=current-color-grading-highlights-luminance-ev · [source](../../codebase/frontend/index.html#L1430) |
+| Blending | How smoothly Shadows, Midtones, and Highlights tints overlap. | fixed | codebase/frontend/index.html::for=current-color-grading-blending · [source](../../codebase/frontend/index.html#L1432) |
+| Balance | Move left to favor shadow colors or right for highlight colors. | fixed | codebase/frontend/index.html::for=current-color-grading-balance · [source](../../codebase/frontend/index.html#L1432) |
 
 ### grade / black-and-white
 
@@ -749,13 +751,13 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Reset | Reset all Vignette sliders and center position to defaults. | fixed | codebase/frontend/index.html::#vignette-reset · [source](../../codebase/frontend/index.html#L1590) |
 | Show overlay | Show vignette start and full-strength outlines. Preview only. | fixed | codebase/frontend/index.html::#vignette-show-overlay · [source](../../codebase/frontend/index.html#L1593) |
 | Pick Center in Preview | Click the photo to place the vignette center. | fixed | codebase/frontend/index.html::#vignette-pick-center · [source](../../codebase/frontend/index.html#L1594) |
-| Amount | Darken or brighten edges away from the vignette center. | fixed | codebase/frontend/index.html:1595 · [source](../../codebase/frontend/index.html#L1595) |
-| Midpoint | Move right to start the vignette farther from the center. | fixed | codebase/frontend/index.html:1596 · [source](../../codebase/frontend/index.html#L1596) |
-| Roundness | Move from a diamond through a circle to a rounded rectangle. | fixed | codebase/frontend/index.html:1596::2 · [source](../../codebase/frontend/index.html#L1596) |
-| Feather | Softness of the transition from center to full vignette strength. | fixed | codebase/frontend/index.html:1597 · [source](../../codebase/frontend/index.html#L1597) |
-| Highlight Protection | Keep bright highlights from darkening as much in the vignette. | fixed | codebase/frontend/index.html:1597::2 · [source](../../codebase/frontend/index.html#L1597) |
-| Horizontal Scale | Stretch or narrow the vignette horizontally. | fixed | codebase/frontend/index.html:1598 · [source](../../codebase/frontend/index.html#L1598) |
-| Vertical Scale | Stretch or narrow the vignette vertically. | fixed | codebase/frontend/index.html:1598::2 · [source](../../codebase/frontend/index.html#L1598) |
+| Amount | Darken or brighten edges away from the vignette center. | fixed | codebase/frontend/index.html::for=current-vignette-amount · [source](../../codebase/frontend/index.html#L1595) |
+| Midpoint | Move right to start the vignette farther from the center. | fixed | codebase/frontend/index.html::for=current-vignette-midpoint · [source](../../codebase/frontend/index.html#L1596) |
+| Roundness | Move from a diamond through a circle to a rounded rectangle. | fixed | codebase/frontend/index.html::for=current-vignette-roundness · [source](../../codebase/frontend/index.html#L1596) |
+| Feather | Softness of the transition from center to full vignette strength. | fixed | codebase/frontend/index.html::for=current-vignette-feather · [source](../../codebase/frontend/index.html#L1597) |
+| Highlight Protection | Keep bright highlights from darkening as much in the vignette. Set Amount below zero to use this. | fixed | codebase/frontend/index.html::for=current-vignette-highlight-protection · [source](../../codebase/frontend/index.html#L1597) |
+| Horizontal Scale | Stretch or narrow the vignette horizontally. | fixed | codebase/frontend/index.html::for=current-vignette-scale-x · [source](../../codebase/frontend/index.html#L1598) |
+| Vertical Scale | Stretch or narrow the vignette vertically. | fixed | codebase/frontend/index.html::for=current-vignette-scale-y · [source](../../codebase/frontend/index.html#L1598) |
 | vignette-center-x | Horizontal vignette center, from 0% left to 100% right. | fixed | codebase/frontend/index.html::#vignette-center-x · [source](../../codebase/frontend/index.html#L1599) |
 | vignette-center-y | Vertical vignette center, from 0% top to 100% bottom. | fixed | codebase/frontend/index.html::#vignette-center-y · [source](../../codebase/frontend/index.html#L1599) |
 
@@ -916,10 +918,10 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Temperature | Warm or cool colors inside the mask. | fixed | codebase/frontend/index.html:882 · [source](../../codebase/frontend/index.html#L882) |
-| Tint | Shift masked color left toward magenta or right toward green. | fixed | codebase/frontend/index.html:883 · [source](../../codebase/frontend/index.html#L883) |
-| Saturation | Raise or lower color strength evenly inside the mask. | fixed | codebase/frontend/index.html:884 · [source](../../codebase/frontend/index.html#L884) |
-| Vibrance | Boost muted colors inside the mask while protecting rich ones. | fixed | codebase/frontend/index.html:885 · [source](../../codebase/frontend/index.html#L885) |
+| Temperature | Warm or cool colors inside the mask. | fixed | codebase/frontend/index.html::for=local-white-balance-kelvin · [source](../../codebase/frontend/index.html#L882) |
+| Tint | Shift masked color left toward magenta or right toward green. | fixed | codebase/frontend/index.html::for=local-tint · [source](../../codebase/frontend/index.html#L883) |
+| Saturation | Raise or lower color strength evenly inside the mask. | fixed | codebase/frontend/index.html::for=local-saturation · [source](../../codebase/frontend/index.html#L884) |
+| Vibrance | Boost muted colors inside the mask while protecting rich ones. | fixed | codebase/frontend/index.html::for=local-vibrance · [source](../../codebase/frontend/index.html#L885) |
 
 ### grade / local-adjustments / hsl
 
@@ -932,8 +934,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Texture · 2–10 px | Enhance or smooth fine 2–10 px detail inside the mask. | fixed | codebase/frontend/index.html:893 · [source](../../codebase/frontend/index.html#L893) |
-| Clarity · 10–100 px | Add or soften 10–100 px shape contrast inside the mask. | fixed | codebase/frontend/index.html:894 · [source](../../codebase/frontend/index.html#L894) |
+| Texture · 2–10 px | Enhance or smooth fine 2–10 px detail inside the mask. | fixed | codebase/frontend/index.html::for=local-detail-texture-amount · [source](../../codebase/frontend/index.html#L893) |
+| Clarity · 10–100 px | Add or soften 10–100 px shape contrast inside the mask. | fixed | codebase/frontend/index.html::for=local-detail-clarity-amount · [source](../../codebase/frontend/index.html#L894) |
 | Sharpen | Crisp edges inside the mask. Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html::for=local-sharpen · [source](../../codebase/frontend/index.html#L896) |
 | Sharpen options | Adjust the sharpening radius and edge threshold. | fixed | codebase/frontend/index.html:896 · [source](../../codebase/frontend/index.html#L896) |
 | Radius | Width of sharpened edge halos in pixels. Judge at 100% zoom. | fixed | codebase/frontend/index.html::for=local-sharpen-radius · [source](../../codebase/frontend/index.html#L898) |
@@ -993,7 +995,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | input.dataset.tooltip | &#96;${handleLabels[index]} · ${title.dataset.tooltip}&#96; | dynamic expression | codebase/frontend/mask-controls.js:544 · [source](../../codebase/frontend/mask-controls.js#L544) |
 | output.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/mask-controls.js:565 · [source](../../codebase/frontend/mask-controls.js#L565) |
 | input aria-label | labelText | dynamic expression; name/status supplied at runtime | codebase/frontend/mask-controls.js:639 · [source](../../codebase/frontend/mask-controls.js#L639) |
-| heading.dataset.tooltip | localMaskTips[name] | dynamic expression | codebase/frontend/mask-controls.js:640 · [source](../../codebase/frontend/mask-controls.js#L640) |
+| heading.dataset.tooltip | options.disabled ? (leaf.type === "hue_range" ? "Sample a colour in the photo first." : "Paint a stroke before adjusting the mask.") : localMaskTips[name] | dynamic expression | codebase/frontend/mask-controls.js:640 · [source](../../codebase/frontend/mask-controls.js#L640) |
 | Foldout title | note | dynamic expression | codebase/frontend/mask-controls.js:604 · [source](../../codebase/frontend/mask-controls.js#L604) |
 
 ### mask overlay
@@ -1183,61 +1185,63 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| batchActionTips / Add Library selection | Add currently selected Library photos to this export batch. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:403 · [source](../../codebase/frontend/batch-export.js#L403) |
-| batchActionTips / Select all | Select every photo in the batch list. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:404 · [source](../../codebase/frontend/batch-export.js#L404) |
-| batchActionTips / Remove | Remove selected photos from the batch list. Keeps files on disk. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:405 · [source](../../codebase/frontend/batch-export.js#L405) |
-| batchActionTips / Clear | Clear the batch list. Photos and grades on disk stay untouched. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:406 · [source](../../codebase/frontend/batch-export.js#L406) |
-| batchActionTips / pause | Pause or resume the active batch export. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:407 · [source](../../codebase/frontend/batch-export.js#L407) |
-| batchActionTips / cancel | Cancel remaining exports. Already finished files stay saved. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:408 · [source](../../codebase/frontend/batch-export.js#L408) |
-| batchActionTips / reveal | Show exported files in your system file manager. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:409 · [source](../../codebase/frontend/batch-export.js#L409) |
+| batchActionTips / Add Library selection | Add currently selected Library photos to this export batch. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:463 · [source](../../codebase/frontend/batch-export.js#L463) |
+| batchActionTips / Select all | Select every photo in the batch list. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:464 · [source](../../codebase/frontend/batch-export.js#L464) |
+| batchActionTips / Remove | Remove selected photos from the batch list. Keeps files on disk. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:465 · [source](../../codebase/frontend/batch-export.js#L465) |
+| batchActionTips / Clear | Clear the batch list. Photos and grades on disk stay untouched. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:466 · [source](../../codebase/frontend/batch-export.js#L466) |
+| batchActionTips / pause | Pause or resume the active batch export. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:467 · [source](../../codebase/frontend/batch-export.js#L467) |
+| batchActionTips / cancel | Cancel remaining exports. Already finished files stay saved. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:468 · [source](../../codebase/frontend/batch-export.js#L468) |
+| batchActionTips / reveal | Show exported files in your system file manager. | fixed (dynamic lookup) | codebase/frontend/batch-export.js:469 · [source](../../codebase/frontend/batch-export.js#L469) |
 | element.dataset.tooltip | text | dynamic expression | codebase/frontend/batch-export.js:7 · [source](../../codebase/frontend/batch-export.js#L7) |
 | b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:58 · [source](../../codebase/frontend/batch-export.js#L58) |
-| label — text used by dynamic tooltips | failed?"Failed":active?(model.job.stage&#124;&#124;"Exporting…"):skipped?&#96;${skipped} skipped&#96;:results.length?"Done":"" | dynamic supporting definition | codebase/frontend/batch-export.js:162 · [source](../../codebase/frontend/batch-export.js#L162) |
+| label — text used by dynamic tooltips | failed?"Failed":active?(model.job.stage&#124;&#124;"Exporting…"):skipped?&#96;${skipped} skipped&#96;:results.length?"Done":"" | dynamic supporting definition | codebase/frontend/batch-export.js:161 · [source](../../codebase/frontend/batch-export.js#L161) |
 | model — text used by dynamic tooltips | {paths:[],photos:[],presets:[],draft:null,saved:null,version:0,job:null,starting:false,selected:new Set(),directory:"",grant:null,anchor:0,closedJob:null} | dynamic supporting definition | codebase/frontend/batch-export.js:3 · [source](../../codebase/frontend/batch-export.js#L3) |
-| job — text used by dynamic tooltips | await api(&#96;/api/batch-export/${id}&#96;, {action}) | dynamic supporting definition | codebase/frontend/batch-export.js:306 · [source](../../codebase/frontend/batch-export.js#L306) |
-| skipped — text used by dynamic tooltips | results.filter(r=&gt;r.outcome==="skipped").length | dynamic supporting definition | codebase/frontend/batch-export.js:161 · [source](../../codebase/frontend/batch-export.js#L161) |
-| results — text used by dynamic tooltips | node("ul") | dynamic supporting definition | codebase/frontend/batch-export.js:421 · [source](../../codebase/frontend/batch-export.js#L421) |
+| job — text used by dynamic tooltips | await api(&#96;/api/batch-export/${id}&#96;, {action}) | dynamic supporting definition | codebase/frontend/batch-export.js:305 · [source](../../codebase/frontend/batch-export.js#L305) |
+| skipped — text used by dynamic tooltips | results.filter(r=&gt;r.outcome==="skipped").length | dynamic supporting definition | codebase/frontend/batch-export.js:160 · [source](../../codebase/frontend/batch-export.js#L160) |
+| results — text used by dynamic tooltips | node("ul") | dynamic supporting definition | codebase/frontend/batch-export.js:481 · [source](../../codebase/frontend/batch-export.js#L481) |
 | b.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:58::2 · [source](../../codebase/frontend/batch-export.js#L58) |
-| els.exportResizeMode.title | els.exportResizeMode.selectedOptions[0]?.textContent &#124;&#124; "" | dynamic expression | codebase/frontend/batch-export.js:107 · [source](../../codebase/frontend/batch-export.js#L107) |
-| patternHelp.dataset.tooltip | $("batch-example").textContent | dynamic expression | codebase/frontend/batch-export.js:108 · [source](../../codebase/frontend/batch-export.js#L108) |
-| meter aria-label | &#96;Export progress for ${p.name}&#96; | dynamic expression | codebase/frontend/batch-export.js:164 · [source](../../codebase/frontend/batch-export.js#L164) |
-| name — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:339 · [source](../../codebase/frontend/batch-export.js#L339) |
-| firstChild aria-label | error.message | dynamic expression | codebase/frontend/batch-export.js:214 · [source](../../codebase/frontend/batch-export.js#L214) |
-| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:234 · [source](../../codebase/frontend/batch-export.js#L234) |
-| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:241 · [source](../../codebase/frontend/batch-export.js#L241) |
-| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:244 · [source](../../codebase/frontend/batch-export.js#L244) |
-| collapse aria-label | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:332 · [source](../../codebase/frontend/batch-export.js#L332) |
-| collapsed — text used by dynamic tooltips | document.body.classList.toggle("batch-presets-collapsed") | dynamic supporting definition | codebase/frontend/batch-export.js:330 · [source](../../codebase/frontend/batch-export.js#L330) |
-| collapse.title | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:333 · [source](../../codebase/frontend/batch-export.js#L333) |
-| collapse aria-label | Collapse export presets | name only (fallback candidate) | codebase/frontend/batch-export.js:337 · [source](../../codebase/frontend/batch-export.js#L337) |
-| collapse.title | Collapse export presets | fixed | codebase/frontend/batch-export.js:337::2 · [source](../../codebase/frontend/batch-export.js#L337) |
-| select aria-label | Output version | name only (fallback candidate) | codebase/frontend/batch-export.js:346 · [source](../../codebase/frontend/batch-export.js#L346) |
-| select.dataset.tooltip | Choose which output version to edit. Export writes all versions. | fixed | codebase/frontend/batch-export.js:347 · [source](../../codebase/frontend/batch-export.js#L347) |
-| exportFormat aria-label | Format | name only (fallback candidate) | codebase/frontend/batch-export.js:353 · [source](../../codebase/frontend/batch-export.js#L353) |
-| exportPreset aria-label | Quality profile | name only (fallback candidate) | codebase/frontend/batch-export.js:353::2 · [source](../../codebase/frontend/batch-export.js#L353) |
-| els.exportResizeMode.title | els.exportResizeMode.selectedOptions[0]?.textContent &#124;&#124; "" | dynamic expression | codebase/frontend/batch-export.js:355 · [source](../../codebase/frontend/batch-export.js#L355) |
-| resizeField.firstElementChild.dataset.tooltip | Keep cropped size, set longest edge, or fit within width and height. | fixed | codebase/frontend/batch-export.js:357 · [source](../../codebase/frontend/batch-export.js#L357) |
-| input aria-label | &#96;${label} in pixels&#96; | dynamic expression | codebase/frontend/batch-export.js:362 · [source](../../codebase/frontend/batch-export.js#L362) |
-| pattern aria-label | File name pattern | name only (fallback candidate) | codebase/frontend/batch-export.js:378 · [source](../../codebase/frontend/batch-export.js#L378) |
-| pattern.dataset.tooltip | Filename template for this version. Hover the label for a live example. | fixed | codebase/frontend/batch-export.js:379 · [source](../../codebase/frontend/batch-export.js#L379) |
-| tokens aria-label | Insert filename token | name only (fallback candidate) | codebase/frontend/batch-export.js:380 · [source](../../codebase/frontend/batch-export.js#L380) |
-| tokens.dataset.tooltip | Insert a photo detail or sequence number into the file name. | fixed | codebase/frontend/batch-export.js:381 · [source](../../codebase/frontend/batch-export.js#L381) |
-| white.dataset.tooltip | Keep each photo's saved HDR reference white or override for this version. | fixed | codebase/frontend/batch-export.js:391 · [source](../../codebase/frontend/batch-export.js#L391) |
-| subfolder.dataset.tooltip | Optional subfolder inside the destination for this output version. | fixed | codebase/frontend/batch-export.js:393 · [source](../../codebase/frontend/batch-export.js#L393) |
-| dest aria-label | Destination folder | name only (fallback candidate) | codebase/frontend/batch-export.js:395 · [source](../../codebase/frontend/batch-export.js#L395) |
-| dest.title | dest.value | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:395::2 · [source](../../codebase/frontend/batch-export.js#L395) |
-| dest — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:395::3 · [source](../../codebase/frontend/batch-export.js#L395) |
-| runButton.dataset.tooltip | Export every listed photo from saved edits only. SDR-only photos skip HDR versions. | fixed | codebase/frontend/batch-export.js:398 · [source](../../codebase/frontend/batch-export.js#L398) |
-| b aria-label | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:412 · [source](../../codebase/frontend/batch-export.js#L412) |
-| b.title | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:412::2 · [source](../../codebase/frontend/batch-export.js#L412) |
-| b.title | batchActionTips[label] | dynamic expression | codebase/frontend/batch-export.js:413 · [source](../../codebase/frontend/batch-export.js#L413) |
-| b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:413::2 · [source](../../codebase/frontend/batch-export.js#L413) |
-| grid aria-label | Photos in this batch | name only (fallback candidate) | codebase/frontend/batch-export.js:415 · [source](../../codebase/frontend/batch-export.js#L415) |
-| b.title | batchActionTips[id] | dynamic expression | codebase/frontend/batch-export.js:420 · [source](../../codebase/frontend/batch-export.js#L420) |
-| meter aria-label | Overall export progress | name only (fallback candidate) | codebase/frontend/batch-export.js:421::2 · [source](../../codebase/frontend/batch-export.js#L421) |
-| Export help | Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions. | fixed | codebase/frontend/batch-export.js:349 · [source](../../codebase/frontend/batch-export.js#L349) |
-| Export help | framingNote.textContent | dynamic expression | codebase/frontend/batch-export.js:368 · [source](../../codebase/frontend/batch-export.js#L368) |
-| Export help | Filename preview | fixed | codebase/frontend/batch-export.js:384 · [source](../../codebase/frontend/batch-export.js#L384) |
+| patternHelp.dataset.tooltip | $("batch-example").textContent | dynamic expression | codebase/frontend/batch-export.js:107 · [source](../../codebase/frontend/batch-export.js#L107) |
+| meter aria-label | &#96;Export progress for ${p.name}&#96; | dynamic expression | codebase/frontend/batch-export.js:163 · [source](../../codebase/frontend/batch-export.js#L163) |
+| name — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:400 · [source](../../codebase/frontend/batch-export.js#L400) |
+| firstChild aria-label | error.message | dynamic expression | codebase/frontend/batch-export.js:213 · [source](../../codebase/frontend/batch-export.js#L213) |
+| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:233 · [source](../../codebase/frontend/batch-export.js#L233) |
+| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:240 · [source](../../codebase/frontend/batch-export.js#L240) |
+| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:243 · [source](../../codebase/frontend/batch-export.js#L243) |
+| select aria-label | Export preset | name only (fallback candidate) | codebase/frontend/batch-export.js:331 · [source](../../codebase/frontend/batch-export.js#L331) |
+| destination aria-label | Destination folder | name only (fallback candidate) | codebase/frontend/batch-export.js:340 · [source](../../codebase/frontend/batch-export.js#L340) |
+| collapse aria-label | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:393 · [source](../../codebase/frontend/batch-export.js#L393) |
+| collapsed — text used by dynamic tooltips | document.body.classList.toggle("batch-presets-collapsed") | dynamic supporting definition | codebase/frontend/batch-export.js:391 · [source](../../codebase/frontend/batch-export.js#L391) |
+| collapse.title | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:394 · [source](../../codebase/frontend/batch-export.js#L394) |
+| collapse aria-label | Collapse export presets | name only (fallback candidate) | codebase/frontend/batch-export.js:398 · [source](../../codebase/frontend/batch-export.js#L398) |
+| collapse.title | Collapse export presets | fixed | codebase/frontend/batch-export.js:398::2 · [source](../../codebase/frontend/batch-export.js#L398) |
+| select aria-label | Output version | name only (fallback candidate) | codebase/frontend/batch-export.js:407 · [source](../../codebase/frontend/batch-export.js#L407) |
+| select.dataset.tooltip | Choose which output version to edit. Export writes all versions. | fixed | codebase/frontend/batch-export.js:408 · [source](../../codebase/frontend/batch-export.js#L408) |
+| exportFormat aria-label | Format | name only (fallback candidate) | codebase/frontend/batch-export.js:414 · [source](../../codebase/frontend/batch-export.js#L414) |
+| exportPreset aria-label | Quality profile | name only (fallback candidate) | codebase/frontend/batch-export.js:414::2 · [source](../../codebase/frontend/batch-export.js#L414) |
+| resizeField.firstElementChild.dataset.tooltip | Keep cropped size, set longest edge, or fit within width and height. | fixed | codebase/frontend/batch-export.js:417 · [source](../../codebase/frontend/batch-export.js#L417) |
+| input aria-label | &#96;${label} in pixels&#96; | dynamic expression | codebase/frontend/batch-export.js:422 · [source](../../codebase/frontend/batch-export.js#L422) |
+| pattern aria-label | File name pattern | name only (fallback candidate) | codebase/frontend/batch-export.js:438 · [source](../../codebase/frontend/batch-export.js#L438) |
+| pattern.dataset.tooltip | Filename template for this version. Hover the label for a live example. | fixed | codebase/frontend/batch-export.js:439 · [source](../../codebase/frontend/batch-export.js#L439) |
+| tokens aria-label | Insert filename token | name only (fallback candidate) | codebase/frontend/batch-export.js:440 · [source](../../codebase/frontend/batch-export.js#L440) |
+| tokens.dataset.tooltip | Insert a photo detail or sequence number into the file name. | fixed | codebase/frontend/batch-export.js:441 · [source](../../codebase/frontend/batch-export.js#L441) |
+| white.dataset.tooltip | Keep each photo's saved HDR reference white or override for this version. | fixed | codebase/frontend/batch-export.js:451 · [source](../../codebase/frontend/batch-export.js#L451) |
+| subfolder.dataset.tooltip | Optional subfolder inside the destination for this output version. | fixed | codebase/frontend/batch-export.js:453 · [source](../../codebase/frontend/batch-export.js#L453) |
+| dest aria-label | Destination folder | name only (fallback candidate) | codebase/frontend/batch-export.js:455 · [source](../../codebase/frontend/batch-export.js#L455) |
+| dest.title | dest.value | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:455::2 · [source](../../codebase/frontend/batch-export.js#L455) |
+| dest — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:455::3 · [source](../../codebase/frontend/batch-export.js#L455) |
+| runButton.dataset.tooltip | Export every listed photo from saved edits only. SDR-only photos skip HDR versions. | fixed | codebase/frontend/batch-export.js:458 · [source](../../codebase/frontend/batch-export.js#L458) |
+| b aria-label | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:472 · [source](../../codebase/frontend/batch-export.js#L472) |
+| b.title | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:472::2 · [source](../../codebase/frontend/batch-export.js#L472) |
+| b.title | batchActionTips[label] | dynamic expression | codebase/frontend/batch-export.js:473 · [source](../../codebase/frontend/batch-export.js#L473) |
+| b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:473::2 · [source](../../codebase/frontend/batch-export.js#L473) |
+| grid aria-label | Photos in this batch | name only (fallback candidate) | codebase/frontend/batch-export.js:475 · [source](../../codebase/frontend/batch-export.js#L475) |
+| b.title | batchActionTips[id] | dynamic expression | codebase/frontend/batch-export.js:480 · [source](../../codebase/frontend/batch-export.js#L480) |
+| meter aria-label | Overall export progress | name only (fallback candidate) | codebase/frontend/batch-export.js:481::2 · [source](../../codebase/frontend/batch-export.js#L481) |
+| Export help | Choose which versions to export from each photo’s last saved grade. | fixed | codebase/frontend/batch-export.js:330 · [source](../../codebase/frontend/batch-export.js#L330) |
+| Export help | Exported files go here. Each version may use its own subfolder. | fixed | codebase/frontend/batch-export.js:339 · [source](../../codebase/frontend/batch-export.js#L339) |
+| Export help | Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions. | fixed | codebase/frontend/batch-export.js:410 · [source](../../codebase/frontend/batch-export.js#L410) |
+| Export help | framingNote.textContent | dynamic expression | codebase/frontend/batch-export.js:428 · [source](../../codebase/frontend/batch-export.js#L428) |
+| Export help | Filename preview | fixed | codebase/frontend/batch-export.js:444 · [source](../../codebase/frontend/batch-export.js#L444) |
 
 ### export ui
 
@@ -1453,18 +1457,18 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| directoryBrowserList aria-label | projectMode ? "Folders and HDR Finisher projects" : "Folders and supported images" | dynamic expression | codebase/frontend/media-browser.js:86 · [source](../../codebase/frontend/media-browser.js#L86) |
-| projectMode — text used by dynamic tooltips | mode === "project_open" &#124;&#124; mode === "project_save" | dynamic supporting definition | codebase/frontend/media-browser.js:69 · [source](../../codebase/frontend/media-browser.js#L69) |
-| mode — text used by dynamic tooltips | els.directoryBrowser.dataset.mode &#124;&#124; "source" | dynamic supporting definition | codebase/frontend/media-browser.js:677 · [source](../../codebase/frontend/media-browser.js#L677) |
-| cell.title | value | dynamic expression | codebase/frontend/media-browser.js:160 · [source](../../codebase/frontend/media-browser.js#L160) |
-| button aria-label | active ? &#96;Sort by ${button.textContent}, currently ${direction}&#96; : &#96;Sort by ${button.textContent}&#96; | dynamic expression | codebase/frontend/media-browser.js:197 · [source](../../codebase/frontend/media-browser.js#L197) |
-| direction — text used by dynamic tooltips | active ? state.mediaBrowserSortDirection : "none" | dynamic supporting definition | codebase/frontend/media-browser.js:193 · [source](../../codebase/frontend/media-browser.js#L193) |
-| state — text used by dynamic tooltips | { mediaBrowserGeneration: 0, mediaBrowserDirectoryReady: false, mediaPreviewGeneration: 0, mediaPreviewRequest: null, mediaPreviewObjectUrl: null, mediaBrowserEntries: [], mediaBrowserSortKey: "name", mediaBrowserSortDirection: "ascending", mediaBrowserColumnWidths: null, mediaBrowserColumnResize: null, mediaBrowserPreviewWidth: null, mediaBrowserPreviewResize: null, mediaBrowserResolver: null, } | dynamic supporting definition | codebase/frontend/media-browser.js:12 · [source](../../codebase/frontend/media-browser.js#L12) |
-| button.title | entry.path | dynamic expression; name/status supplied at runtime | codebase/frontend/media-browser.js:361 · [source](../../codebase/frontend/media-browser.js#L361) |
-| button aria-label | &#96;${entry.name}, file&#96; | dynamic expression | codebase/frontend/media-browser.js:412 · [source](../../codebase/frontend/media-browser.js#L412) |
-| button.title | entry.available ? entry.path : "This saved location is currently unavailable" | dynamic expression | codebase/frontend/media-browser.js:484 · [source](../../codebase/frontend/media-browser.js#L484) |
-| remove aria-label | &#96;Remove ${entry.name} from locations&#96; | dynamic expression | codebase/frontend/media-browser.js:489 · [source](../../codebase/frontend/media-browser.js#L489) |
-| directoryBrowserPreviewFrame aria-label | Preview withheld because color interpretation is required | name only (fallback candidate) | codebase/frontend/media-browser.js:609 · [source](../../codebase/frontend/media-browser.js#L609) |
+| directoryBrowserList aria-label | projectMode ? "Folders and HDR Finisher projects" : "Folders and supported images" | dynamic expression | codebase/frontend/media-browser.js:85 · [source](../../codebase/frontend/media-browser.js#L85) |
+| projectMode — text used by dynamic tooltips | mode === "project_open" &#124;&#124; mode === "project_save" | dynamic supporting definition | codebase/frontend/media-browser.js:68 · [source](../../codebase/frontend/media-browser.js#L68) |
+| mode — text used by dynamic tooltips | els.directoryBrowser.dataset.mode &#124;&#124; "source" | dynamic supporting definition | codebase/frontend/media-browser.js:676 · [source](../../codebase/frontend/media-browser.js#L676) |
+| cell.title | value | dynamic expression | codebase/frontend/media-browser.js:159 · [source](../../codebase/frontend/media-browser.js#L159) |
+| button aria-label | active ? &#96;Sort by ${button.textContent}, currently ${direction}&#96; : &#96;Sort by ${button.textContent}&#96; | dynamic expression | codebase/frontend/media-browser.js:196 · [source](../../codebase/frontend/media-browser.js#L196) |
+| direction — text used by dynamic tooltips | active ? state.mediaBrowserSortDirection : "none" | dynamic supporting definition | codebase/frontend/media-browser.js:192 · [source](../../codebase/frontend/media-browser.js#L192) |
+| state — text used by dynamic tooltips | { mediaBrowserGeneration: 0, mediaBrowserDirectoryReady: false, mediaPreviewGeneration: 0, mediaPreviewRequest: null, mediaPreviewObjectUrl: null, mediaBrowserEntries: [], mediaBrowserSortKey: "name", mediaBrowserSortDirection: "ascending", mediaBrowserColumnWidths: null, mediaBrowserColumnResize: null, mediaBrowserPreviewWidth: null, mediaBrowserPreviewResize: null, mediaBrowserResolver: null, } | dynamic supporting definition | codebase/frontend/media-browser.js:11 · [source](../../codebase/frontend/media-browser.js#L11) |
+| button.title | entry.path | dynamic expression; name/status supplied at runtime | codebase/frontend/media-browser.js:360 · [source](../../codebase/frontend/media-browser.js#L360) |
+| button aria-label | &#96;${entry.name}, file&#96; | dynamic expression | codebase/frontend/media-browser.js:411 · [source](../../codebase/frontend/media-browser.js#L411) |
+| button.title | entry.available ? entry.path : "This saved location is currently unavailable" | dynamic expression | codebase/frontend/media-browser.js:483 · [source](../../codebase/frontend/media-browser.js#L483) |
+| remove aria-label | &#96;Remove ${entry.name} from locations&#96; | dynamic expression | codebase/frontend/media-browser.js:488 · [source](../../codebase/frontend/media-browser.js#L488) |
+| directoryBrowserPreviewFrame aria-label | Preview withheld because color interpretation is required | name only (fallback candidate) | codebase/frontend/media-browser.js:608 · [source](../../codebase/frontend/media-browser.js#L608) |
 
 ## Menus and window controls
 
@@ -1473,7 +1477,9 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
 | choose.title | choose.disabled ? "Folder preferences use native dialogs in the desktop app." : "" | dynamic expression | codebase/frontend/application-shell.js:597 · [source](../../codebase/frontend/application-shell.js#L597) |
-| record aria-label | &#96;Change shortcut for ${command.label}&#96; | dynamic expression | codebase/frontend/application-shell.js:651 · [source](../../codebase/frontend/application-shell.js#L651) |
+| record.dataset.tooltip | Click, then press a new shortcut. Backspace or Delete clears it. Escape cancels. | fixed | codebase/frontend/application-shell.js:650 · [source](../../codebase/frontend/application-shell.js#L650) |
+| record aria-label | &#96;Change shortcut for ${command.label}&#96; | dynamic expression | codebase/frontend/application-shell.js:652 · [source](../../codebase/frontend/application-shell.js#L652) |
+| reset aria-label | &#96;Reset shortcut for ${command.label}&#96; | dynamic expression | codebase/frontend/application-shell.js:658 · [source](../../codebase/frontend/application-shell.js#L658) |
 
 ### desktop chrome
 
@@ -1528,7 +1534,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Metadata | Show camera, color, and file details read from this source. | fixed | codebase/frontend/index.html::#metadata-toggle · [source](../../codebase/frontend/index.html#L210) |
 | Resize source rail | Resize source rail | name only (fallback) | codebase/frontend/index.html::#source-splitter · [source](../../codebase/frontend/index.html#L221) |
 | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed | codebase/frontend/index.html::#viewer-branch-note · [source](../../codebase/frontend/index.html#L239) |
-| Single frame | Single frame · tap V to switch, hold V to peek | fixed | codebase/frontend/index.html::#compare-button · [source](../../codebase/frontend/index.html#L244) |
+| Single frame | Show one version. Assign a comparison key in Settings to tap to switch or hold to peek. | fixed | codebase/frontend/index.html::#compare-button · [source](../../codebase/frontend/index.html#L244) |
 | Vertical split | Vertical split · HDR left, SDR right | fixed | codebase/frontend/index.html:247 · [source](../../codebase/frontend/index.html#L247) |
 | Horizontal split | Horizontal split · HDR top, SDR bottom | fixed | codebase/frontend/index.html:250 · [source](../../codebase/frontend/index.html#L250) |
 | Side-by-side horizontal | Side by side · HDR left, SDR right | fixed | codebase/frontend/index.html:253 · [source](../../codebase/frontend/index.html#L253) |
@@ -1538,8 +1544,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Zoom percentage | Enter a zoom percentage | fixed | codebase/frontend/index.html::#zoom-readout · [source](../../codebase/frontend/index.html#L274) |
 | Zoom level | Zoom smoothly between Fit and magnified views. | fixed | codebase/frontend/index.html::#zoom-slider · [source](../../codebase/frontend/index.html#L275) |
 | Zoom in | Zoom in | fixed; name only | codebase/frontend/index.html::#zoom-in · [source](../../codebase/frontend/index.html#L276) |
-| Fit | Fit image in viewer (F) | fixed | codebase/frontend/index.html::#zoom-fit · [source](../../codebase/frontend/index.html#L280) |
-| 100% | Show one image pixel per screen pixel (A) | fixed | codebase/frontend/index.html::#zoom-actual · [source](../../codebase/frontend/index.html#L281) |
+| Fit | Fit the whole photo in the viewer. | fixed | codebase/frontend/index.html::#zoom-fit · [source](../../codebase/frontend/index.html#L280) |
+| 100% | Show one image pixel per screen pixel. | fixed | codebase/frontend/index.html::#zoom-actual · [source](../../codebase/frontend/index.html#L281) |
 | Overlays | Overlays | fixed; name only | codebase/frontend/index.html::#overlay-toggle · [source](../../codebase/frontend/index.html#L284) |
 | Frame | Add an exported mat frame and border around the photo. | fixed | codebase/frontend/index.html::#photo-frame-toggle · [source](../../codebase/frontend/index.html#L286) |
 | Background | Neutral viewer surround behind the photo. Preview only, never exported. | fixed | codebase/frontend/index.html::#frame-toggle · [source](../../codebase/frontend/index.html#L287) |
@@ -1636,23 +1642,23 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| control aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/adjustment-controls.js:653 · [source](../../codebase/frontend/adjustment-controls.js#L653) |
-| dot aria-label | &#96;Reset ${label} to ${HDRFilmCharacter.owned.includes(key) ? "the stock" : "the baseline"}&#96; | dynamic expression | codebase/frontend/adjustment-controls.js:654 · [source](../../codebase/frontend/adjustment-controls.js#L654) |
-| key — text used by dynamic tooltips | path.replace("shared.geometry.", "") | dynamic supporting definition | codebase/frontend/adjustment-controls.js:431 · [source](../../codebase/frontend/adjustment-controls.js#L431) |
-| dot.title | &#96;Mod. Reset ${label} to ${HDRFilmCharacter.owned.includes(key) ? "the stock" : "the baseline"}&#96; | dynamic expression | codebase/frontend/adjustment-controls.js:655 · [source](../../codebase/frontend/adjustment-controls.js#L655) |
-| control.title | film.film_stock === "none" ? "Neutral has no halation of its own; these are absolute effect controls." : "100% is this stock's own value; Hue Offset 0 keeps its colour. Set values stay fixed when changing stock." | dynamic expression | codebase/frontend/adjustment-controls.js:656 · [source](../../codebase/frontend/adjustment-controls.js#L656) |
-| summary.title | summaries[name] | dynamic expression | codebase/frontend/adjustment-controls.js:707 · [source](../../codebase/frontend/adjustment-controls.js#L707) |
-| summaries — text used by dynamic tooltips | { camera:text("grain_film_format"), negative:(film.grain_enabled ? &#96;Grain ${Math.round(film.grain_amount)}&#96; : "No grain")+" · "+(film.halation_enabled ? &#96;Halation ${Math.round(HDRFilmCharacter.toUi(film, "halation_amount", film.halation_amount))}%&#96; : "No halation"), development:film.push_pull === 0 ? "Normal" : film.push_pull &gt; 0 ? &#96;Push +${film.push_pull}&#96; : &#96;Pull ${film.push_pull}&#96;, print:slide ? "No print" : paper+(film.stock_print_warmth ? film.stock_print_warmth &gt; 0 ? " · Warm" : " · Cool" : ""), scan:(film.lab_levels ? "Lab levels" : "Clean")+(film.scan_sharpening ? &#96; · Sharpen ${film.scan_sharpening}&#96; : "")} | dynamic supporting definition | codebase/frontend/adjustment-controls.js:697 · [source](../../codebase/frontend/adjustment-controls.js#L697) |
-| slide — text used by dynamic tooltips | film.film_stock !== "none" && character.default_paper === null | dynamic supporting definition | codebase/frontend/adjustment-controls.js:667 · [source](../../codebase/frontend/adjustment-controls.js#L667) |
-| paper — text used by dynamic tooltips | paperName(film.print_paper === "default" ? character.default_paper : film.print_paper) | dynamic supporting definition | codebase/frontend/adjustment-controls.js:677 · [source](../../codebase/frontend/adjustment-controls.js#L677) |
-| modified.title | count ? &#96;${count} modified controls&#96; : "" | dynamic expression | codebase/frontend/adjustment-controls.js:710 · [source](../../codebase/frontend/adjustment-controls.js#L710) |
+| control aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/adjustment-controls.js:652 · [source](../../codebase/frontend/adjustment-controls.js#L652) |
+| dot aria-label | &#96;Reset ${label} to ${HDRFilmCharacter.owned.includes(key) ? "the stock" : "the baseline"}&#96; | dynamic expression | codebase/frontend/adjustment-controls.js:653 · [source](../../codebase/frontend/adjustment-controls.js#L653) |
+| key — text used by dynamic tooltips | path.replace("shared.geometry.", "") | dynamic supporting definition | codebase/frontend/adjustment-controls.js:430 · [source](../../codebase/frontend/adjustment-controls.js#L430) |
+| dot.title | &#96;Mod. Reset ${label} to ${HDRFilmCharacter.owned.includes(key) ? "the stock" : "the baseline"}&#96; | dynamic expression | codebase/frontend/adjustment-controls.js:654 · [source](../../codebase/frontend/adjustment-controls.js#L654) |
+| control.title | film.film_stock === "none" ? "Neutral has no halation of its own; these are absolute effect controls." : "100% is this stock's own value; Hue Offset 0 keeps its colour. Set values stay fixed when changing stock." | dynamic expression | codebase/frontend/adjustment-controls.js:655 · [source](../../codebase/frontend/adjustment-controls.js#L655) |
+| summary.title | summaries[name] | dynamic expression | codebase/frontend/adjustment-controls.js:706 · [source](../../codebase/frontend/adjustment-controls.js#L706) |
+| summaries — text used by dynamic tooltips | { camera:text("grain_film_format"), negative:(film.grain_enabled ? &#96;Grain ${Math.round(film.grain_amount)}&#96; : "No grain")+" · "+(film.halation_enabled ? &#96;Halation ${Math.round(HDRFilmCharacter.toUi(film, "halation_amount", film.halation_amount))}%&#96; : "No halation"), development:film.push_pull === 0 ? "Normal" : film.push_pull &gt; 0 ? &#96;Push +${film.push_pull}&#96; : &#96;Pull ${film.push_pull}&#96;, print:slide ? "No print" : paper+(film.stock_print_warmth ? film.stock_print_warmth &gt; 0 ? " · Warm" : " · Cool" : ""), scan:(film.lab_levels ? "Lab levels" : "Clean")+(film.scan_sharpening ? &#96; · Sharpen ${film.scan_sharpening}&#96; : "")} | dynamic supporting definition | codebase/frontend/adjustment-controls.js:696 · [source](../../codebase/frontend/adjustment-controls.js#L696) |
+| slide — text used by dynamic tooltips | film.film_stock !== "none" && character.default_paper === null | dynamic supporting definition | codebase/frontend/adjustment-controls.js:666 · [source](../../codebase/frontend/adjustment-controls.js#L666) |
+| paper — text used by dynamic tooltips | paperName(film.print_paper === "default" ? character.default_paper : film.print_paper) | dynamic supporting definition | codebase/frontend/adjustment-controls.js:676 · [source](../../codebase/frontend/adjustment-controls.js#L676) |
+| modified.title | count ? &#96;${count} modified controls&#96; : "" | dynamic expression | codebase/frontend/adjustment-controls.js:709 · [source](../../codebase/frontend/adjustment-controls.js#L709) |
 
 ### app state
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1416 · [source](../../codebase/frontend/app-state.js#L1416) |
-| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1417 · [source](../../codebase/frontend/app-state.js#L1417) |
+| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1409 · [source](../../codebase/frontend/app-state.js#L1409) |
+| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1410 · [source](../../codebase/frontend/app-state.js#L1410) |
 
 ### control panel
 
@@ -1683,7 +1689,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
 | els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:280 · [source](../../codebase/frontend/lanes-compare.js#L280) |
-| els.viewerBranchNote.textContent | [branchCopy[other], comparisonDenoiseNotice(other), "Release V to return to the authored preview."].filter(Boolean).join(" ") | dynamic expression | codebase/frontend/lanes-compare.js:472 · [source](../../codebase/frontend/lanes-compare.js#L472) |
+| els.viewerBranchNote.textContent | [branchCopy[other], comparisonDenoiseNotice(other), "Release the comparison key to return to your grade."].filter(Boolean).join(" ") | dynamic expression | codebase/frontend/lanes-compare.js:472 · [source](../../codebase/frontend/lanes-compare.js#L472) |
 | other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:541 · [source](../../codebase/frontend/lanes-compare.js#L541) |
 
 ### overlay ui
@@ -1739,11 +1745,11 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.lensSettingsNote.dataset.tooltip | applied?.applied ? &#96;Applied ${applied.profile?.lens_maker &#124;&#124; ""} ${applied.profile?.lens_model &#124;&#124; "selected profile"}. Re-development is required after changing these controls.&#96; : applied?.warning &#124;&#124; applied?.reason &#124;&#124; "Auto applies only one exact profile match. Off and Manual are always available." | dynamic expression | codebase/frontend/session-import.js:459 · [source](../../codebase/frontend/session-import.js#L459) |
-| module.title | available ? "" : unavailableReason | dynamic expression | codebase/frontend/session-import.js:485 · [source](../../codebase/frontend/session-import.js#L485) |
-| option.title | &#96;${profile.mount &#124;&#124; "Unknown mount"} · ${profile.distortion ? "distortion" : "no distortion data"} · ${profile.chromatic_aberration ? "CA" : "no CA data"} · ${profile.vignetting ? "vignetting" : "no vignetting data"}&#96; | dynamic expression | codebase/frontend/session-import.js:557 · [source](../../codebase/frontend/session-import.js#L557) |
-| els.lensSettingsNote.dataset.tooltip | Save or relink the durable source before re-development. | fixed | codebase/frontend/session-import.js:699 · [source](../../codebase/frontend/session-import.js#L699) |
-| els.lensSettingsNote.dataset.tooltip | Choose a manual Lensfun profile or switch to Auto/Off. | fixed | codebase/frontend/session-import.js:704 · [source](../../codebase/frontend/session-import.js#L704) |
+| els.lensSettingsNote.dataset.tooltip | applied?.applied ? &#96;Applied ${applied.profile?.lens_maker &#124;&#124; ""} ${applied.profile?.lens_model &#124;&#124; "selected profile"}. Re-development is required after changing these controls.&#96; : applied?.warning &#124;&#124; applied?.reason &#124;&#124; "Auto applies only one exact profile match. Off and Manual are always available." | dynamic expression | codebase/frontend/session-import.js:458 · [source](../../codebase/frontend/session-import.js#L458) |
+| module.title | available ? "" : unavailableReason | dynamic expression | codebase/frontend/session-import.js:484 · [source](../../codebase/frontend/session-import.js#L484) |
+| option.title | &#96;${profile.mount &#124;&#124; "Unknown mount"} · ${profile.distortion ? "distortion" : "no distortion data"} · ${profile.chromatic_aberration ? "CA" : "no CA data"} · ${profile.vignetting ? "vignetting" : "no vignetting data"}&#96; | dynamic expression | codebase/frontend/session-import.js:556 · [source](../../codebase/frontend/session-import.js#L556) |
+| els.lensSettingsNote.dataset.tooltip | Save or relink the durable source before re-development. | fixed | codebase/frontend/session-import.js:698 · [source](../../codebase/frontend/session-import.js#L698) |
+| els.lensSettingsNote.dataset.tooltip | Choose a manual Lensfun profile or switch to Auto/Off. | fixed | codebase/frontend/session-import.js:703 · [source](../../codebase/frontend/session-import.js#L703) |
 
 ### status manager
 

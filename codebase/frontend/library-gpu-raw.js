@@ -1196,7 +1196,7 @@
       }
       // A real photo never has a colour channel that is (almost) all exact zero.
       // One that does means a GPU step silently wrote nothing (November 1: teal
-      // and black 42 MP thumbnails). "Almost": Steve's faulty VRAM can sprinkle a
+      // and black 42 MP thumbnails). "Almost": faulty VRAM can sprinkle a
       // few stray values into the empty channel. Real photos peak near 29% zero
       // (crushed blacks). Treat it like a GPU memory failure: retry, then CPU.
       for (const [edge, r] of Object.entries(reduced)) r.planes.forEach((plane, c) => {

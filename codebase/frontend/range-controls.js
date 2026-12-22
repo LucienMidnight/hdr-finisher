@@ -547,9 +547,6 @@ function formatControlValue(path, value) {
   return numeric.toFixed(2);
 }
 
-// Only the fields Crop & Rotate itself owns -- Perspective has its own
-// independent Reset and shouldn't be swept up by this one.
-
 // Modifier markings describe the existing interaction; they never change a value.
 let hoveredInstrumentSlider = null;
 let sliderModifierKeys = {ctrlKey:false, shiftKey:false};

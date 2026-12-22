@@ -104,7 +104,6 @@
       const name=HDRExportPatterns.render(version.pattern,photo,1,version.name,model.draft.name);
       $("batch-example").textContent=`Example: ${version.subfolder?`${version.subfolder}/`:""}${name}${exportExtensionForFormat(version.settings.format)} · Invalid filename characters become _.`;
     }catch(error){$("batch-example").textContent=error.message;}
-    els.exportResizeMode.title=els.exportResizeMode.selectedOptions[0]?.textContent || "";
     const patternHelp=$("batch-pattern-help");patternHelp.dataset.tooltip=$("batch-example").textContent;patternHelp.setAttribute("aria-description",patternHelp.dataset.tooltip);
     $("batch-summary").textContent=`Each uses its last saved grade.${model.photos.some(p=>p.unsaved)?" Unsaved changes in Grade are not exported.":""}${model.photos.some(p=>hdrSkipped(p))?" HDR versions are skipped for SDR-only photos.":""}${model.photos.some(p=>p.hdr_compatibility==="unknown")?" HDR compatibility will be checked during export.":""}`;
     $("batch-footer-count").hidden=true;
@@ -322,7 +321,69 @@
     if (refuseBusyBatch()) return;
     await init();
     if (refuseBusyBatch() || !await setPhotos(paths) || refuseBusyBatch()) return;
-    const dialog=node("dialog","","application-dialog app-dialog");dialog.classList.add("batch-quick-dialog");const heading=node("h2","Quick export…"), select=node("select"), examples=node("p"), destination=node("input");for(const p of model.presets)select.append(new Option(p.name,p.id));select.value=model.presets.find(p=>p.id===localStorage.getItem("last-export-preset"))?.id||model.presets[0]?.id||"";destination.value=model.directory;destination.readOnly=!!desktop;const describe=()=>{const p=model.presets.find(p=>p.id===select.value);examples.textContent=p?p.versions.map(v=>`${v.name}: ${v.subfolder?`${v.subfolder}/`:""}${HDRExportPatterns.render(v.pattern,model.photos[0]||{source_path:"example.raw"},1,v.name,p.name)}${exportExtensionForFormat(v.settings.format)}`).join("\n"):"Create an export preset on the Export page first.";};select.onchange=describe;describe();const note=node("p",`${model.photos.length} ${model.photos.length===1?"photo":"photos"}. Each uses its last saved grade.${model.photos.some(p=>p.unsaved)?" Unsaved changes in Grade will not be exported.":""}${model.photos.some(p=>hdrSkipped(p,model.presets.find(x=>x.id===select.value)?.versions||[]))?" HDR versions are skipped for SDR-only photos.":""}${model.photos.some(p=>p.hdr_compatibility==="unknown")?" HDR compatibility will be checked during export.":""}`);dialog.append(heading,select,examples,destination,button("Choose folder…",async()=>{await folder();destination.value=model.directory;}),note,button("Open Export page",async()=>{await open(paths);dialog.close();dialog.remove();}),button("Cancel",()=>{dialog.close();dialog.remove();}),button("Export",async()=>{const preset=model.presets.find(p=>p.id===select.value);if(!preset)return;if(!refuseBusyBatch()){model.directory=destination.value;await run(preset,paths);}dialog.close();dialog.remove();}));const content=node("div","","app-dialog-content"),header=node("div","","application-dialog-header"),actions=node("div","","app-dialog-actions");for(const child of [...dialog.children]){if(child===heading)header.append(child);else if(child.tagName==="BUTTON"&&!child.textContent.startsWith("Choose folder"))actions.append(child);else content.append(child);}const folderButton=[...content.children].find(e=>e.tagName==="BUTTON");const folderRow=node("div","","directory-picker-row");if(folderButton){destination.before(folderRow);folderRow.append(destination,folderButton);}dialog.replaceChildren(header,content,actions);heading.id="batch-quick-title";dialog.setAttribute("aria-labelledby",heading.id);document.body.append(dialog);dialog.showModal();}
+    const dialog = node("dialog", "", "application-dialog app-dialog batch-quick-dialog");
+    const heading = node("h2", "Quick export…");
+    heading.id = "batch-quick-title";
+    dialog.setAttribute("aria-labelledby", heading.id);
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+
+    const select = help(node("select"), "Choose which versions to export from each photo’s last saved grade.");
+    select.setAttribute("aria-label", "Export preset");
+    for (const preset of model.presets) select.append(new Option(preset.name, preset.id));
+    const last = localStorage.getItem("last-export-preset");
+    select.value = model.presets.find(p => p.id === last)?.id || model.presets[0]?.id || "";
+    const selectedPreset = () => model.presets.find(p => p.id === select.value);
+    const examples = node("p"), note = node("p");
+    note.setAttribute("aria-live", "polite");
+
+    const destination = help(node("input"), "Exported files go here. Each version may use its own subfolder.");
+    destination.setAttribute("aria-label", "Destination folder");
+    destination.value = model.directory;
+    destination.readOnly = !!desktop;
+    const folderRow = node("div", "", "directory-picker-row");
+    folderRow.append(destination, button("Choose folder…", async () => {
+      await folder();
+      destination.value = model.directory;
+    }));
+    const start = button("Export", async () => {
+      const preset = selectedPreset();
+      if (!preset) return;
+      if (!refuseBusyBatch()) {
+        model.directory = destination.value;
+        await run(preset, paths);
+      }
+      dialog.close();
+    });
+    function describe() {
+      const preset = selectedPreset();
+      start.disabled = !preset;
+      examples.textContent = preset ? preset.versions.map(version => {
+        const prefix = version.subfolder ? `${version.subfolder}/` : "";
+        const example = HDRExportPatterns.render(version.pattern, model.photos[0] || {source_path:"example.raw"}, 1, version.name, preset.name);
+        return `${version.name}: ${prefix}${example}${exportExtensionForFormat(version.settings.format)}`;
+      }).join("\n") : "Create an export preset on the Export page first.";
+      const messages = [`${model.photos.length} ${model.photos.length === 1 ? "photo" : "photos"}. Each uses its last saved grade.`];
+      if (model.photos.some(p => p.unsaved)) messages.push("Unsaved changes in Grade will not be exported.");
+      if (preset && model.photos.some(p => hdrSkipped(p, preset.versions))) messages.push("HDR versions are skipped for SDR-only photos.");
+      if (model.photos.some(p => p.hdr_compatibility === "unknown")) messages.push("HDR compatibility will be checked during export.");
+      note.textContent = messages.join(" ");
+    }
+    select.onchange = describe;
+    describe();
+
+    const header = node("div", "", "application-dialog-header");
+    const content = node("div", "", "app-dialog-content");
+    const actions = node("div", "", "app-dialog-actions");
+    header.append(heading);
+    content.append(select, examples, folderRow, note);
+    actions.append(button("Open Export page", async () => {
+      await open(paths);
+      dialog.close();
+    }), button("Cancel", () => dialog.close()), start);
+    dialog.append(header, content, actions);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   let initializing;
   function init(){return initializing ||= buildUI();}
   async function buildUI(){document.body.classList.add("batch-export-ready");const rail=node("aside","","batch-preset-rail panel");rail.id="batch-preset-rail";
@@ -349,10 +410,9 @@
     help(editor.parentElement.querySelector("summary"),"Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions.");
     tabs.append(select,menuButton("Output version actions",versionActions));editor.append(tabs,versionName);
     const formatSection=els.exportFormat.closest("section"),profileSection=els.exportPreset.closest("section");
-    const format=section("Format & quality");format.append(field("Format",els.exportFormat),field("Quality profile",els.exportPreset),els.exportQualityRow,els.jpegxlFidelitySettings,els.exportFormatNote);formatSection.remove();profileSection.remove();
+    const format=section("Format & quality");format.append(field("Format",els.exportFormat),field("Quality profile",els.exportPreset),els.exportQualityRow,els.jpegxlFidelitySettings,els.exportFormatNote,$("export-preset-note"));formatSection.remove();profileSection.remove();
     els.exportFormat.setAttribute("aria-label","Format");els.exportFormat.removeAttribute("aria-labelledby");els.exportPreset.setAttribute("aria-label","Quality profile");els.exportPreset.removeAttribute("aria-labelledby");
     const finishing=section("Size & sharpening");
-    els.exportResizeMode.addEventListener("change",()=>{els.exportResizeMode.title=els.exportResizeMode.selectedOptions[0]?.textContent || "";});
     const resizeField=field("Resize",els.exportResizeMode);
     resizeField.firstElementChild.dataset.tooltip="Keep cropped size, set longest edge, or fit within width and height.";
     finishing.append(resizeField);

@@ -63,7 +63,7 @@
   const METHODS = { clean_grain: "Clean Grain" };
 
   function describe({ method, enabled, original, unavailable, error, frame, cpuBusy, canRetry, retryNote }) {
-    // Steve, Nov 21: say nothing while the GPU does its job. One line
+    // Say nothing while the GPU does its job. One line
     // appears only when the slower CPU route is in use (and why), or when
     // the method cannot run.
     if (!METHODS[method]) return null;

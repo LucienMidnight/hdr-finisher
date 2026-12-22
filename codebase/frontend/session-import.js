@@ -323,7 +323,6 @@ async function resetInterpretationToAuto() {
 
 function defaultInterpretationValue(session) {
   if (isDevelopedRawSession(session)) return "auto";
-  const transfer = (session.source.transfer_function || "").toLowerCase();
   const colorSpace = (session.source.source_color_space || "").toLowerCase();
   if (colorSpace.includes("2020")) return "linear_bt2020";
   if (colorSpace.includes("acescg")) return "linear_acescg";

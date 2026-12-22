@@ -66,7 +66,8 @@ for (const releaseEarly of [false, true]) {
     } else {
       assert.deepEqual(pixels, [83]);
       assert.deepEqual(presentations, ["sdr"]);
-      assert.match(els.viewerBranchNote.textContent, /Release V/);
+      assert.notEqual(els.viewerBranchNote.textContent, "HDR authored");
+      assert.equal(state.comparePeekActive, true);
       await ctx.endCompareHold();
       assert.deepEqual(pixels, [83, 49]);
       assert.deepEqual(presentations, ["sdr", "hdr"]);

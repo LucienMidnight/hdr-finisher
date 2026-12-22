@@ -54,7 +54,7 @@ function syncLocalMaskOverlayViewport() {
   const viewportRect = viewport.getBoundingClientRect();
   // The canvas normally stops at the photo so mask tints and Retouch marks
   // never spill onto the surrounding viewer. A Path's points and handles may
-  // sit outside the photo (Steve, November 8, 2026), so while one is being
+  // sit outside the photo, so while one is being
   // edited the canvas covers the visible viewer and renderLocalMaskOverlay
   // clips everything except the Path outline, points and handles to the photo.
   const photoRect = localPathGizmoReachesBeyondPhoto()

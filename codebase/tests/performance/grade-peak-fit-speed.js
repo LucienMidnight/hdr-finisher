@@ -18,7 +18,7 @@ async function main() {
     repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' },
     hsl: { type: 'boolean' }, 'hsl-feather': { type: 'boolean' }, texture: { type: 'boolean' },
     clarity: { type: 'boolean' }, 'clarity-probe': { type: 'boolean' }, 'clarity-off': { type: 'boolean' },
-    'film-finish': { type: 'boolean' }, 'film-probe': { type: 'boolean' }, 'clarity': { type: 'boolean' },
+    'film-finish': { type: 'boolean' }, 'film-probe': { type: 'boolean' },
     filter: { type: 'string' }, 'film-ablation': { type: 'string' },
     'matrix-mask': { type: 'string' }, 'matrix-photo': { type: 'string' }, 'no-film-checkpoint': { type: 'boolean' },
     output: { type: 'string', default: 'output/peakfit-speed.json' },

@@ -5,7 +5,7 @@
  * when it is not in use. The most important pair comes first; pairs drop off
  * the end when the bar is too narrow. */
 const keyHints = (() => {
-  const sliderItems = [["Ctrl", "fine"], ["Shift", "snap"], ["Double-click", "reset"], ["Click value", "to type"]];
+  const sliderItems = [["Ctrl", "fine"], ["Shift", "snap"], ["Double-click", "reset"], ["Double-click value", "to type"]];
   const providers = [];
   let zone = "panel";
   let shown = "";

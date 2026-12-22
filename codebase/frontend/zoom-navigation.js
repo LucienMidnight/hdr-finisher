@@ -685,7 +685,7 @@ async function refreshNavigationThumbnail(intent) {
       });
       if (!isCurrent()) return;
       if (response.status === 409) {
-        const conflict = await safeJson(response);
+        await safeJson(response);
         retryTransient("preview_conflict");
         return;
       }

@@ -2,9 +2,9 @@
 (() => {
   "use strict";
   const HOVER_DELAY_MS = 2500;
-  // Steve's neighbour decision is pending. Zero means every target waits.
+  // Zero keeps the full delay when moving between adjacent controls.
   const NEIGHBOUR_WINDOW_MS = 0;
-  const KEEP_SHORTCUT_ONLY = true; // Steve can remove labelled shortcut help here.
+  const KEEP_SHORTCUT_ONLY = true;
   const selector = '[data-tooltip], [data-tip], [data-native-tooltip], [title], button[aria-label], [role="separator"][aria-label], select, input[type="range"], .lane-switch button, .scope-title-wrap, .preview-title-wrap, .source-filename-wrap';
   function install() {
     if (window.HDRTooltips) return;

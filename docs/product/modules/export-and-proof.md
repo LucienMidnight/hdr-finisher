@@ -1,3 +1,7 @@
+## December 22 · Interface maintenance
+
+Quick export updates the saved-grade and HDR compatibility warning for the selected preset. Escape releases the dialog. Format help follows the active format and JPEG XL High fidelity explains the fixed precision. File generation and validation are unchanged.
+
 ## December 21 — Paired GPU transfer lifetime
 
 For shared memory output, the delivery owner reads each completed RGBA

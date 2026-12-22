@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const {defaultAppMemoryBytes} = require('../desktop/lib/application-preferences');
 const minimum = defaultAppMemoryBytes();
-const out = path.resolve(__dirname, '../output/review/theme-settings');
+const out = process.env.HDR_FINISHER_REVIEW_DIR ? path.join(process.env.HDR_FINISHER_REVIEW_DIR, 'theme-settings') : path.resolve(__dirname, '../output/review/theme-settings');
 fs.mkdirSync(out, {recursive:true});
 (async () => {
  const browser = await chromium.launch({headless:true});

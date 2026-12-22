@@ -3,7 +3,6 @@ window.HDRMediaBrowser = Object.freeze({
     const document = root.ownerDocument;
     const window = document.defaultView;
     const fetch = (url, options) => window.fetch(new URL(url, backendUrl), options);
-    const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
     const safeJson = async (response) => { try { return await response.json(); } catch { return null; } };
     const responseErrorMessage = (payload, fallback) => {
       const detail = payload?.detail;
