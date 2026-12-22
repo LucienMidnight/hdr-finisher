@@ -46,6 +46,20 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · Memory and performance review
+
+Steve requested a [focused rerun](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
+on the current scheduler and Electron 45. Two paired Texture checks passed
+on the Neo. Bypassing stock and grain did not double live updates.
+No product change. V1-031 remains open for the release recipe.
+
+The two-stage Opus review covered the seven open performance issues
+and other editing and delivery paths. The coordinator verified the
+[Library Clean Grain lead](../performance-table.md#december-22-2026--library-clean-grain-calculation-on-the-neo).
+Only a paired preview build has a credible 2× projection with matching
+test pixels. Neither a foreground speedup nor packaged support has been
+verified. Keep current memory limits and all release checks open.
+
 ## December 22 · V1-126 design tokens
 
 Neo coordinator from `647bd6e5`. The acceptance limit is zero change to

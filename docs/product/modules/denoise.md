@@ -1,3 +1,13 @@
+## December 22 — Library Clean Grain review
+
+[Two-worker check on the Neo](../../technical/performance-table.md#december-22-2026--library-clean-grain-calculation-on-the-neo).
+The existing compiled delivery loops matched the current packed fields
+for one synthetic screen preview. Whole-action speed remains unverified.
+Library still prepares each rendition separately. Any trial sharing
+corrections must check the source pixels, edit revision, geometry,
+measurement, fit and controls. Keep authored SDR separate and release
+scratch on cancellation, replacement, expiry or completion.
+
 ## December 21 — Unfinished Fit work
 
 Code review at `7505eeb8`. [Steve's session](../../technical/performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo)

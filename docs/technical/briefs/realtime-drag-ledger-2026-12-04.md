@@ -1,5 +1,13 @@
 # Realtime Grade drag ledger
 
+## December 22 — Film finish on Electron 45
+
+[Neo paired checks](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
+at 100% with Clean Grain and Portra 400. With enough Texture inputs
+to show a doubling, skipping stock and grain during motion took accepted
+updates from 25.0 to 28.5/s. Both runs passed the memory checks. Keep
+the full calculation. This comparison covers one continuous edit.
+
 ## December 21 — Private guide lifetime
 
 [DSC05622 on e8c16cab](../performance-table.md#integrated-neo-checks-at-e8c16cab).

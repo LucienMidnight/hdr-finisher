@@ -1,3 +1,69 @@
+## December 22, 2026 — Library Clean Grain calculation on the Neo
+
+Review at `f5e855ae`. In the [earlier Sony save](../../codebase/output/library-grade-single-6JtaFf/backend.log),
+two background 2560 px screen draws took 16.305 s SDR and 17.064 s HDR.
+CPU tile work took 15.826 and 16.584 s respectively. The model can be
+reused while the packed corrections are discarded after each draw.
+These are background times. A stored preview can avoid both draws.
+
+**Diagnostic only.** 8 GB A18 Pro MacBook Neo, battery, Low Power Mode
+off. [Synthetic 2560 × 1710 field](../../codebase/output/neo-pass/dec22-grain-check/fields.py),
+stock Clean Grain controls and fixed noise model. Two workers in fresh
+processes under the shared lock with one thread per numerical library.
+Compared the Library blend and pack functions with the same functions
+using the installed delivery interpolation and lift loops. Timed 20
+tiles including hashes. Excludes global fitting, file I/O, scheduling,
+upload and display. Peak is process RSS for the entire diagnostic.
+
+* [Current](../../codebase/output/neo-pass/dec22-grain-check/current.json)
+  12.71 s, 799 MB, then [compiled](../../codebase/output/neo-pass/dec22-grain-check/compiled.json)
+  6.49 s, 724 MB.
+* [Compiled](../../codebase/output/neo-pass/dec22-grain-check/repeat-compiled.json)
+  6.13 s, 728 MB, then [current](../../codebase/output/neo-pass/dec22-grain-check/repeat-current.json)
+  13.77 s, 821 MB.
+
+Every packed tile digest matched across all four runs. The two ratios
+of 1.96× and 2.24× do not establish a 2× single-picture gain. For
+matching inputs only, one calculation shared across both draws at the
+slower ratio would cost about 9.4 s including the existing 0.96 s of
+other draw work. That leaves about 14.5 s for unchanged work outside
+the draws before the whole action misses 2×. This projection assumes
+negligible new overhead. Measure an uncached Build Previews action
+through both stored previews before making any speed claim.
+
+## December 22, 2026 — Film finish retest on the Neo
+
+Steve asked whether the [earlier Texture result](#december-21-2026--film-finish-during-texture-drags-on-the-neo)
+survived the scheduler and runtime changes. Local `f5e855ae`, Electron
+45.8.2 / Chromium 156.0.8078.159, MacBook Neo A18 Pro, 8 GB, battery,
+Low Power Mode off, 1408 × 794 at 2×. DSC05622.ARW, heavy HDR at 100%,
+Clean Grain, Portra 400, Local Clarity, Bloom amount zero, Scopes collapsed.
+Compare within each run. Keep the 15% drag noise allowance.
+
+The [paired probe](../../codebase/output/v1-117/film-dec22/paired.js)
+used the current Grade workflow and the earlier test shader in disposable
+windows. Each round trip moved Texture 25 → 95 → 25. A ran the full
+calculation. B skipped stock and grain during movement, retaining Halation
+and the write. B changes test pixels. Release restored the full shader.
+No GPU timestamps. Count distinct accepted live generations over the
+whole drag, including first response. These counts cannot establish
+physical display cadence.
+
+* [ABBA](../../codebase/output/v1-117/film-dec22/workflow.json), 40.2–40.3
+  distinct inputs/s. A accepted 160 draws in 5.956 s (26.87/s), B 185
+  in 5.961 s (31.04/s). The input rate could not show a doubling.
+* [BAAB](../../codebase/output/v1-117/film-dec22/fast/workflow.json),
+  [15 ms input spacing](../../codebase/output/v1-117/film-dec22/faster.js),
+  66.1–67.5 distinct inputs/s. A accepted 89 in 3.562 s (24.98/s),
+  B 102 in 3.579 s (28.50/s). Median first response 79 / 70 ms,
+  release to exact 70 / 72 ms. Doubling required 49.97/s.
+
+Both passed with exact completion, no fallback or reported pressure
+incident. Peak app 2.495 / 2.539 GB, GPU allocator 575 / 568 MB,
+minimum available 3.006 / 2.749 GB. The 1.16× and 1.14× differences
+straddle the noise allowance. No evidence for 2× from this pass alone.
+Stock selection, zoom and other grades remain separate questions.
+
 ## December 22, 2026 — DNG inspection on the Neo
 
 V1-125, `3249e1ac` with the XML guard, MacBook Neo A18 Pro, 8 GB,
