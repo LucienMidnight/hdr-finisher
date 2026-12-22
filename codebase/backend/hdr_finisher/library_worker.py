@@ -430,7 +430,7 @@ class LibraryWorker:
 
     @staticmethod
     def decoder_timeout(path):
-        # Steve approved per-type baselines scaled by source size, capped at
+        # Per-type baselines scaled by source size, capped at
         # five minutes of active work. Queueing and Grade pauses are excluded.
         suffix = Path(path or "").suffix.lower()
         baseline = {".dng": 135, ".avif": 81, ".exr": 16, ".png": 15,

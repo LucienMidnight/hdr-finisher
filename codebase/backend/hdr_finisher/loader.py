@@ -253,7 +253,7 @@ def load_image(
         metadata["linear_reference_note"] = (
             "Source 1.0 diffuse white normalized to HDR Finisher scene-linear 0.18 diffuse white."
         )
-    # A plain SDR file is a finished picture (Steve, 2026-10-19): the file is
+    # A plain SDR file is a finished picture: the file is
     # the SDR rendition, as a gain-map file's base is, and HDR shows it with
     # its white at reference white. No generated SDR, no extra brightening.
     reference_started = perf_counter()

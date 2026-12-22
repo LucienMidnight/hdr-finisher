@@ -1469,8 +1469,8 @@ def _concave_shoulder(params: _PeakFitParameters, detail: float) -> _PeakFitPara
     Per-channel modes run each channel through the shoulder separately. If the
     slope rises again near the peak (high Highlight Detail), a bright channel
     on that steep end gains on a dimmer one still in the flat middle, so the
-    hue turns back on itself: orange, magenta, orange bands around the sun
-    (Steve, October 22, 2026). A cubic Hermite from 0 to 1 is concave when
+    hue turns back on itself: orange, magenta, orange bands around the sun.
+    A cubic Hermite from 0 to 1 is concave when
     3 - 2*m0 <= m1 <= (3 - m0) / 2; Detail picks a point in that range (with a
     small margin off the top), so 0% is the flattest top and 100% the most
     contrast that still keeps hue moving one way.
@@ -1666,8 +1666,8 @@ def _compress_sdr_highlights(
         detail = np.clip(float(getattr(sdr, "highlight_compression_peak_detail", 35.0)) / 100.0, 0.0, 1.0)
         curve_bias = np.clip(float(getattr(sdr, "highlight_compression_bias", 0.0)) / 100.0, -1.0, 1.0) * 0.6
         params = _peak_fit_parameters(start_stop, target_stop, peak_stop, detail, curve_bias)
-        # Per-channel modes keep hue moving one way near the peak (Steve,
-        # October 22, 2026): Attenuate with a concave shoulder throughout,
+        # Per-channel modes keep hue moving one way near the peak:
+        # Attenuate with a concave shoulder throughout,
         # Smooth color rolloff with concave ratios under its own brightness.
         concave = _concave_shoulder(params, float(detail))
         if attenuate:
@@ -1839,7 +1839,7 @@ def _compress_scene_highlights(
             # set, so brightness, Highlight Detail and every grey are as
             # before. The other channels keep their ratio to it as a concave
             # shoulder would set it, so hue never turns back near the peak
-            # (orange-magenta bands at high Detail, Steve, October 22, 2026).
+            # (orange-magenta bands at high Detail).
             concave = _concave_shoulder(params, detail)
             brightest = np.maximum(compression_signal, np.float32(1e-12))
             scale = (_peak_fit_map(brightest, params) / _peak_fit_map(brightest, concave)).astype(np.float32)

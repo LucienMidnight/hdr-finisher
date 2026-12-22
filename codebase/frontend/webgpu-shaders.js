@@ -2753,13 +2753,6 @@ fn denoiseGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         0.0206155922 * rgb.r + 0.1095697729 * rgb.g + 0.8698146349 * rgb.b
       );
     }
-    fn acescgToP3(rgb: vec3f) -> vec3f {
-      return vec3f(
-        1.3793363837 * rgb.r - 0.3112868172 * rgb.g - 0.0680495665 * rgb.b,
-       -0.0687964722 * rgb.r + 1.0799570656 * rgb.g - 0.0111605934 * rgb.b,
-       -0.0022666792 * rgb.r - 0.0417050150 * rgb.g + 1.0439716942 * rgb.b
-      );
-    }
     fn acescgToBt2020(rgb: vec3f) -> vec3f {
       return vec3f(
         ${acescgToBt2020Wgsl}
@@ -3791,10 +3784,6 @@ fn denoiseGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     fn sampleFilm(coordinate: vec2i) -> vec3f {
       return textureLoad(sourceTexture, boundedCoordinate(coordinate), 0).rgb;
     }
-    fn outputRelativeOffset(percentDiagonal: f32, maximumRadius: i32) -> i32 {
-      let dimensions = frameDimensions();
-      return clamp(i32(round(length(dimensions) * max(percentDiagonal, 0.0) / 100.0)), 1, maximumRadius);
-    }
     fn filmPixelsPerMm(dimensions: vec2f) -> f32 {
       var pixelsPerMm = max(dimensions.x / p[${GPU_PARAMS.FILM_GATE_WIDTH_MM}], dimensions.y / p[${GPU_PARAMS.FILM_GATE_HEIGHT_MM}]);
       if (p[${GPU_PARAMS.FILM_GATE_AXIS}] > 0.5 && p[${GPU_PARAMS.FILM_GATE_AXIS}] < 1.5) { pixelsPerMm = dimensions.y / p[${GPU_PARAMS.FILM_GATE_HEIGHT_MM}]; }
@@ -3860,10 +3849,6 @@ fn denoiseGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     fn filmHighlightMask(rgb: vec3f, sensitivity: f32) -> f32 {
       let threshold = 0.92 - 0.50 * clamp(sensitivity, 0.0, 1.0);
       return smoothRange(threshold, threshold + 0.16, filmSignalFromLuma(max(filmLuma(rgb), 0.0)));
-    }
-    fn qualifiedSample(coordinate: vec2i, sensitivity: f32) -> vec3f {
-      let rgb = sampleFilm(coordinate);
-      return rgb * filmHighlightMask(rgb, sensitivity);
     }
 
     fn qualifiedLuma(coordinate: vec2i, sensitivity: f32) -> f32 {

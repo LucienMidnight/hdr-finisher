@@ -990,7 +990,7 @@ class DenoiseAnalysisSettings(BaseModel):
 class DenoiseDocumentSettings(BaseModel):
     """One Denoise for the photo, applied to both the HDR and SDR renditions.
 
-    Steve, December 5, 2026: Denoise is a global adjustment, locked between
+    Denoise is a global adjustment, locked between
     HDR and SDR, so the two renditions can never disagree about noise.
     """
 
@@ -1063,7 +1063,7 @@ class RawHighlightReconstructionSettings(BaseModel):
 class RawPixelCleanupSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Steve, November 25: both on by default for new photos; grades that saved
+    # Both on by default for new photos; grades that saved
     # them off keep them off.
     remove_hot_pixels: bool = True
     even_out_specks: bool = True
@@ -1097,7 +1097,7 @@ class SourceReference(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def keep_saved_pixel_cleanup_off(cls, value: Any) -> Any:
-        # Pixel cleanup defaults on for new photos (Steve, November 25). A grade
+        # Pixel cleanup defaults on for new photos. A grade
         # saved before an option existed never chose it, so it stays off.
         if not isinstance(value, dict) or not isinstance(value.get("raw_import_settings"), dict):
             return value

@@ -1,4 +1,4 @@
-"""Header-only pixel counts and Steve's approved per-format estimates."""
+"""Header-only pixel counts and approved per-format estimates."""
 from pathlib import Path
 from .library_scheduler import MINIMUM
 from . import app_memory
@@ -123,7 +123,7 @@ def dimensions(path):
             return raw.sizes.raw_width, raw.sizes.raw_height
 
 
-# Steve, November 2: complete decode peaks plus 25%, rounded up. Confirmed
+# Complete decode peaks plus 25%, rounded up. Confirmed
 # gain-map AVIF only; plain AVIF and primary-only quick previews stay unchanged.
 AVIF_GAIN_MAP_RATE = 50
 
@@ -210,7 +210,7 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
         if kind == "cpu":
             from .library_gpu_raw import xtrans_cpu
             if xtrans_cpu(path):
-                # Steve, November 1: measured Grade route peak plus 25%.
+                # Measured Grade route peak plus 25%.
                 return max(MINIMUM, 45*width*height), ""
         # Embedded JPEGs use the approved DCT-scaled quick route. Other
         # embedded formats keep a conservative full-source preview estimate.
@@ -244,7 +244,7 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
                         plan(for_estimate(inspect_dng(Path(path))))
                     except NotEligible:
                         return max(MINIMUM,7*width*height), ""
-                    # Steve, November 1: mandatory RGB corrections retain full
+                    # Mandatory RGB corrections retain full
                     # RGB samples, so use the existing DNG rate, not sensor RAW.
                     return estimate_pixels(".dng",width,height,kind), ""
         if kind == "source" and edge <= 2560 and width*height >= 100_000_000:
@@ -253,7 +253,7 @@ def estimate_details(path, kind="source", ceiling=None, edge=2560):
                 return max(MINIMUM, rate*width*height), ""
         return estimate_pixels(Path(path).suffix, width, height, kind), ""
     except Exception:
-        # Steve, October 31: no invented per-type maximum. Decode errors are
+        # No invented per-type maximum. Decode errors are
         # reported only if decoding subsequently fails, never by admission.
         return ceiling, "unknown size"
 

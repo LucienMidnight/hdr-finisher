@@ -15,7 +15,7 @@ VERSION = "library-rgb-reduced-v6"
 
 
 
-# Steve, November 2, 2026: the Library assumes a starting interpretation for
+# The Library assumes a starting interpretation for
 # untagged or unrecognised colour instead of refusing the photo. Integer
 # samples are taken as sRGB, floating-point samples as linear Rec.709. A colour
 # space chosen in Grade always wins. Nothing is saved for an assumption.

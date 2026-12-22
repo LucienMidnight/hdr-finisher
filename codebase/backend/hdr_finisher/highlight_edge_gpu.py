@@ -67,7 +67,7 @@ def _safe_noop_input(image, cancelled):
 def reconstruct(image, ratio, expand, cancelled=None):
     """GPU edge colour, or (None, diagnostics) when the caller must use the CPU.
 
-    One attempt (Steve, November 6, 2026; master PRD, GPU fallback rule): a
+    One attempt (master PRD, GPU fallback rule): a
     rejected result is not retried, because the range check cannot rule out
     subtler damage from the same faulty run.
     """

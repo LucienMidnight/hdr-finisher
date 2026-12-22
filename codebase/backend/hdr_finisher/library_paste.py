@@ -278,7 +278,7 @@ class LibraryPaste:
             ['source.raw_import_settings.lens.'+key for key in ('mode','distortion','chromatic_aberration','vignetting')])
         add('highlight-reconstruction','Highlight reconstruction','RAW development, lens and reconstruction',None,
             leaves(raw['highlight_reconstruction'],'source.raw_import_settings.highlight_reconstruction'))
-        # One Denoise for both renditions (Steve, December 5, 2026), placed as in Grade.
+        # One Denoise for both renditions, placed as in Grade.
         add('denoise','Denoise','Denoise',None,['denoise.enabled']+leaves(grade['denoise']['controls'],'denoise.controls'))
         geometry=leaves(grade['global_adjustments']['shared']['geometry'],'global_adjustments.shared.geometry')
         add('geometry','Crop & rotate','Crop & rotate / Perspective',None,[path for path in geometry if '.perspective_' not in path])

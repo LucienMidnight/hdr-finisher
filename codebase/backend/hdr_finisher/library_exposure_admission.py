@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-RATE = 12  # Steve approved November 10; measured peak plus at least 25%.
+RATE = 12  # Measured peak plus at least 25%.
 
 
 def _canon_size(path, page):

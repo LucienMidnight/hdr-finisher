@@ -8,7 +8,7 @@ from concurrent.futures import CancelledError
 from math import ceil
 from time import monotonic
 
-# Steve, November 3, 2026: 2x the slower 42/48 MP measurement, capped.
+# Twice the slower 42/48 MP measurement, capped.
 MEASURED_SLOWEST_SECONDS = 32.7
 UPPER_CAP_SECONDS = 120
 RECONSTRUCTION_TIMEOUT_SECONDS = min(UPPER_CAP_SECONDS, ceil(2 * MEASURED_SLOWEST_SECONDS))

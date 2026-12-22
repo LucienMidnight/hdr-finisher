@@ -820,7 +820,7 @@ class SessionStore:
             from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
             from .denoise_measurement import scene_noise_floor, with_noise_floor
             noise = with_noise_floor(estimate_adaptive_model(source), scene_noise_floor(session, edge=LOCAL_MATCH_EDGE))
-            # One Denoise for both renditions (Steve, December 5, 2026).
+            # One Denoise for both renditions.
             controls = AdaptiveControls(**document.denoise.controls.model_dump())
             source = resolve_adaptive(source, noise, controls)
             if sdr_reference is not None and document.global_adjustments.sdr.use_authored_base:

@@ -14,7 +14,7 @@ from .resource_preflight import system_reserve_bytes
 MINIMUM = FAST_BYTES = 64_000_000
 FAST_COUNT = 4
 DEVELOPMENTS = 1 if os.environ.get("HDR_FINISHER_LIBRARY_GPU_DEVELOPMENTS") == "1" else 2
-SAVES = 2  # Steve approved the provisional bound in this chat, October 31.
+SAVES = 2  # Provisional limit on concurrent saves.
 FLOOR = 1_000_000_000
 STARTING = 1_300_000_000
 # A job that fits an empty app is never refused. When freeing pictures did not
@@ -274,7 +274,7 @@ class Scheduler:
                 count = self.overrun_counts[kind] = self.overrun_counts.get(kind, 0)+1
                 if count >= 2:
                     log("library_estimate_proposal", file_type=kind, overrun_count=count,
-                        action="Steve to review estimate; approved rate unchanged", **fields)
+                        action="Review estimate; approved rate unchanged", **fields)
 
     def update_gpu(self, budget, external=0, paused=False, *, budget_known=False):
         with self.lock:

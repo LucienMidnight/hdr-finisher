@@ -222,7 +222,7 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
     from .library_gpu_raw import xtrans_cpu
     from .cpu_budget import raw_threads, logical_cpus, native_threads
     xtrans = xtrans_cpu(path)
-    # Untagged colour gets the Library's starting assumption (Steve, Nov 2);
+    # Untagged colour gets the Library's starting assumption;
     # the assumption is never written into the photo's document.
     from .library_rgb import assumed_interpretation
     assumed = assumed_interpretation(path, inputs["interpretation_override"])

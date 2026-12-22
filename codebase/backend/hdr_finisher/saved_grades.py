@@ -14,7 +14,7 @@ SECTION_VERSIONS = {name: 1 for name in (
     *SECTION_NAMES, "geometry", "local_adjustments", "repairs", "denoise",
     "source", "interpretation_override", "framing", "sdr_match")}
 SECTION_VERSIONS.update(hsl=2, local_adjustments=2)  # Spatial feather extends beyond hue qualification.
-SECTION_VERSIONS.update(denoise=2)  # One Denoise for both renditions (Steve, December 5, 2026).
+SECTION_VERSIONS.update(denoise=2)  # One Denoise for both renditions.
 # Removed controls' neutral values, for notices only; never converts an old grade.
 REMOVED_DEFAULTS = {
     "lift": 0, "gamma": 0, "gain": 0, "shadow_lift": 0, "shadow": 0,

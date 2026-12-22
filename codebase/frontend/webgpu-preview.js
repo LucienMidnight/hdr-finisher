@@ -1564,7 +1564,6 @@
         sum + (entry.detailATexture && entry.detailBTexture ? entry.width * entry.height * 8 * 2 : 0)
           + (entry.detailPyramid?.byteSize || 0)
       ), 0);
-      const gradingIntermediateBytes = gradingCoreBytes + gradingSpatialBytes + gradingDetailBytes;
       const denoiseCache = this.denoiseSourceSelector?.cache;
       const hasMeasuredDenoiseEvidence = denoiseCache?.levels?.some((level) => Array.isArray(level.evidence));
       const measuredDenoiseEvidenceBytes = hasMeasuredDenoiseEvidence
@@ -3403,7 +3402,7 @@
       );
       const contract = graphScaleContract();
       if (sourceOptions?.hslPreparedMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
-      let { halo, detailHalo, spatialHalo } = this.composedTileHalo(frame.width, frame.height, params, activeLocals, lane);
+      let { halo } = this.composedTileHalo(frame.width, frame.height, params, activeLocals, lane);
       const selector = this.denoiseSourceSelector;
       const adaptive = !sourceOptions?.originalSource && this.adaptiveDenoiseSelected();
       const denoiseActive = adaptive || Boolean(
@@ -6366,7 +6365,6 @@
       const detailResultView = graph.detailResultTexture?.createView();
       const detailLogLumaView = detailLogLuma ? graph.detailLogLumaTexture.createView() : null;
       const detailExtremaLogView = detailLogLuma ? graph.detailLogLumaTexture.createView({dimension: "2d-array"}) : null;
-      const filmView = graph.filmTexture.createView();
       const finishView = graph.finishTexture.createView();
       // No finished picture exists in the noise view, so there is no peak to
       // measure, and reading back an unwritten grid would report a stale one.
@@ -6789,7 +6787,6 @@
       // presenting pass composites into the retained target instead and copies
       // that to the canvas once the frame is complete.
       const canvasView = presentationTarget ? presentationTarget.texture.createView() : null;
-      let placeholderDrawn = false;
       if (regionOnly && canvasView) {
         const placeholder = options.allowPlaceholder && !noiseView && !pictureRegion
           ? this.placeholderFor(canvas, options.sessionId, lane, options.geometrySignature || "{}")
@@ -6802,7 +6799,6 @@
           fill.setPipeline(pipelines.placeholder);
           fill.setBindGroup(0, this.bindGraphResources(view, view, { buffer: this.paramBuffer }, view));
           fill.draw(3);
-          placeholderDrawn = true;
         }
         fill.end();
       }
@@ -10469,7 +10465,6 @@
       if (optionalGuide && !stream) return withoutGuide();
       const stride = workCount(rowRatio, height, gridHeight, Math.max(1,
         Math.floor((tileRows - (stream ? 0 : sourceReach)) / rowRatio)), workEdge - 2 * margin - alignmentPad);
-      const fullWidth = width <= Math.min(workEdge, sourceTransport().SOURCE_TILE_REQUEST_EDGE);
       const columns = workCount(columnRatio, width, gridWidth, gridWidth,
         (Math.min(4096, workEdge - 2 * margin - alignmentPad)));
       if (stream && stride < stream.first) return withoutGuide();
@@ -14173,8 +14168,6 @@
         pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh, writes?.halation.output);
       };
       const finish = pipelines.finish;
-      const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
-        || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
       if (options.finishedInput) {
         pass(finishView, pipelines.scan, bind(options.finishedInput, bloomView, originalView),
           width, height, writes?.scan);

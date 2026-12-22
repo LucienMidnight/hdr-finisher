@@ -222,9 +222,8 @@ def _colour_pass(chroma, noise, limit, dark, reach, tap, centre, native=None):
 
 
 # A colour edge must continue this far along itself (both ways) to count as
-# an edge. Splotches up to about 30 pixels across do not. Steve, November 25:
-# the shorter 5-pixel check protected the splotches' own rims all over flat
-# backgrounds.
+# an edge. Splotches up to about 30 pixels across do not. A 5-pixel check protected
+# the splotches' own rims on flat backgrounds.
 EDGE_CONTINUES = (5, 10, 15)
 
 

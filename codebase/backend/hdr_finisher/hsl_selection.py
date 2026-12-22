@@ -162,8 +162,8 @@ def prepare_fields(ab, guide, scale=1.0, origin=(0, 0), *, frame_width=None):
     kernel = np.exp(-.5 * (np.arange(-geo.taps, geo.taps + 1) / geo.sigma) ** 2)
     kernel = (kernel / kernel.sum()).astype(np.float32)
     coarse = _filter_columns(coarse, kernel, origin[0], frame_width, geo.cell)
-    # No bright-spot protection: small bright spots follow their surroundings
-    # (Steve, 2026-10-27; excluding them left harsh dots when darkening).
+    # No bright-spot protection: small bright spots follow their surroundings.
+    # Excluding them left harsh dots when darkening.
     return PreparedSelection(coarse, guide, geo, origin, min(1, max(MIN_SCALE, float(scale))), frame_width)
 
 

@@ -1,4 +1,4 @@
-"""Which files the Library lists and reads (Steve, October 30, 2026: be restrictive).
+"""Which files the Library lists and reads.
 
 One rule set for folder scans, the index walk, the add-folder browser and file
 checks. See docs/technical/archive/briefs/library-resource-scheduler-design-2026-10-30.md,
@@ -146,7 +146,7 @@ _CANONICAL = {"jpeg": ".jpg", "png": ".png", "tiff": ".tif", "jxl": ".jxl", "exr
 def decode_suffix(path) -> str:
     """The extension to decode a non-RAW file as: its own, unless its contents
     are a different supported format. iPhone edited copies (IMG_E….HEIC) are
-    often JPEGs; measured on October 30, about 0.4% of Steve's HEIC files.
+    often JPEGs; measured on October 30, about 0.4% of the sampled HEIC files.
     Camera RAW and DNG files keep their own route."""
     suffix = Path(str(path)).suffix.lower()
     if suffix not in _RGB_SUFFIXES:

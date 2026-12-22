@@ -35,7 +35,7 @@ BAND_ROWS = 128
 STRENGTH = 2.0
 MARGINS = (0.003, 0.006, 0.012, 0.025, 0.05, 0.1)
 CODEC_LIMIT_NITS = 10000.0
-# Steve, 2026-11-14: accept initial encodes within this allowance unchanged.
+# Accept initial encodes within this allowance unchanged.
 ENCODING_ALLOWANCE = 0.01
 
 

@@ -18,7 +18,7 @@ def linked_creative_changed(previous, updated):
 
 
 def linked_highlight_order_is_safe(hdr, target, candidate):
-    """Steve, Nov 16: only additional inversions beyond the target fail.
+    """Only additional inversions beyond the target fail.
 
     Identical HDR-brightness quantiles, inclusive bins, sample minimum and
     .005 allowance to the independent diagnostic. That diagnostic is unchanged.
