@@ -80,7 +80,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/film-presets.test.js | Film stock fact chips remain in place until the displayed stock facts change | 7 | 0.0391 | 0.0229 |  |
 | tests/film-select-preview.test.js | arrows are temporary; a changed commit makes exactly one undo to the opening value | 8 | 0.0036 | 0.0035 |  |
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0092 |  |
-| tests/font-tokens.test.js | size tokens never go below the minimum | 4 | 0.1347 | 0.0797 |  |
+| tests/font-tokens.test.js | size tokens never go below the minimum | 6 | 0.1347 | 0.1282 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0538 |  |
 | tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 52 | 9.1337 | 23.4001 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 4 | 0.8544 | 0.9555 |  |

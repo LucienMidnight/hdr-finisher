@@ -59,3 +59,96 @@ test('editor and splash styles use the shared palette and type metrics',()=>{
  }
  assert.deepEqual(bad,[]);
 });
+
+// Keep this check usable in the deterministic job, which runs Node without
+// npm install. Inspect declarations, not picker values, SVG paths, or the
+// colours of the image/overlay pixels drawn into a canvas.
+function styleFindings(source, file) {
+ const findings=[];
+ const report=(kind,detail)=>findings.push({file,kind,detail});
+ const css=(text)=>{
+  const clean=withoutFontFaces(text.replace(/\/\*[^]*?\*\//g,'').replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi,'url()'));
+  for(const [,selector,block] of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+   const icon=/(?:\bsvg|\.window-control img|[.-]icon(?:\.sm)?|\.product-(?:logo|mark)|\.mark)(?:::[\w-]+)?\s*$/i.test(selector)
+     || /(?:^|;)\s*(?:-webkit-)?mask:\s*(?:url|var)\(/i.test(block);
+   for(const [,key,raw] of block.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)){
+    const prop=key.toLowerCase(),value=raw.replace(/\s*!important\s*$/i,'').trim();
+    const detail=selector.trim()+' { '+key+': '+value+' }';
+    if(file==='visual-tokens.css'&&key.startsWith('--')){
+     if(/\bcolor-mix\s*\(/i.test(value)&&!['--accent-strong','--accent-low'].includes(key))report('mix',detail);
+     continue;
+    }
+    const literal=value.replace(/var\(\s*--[\w-]+\s*\)/gi,'').trim();
+    if(/\bcolor-mix\s*\(/i.test(value))report('mix',detail);
+    else if(/#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color|light-dark)\s*\(/i.test(literal)
+      || /(?<![\w-])(?:black|white|red|green|blue|gray|grey|yellow|orange|cyan|magenta|purple|lime|pink)\b/i.test(literal)
+      || (/^(?:color|background(?:-color)?|fill|stroke|[\w-]+-color)$/.test(prop)&&/^[a-z]+$/i.test(literal)&&!/^(none|currentColor|transparent|CanvasText|Highlight|inherit|initial|unset|revert)$/i.test(literal)))report('colour',detail);
+    if(/^border(?:-[\w-]+)?-radius$/.test(prop)&&!/^(?:(?:0|inherit|initial|unset|\/)\s*)*$/.test(literal))report('corner',detail);
+    if(/^(?:box|text)-shadow$/.test(prop)&&!/^(?:none|inherit|initial|unset|[,\s]*)$/.test(literal))report('shadow',detail);
+    if(/^(?:filter|backdrop-filter|--[\w-]+-filter)$/.test(prop)&&/\b(?:drop-shadow|brightness|invert|grayscale|hue-rotate|saturate|contrast)\(/i.test(literal))report('effect',detail);
+    if(/^(?:font(?:-size|-weight|-family)?|letter-spacing|line-height)$/.test(prop)&&!/^(?:inherit|initial|unset|0|[\s/]*)$/.test(literal))report('type',detail);
+    if(icon&&value!=='100%'&&/^(?:(?:min-|max-)?(?:width|height)|flex(?:-basis)?)$/.test(prop)&&/\d(?:px|r?em|pt|%)/.test(literal))report('icon',detail);
+   }
+  }
+ };
+ if(file.endsWith('.css'))css(source);
+ else {
+  for(const [,style] of source.matchAll(/<style\b[^>]*>([^]*?)<\/style>/gi))css(style.replaceAll('{{','{').replaceAll('}}','}'));
+  for(const [,quote,style] of source.matchAll(/(?:\sstyle\s*=|\.style\.cssText\s*=)\s*(["'`])([^]*?)\1/gi))css('inline{'+style+'}');
+  for(const [,prop,q,val] of source.matchAll(/\.style\.(\w+)\s*=\s*(["'`])([^]*?)\2/g)){
+   css('inline{'+prop.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+val+'}');
+  }
+  for(const [,prop,q,val] of source.matchAll(/\bstyle\.setProperty\(\s*["']([\w-]+)["']\s*,\s*(["'`])([^]*?)\2/g))css('inline{'+prop+':'+val+'}');
+  if(/\bcolor-mix\s*\(/i.test(source)&&!findings.some(f=>f.kind==='mix'))report('mix','colour recipe outside the palette');
+  if(/\bbackgroundColor\s*:[^;\n]*#[a-f0-9]{6}\b/i.test(source))report('native','window background');
+ }
+ return findings;
+}
+
+test('design check catches literal and mixed UI styles without treating image data as styling',()=>{
+ for(const [file,source,kind] of [
+  ['new.css','a{display:block;color:color-mix(in srgb,var(--accent),transparent)}','mix'],
+  ['visual-tokens.css',':root{--new:color-mix(in srgb,var(--accent),white)}','mix'],
+  ['new.css','a:hover{background:linear-gradient(white,var(--panel))}','colour'],
+  ['new.css','a{border-top-left-radius:2px!important}','corner'],
+  ['new.css','a{box-shadow:0 0 1px var(--shadow)}','shadow'],
+  ['new.css','a{filter:drop-shadow(0 0 2px var(--accent))}','effect'],
+  ['new.css','@media(width>500px){button svg{width:16px}}','icon'],
+  ['new.html','<style>button:focus{font:12px system-ui}</style>','type'],
+  ['new.html','<div style="border-radius:50%"></div>','corner'],
+  ['new.js',"x.style.setProperty('--edge', 'oklch(70% 0 0)')",'colour'],
+  ['new.js',"x.style.borderColor='red'",'colour'],
+  ['new.js',"x.style.cssText='display:block;letter-spacing:.1em'",'type'],
+ ])assert.ok(styleFindings(source,file).some(item=>item.kind===kind),source);
+ assert.deepEqual(styleFindings('input.value="#ff263d"; ctx.fillStyle="rgb(1 2 3)"; x.style.color="var(--text)"','new.js'),[]);
+ assert.deepEqual(styleFindings('button svg{width:var(--chevron-size);fill:currentColor}a{border-radius:var(--radius) 0;box-shadow:var(--plate-lift)}','new.css'),[]);
+});
+
+test('editor, Library, launcher, Proof and splash cannot add hardcoded styles during V1-126',()=>{
+ // Outstanding review counts, not approved values. Remove each entry as
+ // Steve signs off the replacement. A new file or category starts at zero.
+ const pending={
+  'control-panel.css':{corner:1,icon:13},
+  'hsl.css':{corner:2,effect:1},
+  'launcher.html':{corner:3,effect:1},
+  'library-picker.css':{icon:2},
+  'photo-library.css':{icon:6,corner:1,mix:2},
+  'styles.css':{effect:10,corner:49,icon:26,mix:24,colour:1},
+  'visual-controls.css':{mix:5,icon:23,corner:5},
+  '../desktop/splash/splash.css':{icon:2},
+  '../backend/hdr_finisher/main.py':{colour:3,type:1},
+  '../desktop/main.js':{native:1},
+  '../desktop/lib/splash-window.js':{native:1},
+  '../../docs/design/component-sheet.html':{icon:4,mix:4,corner:4,shadow:1},
+ };
+ const files=[...sources,...fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!sources.includes(f)), '../backend/hdr_finisher/main.py', '../desktop/main.js',
+  '../desktop/lib/splash-window.js','../../docs/design/component-sheet.html'];
+ const findings=files.flatMap(file=>styleFindings(fs.readFileSync(path.join(dir,file),'utf8'),file));
+ const counts={};
+ for(const {file,kind} of findings){
+  counts[file]??={};
+  counts[file][kind]=(counts[file][kind]||0)+1;
+ }
+ const excess=findings.filter(({file,kind})=>counts[file][kind]>(pending[file]?.[kind]??0));
+ assert.deepEqual(excess,[]);
+});
