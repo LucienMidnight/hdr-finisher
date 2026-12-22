@@ -563,3 +563,23 @@ Keep historical evidence in its original location and link it via `source`.
    Treat the duration as a recommendation. Steve decides release timing.
    Never push or tag without the applicable permission. Archive this final handoff
    and refresh links when v1 ships.
+
+## Repository maintenance
+
+V1-121 · December 22, 2026 · MacBook Neo, clean `62b2bc07` on
+`stabilization/v1`, 104 ahead of upstream, 1,071 ahead of main, neither
+behind. 2,644 tracked files. Public release and desktop both 0.9.4.
+Initial catalogue check clean. Preserve output, photos and archived evidence.
+One integration and test owner. Use grouped fast checks and serial locked
+interface checks. No release, timing sweep or change to output contracts.
+
+- [ ] Public release, GitHub metadata, setup, first photo and manual
+- [ ] Current technical docs, PRDs, links, maps and historical boundaries
+- [ ] Full tracked tree, hidden files, duplicate assets, paths, prototypes and packaging
+- [ ] Python, desktop, frontend, native, shaders, scripts and workflows
+- [ ] Dead code, comments, ownership and November/December deferrals
+- [ ] Tokens, themes, scale, splash, dialogs, panels and generated controls
+- [ ] Help coverage, keyboard access, copy and catalogue
+- [ ] Dependencies, notices, tools, CI and version decisions
+- [ ] Tests, inventory, prevention checks and agent guidance
+- [ ] Integrated verification, final diff, decisions and handoff
