@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
+from .pixel_rows import resize_plane
 from .color import acescg_to_linear_srgb
 from .delivery_frames import DeliveryFrame
 from .models import PreviewKind
@@ -236,7 +237,7 @@ def downsample_local_masks(
         if mask.shape == (height, width):
             return mask
         pil = Image.fromarray(np.asarray(mask, dtype=np.uint8))
-        return np.asarray(pil.resize((width, height), Image.Resampling.BILINEAR), dtype=np.uint8)
+        return np.asarray(resize_plane(pil, (width, height), Image.Resampling.BILINEAR), dtype=np.uint8)
 
     resized: dict[str, np.ndarray] = {}
     for key, mask in compiled_masks.items():

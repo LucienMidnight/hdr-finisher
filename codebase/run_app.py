@@ -26,6 +26,27 @@ if sys.stdout is None or sys.stderr is None:
 if __name__ == "__main__":
     multiprocessing.freeze_support()
 
+    if sys.argv[1:] == ["--check-image-decoders"]:
+        # Run inside each packaged sidecar. Wheel metadata alone cannot tell
+        # us which native library the dynamic loader actually resolved.
+        import PIL
+        import pillow_heif
+        import pyvips
+        from PIL import ImageCms
+
+        # libvips embeds its own libheif. Check the native build, too.
+        heif = pillow_heif.libheif_info()
+        vips = ".".join(str(pyvips.version(i)) for i in range(3))
+        versions = (PIL.__version__, pillow_heif.__version__, heif["libheif"], vips)
+        print("Pillow %s, pillow-heif %s, libheif %s, libvips %s" % versions, flush=True)
+        print(heif["decoders"], flush=True)
+        ImageCms.createProfile("sRGB")
+        expected = ("13.0.0", "1.9.0", "1.23.7", "8.18.8")
+        if versions != expected or "libde265" not in heif["decoders"]:
+            print(f"Expected {expected} with the libde265 decoder.", flush=True)
+            raise SystemExit(1)
+        raise SystemExit(0)
+
     if sys.argv[1:] == ["--jpegxl-info"]:
         import json
         from hdr_finisher.jpegxl_stream import profile_info

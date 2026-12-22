@@ -13,6 +13,7 @@ from hdr_finisher.loader import (
     _classify_icc_profile_name,
     _infer_exr_color_interop_id,
     _load_tiff,
+    _load_with_pillow,
     _normalize_tiff_layout,
     _resolve_exr_color_space,
     _select_exr_rgb_channels,
@@ -145,11 +146,23 @@ def test_exr_color_metadata_precedence_is_safe(
 
 def test_pillow_import_applies_exif_orientation(tmp_path) -> None:
     source_path = tmp_path / "rotated.jpg"
-    image = Image.new("RGB", (3, 2), (128, 64, 32))
+    image = Image.fromarray(np.arange(18, dtype=np.uint8).reshape(2, 3, 3) * 12)
     exif = Image.Exif()
     exif[274] = 6
-    image.save(source_path, exif=exif)
+    exif[271] = "Test camera"
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    image.save(source_path, exif=exif, icc_profile=profile)
 
+    # Start with the decoded JPEG samples to exclude compression loss.
+    with Image.open(source_path) as original:
+        expected = np.rot90(np.asarray(original), k=-1)
+    samples, metadata = _load_with_pillow(source_path, encoded_samples=True)
+    np.testing.assert_array_equal(samples, expected)
+    assert metadata["icc_profile"] == profile
+    assert metadata["icc_converted_to_srgb"]
+    saved = Image.Exif()
+    saved.load(metadata["exif"])
+    assert saved[271] == "Test camera"
     loaded, descriptor, *_ = load_image(source_path)
     assert loaded.shape[:2] == (3, 2)
     assert (descriptor.width, descriptor.height) == (2, 3)

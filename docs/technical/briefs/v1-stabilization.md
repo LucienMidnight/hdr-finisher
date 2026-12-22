@@ -46,6 +46,86 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-123 image decoders
+
+Neo coordinator from `1a1a8049`. The Mac loaded Pillow 11.3.0,
+pillow-heif 1.8.1 and libheif 1.23.6. The previous Windows x64 wheel
+carried 1.23.6. Flatpak pinned Pillow 11.3.0 and pillow-heif 1.5.0
+with libheif 1.23.1. The [binding update](https://github.com/bigcat88/pillow_heif/releases/tag/v1.9.0)
+requires Pillow 13.0.0 and the [libheif 1.23.7 security release](https://github.com/strukturag/libheif/releases/tag/v1.23.7).
+Desktop and all three Flatpak Pillow sources now use the selected pins.
+The installed Mac binding reported libheif 1.23.7 and libde265 1.1.3.
+Checked SHA-256 and resolved the CPython 3.12 Windows and Linux x64
+wheels offline. Both carry 1.23.7 in the native library. V1-051 must
+confirm what each installed package loads.
+
+Library also loads a separate copy inside libvips. The [8.18.7 build](https://github.com/kleisauke/libvips-packaging/blob/v8.18.7/versions.properties)
+used 1.23.5. The [8.18.8 build](https://github.com/kleisauke/libvips-packaging/blob/v8.18.8/versions.properties)
+uses 1.23.7. Updated just the binary wheel and Flatpak pin, retaining
+pyvips 3.2.0. The bundled notices match upstream byte for byte.
+The new desktop and Flatpak smoke checks run inside the shipped backend,
+exercise ICC support and require the four selected versions and the
+HEVC decoder. The old combination failed this check as intended.
+The embedded version comes from the native build recipe.
+
+[Pillow ImageMath](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+still affects 13.0.0. No patched version listed at review. No application
+or Pillow decoder calls ImageMath. Recheck under V1-125 and before freeze.
+
+Both curated iPhone originals matched their manifest hashes before and
+after reading. Compared [previous](../../../codebase/output/v1-123/before.json)
+and [updated](../../../codebase/output/v1-123/final.json) decoders in separate
+processes. IMG_6705 and iPhone 16 Pro IMG_3324 matched at full resolution
+on oriented samples, ICC, EXIF, available XMP, auxiliary IDs, gain-map
+pixels, headroom, HDR and SDR. Sampled every sixth row and column of
+both renditions for independent CPU Proof and export with separate render
+caches. Ultra HDR JPEG and gain-map AVIF matched byte for byte across
+both routes and all three environments. The first probe reused a temporary
+output name. The overwrite guard stopped it, then unique names allowed
+both comparisons. Separately compared [old](../../../codebase/output/v1-123/vips-old.log)
+and [new](../../../codebase/output/v1-123/vips-new.log) libvips. Profiled
+rotated TIFF and PNG, reduced samples, 16-bit PNG scratch and both
+renditions of the reference AVIF were identical.
+
+The [62 focused tests](../../../codebase/output/v1-123/target.log) include
+camera metadata and rotation direction. The real iPhone test now requires
+HDR reconstruction and an SDR reference even if both import routes lose
+them together. [Library on the Neo](../performance-table.md#december-22-2026--image-decoders-on-the-neo)
+passed 36 finished-pixel checks across 18 inputs and native zoom recovery
+with the Pillow pair before the separate libvips change. ExifRead logged
+three format warnings during fixture setup. All three generated HEIC
+transfer cases and the real Apple map passed. No guard or budget changed.
+
+The [first Python run](../../../codebase/output/v1-123/python-first.log)
+caught a byte mismatch between a 13 × 789 scope and its preview.
+[Pillow 13 changes pass order](https://github.com/python-pillow/Pillow/blob/13.0.0/src/libImaging/Resample.c#L821-L825)
+when height reduction exceeds twice the width reduction. Keep horizontal
+first for whole planes as for strips, including cropped windows, Library,
+masks, export and the gain-map guide. [Focused rerun](../../../codebase/output/v1-123/resize.log)
+passed 43 checks including the unchanged scope comparison and a new tall
+export and mask test. On synthetic tall crops, the prior scope, preview,
+window, export and mask samples matched again. One of 3,072 intermediate
+Library bilinear samples differed by one float step between Pillow builds
+with both using horizontal first. Both display PNGs matched, SDR ΔE 2000 was
+zero and HDR ΔE ITP mean was below 0.000001 with p99.9 zero.
+
+A separate native 3024 × 4032 Ultra HDR JPEG of IMG_6705 matched across
+[old](../../../codebase/output/v1-123/full-before.json) and
+[new](../../../codebase/output/v1-123/full-after.json) CPU Proof and
+export, including the resize correction. [GPU delivery](../../../codebase/output/v1-123/proof.log)
+passed all 11 renderer comparisons, HDR ceiling, independent Proof and watermark
+identity. The existing lossy JPEG diagnostics include outside-target
+cases. Only the deliberately injected Grade fault triggered recovery.
+
+After the resize fix, [Python](../../../codebase/output/v1-123/python.log)
+passed 5,690 parallel and 53 serial with 117 skips and the existing
+Starlette test-client warning. [Editor](../../../codebase/output/v1-123/editor.log)
+passed 2,029 with one Windows skip and [desktop](../../../codebase/output/v1-123/desktop.log)
+passed 73. Refreshed inventory. The first offline resolution of the
+three wheels omitted CFFI from the temporary folder. Both platforms
+resolved with the existing CFFI and pycparser versions. No other
+dependency changes. `pip check` passed.
+
 ## December 22 · V1-122 Electron runtime
 
 Neo coordinator from `b99e79ff`. Keep the December 18 installer and the

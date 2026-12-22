@@ -9,7 +9,7 @@ from collections import deque
 import numpy as np
 
 from .models import GeometryAdjustments, OutputFinishingSettings, PerspectiveGuideLine, PreviewKind
-from .pixel_rows import render_rows, row_slices
+from .pixel_rows import render_rows, resize_plane, row_slices
 
 
 @_timed_stage("geometry")
@@ -977,7 +977,7 @@ def _resize_lanczos_channel(source, width, height, *, out=None):
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError("Pillow is required for export resizing") from exc
     source = source.astype(np.float32, copy=False)
-    resized = Image.fromarray(source).resize((width, height), Image.Resampling.LANCZOS)
+    resized = resize_plane(Image.fromarray(source), (width, height), Image.Resampling.LANCZOS)
     return np.clip(np.asarray(resized, dtype=np.float32), float(np.min(source)), float(np.max(source)), out=out)
 
 

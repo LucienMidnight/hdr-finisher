@@ -1,3 +1,15 @@
+## December 22, 2026 — Image decoders on the Neo
+
+V1-123 from `1a1a8049`, A18 Pro, 8 GB, 1408 × 794, shared lock.
+Pillow 13.0.0 and pillow-heif 1.9.0, before replacing libvips 8.18.7.
+[Library scene preparation](../../codebase/output/v1-123/source.log)
+requested 640 and 2560 together. GPU medians were 1.630 s for HEIC,
+1.762 s for AVIF and 0.227 s for JXL. Forced CPU medians were 3.222 s,
+7.227 s and 0.610 s respectively. These measure scene readiness. No
+claim about selection-to-display time or a change in speed.
+[Native zoom](../../codebase/output/v1-123/native.log) reused detail
+within budget. Only the deliberate device loss exercised CPU recovery.
+
 ## December 22, 2026 — Electron 45 on the Neo
 
 V1-122 from b99e79ff with the runtime patch. A18 Pro, 8 GB, AC, 1408 × 794,

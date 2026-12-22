@@ -2,6 +2,8 @@
 from pathlib import Path
 import numpy as np
 
+from .pixel_rows import resize_plane
+
 # Keep extra samples for nonlinear source colour and local finishing. The normal
 # Library pipeline makes its unchanged 640/2560 products from this image.
 SAMPLE_EDGE = 5120
@@ -141,7 +143,7 @@ def _compressed_strip_tiff(path, page_index, edge, cancelled):
             with open(path, "rb") as handle:
                 samples = strips(handle, first, last)[y0 - first * rows_per_strip:y1 - first * rows_per_strip]
             for band in range(bands):
-                resized = np.asarray(Image.fromarray(np.ascontiguousarray(samples[..., band], dtype=np.float32)).resize(
+                resized = np.asarray(resize_plane(Image.fromarray(np.ascontiguousarray(samples[..., band], dtype=np.float32)),
                     (tw, count), Image.Resampling.LANCZOS, box=(0, top - y0, iw, bottom - y0)))
                 if dtype.kind in {"u", "i"}:
                     resized = np.clip(np.rint(resized), np.iinfo(dtype).min, np.iinfo(dtype).max)
@@ -260,7 +262,7 @@ def _uncompressed_tiff(path, page_index, edge, cancelled=lambda: False):
         samples = np.frombuffer(body, dtype=dtype).reshape(-1, iw, bands)
         top, bottom = row*ratio, (row+count)*ratio
         for band in range(bands):
-            resized = np.asarray(Image.fromarray(samples[...,band].astype(np.float32)).resize(
+            resized = np.asarray(resize_plane(Image.fromarray(samples[...,band].astype(np.float32)),
                 (tw, count), Image.Resampling.LANCZOS, box=(0, top-y0, iw, bottom-y0)))
             if dtype.kind in {"u", "i"}:
                 resized = np.clip(np.rint(resized), np.iinfo(dtype).min, np.iinfo(dtype).max)

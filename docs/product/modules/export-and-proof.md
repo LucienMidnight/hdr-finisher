@@ -1,3 +1,11 @@
+## December 22 · Resize order
+
+Keep horizontal filtering before vertical for tall photos, including
+the 8-bit Ultra HDR gain-map guide and Bloom masks. Pillow 13 can
+reverse those passes, changing intermediate rounding. The whole-frame
+CPU resize keeps the same order as the bounded paths. [Regression and
+Proof checks](../../technical/briefs/v1-stabilization.md#december-22--v1-123-image-decoders).
+
 ## December 22 · Interface maintenance
 
 Quick export updates the saved-grade and HDR compatibility warning for the selected preset. Escape releases the dialog. Format help follows the active format and JPEG XL High fidelity explains the fixed precision. File generation and validation are unchanged.

@@ -1132,13 +1132,13 @@ Library loading results and remaining AVIF/queue costs are in the Photo Library 
 
 ### Decoder security
 
-**December 22 · V1-123.** After Electron, choose the smallest supported
-change that fixes the image-decoding advisories. Check which libheif each
-Pillow/HEIF distribution loads, including the separate Flatpak wheels.
-Verify security coverage against the [dependency review](../../technical/briefs/v1-stabilization.md#dependency-review)
-and current upstream fixes. Compare orientation, ICC profiles, metadata,
-SDR bases and HDR gain maps on representative imports through Proof and
-export. Retain all existing agreement and ceiling checks.
+**December 22 · V1-123.** Desktop and Flatpak pin Pillow 13.0.0 and
+pillow-heif 1.9.0 for libheif 1.23.7. The separate libvips 8.18.8 build
+also embeds 1.23.7. Keep the package smoke check in step with those
+versions. [Neo comparisons](../../technical/briefs/v1-stabilization.md#december-22--v1-123-image-decoders)
+cover orientation, profiles, metadata, Apple HDR reconstruction, SDR
+references and delivered pixels. Repeat on frozen packages under V1-051.
+Recheck the unused ImageMath advisory under V1-125.
 
 General RAW, colour and codec upgrades wait for v1.1 or later under the
 [release priorities](../PRD.md#6-release-priorities). Existing signed RAW

@@ -9,6 +9,7 @@ from typing import Callable
 
 import numpy as np
 
+from .pixel_rows import resize_plane
 from .adjustments import apply_adjustments
 from .binaries import resolve_binary
 from .subprocess_utils import hidden_window_options
@@ -186,7 +187,7 @@ def downsample_image_window(image, target_size, rect, *, is_current=None):
                right * scale_x - src_left, end * scale_y - src_top)
         for c in range(image.shape[2]):
             pixels = image[src_top:src_bottom, src_left:src_right, c].astype(np.float32, copy=False)
-            band = np.asarray(Image.fromarray(pixels).resize(
+            band = np.asarray(resize_plane(Image.fromarray(pixels),
                 (right - left, end - y), Image.Resampling.LANCZOS, box=box,
             ))
             limits = []
@@ -227,7 +228,7 @@ def downsample_image(
             raise ResizeCancelled("A newer source replaced this resize.")
         channel = channels[..., channel_index]
         if bounded:
-            # Pillow's float Lanczos is separable, horizontal first. Give it
+            # Apply float Lanczos horizontally first, as in resize_plane. Give it
             # the same filter coordinates and float32 intermediate in strips
             # so it never has to pack a whole strided source channel.
             if width != target_w:
@@ -248,7 +249,7 @@ def downsample_image(
                 )
         else:
             resized = np.asarray(
-                Image.fromarray(channel).resize((target_w, target_h), Image.Resampling.LANCZOS),
+                resize_plane(Image.fromarray(channel), (target_w, target_h), Image.Resampling.LANCZOS),
                 dtype=np.float32,
             )
         # Filtering must not invent light the source does not hold nearby.

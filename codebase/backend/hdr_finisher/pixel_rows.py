@@ -30,6 +30,21 @@ def render_rows(image, render, *, preserve_order=False):
     return output
 
 
+def resize_plane(image, size, resample, *, box=None):
+    """Keep the horizontal-first rounding shared by whole frames and strips."""
+    width, height = size
+    # Pillow 13 reverses the passes when the height reduction is more
+    # than twice the width reduction. Both float and byte intermediates
+    # round between passes. Keep its single call for all other shapes.
+    if image.height - height <= max(0, 2 * (image.width - width)):
+        return image.resize(size, resample, box=box)
+
+    left, top, right, bottom = box or (0, 0, image.width, image.height)
+    if left != 0 or right != width or image.width != width:
+        image = image.resize((width, image.height), resample, box=(left, 0, right, image.height))
+    return image.resize(size, resample, box=(0, top, width, bottom))
+
+
 def sep_filter_frame_columns(values, x_kernel, y_kernel, border, left, width):
     """Filter a haloed window at the same SIMD row columns as the full frame.
 

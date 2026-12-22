@@ -14,6 +14,7 @@ from weakref import finalize
 import cv2
 import numpy as np
 
+from .pixel_rows import resize_plane
 from . import denoise_adaptive as adaptive, denoise_filters
 from .cpu_budget import CpuExecutor, CpuWorkLimit, logical_cpus
 from . import denoise_quality
@@ -529,7 +530,7 @@ def _resize_window(fields, box, size, bounds, ranges, *, clean):
     resized = []
     for channel in channels:
         channel = channel.astype(np.float32, copy=False)
-        value = np.asarray(Image.fromarray(channel).resize(size, Image.Resampling.LANCZOS, box=box))
+        value = np.asarray(resize_plane(Image.fromarray(channel), size, Image.Resampling.LANCZOS, box=box))
         limits = []
         for reduce in (np.minimum, np.maximum):
             coarse = _block_reduce(reduce, _block_reduce(reduce, channel, block, 0), block, 1)

@@ -340,6 +340,14 @@ async function main() {
     checkpoint(`Electron ${environment.electronVersion}`);
     assert.equal(environment.apiVersion, 2);
     assert.equal(environment.packaged, packaged);
+    if (packaged) {
+      const { backendCommand } = require("../lib/runtime");
+      const resourcesPath = await electronApp.evaluate(() => process.resourcesPath);
+      const { executable, cwd } = backendCommand({ isPackaged: true, resourcesPath });
+      require("node:child_process").execFileSync(executable, ["--check-image-decoders"], {
+        cwd, stdio: "inherit", windowsHide: true, timeout: 30000,
+      });
+    }
     assert.equal(typeof environment.sessionType, "string");
     assert.ok(["development", "deb", "flatpak", "standalone"].includes(environment.distributionChannel));
     assert.ok(environment.currentDisplay?.label);

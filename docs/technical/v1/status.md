@@ -14,11 +14,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Document fixed versions and test orientation, ICC, metadata, SDR bases, gain maps and delivered results. Verify packaged libraries under V1-051.
 
-[Electron 45 checkpoint](../briefs/v1-stabilization.md#december-22--v1-122-electron-runtime) on 4d12d0b4. Keep decoder updates isolated. Preserve V1-119 and check the [decoder requirements](../../product/modules/import-and-raw.md#decoder-security).
+Neo coordinator from 1a1a8049. Both decoder updates and horizontal-first resizing passed source checks. Verify the packaged Mac backend next.
 
 ## Current work
 
-- **V1-123 · Resolve image-decoder security advisories** (P1, All, open)
+- **V1-123 · Resolve image-decoder security advisories** (P1, All, active)
 - **V1-124 · Secure Python test and build tools** (P1, All, open)
 - **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)

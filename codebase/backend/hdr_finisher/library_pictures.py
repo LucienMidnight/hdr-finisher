@@ -16,6 +16,7 @@ from time import perf_counter
 import numpy as np
 from PIL import Image, ImageCms, ImageOps
 
+from .pixel_rows import resize_plane
 from . import loader, raw_import, app_memory
 from .import_defaults import calibrate_camera_raw, starting_adjustments
 from .library_diagnostics import audited, problem, log
@@ -40,7 +41,7 @@ def reduce_picture(image, edge):
     scale = edge / max(h, w)
     size = (max(1, round(w * scale)), max(1, round(h * scale)))
     def channel(index):
-        return np.asarray(Image.fromarray(image[:, :, index].astype(np.float32)).resize(
+        return np.asarray(resize_plane(Image.fromarray(image[:, :, index].astype(np.float32)),
             size, Image.Resampling.BILINEAR))
     # Each channel resizes independently to the same pixels; only their order
     # in time changes when a Library decode has the cores (cpu_budget).

@@ -18,6 +18,25 @@ from hdr_finisher.photo_framing import FramingLayout, compose
 from hdr_finisher.watermark import apply_watermark
 
 
+def test_tall_export_and_bloom_mask_keep_horizontal_first_rounding():
+    from hdr_finisher.bloom import downsample_local_masks
+
+    # Two independent one-axis calls fix the reference order even when
+    # Pillow chooses a different order for a single two-axis reduction.
+    def reference(plane, method):
+        rows = Image.fromarray(plane).resize((95, 789), method)
+        return np.asarray(rows.resize((95, 256), method))
+
+    channel = np.random.default_rng(30).uniform(-0.25, 4.0, (789, 292)).astype(np.float32)
+    expected = reference(channel, Image.Resampling.LANCZOS)
+    actual = finishing._resize_lanczos_channel(channel, 95, 256)
+    np.testing.assert_array_equal(actual, np.clip(expected, channel.min(), channel.max()))
+
+    mask = np.clip(channel * 64, 0, 255).astype(np.uint8)
+    reduced = downsample_local_masks({"local": mask}, 95, 256)
+    np.testing.assert_array_equal(reduced["local"], reference(mask, Image.Resampling.BILINEAR))
+
+
 @pytest.fixture
 def image():
     rng = np.random.default_rng(127)

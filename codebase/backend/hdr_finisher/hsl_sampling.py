@@ -9,6 +9,7 @@ import math
 from time import perf_counter
 from pydantic import BaseModel, ConfigDict, Field
 
+from .pixel_rows import resize_plane
 from .models import AdjustmentState, DenoiseLiveControls, LocalAdjustment, MaskPoint, PreviewKind
 from .hsl import HSLRecipe, sample_neighborhood, selection
 
@@ -199,7 +200,7 @@ def sample_stage(cache, request):
                     mask = cache.compiled_local_mask(request.adjustments, target, request.long_edge,
                                                      lane=request.lane)
                     if mask.shape != weight.shape:
-                        mask = np.asarray(Image.fromarray(mask).resize(weight.shape[::-1], Image.Resampling.BILINEAR))
+                        mask = np.asarray(resize_plane(Image.fromarray(mask), weight.shape[::-1], Image.Resampling.BILINEAR))
                     weight *= mask.astype(float) / 255
                 else:
                     weight *= request.selection_recipe.opacity

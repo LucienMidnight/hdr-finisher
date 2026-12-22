@@ -444,15 +444,18 @@ def test_real_gainmap_avif_preserves_reconstructed_and_encoded_reference_samples
         # CI runners have no private photos; developer machines must have it.
         assert os.environ.get('CI'), f'Missing curated gain-map HEIC: {heif}'
         return
-    if heif.is_file():
-        from hdr_finisher import loader
-        expected, metadata = loader._load_heif(heif)
-        header, parts = library_rgb.decoded(heif, recipe(None))
-        np.testing.assert_array_equal(np.frombuffer(parts[0], dtype='<f4').reshape(expected.shape), expected)
-        reference = metadata.get("sdr_reference_image")
-        assert ("sdr_reference" in header) == (reference is not None)
-        if reference is not None:
-            np.testing.assert_array_equal(np.frombuffer(parts[1], dtype='<f4').reshape(reference.shape), reference)
+    from hdr_finisher import loader
+    expected, metadata = loader._load_heif(heif)
+    # Grade and Library share the decoder. Comparing them alone would also
+    # pass if an upgrade silently dropped the Apple map from both.
+    assert expected.shape == (5712, 4284, 3)
+    assert metadata["apple_hdr_gainmap_applied"]
+    assert metadata["color_space"] == "Display P3"
+    reference = metadata["sdr_reference_image"]
+    header, parts = library_rgb.decoded(heif, recipe(None))
+    assert header["sdr_reference"]["bytes"] == reference.nbytes
+    np.testing.assert_array_equal(np.frombuffer(parts[0], dtype='<f4').reshape(expected.shape), expected)
+    np.testing.assert_array_equal(np.frombuffer(parts[1], dtype='<f4').reshape(reference.shape), reference)
 
 
 def test_backend_preparation_reports_file_until_cancelled_execution_returns():

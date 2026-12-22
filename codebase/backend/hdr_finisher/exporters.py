@@ -24,6 +24,7 @@ import zlib
 
 import numpy as np
 
+from .pixel_rows import resize_plane
 from .adjustments import (
     apply_adjustments,
     apply_hdr_output_highlight_compression,
@@ -2271,7 +2272,7 @@ def _denoised_ultrahdr_gain_map_jpeg(
             gain = encoded_gain.convert("RGB")
         with Image.open(BytesIO(primary_jpeg)) as encoded_primary:
             primary_size = encoded_primary.size
-            guide = encoded_primary.convert("L").resize(gain.size, Image.Resampling.LANCZOS)
+            guide = resize_plane(encoded_primary.convert("L"), gain.size, Image.Resampling.LANCZOS)
     except OSError as exc:
         raise ExportProcessError(f"Could not decode the intermediate Ultra HDR gain map: {exc}") from exc
 

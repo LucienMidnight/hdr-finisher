@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 def main(executable, version):
     executable = Path(executable).resolve()
+    subprocess.run([executable, "--check-image-decoders"], cwd=executable.parent, check=True, timeout=30)
     with tempfile.TemporaryDirectory(prefix="hdr-finisher-package-check-") as profile:
         with subprocess.Popen(
             [executable, "--desktop-sidecar", "--parent-pid", str(os.getpid())],

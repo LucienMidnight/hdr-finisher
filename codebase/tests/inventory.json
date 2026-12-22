@@ -3718,10 +3718,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export memory exactness behavior and regression contracts.",
-      "test_count": 104,
+      "test_count": 105,
       "seconds": {
         "windows": 74.5145,
-        "mac": 37.3127
+        "mac": 39.1891
       },
       "markers": [
         "needs_native_helper",
