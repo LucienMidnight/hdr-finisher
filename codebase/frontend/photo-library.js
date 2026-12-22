@@ -450,13 +450,17 @@
     if (readyPolling || !readyBytes || [...readySurfaces.values()].every(value=>value.meta.bitmap)) return;
     readyPolling = true;
     try {
-      const permit = await api("/api/delivery/gpu/permit");
+      let permit = await api("/api/delivery/gpu/permit");
       const budget = await HDRLibraryPictures.readyMemory(readyBytes + tilePool.snapshot().bytes);
-      const work = HDRLibraryScenes.snapshot();
-      // Selected preparation also makes the shared broker busy.
-      // Do not discard the selected picture while that source or draw finishes.
-      const ownWork = work.draws.active || work.quickDraws?.active || work.sources.active || work.probes.active;
-      if (!permit.ready || (!permit.idle && !ownWork && readyWindow.has(selected() || {})) || (!ownWork && readyBytes > budget))
+      const ownWork = () => {
+        const work = HDRLibraryScenes.snapshot();
+        return work.draws.active || work.quickDraws?.active || work.sources.active || work.probes.active;
+      };
+      // The selected draw can finish while its memory report is in flight.
+      // Confirm the busy permit before evicting that draw for another job.
+      if (permit.ready && !permit.idle && !ownWork() && readyWindow.has(selected() || {}))
+        permit = await api("/api/delivery/gpu/permit");
+      if (!permit.ready || (!ownWork() && (readyBytes > budget || (!permit.idle && readyWindow.has(selected() || {})))))
         { readyWindow.invalidate(); quickWindow.invalidate(); }
     } catch (_) { readyWindow.invalidate(); quickWindow.invalidate(); }
     finally {

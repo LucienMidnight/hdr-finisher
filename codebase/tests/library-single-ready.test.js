@@ -82,6 +82,21 @@ test('memory polling preserves the stopped selection during source work and stil
  permit={ready:false,idle:false};sourceActive=1;await context.poll();assert.equal(invalidated,2,'Grade still preempts');
  permit={ready:true,idle:true};budget=25;await context.poll();assert.equal(invalidated,2,'Own reservation must not cancel its draw');
  sourceActive=0;await context.poll();assert.equal(invalidated,3,'Existing budget still enforced');
+ // A busy permit can describe the very draw that finishes during the memory report.
+ budget=100;
+ const finishDuringPoll=async nextPermit=>{
+   permit={ready:true,idle:false};finished=false;sourceActive=1;
+   context.HDRLibraryPictures.readyMemory=async()=>{
+     sourceActive=0;finished=true;permit=nextPermit;return budget;
+   };
+   await context.poll();
+ };
+ await finishDuringPoll({ready:true,idle:true});
+ assert.equal(invalidated,3,'The just-finished selection survives its own busy permit');
+ await finishDuringPoll({ready:true,idle:false});
+ assert.equal(invalidated,4,'A concurrent delivery still evicts the finished picture');
+ await finishDuringPoll({ready:false,idle:true});
+ assert.equal(invalidated,5,'Grade taking over during completion still preempts');
 });
 
 

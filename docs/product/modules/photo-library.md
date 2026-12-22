@@ -1,3 +1,10 @@
+## December 22 · Single presentation
+
+When the selected picture finishes during a memory check, confirm that
+other GPU work still needs the space before dropping it. Grade retains
+priority, and the existing memory limits still apply.
+See [V1-128](../../technical/briefs/v1-stabilization.md#single-presentation-during-a-memory-poll).
+
 ## December 22 · Interface maintenance
 
 Changing, accepting or dismissing a tag query clears pending suggestions and the active keyboard choice. A focused field still survives a Details redraw.

@@ -27,6 +27,17 @@ cancelled that request about 6 ms later before presentation and started
 another draw of the same photo. Normal pressure throughout. No evidence
 of a different selection. Retain the failed presentation check.
 
+[After the poll fix](../../codebase/output/quick-library-check/v1-122-fixed/report.json)
+on da18de01 plus the V1-128 patch, Electron 45 on the same Neo with
+[host tracing](../../codebase/output/quick-library-check/v1-122-fixed/memory.jsonl).
+All 21 sharp presentations including open, no navigation cancellation
+or fallback. TIFF sharp in 1.360 s. Longest frame and timer gaps 83 and
+110 ms. **Failed reserve** during background DSC00264 development at
+12.05 s. Mach 1.033 GB, percentage 2.835 GB, app 2.185 GB including
+1.348 GB GPU helper. Peak app 2.563 GB, settled 1.325 GB. DJI_0072
+took 13.248 s to sharp. Check why the Sony was admitted as spare work
+ahead of the selected DNG during the next V1-119 investigation.
+
 ## December 21, 2026 — Shared memory checks on the Neo
 
 V1-119 and the shared desktop relay. Development from e127c1f1, A18 Pro

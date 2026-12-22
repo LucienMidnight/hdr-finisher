@@ -10,7 +10,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Outstanding** — P0 0 · P1 25 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-122** — Finish grouped checks and unpacked Mac verification for Electron 45.8.2. Preserve the V1-119 reserve failures and investigate V1-128.
+**Next · V1-122** — Finish grouped checks and unpacked Mac verification for Electron 45.8.2.
 
 **Finish when** — Record the tested versions and check preload isolation, startup, shutdown, WebGPU, HDR, recovery, memory and encoded Proof. Identify remaining target checks for V1-051.
 

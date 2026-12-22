@@ -85,6 +85,18 @@ deliberate validation fault triggered Grade recovery.
 keeps reserve failures under V1-119 and a separate presentation failure
 under V1-128. Grouped verification and unpacked Mac check pending.
 
+### Single presentation during a memory poll
+
+V1-128, Neo coordinator from `da18de01`. The TIFF trace shows a same-photo
+restart, with no eviction reason recorded. A [controlled test](../../../codebase/output/v1-122/before.log)
+reproduced a way to lose that draw. Library read a busy GPU while its own
+draw was active. The draw finished during the asynchronous memory report.
+Library then applied the earlier answer to the finished picture and
+discarded it. Confirm a busy answer before discarding a selected surface
+for other work. [Focused checks](../../../codebase/output/v1-122/after.log)
+keep Grade preemption, genuine delivery requests and memory limits in
+force. The display check and timing limits are unchanged.
+
 ## December 21 · Neo performance pass from b719442e
 
 Use the [18-row scorecard](../v1/scorecard.md#december-21-neo-performance-pass)
