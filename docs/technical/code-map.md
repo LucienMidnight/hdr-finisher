@@ -55,6 +55,12 @@ without running or changing the app. It prints `docs/product/tooltips.md`;
 source/catalogue agreement and extraction from disposable fixture windows.
 Preserve Steve's pending document edits, apply them to source, then regenerate.
 
+## Repository maintenance
+
+`codebase/tools/maintenance.cjs` checks Git paths, current local Markdown
+links, versions and offline npm sources. The [development guide](development.md#checks-on-changes)
+covers the combined command and isolated test reports.
+
 ## Shared development tooling (November 13, 2026)
 
 `codebase/tools/v1-status.cjs` validates the [v1 register](v1/issues.jsonl)

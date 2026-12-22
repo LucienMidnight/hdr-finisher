@@ -40,7 +40,10 @@ jobs:
           .venv/bin/python -m pip check
 
       # Keep each exit status and show the other suites even if one fails.
+      - name: Repository maintenance
+        run: npm run check:maintenance
       - name: Editor JavaScript
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: node --test tests/*.test.js
       - name: Desktop JavaScript
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

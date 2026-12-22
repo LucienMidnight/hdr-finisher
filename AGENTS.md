@@ -32,6 +32,10 @@ Run one or two directly relevant GPU checks per change group. If none covers the
 
 Coordinator: check waiting tests and subagents every 5 minutes for work estimated at ≤30 minutes, every 10 minutes otherwise. Look for real progress (output, commits or CPU use) and investigate stalls then.
 
+From `codebase` run `npm run check:maintenance` before handoff. Keep release
+links tied to published builds. Preserve pending tooltip edits and explain
+non-obvious constraints in code. Put assignment history in the brief.
+
 Refresh test inventory with `codebase/tools/test-inventory.py`, its pytest plugin and Node reporter. The fast test rejects missing tests. `slow` means a measured case over five seconds. Only `serial` controls execution phases. GPU protocol simulations don't need a GPU.
 
 ### Release points only

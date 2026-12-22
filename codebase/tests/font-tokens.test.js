@@ -1,10 +1,14 @@
 // Every font in the app comes from the type tokens in visual-tokens.css, and
-// no size token is below the agreed minimum (11px, Steve, November 7, 2026).
+// no size token is below the agreed minimum of 11px.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'../frontend');
 const MIN_PX=11;
 const tokens=fs.readFileSync(path.join(dir,'visual-tokens.css'),'utf8');
 const sources=fs.readdirSync(dir).filter(f=>/\.(css|html|js)$/.test(f)&&!/^(webgpu-shaders|gpu-)/.test(f));
+const splash='../desktop/splash';
+for(const file of fs.readdirSync(path.join(dir,splash))){
+ if(/\.(css|html|js)$/.test(file))sources.push(splash+'/'+file);
+}
 const withoutFontFaces=text=>text.replace(/@font-face\s*\{[^}]*\}/g,'');
 
 test('size tokens never go below the minimum',()=>{
@@ -41,4 +45,17 @@ test('old font aliases are gone',()=>{
   const text=fs.readFileSync(path.join(dir,file),'utf8');
   assert.doesNotMatch(text,/var\(--(sans|mono|display|font-sans|font-display|font-technical)\b/,file);
  }
+});
+
+test('editor and splash styles use the shared palette and type metrics',()=>{
+ const bad=[];
+ for(const file of sources.filter(name=>name.endsWith('.css')&&name!=='visual-tokens.css')){
+  const css=fs.readFileSync(path.join(dir,file),'utf8').replace(/\/\*[^]*?\*\//g,'');
+  for(const [,property,value] of css.matchAll(/(?:^|[;{])\s*([\w-]+)\s*:\s*([^;}]+)/g)){
+   const color=/#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})\b|\b(?:rgba?|hsla?|oklch|oklab)\(/i;
+   const metric=/^(?:letter-spacing|line-height)$/.test(property)&&/^-?[\d.]/.test(value)&&value.trim()!=='0';
+   if(color.test(value)||metric)bad.push(`${file}: ${property}: ${value}`);
+  }
+ }
+ assert.deepEqual(bad,[]);
 });

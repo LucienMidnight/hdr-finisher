@@ -2,6 +2,7 @@
   "name": "hdr-finisher-browser-tests",
   "private": true,
   "scripts": {
+    "check:maintenance": "node tools/maintenance.cjs && node tools/tooltip-catalogue.cjs --check && node tools/v1-status.cjs --check",
     "test:release": "node tests/release/runner.cjs",
     "test:grading-value-entry": "node tests/grading-value-entry.js",
     "test:curve-editor": "node tests/curve-editor-interaction.js",

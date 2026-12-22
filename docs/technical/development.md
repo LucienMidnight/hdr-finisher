@@ -150,6 +150,26 @@ node --test tests/*.test.js
 
 ### Checks on changes
 
+Run `npm run check:maintenance` from `codebase`. It uses Node and Git to
+check tracked paths (including Windows names and case), current local
+Markdown file links, public release references, application versions, npm
+locks, offline Flatpak tarball hashes, the tooltip catalogue and v1 status.
+Stage new linked files first. Review historical evidence, external URLs and
+section anchors separately. A catalogue mismatch can mean unapplied edits.
+Compare the text before regenerating. For Python cleanup, an optional
+`ruff check --select E9,F401,F811,F841 backend` identifies syntax errors,
+unused imports and local assignments. Review findings before changing them.
+
+Use a new directory outside the checkout for each inventory refresh.
+Set `HDR_TEST_INVENTORY_REPORT` to `<dir>/test-inventory/python` and run
+the normal Python runner with `--durations=50 -p tools.test_inventory_plugin`.
+Add `--test-reporter=./tools/test-inventory-reporter.cjs` and
+`--test-reporter-destination=<dir>/test-inventory-node.jsonl` before
+`tests/*.test.js` in the Node command. After both suites pass, use the venv
+Python to run `tools/test-inventory.py --report-dir <dir> --changed-only`,
+then `node tools/test-catalogue.cjs`. Omit `--changed-only` for a full
+timing refresh. Never use a partial run to replace the inventory.
+
 [Deterministic checks](../../.github/workflows/deterministic.yml) runs on
 pull requests, pushes to main and stabilization/v1, and manual dispatch.
 It has read-only access. It runs both JavaScript suites separately and the
@@ -176,13 +196,12 @@ and the separate package, codec, media and hardware checks.
 
 ### Local Python tests
 
-For test-speed work, use `.venv/bin/python -m pytest tests -q --durations=50`
+For grouped verification, use `.venv/bin/python tools/test-python.py --durations=50`
 (Windows: `.venv/Scripts/python.exe`). After finding a slow group, pass only
 its test paths while iterating. This still uses the same isolation fixtures
 and assertions. Reserve a full-suite rerun for the grouped final changes.
 Setup installs `pytest-xdist==3.8.0` via `requirements-dev.txt` on every platform.
-Use the parallel command above by default. Serial fallback: `.venv/bin/python
--m pytest tests -q` (Windows: `.venv/Scripts/python.exe -m pytest tests -q`).
+Use the phased runner above by default. Pass `--serial` to that runner for a serial diagnostic.
 
 The runner executes `pytest tests -q -m "not serial" -n auto --maxprocesses=4
 --dist=worksteal`, then `pytest tests -q -m serial` without xdist. Both phases
