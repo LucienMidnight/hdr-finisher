@@ -12,7 +12,7 @@ body { -webkit-app-region: drag; user-select: none; cursor: default; }
 
 .stack { position: absolute; left: 44px; top: 44px; display: inline-grid; }
 .lockup { display: flex; align-items: center; gap: var(--space-14); }
-.mark { display: block; width: 54px; height: 46px; color: var(--text); }
+.mark { display: block; width: var(--splash-mark-w); height: var(--splash-mark-h); color: var(--text); }
 .name { margin: var(--space-6) 0 0; color: var(--text); font: var(--font-weight-regular) var(--font-size-splash-title) / var(--line-height-none) var(--font-title); letter-spacing: var(--tracking-slight); text-transform: uppercase; }
 
 /* The bar is as wide as the lockup: it finishes under the end of the name.

@@ -111,7 +111,7 @@ body[data-grade-mode="local"] .sdr-match-entire-actions { display: none; }
 .control-group.modified .control-group-header .group-toggle > span::after { content: none; }
 .control-group.modified > .control-group-header > .group-toggle::after {
   content: ""; flex: 0 0 5px; width: 5px; height: 5px;
-  border-radius: 50%; background: var(--accent); margin-left: auto;
+  border-radius: var(--radius-circle); background: var(--accent); margin-left: auto;
 }
 #grade-workflow-panel > .grade-header { margin-bottom: 0; }
 .control-mode-switch.proof-preview-switch {
@@ -136,9 +136,9 @@ body[data-grade-mode="local"] .sdr-match-entire-actions { display: none; }
   height: 34px; min-height: 34px; padding: var(--space-5); box-sizing: border-box;
 }
 .local-tool-strip .local-tool-icon {
-  display: inline-flex; flex: 0 0 22px; width: 22px; height: 22px; aspect-ratio: 1;
+  display: inline-flex; flex: 0 0 var(--icon-22); width: var(--icon-22); height: var(--icon-22); aspect-ratio: 1;
 }
-.local-tool-strip .local-tool-icon::before { flex: 0 0 20px; width: 20px; height: 20px; }
+.local-tool-strip .local-tool-icon::before { flex: 0 0 var(--icon-20); width: var(--icon-20); height: var(--icon-20); }
 #local-mask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); padding: 0 var(--space-12) var(--space-12); }
 #local-mask-actions .local-mask-footer-actions,
 #local-mask-actions .local-brush-actions { display: contents; }
@@ -146,8 +146,8 @@ body[data-grade-mode="local"] .sdr-match-entire-actions { display: none; }
 #local-mask-actions button { min-height: 28px; padding: var(--space-4) 7px; font-size: var(--font-size-min); }
 #local-mask-actions .local-overlay-color-control { margin: 0; }
 #local-mask-actions .local-overlay-toggle { display: inline-flex; align-items: center; gap: var(--space-4); }
-#local-mask-actions .local-overlay-icon { flex: 0 0 16px; width: 16px; height: 16px; }
-#local-mask-actions .local-overlay-icon::before { width: 16px; height: 16px; }
+#local-mask-actions .local-overlay-icon { flex: 0 0 var(--icon-16); width: var(--icon-16); height: var(--icon-16); }
+#local-mask-actions .local-overlay-icon::before { width: var(--icon-16); height: var(--icon-16); }
 /* Reuse the instrument value entry surface for wheel numeric controls. */
 .wheel-fields { gap: var(--space-8); margin-bottom: var(--space-10); }
 .wheel-fields label { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; font: var(--font-size-min) var(--font-body); color: var(--muted); }
@@ -203,7 +203,7 @@ body[data-grade-mode="retouch"] .local-mask-overlay.editing[data-retouch-cursor=
 #control-mode-retouch .retouch-content > .local-stack-heading { padding-inline: 0; }
 #control-mode-retouch .retouch-mode-switch { padding: var(--space-10) 0; margin: 0; }
 #control-mode-retouch .retouch-mode-switch > button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; width: 32px; height: 34px; min-height: 34px; padding: var(--space-5); }
-.retouch-mode-switch svg { width: 22px; height: 22px; }
+.retouch-mode-switch svg { width: var(--icon-22); height: var(--icon-22); }
 #control-mode-retouch .local-adjustment-copy > small { max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
 #control-mode-retouch .local-empty { padding: 11px var(--space-12); font-size: var(--font-size-min); color: var(--muted); }
 

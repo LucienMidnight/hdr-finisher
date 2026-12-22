@@ -10,6 +10,8 @@ The [V1-126 review](../../technical/briefs/v1-stabilization.md#december-22--v1-1
 includes the pre-paint window backgrounds, splash mark, browser launcher
 and read-only browser Proof surround. Preserve the splash's independent
 dark startup palette and the light window's distinct pre-paint colour.
+Steve approved keeping the launcher’s 9 px control and 18 px card corners,
+and the 54 × 46 px splash mark in the shared geometry on December 22.
 
 ## December 22, 2026 · Packaging dependencies
 

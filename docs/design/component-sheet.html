@@ -56,8 +56,8 @@
      to visual-tokens.css. -->
 <style id="spec">
   /* Icons: Tabler outline, 24 grid, 2px stroke, currentColor. */
-  .hf-icon { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .hf-icon.sm { width: 16px; height: 16px; }
+  .hf-icon { display: block; flex: none; width: var(--icon-18); height: var(--icon-18); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hf-icon.sm { width: var(--icon-16); height: var(--icon-16); }
   .hf-icon.chevron { width: var(--chevron-size); height: var(--chevron-size); }
   .hf-icon.bypass { width: var(--bypass-icon-size); height: var(--bypass-icon-size); }
 
@@ -112,8 +112,8 @@
     text-box: trim-both cap alphabetic; cursor: pointer;
   }
   .hf-tabs.small > button { height: 24px; padding: 0 10px; }
-  .hf-tabs > button:first-child { border-radius: calc(var(--radius-plate) - 1px) 0 0 calc(var(--radius-plate) - 1px); }
-  .hf-tabs > button:last-child { border-radius: 0 calc(var(--radius-plate) - 1px) calc(var(--radius-plate) - 1px) 0; }
+  .hf-tabs > button:first-child { border-radius: var(--radius-4px) 0 0 var(--radius-4px); }
+  .hf-tabs > button:last-child { border-radius: 0 var(--radius-4px) var(--radius-4px) 0; }
   .hf-tabs > button:hover:not([aria-selected="true"]) { background: var(--plate-up-hover); color: var(--text); }
   .hf-tabs > button[aria-selected="true"] { background: var(--plate-down); box-shadow: var(--plate-press); color: var(--accent-strong); }
   .hf-page-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; box-shadow: var(--divider-below); }
@@ -188,7 +188,7 @@
   }
   .hf-switch::before {
     content: ""; position: absolute; z-index: 1; top: 50%; left: -1px; width: 22px; height: 22px; box-sizing: border-box;
-    border: 1px solid var(--plate-edge); border-radius: 50%; background: var(--knob-face); box-shadow: var(--knob-lift);
+    border: 1px solid var(--plate-edge); border-radius: var(--radius-circle); background: var(--knob-face); box-shadow: var(--knob-lift);
     transform: translateY(-50%); transition: transform 140ms cubic-bezier(.2,.75,.3,1);
   }
   .hf-switch::after { content: "OFF"; position: absolute; right: 5px; top: 0; bottom: 0; display: grid; place-items: center; color: var(--muted); font: var(--font-weight-semibold) var(--font-size-min)/var(--line-height-none) var(--font-body); letter-spacing: var(--tracking-caps); }
@@ -248,7 +248,7 @@
   .hf-group[open-group] .hf-group-toggle .hf-icon { transform: rotate(90deg); }
   .hf-group-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hf-group-reset { display: inline-flex; align-items: center; gap: 4px; }
-  .hf-group-reset::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+  .hf-group-reset::after { content: ""; width: 5px; height: 5px; border-radius: var(--radius-circle); background: var(--muted); }
   .hf-group-body { padding: 4px 14px 12px; background: var(--raised); }
 
   /* Proposed side-panel overlay. These static specimens do not set timing. */
@@ -373,6 +373,7 @@
     <li>Work in whole pixels. Where a control sits inside a bar, the space left over is even: top bar 44 px with a centred 34 px button plate; panel headers 40 px with 30 px buttons. Flat workflow tabs instead fill the top bar and meet its bottom divider.</li>
     <li>Bar dividers are drawn inside the bar (<code>--divider-below</code>) so they take no height.</li>
     <li>Corners: buttons, tab plates and tooltips <code>--radius-plate</code> (5 px); fields, dropdowns, lists and row highlights <code>--radius-1</code> (3 px); panels and menus are square.</li>
+    <li>Keep the existing 1, 2, 4, 7, 9, 12 and 18 px corners with the matching <code>--radius-…px</code> sizes. Use <code>--radius-circle</code> for circles.</li>
     <li>A tab plate keeps <code>--tab-plate-inset</code> (10 px) from the dividers around it.</li>
   </ul>
 </section>
@@ -381,7 +382,7 @@
   <h2>Icons</h2>
   <ul class="rules">
     <li>Tabler outline icons only, from the bundled folder: 24 px grid, 2 px stroke, <code>currentColor</code>. No font glyphs or emoji.</li>
-    <li>18 px in toolbars and tiles, 16 px in dense rows, <code>--chevron-size</code> for chevrons, <code>--bypass-icon-size</code> for the eye.</li>
+    <li><code>--icon-18</code> in toolbars and tiles, <code>--icon-16</code> in dense rows, <code>--chevron-size</code> for chevrons, <code>--bypass-icon-size</code> for the eye.</li>
     <li>Idle icons use muted ink and turn to text ink on hover. One symbol means one action.</li>
   </ul>
   <div class="specimens">

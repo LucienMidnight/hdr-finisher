@@ -75,7 +75,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root .local-tool-strip { display: flex; gap: var(--space-6); flex-wrap: wrap; }
 :root .local-tool-strip > button { width: 40px; height: 34px; min-height: 34px; min-width: 40px; flex: 0 0 40px; padding: 0; background: var(--plate-up); border: 1px solid var(--plate-edge); border-radius: var(--radius-plate); box-shadow: var(--plate-lift); color: var(--body); }
 :root .local-tool-strip > button:is(.active, [aria-pressed="true"]) { background: var(--plate-down); box-shadow: var(--plate-press); color: var(--accent-strong); }
-:root .local-tool-strip > button svg { width: 19px; height: 19px; stroke-width: 1.6; }
+:root .local-tool-strip > button svg { width: var(--icon-19); height: var(--icon-19); stroke-width: 1.6; }
 :root select { appearance: none; height: 30px; padding: 0 var(--space-30) 0 var(--space-8); border: 1px solid var(--plate-edge); border-radius: var(--radius-1); background: url("./assets/icons/tabler/chevron-down.svg") right 9px center/var(--chevron-size) no-repeat, var(--plate-up); color: var(--text); box-shadow: var(--plate-lift); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); }
 :root select option { background: var(--panel); color: var(--text); }
 :root :is(input[type="text"], input[type="number"], input[type="search"], textarea) { background: var(--input); color: var(--text); border-color: var(--border); box-shadow: var(--rail-shadow); }
@@ -84,7 +84,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
  appearance: none; position: relative; flex: 0 0 50px; width: 50px; height: 22px; border: 1px solid var(--plate-edge); border-radius: var(--radius-pill); background: var(--switch-track); box-shadow: var(--switch-track-shadow); margin: 0; overflow: visible;
 }
 :root :is(.checkbox-row, .film-module-toggle, .proof-enable-row, .gradient-luma-toggle) > input[type="checkbox"]::before {
- content: ""; position: absolute; z-index: 2; top: 50%; left: -1px; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--plate-edge); border-radius: 50%; background: var(--knob-face); box-shadow: var(--knob-lift); transform: translateY(-50%); transition: transform 140ms cubic-bezier(.2,.75,.3,1);
+ content: ""; position: absolute; z-index: 2; top: 50%; left: -1px; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--plate-edge); border-radius: var(--radius-circle); background: var(--knob-face); box-shadow: var(--knob-lift); transform: translateY(-50%); transition: transform 140ms cubic-bezier(.2,.75,.3,1);
 }
 :root :is(.checkbox-row, .film-module-toggle, .proof-enable-row, .gradient-luma-toggle) > input[type="checkbox"]:checked::before { transform: translate(28px,-50%); }
 :root :is(.checkbox-row, .film-module-toggle, .proof-enable-row, .gradient-luma-toggle) > input[type="checkbox"]::after { content: "OFF"; position: absolute; right: 4px; top: 5px; color: var(--muted); font: var(--font-weight-semibold) var(--font-size-min)/var(--line-height-none) var(--font-body); letter-spacing: var(--tracking-caps); }
@@ -138,7 +138,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 .accent-options { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--space-6); }
 :root .accent-option { display: grid; justify-items: center; gap: var(--space-6); padding: var(--space-8) var(--space-2) var(--space-6); border: 1px solid transparent; border-radius: var(--radius-plate); background: transparent; box-shadow: none; color: var(--muted); font: var(--font-weight-regular) var(--font-size-xs) var(--font-body); }
 :root .accent-option:hover, :root .accent-option[aria-pressed="true"] { background: var(--raised); color: var(--text); border-color: var(--border); }
-.accent-chip { display: block; width: 24px; height: 24px; border-radius: 50%; box-shadow: var(--plate-lift); }
+.accent-chip { display: block; width: 24px; height: 24px; border-radius: var(--radius-circle); box-shadow: var(--plate-lift); }
 .accent-chip.purple { background: var(--accent-preset-purple); }
 .accent-chip.burnt-orange { background: var(--accent-preset-burnt-orange); }
 .accent-chip.blue-gray { background: var(--accent-preset-blue-gray); }
@@ -168,12 +168,12 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 
 /* Keep every shell action visible alongside the existing workflow tabs. */
 :root .top-bar { grid-template-columns: minmax(120px,1fr) auto minmax(max-content,1fr); gap: var(--space-12); }
-:root .product-logo { height: 26px; width: auto; max-width: 131px; }
+:root .product-logo { height: var(--product-logo-compact-h); width: auto; max-width: var(--product-logo-w); }
 :root .top-actions { gap: var(--space-8); }
 :root .top-actions .text-button { padding-inline: var(--space-5); white-space: nowrap; }
 :root #batch-run { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), color-mix(in srgb, var(--accent) 90%, black)); border-color: var(--accent-low); color: var(--on-accent); }
 :root .group-preset { height: var(--compact-action-size); width: var(--compact-action-size); padding: 0; font-size: 0; }
-:root .group-preset::before { content: ''; display: block; width: 15px; height: 15px; background: currentColor; mask: url('assets/icons/tabler/adjustments-horizontal.svg') center/contain no-repeat; }
+:root .group-preset::before { content: ''; display: block; width: var(--icon-15); height: var(--icon-15); background: currentColor; mask: url('assets/icons/tabler/adjustments-horizontal.svg') center/contain no-repeat; }
 :root .status-entry.status-attention { color: var(--attention); }
 /* The same chevron shape uses theme ink in selects, which cannot host a mask. */
 :root select { background-image: var(--select-chevron); }
@@ -181,7 +181,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 /* Fixed icon targets must not inherit the padding of text buttons. */
 :root :is(.library-icon-button, .top-icon-button, .scope-region-toggle) { width: 30px; min-width: 30px; flex: 0 0 30px; padding: 0; display: grid; place-items: center; }
 :root .comparison-modes > button { width: 30px; min-width: 30px; flex: 0 0 30px; padding: 0; display: grid; place-items: center; }
-:root .comparison-modes > button svg { width: 18px; height: 18px; }
+:root .comparison-modes > button svg { width: var(--icon-18); height: var(--icon-18); }
 :root .zoom-control { flex: 0 0 auto; }
 :root .zoom-control > .zoom-step { width: 26px; min-width: 26px; flex: 0 0 26px; padding: 0; }
 :root .zoom-control > .zoom-value { --zoom-value-width: 64px; padding: 0 var(--space-6); }
@@ -209,7 +209,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root body[data-workflow="export"] .batch-preview .batch-header { display: none; }
 :root body[data-workflow="export"] .batch-preview { top: calc(var(--window-chrome-h, 0px) + var(--top-h) + var(--panel-header-h)); bottom: 0; border: 0; box-shadow: none; }
 :root .batch-preview-grid-toggle { width: 30px; min-width: 30px; padding: 0; }
-:root .batch-preview-grid-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+:root .batch-preview-grid-toggle svg { width: var(--icon-16); height: var(--icon-16); fill: none; stroke: currentColor; stroke-width: 1.5; }
 :root body:not([data-workflow="export"]) .batch-preview-grid-toggle { display: none; }
 :root body[data-workflow="export"] #viewer-status-dock { display: flex; flex-shrink: 0; margin-top: auto; }
 :root .viewer-status-dock { box-shadow: none; }
@@ -292,7 +292,7 @@ html.native-application-menu :is(.window-controls, .unified-menu-button) { displ
 /* Accent means selection, the primary action or an enabled control. */
 :root { --bypass-icon-visible: var(--muted); --bypass-icon-hidden: var(--text); }
 :root .control-group.modified > .control-group-header > .group-toggle::after { content: none; }
-:root .control-group.modified .group-reset::after { content: ""; display: inline-block; vertical-align: middle; margin-left: var(--space-4); width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+:root .control-group.modified .group-reset::after { content: ""; display: inline-block; vertical-align: middle; margin-left: var(--space-4); width: 5px; height: 5px; border-radius: var(--radius-circle); background: var(--muted); }
 :root .control-group-header:has(.group-preset) { grid-template-columns: minmax(0, 1fr) var(--compact-action-size) 0 var(--compact-action-size); }
 :root .control-group.modified > .control-group-header:has(.group-preset) { grid-template-columns: minmax(0, 1fr) var(--compact-action-size) 48px var(--compact-action-size); }
 :root .grade-autosave i { background: var(--ready); }
@@ -327,7 +327,7 @@ html.native-application-menu :is(.window-controls, .unified-menu-button) { displ
 :root .grading-wheel { border: 0; padding: var(--space-8) 0 0; }
 :root .grading-wheel legend { display: none; }
 :root .color-wheel-pad { width: 160px; max-width: 100%; }
-:root .wheel-range-tabs button.modified::after { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin-left: var(--space-4); vertical-align: middle; }
+:root .wheel-range-tabs button.modified::after { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-circle); background: var(--muted); margin-left: var(--space-4); vertical-align: middle; }
 :root .wheel-fields label { position: relative; }
 :root .wheel-fields label::after { content: attr(data-unit); position: absolute; right: 7px; bottom: 6px; color: var(--muted); pointer-events: none; }
 :root .wheel-fields input { padding-right: var(--space-24); }
@@ -376,7 +376,7 @@ body:is([data-workflow="proof"], [data-workflow="export"]) .app-shell > .splitte
 :root .color-wheel-pad { background: transparent; box-shadow: none; }
 :root .color-wheel-pad::before { display: none; }
 :root .color-wheel-pad::after {
- content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+ content: ""; position: absolute; inset: 0; border-radius: var(--radius-circle); pointer-events: none;
  background: var(--wheel-rim-spectrum);
  mask: radial-gradient(circle closest-side, transparent calc(88% - .5px), var(--mask-erase) 88%);
 }
@@ -414,8 +414,8 @@ html.desktop-shell :is(.window-menu-trigger, .window-menu-popover button) { font
 /* Larger centred menu glyph; page-name ink on rest/hover. */
 /* Tabler menu glyph, drawn larger than the window controls it balances. */
 html.desktop-shell .unified-menu-button { width: 36px; min-width: 36px; height: 36px; min-height: 36px; color: var(--muted); }
-html.desktop-shell .unified-menu-button::before { width: 28px; height: 28px; background: currentColor; -webkit-mask: url('assets/icons/tabler/menu-2.svg') center/contain no-repeat; mask: url('assets/icons/tabler/menu-2.svg') center/contain no-repeat; }
-html.desktop-shell .window-control img { width: 16px; height: 16px; }
+html.desktop-shell .unified-menu-button::before { width: var(--icon-28); height: var(--icon-28); background: currentColor; -webkit-mask: url('assets/icons/tabler/menu-2.svg') center/contain no-repeat; mask: url('assets/icons/tabler/menu-2.svg') center/contain no-repeat; }
+html.desktop-shell .window-control img { width: var(--icon-16); height: var(--icon-16); }
 html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--text); }
 
 /* Zoom and thumbnail size are neutral view controls, even away from home. */
@@ -469,7 +469,7 @@ html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expande
 :root .batch-add-selection { --view-control-icon: url('assets/icons/tabler/photo-plus.svg'); }
 @container library-toolbar (max-width: 1050px) {
  :root .library-tools :is(#compare-button, #focus-button, #exposure-button) { display: grid; place-items: center; width: 28px; min-width: 28px; padding: 0; font-size: 0; position: relative; }
- :root .library-tools :is(#compare-button, #focus-button, #exposure-button)::before { content: ""; position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
+ :root .library-tools :is(#compare-button, #focus-button, #exposure-button)::before { content: ""; position: absolute; inset: 0; width: var(--icon-18); height: var(--icon-18); margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
 }
 @container library-toolbar (max-width: 850px) {
  :root .library-toolbar { gap: var(--space-4); padding-inline: var(--space-6); }
@@ -480,11 +480,11 @@ html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expande
  :root .library-size .range-shell { width: 48px; }
  :root .library-toolbar .tool-button { padding-inline: var(--space-4); }
  :root .library-toolbar .library-icon-button { width: 26px; min-width: 26px; padding: 0; }
- :root .library-size svg { width: 12px; }
+ :root .library-size svg { width: var(--icon-12); }
 }
 @container viewer-toolbar (max-width: 1050px) {
  :root .viewer-view-group > .viewer-menu-toggle { display: grid; place-items: center; width: 28px; min-width: 28px; padding: 0; font-size: 0; position: relative; }
- :root .viewer-view-group > .viewer-menu-toggle::before { content: ""; position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
+ :root .viewer-view-group > .viewer-menu-toggle::before { content: ""; position: absolute; inset: 0; width: var(--icon-18); height: var(--icon-18); margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
 }
 @container viewer-toolbar (max-width: 750px) {
  :root .viewer-bar { gap: var(--space-4); padding-inline: var(--space-6); }
@@ -503,7 +503,7 @@ html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expande
  :root .batch-header > .batch-tools { gap: var(--space-2); }
  :root .batch-header .tool-button { padding-inline: var(--space-6); }
  :root .batch-header .batch-add-selection { display: grid; place-items: center; width: 30px; min-width: 30px; padding: 0; font-size: 0; position: relative; }
- :root .batch-header .batch-add-selection::before { content: ""; position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
+ :root .batch-header .batch-add-selection::before { content: ""; position: absolute; inset: 0; width: var(--icon-18); height: var(--icon-18); margin: auto; background: currentColor; mask: var(--view-control-icon) center/contain no-repeat; }
 }
 
 @container viewer-toolbar (max-width: 600px) {
@@ -530,7 +530,7 @@ html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expande
 /* Filter bar symbols are Tabler icons, centred like the toolbar icons. */
 :root .library-filterbar .tool-button { display: inline-grid; place-items: center; text-box: trim-both cap alphabetic; }
 :root .library-filterbar :is(.library-rating-controls, .library-pick-controls, .library-label-controls) .tool-button { width: 30px; min-width: 30px; min-height: 30px; padding: 0; font-size: var(--font-size-md); }
-:root .library-filterbar .tool-button[data-icon]::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--filter-icon) center/contain no-repeat; mask: var(--filter-icon) center/contain no-repeat; }
+:root .library-filterbar .tool-button[data-icon]::before { content: ""; width: var(--icon-16); height: var(--icon-16); background: currentColor; -webkit-mask: var(--filter-icon) center/contain no-repeat; mask: var(--filter-icon) center/contain no-repeat; }
 :root .library-filterbar [data-icon="star-filled"] { --filter-icon: url('assets/icons/tabler/star-filled.svg'); }
 :root .library-filterbar [data-icon="flag-filled"] { --filter-icon: url('assets/icons/tabler/flag-filled.svg'); }
 :root .library-filterbar [data-icon="flag"] { --filter-icon: url('assets/icons/tabler/flag.svg'); }
@@ -608,7 +608,7 @@ html.desktop-shell .window-menu-popover button[role="menuitemradio"][aria-checke
 :root .geometry-tool-strip > button { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 34px; min-height: 34px; padding: 0; border: 1px solid var(--plate-edge); border-radius: var(--radius-plate); background: var(--plate-up); box-shadow: var(--plate-lift); }
 :root .geometry-tool-strip > button:hover { background: var(--plate-up-hover); }
 :root .geometry-tool-strip > button[aria-pressed="true"] { background: var(--plate-down); box-shadow: var(--plate-press); }
-:root .geometry-tool-strip .geometry-tool-icon { width: var(--font-size-xl); height: var(--font-size-xl); border: 0; background: transparent; box-shadow: none; }
+:root .geometry-tool-strip .geometry-tool-icon { width: var(--icon-18); height: var(--icon-18); border: 0; background: transparent; box-shadow: none; }
 :root .raw-development-group .checkbox-row, :root .film-module-toggle { border: 0; background: transparent; box-shadow: none; }
 :root .film-module-header .film-toggle-state { display: none; }
 :root :is(.library-section-title, .library-kicker, .group-toggle) { font: var(--section-title-font); letter-spacing: var(--tracking-none); text-transform: none; }
@@ -619,7 +619,7 @@ html.desktop-shell .window-menu-popover button[role="menuitemradio"][aria-checke
 :root .component-unit > span { position: absolute; inset: 0 8px 0 auto; display: grid; place-items: center; color: var(--muted); font-size: var(--font-size-sm); pointer-events: none; }
 
 :root .geometry-tool-strip { display: flex; justify-content: flex-start; }
-:root .geometry-tool-icon::before { width: var(--font-size-xl); height: var(--font-size-xl); }
+:root .geometry-tool-icon::before { width: var(--icon-18); height: var(--icon-18); }
 :root .percent-input { position: relative; display: block; }
 :root .percent-input input { width: 100%; padding-right: var(--space-28); }
 :root .percent-input > span { position: absolute; inset: 0 8px 0 auto; display: grid; place-items: center; color: var(--muted); pointer-events: none; }

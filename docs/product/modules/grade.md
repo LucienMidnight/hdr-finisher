@@ -3428,6 +3428,10 @@ focus, selected and hover states, generated controls, dialogs and splash.
 Keep image and data colours separate. Extend automated checks to catch
 new hardcoded styles and colour mixing.
 
+Steve approved all existing corner, icon and logo sizes on December 22.
+Keep the 4 px top corners square at the bottom where specified. Relative
+icon dimensions must continue to follow the text or tile size.
+
 The first pass reuses the disabled opacity, chevron, 17 px glyph and
 mask values. The active accent now drives the existing strong and low
 palette entries directly. Review the [outstanding values](../../technical/briefs/v1-stabilization.md#proposed-values-for-steve)

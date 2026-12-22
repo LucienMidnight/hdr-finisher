@@ -8,13 +8,17 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 20 · P2 4 · P3 0. 16 blocked across all phases.
+**Outstanding** — P0 0 · P1 20 · P2 4 · P3 0. 15 blocked across all phases.
 
-Resolve the dependencies below before advancing.
+**Next · V1-126** — Consolidate exact token matches. Present missing values for approval and extend checks against hardcoded styles.
+
+**Finish when** — Verify all themes, relevant scales and interaction states including dialogs and splash. Record approvals, preserve data colours and demonstrate the regression checks.
+
+Neo coordinator from 51f7fbdf. Steve approved the existing corners, icons, logos and colour finishes. Geometry matches exactly. Consolidate the finishes and verify the group.
 
 ## Current work
 
-- **V1-126 · Finish design-token compliance without changing appearance** (P2, All, blocked) — Steve’s approval of [missing values](../briefs/v1-stabilization.md#proposed-values-for-steve), starting with corner sizes. [Exact matches and checks](../briefs/v1-stabilization.md#exact-matches) passed. Finish this review before performance work.
+- **V1-126 · Finish design-token compliance without changing appearance** (P2, All, active)
 
 ## Evidence and handoff
 

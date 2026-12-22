@@ -401,7 +401,14 @@ Use the runtime tokens and existing component rhythm as the baseline:
 - Top bar: 44 px; panel headers: 40 px; status: 28 px; Library rows: 24 px.
 - Control rows keep their existing content layout with the shared slider scale strip.
 - Control-group and RAW DEVELOPMENT disclosure header: 34 px via `--control-group-header-h`.
-- Corner radius: 3 px.
+- The default field corner is 3 px. Keep the existing plate, panel and pill
+  tokens. Steve approved the remaining shapes on December 22. Use the
+  matching `--radius-…px` token for 1, 2, 4, 7, 9, 12 and 18 px corners,
+  `--radius-circle` for round marks and zero for square corners.
+- Keep icon dimensions separate from type and button hit areas. Use the
+  existing chevron and bypass tokens, `--icon-*` sizes for the other
+  glyphs and the product and splash dimensions for their respective marks.
+  Relative tool and folder sizes follow the text and tile as before.
 - Hairlines separate dense regions. All panel edges and section dividers use one 1 px neutral hairline. Shared edges have one owner; full-height splitters keep the preview, status and scopes edges continuous. Buttons, inputs and pop-ups keep their own outlines.
 - Keep hit targets comfortably larger than their visible glyphs.
 

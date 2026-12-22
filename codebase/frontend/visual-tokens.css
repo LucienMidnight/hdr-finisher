@@ -234,6 +234,26 @@
   --instrument-compact-slider-thumb-h: 15px;
   --local-control-inset: 12px;
   --workspace-leading: 12px;
+  --icon-11: 11px;
+  --icon-12: 12px;
+  --icon-13: 13px;
+  --icon-15: 15px;
+  --icon-16: 16px;
+  --icon-18: 18px;
+  --icon-19: 19px;
+  --icon-20: 20px;
+  --icon-21: 21px;
+  --icon-22: 22px;
+  --icon-28: 28px;
+  --icon-em: 1em;
+  --icon-folder: 46%;
+  --product-mark-w: 31px;
+  --product-mark-h: 26px;
+  --product-logo-w: 131px;
+  --product-logo-h: 40px;
+  --product-logo-compact-h: 26px;
+  --splash-mark-w: 54px;
+  --splash-mark-h: 46px;
   --chevron-size: 14px;
   --group-disclosure-gap: 8px;
   --compact-action-size: 26px; /* compact row, card and section icon actions */
@@ -241,6 +261,15 @@
   --bypass-icon-size: 17px;
   --panel-border-external-width: 3px;
   --panel-border-internal-width: 1px;
+  /* The older radius-1 and radius-2 names are steps, not pixel sizes. */
+  --radius-1px: 1px;
+  --radius-2px: 2px;
+  --radius-4px: 4px;
+  --radius-7px: 7px;
+  --radius-9px: 9px;
+  --radius-12px: 12px;
+  --radius-18px: 18px;
+  --radius-circle: 50%;
   --radius-1: 3px;
   --radius-plate: 5px;
   --radius-2: 6px;

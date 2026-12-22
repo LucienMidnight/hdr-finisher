@@ -83,7 +83,10 @@ function styleFindings(source, file) {
     else if(/#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color|light-dark)\s*\(/i.test(literal)
       || /(?<![\w-])(?:black|white|red|green|blue|gray|grey|yellow|orange|cyan|magenta|purple|lime|pink)\b/i.test(literal)
       || (/^(?:color|background(?:-color)?|fill|stroke|[\w-]+-color)$/.test(prop)&&/^[a-z]+$/i.test(literal)&&!/^(none|currentColor|transparent|CanvasText|Highlight|inherit|initial|unset|revert)$/i.test(literal)))report('colour',detail);
-    if(/^border(?:-[\w-]+)?-radius$/.test(prop)&&!/^(?:(?:0|inherit|initial|unset|\/)\s*)*$/.test(literal))report('corner',detail);
+    if(/^border(?:-[\w-]+)?-radius$/.test(prop)){
+     const corners=value.replace(/var\(\s*--radius-[\w-]+\s*\)/g,'').trim();
+     if(!/^(?:(?:0|inherit|initial|unset|\/)\s*)*$/.test(corners))report('corner',detail);
+    }
     if(/^(?:box|text)-shadow$/.test(prop)&&!/^(?:none|inherit|initial|unset|[,\s]*)$/.test(literal))report('shadow',detail);
     if(/^(?:filter|backdrop-filter|--[\w-]+-filter)$/.test(prop)&&/\b(?:drop-shadow|brightness|invert|grayscale|hue-rotate|saturate|contrast)\(/i.test(literal))report('effect',detail);
     if(/^(?:font(?:-size|-weight|-family)?|letter-spacing|line-height)$/.test(prop)&&!/^(?:inherit|initial|unset|0|[\s/]*)$/.test(literal))report('type',detail);
@@ -111,6 +114,9 @@ test('design check catches literal and mixed UI styles without treating image da
   ['visual-tokens.css',':root{--new:color-mix(in srgb,var(--accent),white)}','mix'],
   ['new.css','a:hover{background:linear-gradient(white,var(--panel))}','colour'],
   ['new.css','a{border-top-left-radius:2px!important}','corner'],
+  ['new.css','a{border-radius:var(--space-4)}','corner'],
+  ['new.js',"x.style.borderRadius='4px'",'corner'],
+  ['new.css','.product-logo{max-width:130px}','icon'],
   ['new.css','a{box-shadow:0 0 1px var(--shadow)}','shadow'],
   ['new.css','a{filter:drop-shadow(0 0 2px var(--accent))}','effect'],
   ['new.css','@media(width>500px){button svg{width:16px}}','icon'],
@@ -121,25 +127,22 @@ test('design check catches literal and mixed UI styles without treating image da
   ['new.js',"x.style.cssText='display:block;letter-spacing:.1em'",'type'],
  ])assert.ok(styleFindings(source,file).some(item=>item.kind===kind),source);
  assert.deepEqual(styleFindings('input.value="#ff263d"; ctx.fillStyle="rgb(1 2 3)"; x.style.color="var(--text)"','new.js'),[]);
- assert.deepEqual(styleFindings('button svg{width:var(--chevron-size);fill:currentColor}a{border-radius:var(--radius) 0;box-shadow:var(--plate-lift)}','new.css'),[]);
+ assert.deepEqual(styleFindings('button svg{width:var(--chevron-size);fill:currentColor}a{border-radius:var(--radius-1) 0;box-shadow:var(--plate-lift)}','new.css'),[]);
 });
 
 test('editor, Library, launcher, Proof and splash cannot add hardcoded styles during V1-126',()=>{
  // Outstanding review counts, not approved values. Remove each entry as
  // Steve signs off the replacement. A new file or category starts at zero.
  const pending={
-  'control-panel.css':{corner:1,icon:13},
-  'hsl.css':{corner:2,effect:1},
-  'launcher.html':{corner:3,effect:1},
-  'library-picker.css':{icon:2},
-  'photo-library.css':{icon:6,corner:1,mix:2},
-  'styles.css':{effect:10,corner:49,icon:26,mix:24,colour:1},
-  'visual-controls.css':{mix:5,icon:23,corner:5},
-  '../desktop/splash/splash.css':{icon:2},
+  'hsl.css':{effect:1},
+  'launcher.html':{effect:1},
+  'photo-library.css':{mix:2},
+  'styles.css':{effect:10,mix:24,colour:1},
+  'visual-controls.css':{mix:5},
   '../backend/hdr_finisher/main.py':{colour:3,type:1},
   '../desktop/main.js':{native:1},
   '../desktop/lib/splash-window.js':{native:1},
-  '../../docs/design/component-sheet.html':{icon:4,mix:4,corner:4,shadow:1},
+  '../../docs/design/component-sheet.html':{mix:4,shadow:1},
  };
  const files=[...sources,...fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!sources.includes(f)), '../backend/hdr_finisher/main.py', '../desktop/main.js',
   '../desktop/lib/splash-window.js','../../docs/design/component-sheet.html'];

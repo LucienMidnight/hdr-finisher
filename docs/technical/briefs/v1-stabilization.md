@@ -62,10 +62,10 @@ Reuse existing values for the 14 px select chevron, 17 px scope icon,
 round wheel mask ink, disabled opacity and component sheet title leading.
 Remove the duplicate strong and low accent calculations in JavaScript.
 The shared palette already responds to the selected accent in all three
-themes. No new token or exception has been approved.
+themes. This first pass needed no new values.
 
 The [fast check](../../../codebase/tests/font-tokens.test.js) exercises
-12 deliberately bad examples and accepts data colours and token-based
+deliberately bad examples and accepts data colours and token-based
 controls. The interim check limits findings by file and category while
 review is open. It cannot distinguish a replacement within the same
 count. Remove the pending entries as the values are approved and
@@ -88,10 +88,15 @@ Starlette test client warning. Local evidence and the rerunnable
 comparison are in `codebase/output/v1-126/` (`compare.js`, `compare.log`,
 `compare-font.log`, `themes.log`, `editor.log`, `desktop.log`, `python.log`).
 Run the comparison under the shared GPU lock through
-`tests/run-in-electron.js` after any further extraction. V1-126 remains
-open for Steve’s decisions, starting with the corner sizes.
+`tests/run-in-electron.js` after any further extraction.
 
-### Proposed values for Steve
+### Approved geometry
+
+The Neo coordinator resumed from `51f7fbdf`. Steve approved all existing
+corners, icon and logo sizes on December 22. Expanding each replacement
+back to its value reproduced all nine affected style sources exactly,
+including mixed square and round corners. Removed the interim allowances
+for both categories. The focused appearance and style checks passed.
 
 The existing 3, 5, 6 and 999 px corners cannot exactly reproduce the
 remaining shapes. Use 1, 2, 4, 7 and 12 px for existing control and
@@ -103,6 +108,8 @@ window, menu, scope, Local, Retouch and toolbar icons. Keep the
 font-relative 1 em tool and 46% folder. The product mark is 31 × 26 px,
 the wordmark 131 × 40 px with a 26 px compact height, and the splash
 mark 54 × 46 px. The splash background illustration is artwork.
+
+### Proposed values for Steve
 
 One proposed exception covers the existing colour recipes in the
 shared palette only. A fixed swatch cannot track a custom accent or
