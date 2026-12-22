@@ -2112,9 +2112,11 @@ class SessionRenderCache:
                 for top, bottom in plan.strips:
                     peak = max(peak, scope_peak_value(cached[top:bottom], kind, self.color_context))
                 passes = ("cached", "scope-peak")
-                with self._lock:
-                    if key in self._frames:
-                        self._frame_scope_peaks[key] = peak
+            with self._lock:
+                if self._source_epoch != source_epoch:
+                    raise StaleRender("The preview source changed.")
+                if key in self._frames:
+                    self._frame_scope_peaks[key] = peak
             return cached, StripReport(plan=plan, passes=passes, scope_peak_value=peak)
 
         assert flight is not None
@@ -2136,6 +2138,8 @@ class SessionRenderCache:
                 is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
             )
             with self._lock:
+                if self._source_epoch != source_epoch:
+                    raise StaleRender("The preview source changed.")
                 self._frames[key] = processed
                 self._touch_ram_locked('_frames', key)
                 if report.scope_peak_value is not None:

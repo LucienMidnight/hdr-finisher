@@ -1,3 +1,10 @@
+## December 22 - CPU preview source replacement
+
+Whole-frame and bounded strip renders must reject a source replaced before
+publication. Recheck the source under the cache lock after rendering or
+measuring a missing peak on an existing frame. Neither old pixels nor a
+peak may be published for the replacement. See `test_render_cache.py`.
+
 ## December 21 — Bloom and Deep Clean scratch
 
 Bloom builds one prefix at a time. After copying it, release the private

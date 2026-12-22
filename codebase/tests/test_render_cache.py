@@ -481,6 +481,35 @@ def test_interactive_proxy_and_mask_work_do_not_change_authoritative_local_outpu
     np.testing.assert_array_equal(after_interaction, authoritative)
 
 
+@pytest.mark.parametrize("warm", [False, True])
+def test_replaced_source_cannot_publish_strip_frame_or_peak(monkeypatch, warm):
+    from hdr_finisher import scopes
+
+    source = np.full((32, 48, 3), 0.18, dtype=np.float32)
+    replacement = source * 2
+    cache = SessionRenderCache(source, None)
+    args = AdjustmentState(), PreviewKind.HDR, 256
+    if warm:
+        cache.adjusted_frame(*args)
+    owner, name = (scopes, "scope_peak_value") if warm else (render_cache_module, "render_in_strips")
+    render = getattr(owner, name)
+
+    def replace_before_publication(*args, **kwargs):
+        result = render(*args, **kwargs)
+        cache.replace_source(replacement, None)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(owner, name, replace_before_publication)
+        with pytest.raises(StaleRender):
+            cache.adjusted_frame_in_strips(*args)
+    assert not cache._frames and not cache._frame_scope_peaks
+    current, report = cache.adjusted_frame_in_strips(*args)
+    expected, reference = SessionRenderCache(replacement, None).adjusted_frame_in_strips(*args)
+    np.testing.assert_array_equal(current, expected)
+    assert report.scope_peak_value == reference.scope_peak_value
+
+
 def test_cached_strip_frame_still_reports_its_exact_scope_peak() -> None:
     """A warm frame has to state its peak as truthfully as a cold one.
 
