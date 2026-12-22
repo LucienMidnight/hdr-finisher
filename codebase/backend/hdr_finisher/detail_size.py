@@ -15,7 +15,6 @@ CLARITY_SMOOTH = np.float32(.70)
 CLARITY_SMOOTH_OVERLAP = np.float32(.30)
 CLARITY_RANGE = np.float32(.87)  # soft fourth-power range scale in stops
 CLARITY_STRIDES = (1, 2, 4, 8)
-CLARITY_REACH = 68  # four octaves, quarter cell pool and interpolation
 
 _FINE = np.array([1, 4, 6, 4, 1], np.float32) / 16
 _COARSE = np.exp(-.5 * (np.arange(-7, 8, dtype=np.float64) / 2.45) ** 2)

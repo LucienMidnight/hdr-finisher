@@ -7,7 +7,7 @@ from hdr_finisher.adjustments import apply_adjustments
 from hdr_finisher.analysis import _bt2020_channel_peaks, _luma_peaks, _robust_channel_peak, classify_hdr
 from hdr_finisher.color import detect_transfer_function, linear_bt2020_to_acescg, normalize_to_acescg, sanitize_array
 from hdr_finisher.exporters import _linear_to_bt2020_pq_yuv10, _linear_to_pq_rgb10, _linear_to_srgb8
-from hdr_finisher.loader import _apply_apple_hdr_gainmap, _compute_apple_headroom
+from hdr_finisher.loader import _apply_apple_hdr_gainmap_linear_in_place, _compute_apple_headroom, _srgb_eotf_float32
 from hdr_finisher.models import AdjustmentState, ExportSettings, HDRAdjustments, HDRClassification, PreviewKind, SDRAdjustments
 from hdr_finisher.overlay import build_overlay_rgba
 from hdr_finisher.preview import downsample_image
@@ -361,7 +361,7 @@ def test_compute_apple_headroom_returns_hdr_scale() -> None:
 def test_apply_apple_hdr_gainmap_increases_highlight_energy() -> None:
     base = np.ones((2, 2, 3), dtype=np.float32) * 0.5
     gainmap = np.ones((2, 2), dtype=np.float32)
-    combined = _apply_apple_hdr_gainmap(base, gainmap, 4.5)
+    combined = _apply_apple_hdr_gainmap_linear_in_place(_srgb_eotf_float32(base), gainmap, 4.5)
     assert combined.shape == base.shape
     assert combined.max() > 0.5
 

@@ -608,7 +608,6 @@ def _render_branch_pixels(
             color_context.hdr_reference_white_nits, delivery_ceiling_nits(adjustments)))
     if lane in settings.editing_measurements:
         from .adjustments import hdr_highlight_peak_signal, sdr_highlight_peak_signal
-        from .finishing import apply_geometry
         if kind == PreviewKind.HDR:
             from .scopes import scope_peak_value
             peak = scope_peak_value(result, kind, color_context) * .18 / color_context.hdr_reference_white_nits

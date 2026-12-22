@@ -769,7 +769,7 @@ def _load_heif(
     try:
         from pillow_heif import open_heif
         from PIL import Image
-        from PIL import ImageCms
+        from PIL import ImageCms  # noqa: F401 - require ICC support before decoding
     except ImportError as exc:
         raise LoaderError("pillow-heif is required for HEIC/HEIF input.") from exc
 
@@ -915,17 +915,6 @@ def _raise_if_cancelled(cancelled: Callable[[], bool] | None) -> None:
         raise LoaderError("Import cancelled")
 
 
-def _apply_apple_hdr_gainmap(dp3_sdr: np.ndarray, hdrgainmap: np.ndarray, headroom: float) -> np.ndarray:
-    dp3_sdr_linear = _srgb_eotf_float32(dp3_sdr)
-    return _apply_apple_hdr_gainmap_linear(dp3_sdr_linear, hdrgainmap, headroom)
-
-
-def _apply_apple_hdr_gainmap_linear(dp3_sdr_linear: np.ndarray, hdrgainmap: np.ndarray, headroom: float) -> np.ndarray:
-    return _apply_apple_hdr_gainmap_linear_in_place(
-        dp3_sdr_linear.astype(np.float32, copy=True), hdrgainmap, headroom
-    )
-
-
 def _apply_apple_hdr_gainmap_linear_in_place(
     dp3_sdr_linear: np.ndarray,
     hdrgainmap: np.ndarray,
@@ -943,10 +932,6 @@ def _apply_apple_hdr_gainmap_linear_in_place(
         scale = np.float32(1.0) + np.float32(max(headroom, 1.0) - 1.0) * gain_linear
         result[start:stop] *= scale[..., None]
     return result
-
-
-def _display_p3_to_linear_srgb(image: np.ndarray) -> np.ndarray:
-    return _linear_display_p3_to_linear_srgb(_srgb_eotf_float32(image))
 
 
 def _linear_display_p3_to_linear_srgb(dp3_linear: np.ndarray) -> np.ndarray:
@@ -992,7 +977,6 @@ def _parse_exifread_ratio(tag: Any, fallback: float | None = None) -> float | No
     if not values:
         return fallback
     value = values[0]
-    numerator = getattr(value, "num", None)
     denominator = getattr(value, "den", None)
     if denominator == 0:
         return fallback

@@ -528,7 +528,7 @@ def _decode_avif_gain_map(
     if progress:
         progress("color_conversion", "Converting AVIF renditions to the working space")
     phase_started = perf_counter()
-    hdr = encoded_hdr if encoded_samples else _normalize_to_acescg_in_strips(
+    hdr = encoded_hdr if encoded_samples else normalize_to_acescg_bounded(
         encoded_hdr, "BT.2020", "PQ", cancelled=cancelled
     )
     if sdr_transfer is None:
@@ -644,20 +644,6 @@ def _decode_png_pixels(path: Path) -> np.ndarray:
     else:
         array = array.astype(np.float32)
     return array[..., :3]
-
-
-def _normalize_to_acescg_in_strips(
-    image: np.ndarray,
-    color_space: str | None,
-    transfer: str | None,
-    *,
-    rows: int = 128,
-    cancelled: Callable[[], bool] | None = None,
-) -> np.ndarray:
-    """Compatibility wrapper around the shared bounded normalizer."""
-    return normalize_to_acescg_bounded(
-        image, color_space, transfer, rows=rows, cancelled=cancelled
-    )
 
 
 def _normalize_sdr_reference_in_strips(

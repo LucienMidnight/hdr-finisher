@@ -104,19 +104,26 @@ def test_large_avif_color_conversion_is_strip_bounded_and_matches_full_frame(
     original_normalize = gainmap_decoders.normalize_to_acescg
     observed_rows: list[int] = []
 
-    def tracked_normalize(image, color_space, transfer):
+    from hdr_finisher import color
+
+    def tracked_normalize(image, color_space, transfer, *args):
         observed_rows.append(image.shape[0])
-        return original_normalize(image, color_space, transfer)
+        return original_normalize(image, color_space, transfer, *args)
 
     monkeypatch.setattr(gainmap_decoders, "normalize_to_acescg", tracked_normalize)
-    actual_hdr = gainmap_decoders._normalize_to_acescg_in_strips(
+    monkeypatch.setattr(color, "normalize_to_acescg", tracked_normalize)
+    actual_hdr = gainmap_decoders.normalize_to_acescg_bounded(
         hdr_encoded.copy(), "BT.2020", "PQ", rows=64
     )
+    assert max(observed_rows) <= 64
+    assert sum(observed_rows) == hdr_encoded.shape[0]
+    observed_rows.clear()
     actual_sdr = gainmap_decoders._normalize_sdr_reference_in_strips(
         sdr_encoded.copy(), "BT.2020", "BT.709", rows=64
     )
 
     assert max(observed_rows) <= 64
+    assert sum(observed_rows) == sdr_encoded.shape[0]
     assert np.allclose(actual_hdr, expected_hdr, rtol=2e-5, atol=2e-6)
     assert np.allclose(actual_sdr, expected_sdr, rtol=2e-5, atol=2e-6)
 

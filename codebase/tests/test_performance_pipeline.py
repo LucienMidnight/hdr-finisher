@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 import hdr_finisher.render_cache as render_cache_module
-from hdr_finisher.loader import _display_p3_to_linear_srgb
+from hdr_finisher.loader import _linear_display_p3_to_linear_srgb, _srgb_eotf_float32
 from hdr_finisher.color import (
     acescg_to_linear_bt2020,
     acescg_to_linear_srgb,
@@ -166,7 +166,7 @@ def test_fixed_float32_display_p3_transform_matches_reference() -> None:
         1.0,
     ).astype(np.float32)
 
-    actual = _display_p3_to_linear_srgb(encoded)
+    actual = _linear_display_p3_to_linear_srgb(_srgb_eotf_float32(encoded))
     np.testing.assert_allclose(actual, expected, rtol=4e-3, atol=2.5e-4)
 
 

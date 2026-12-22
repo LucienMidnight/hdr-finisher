@@ -143,7 +143,7 @@ def source_identity(frame):
 
 
 def _context(store, session_id, kind, long_edge, edit_revision, geometry_signature):
-    from .library_live import metadata, session
+    from .library_live import metadata
     meta = metadata(session_id) if session_id.startswith("live-") else None
     if session_id.startswith("live-") and meta is None:
         raise HTTPException(404, "Stored Library scene is unavailable.")

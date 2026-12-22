@@ -27,7 +27,6 @@ from hdr_finisher.adjustments import (
     _film_detail_blur,
     _grain_pitch_pixels,
     _halation_tint,
-    _radius_pixels,
     _compress_scene_highlights,
     _compress_sdr_highlights,
     apply_adjustments,
@@ -254,7 +253,7 @@ def test_halation_tint_has_one_chromaticity_across_hdr_and_sdr(
         pytest.param(64_000, 4_000, "horizontal_strip", id="extreme-line-scan"),
     ],
 )
-def test_cpu_and_quarter_resolution_webgpu_spatial_radii_match(
+def test_cpu_and_quarter_resolution_webgpu_halation_radii_match(
     width: int, height: int, geometry: str
 ) -> None:
     """Compare CPU radii with the effective full-res extent of WebGPU's 1/4 buffer."""
@@ -264,10 +263,6 @@ def test_cpu_and_quarter_resolution_webgpu_spatial_radii_match(
     image = np.empty((height, width, 0), dtype=np.float32)
     spatial_width = int(np.ceil(width / 4))
     spatial_height = int(np.ceil(height / 4))
-
-    cpu_bloom = _radius_pixels(image, 1.0)
-    gpu_bloom = np.clip(np.hypot(spatial_width, spatial_height) * 0.01, 0.25, 64.0) * 4.0
-    assert gpu_bloom == pytest.approx(cpu_bloom, abs=2.0)
 
     cpu_halation = _film_radius_pixels(image, look, 0.2)
     gpu_halation = np.clip(
@@ -524,7 +519,7 @@ def test_inactive_film_spatial_stages_do_not_blur(monkeypatch: pytest.MonkeyPatc
     def unexpected_blur(*_args: object, **_kwargs: object) -> np.ndarray:
         raise AssertionError("An inactive Film Look stage attempted spatial blur work")
 
-    monkeypatch.setattr(adjustments_module, "_box_blur", unexpected_blur)
+    monkeypatch.setattr(adjustments_module, "_film_detail_blur", unexpected_blur)
     monkeypatch.setattr(adjustments_module, "_diffusion_blur", unexpected_blur)
 
     apply_adjustments(image, state, kind)

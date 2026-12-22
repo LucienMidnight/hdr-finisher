@@ -3,9 +3,18 @@ import numpy as np
 import pytest
 
 from hdr_finisher.adjustments import apply_adjustments
-from hdr_finisher.bloom import apply_bloom, build_bloom_map
+from hdr_finisher.bloom import apply_bloom, bloom_level_weights, build_bloom_map
 from hdr_finisher.cpu_strips import render_in_strips
 from hdr_finisher.models import AdjustmentState, BloomAdjustments, PreviewKind
+
+
+def test_bloom_radius_moves_light_to_coarser_levels_without_changing_total_weight():
+    weights = np.array([bloom_level_weights(radius) for radius in (0, 25, 50, 75, 100)])
+    assert np.all(weights >= 0)
+    np.testing.assert_allclose(weights.sum(axis=1), 1)
+    assert np.all(np.diff(weights @ np.arange(weights.shape[1])) > 0)
+    assert weights[0, 0] == weights[0, 1] == weights[0].max()
+    assert weights[-1, -1] == weights[-1].max()
 
 
 def picture(height=93, width=1093):

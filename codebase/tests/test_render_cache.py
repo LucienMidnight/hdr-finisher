@@ -21,7 +21,6 @@ from hdr_finisher.render_cache import (
     SourceMipStore,
     adjustment_signature,
     downsample_target_dimensions,
-    encode_rgba32f_proxy,
     encode_rgba_proxy,
     encode_rgba_proxy_rows,
     scope_region_view,
@@ -232,12 +231,15 @@ def test_overlay_only_changes_do_not_invalidate_adjusted_pixels() -> None:
 
 def test_webgpu_proxy_rows_are_aligned_rgba32f() -> None:
     image = np.array([[[0.25, 0.5, 1.0], [2.0, 3.0, 4.0]]], dtype=np.float32)
-    body, bytes_per_row = encode_rgba32f_proxy(image)
+    body, bytes_per_row, pixel_format = encode_rgba_proxy(image, prefer_half=False)
+    assert pixel_format == "rgba32float"
+    assert body.readonly
     packed = np.frombuffer(body, dtype="<f4").reshape(1, bytes_per_row // 4)
 
     assert bytes_per_row == 256
     assert len(body) == 256
-    np.testing.assert_allclose(packed[0, :8], [0.25, 0.5, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0])
+    assert np.all(packed[:, 8:] == 0)
+    np.testing.assert_array_equal(packed[0, :8], [0.25, 0.5, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0])
 
 
 def test_webgpu_half_proxy_initializes_padding_and_rejects_nonfinite_values() -> None:

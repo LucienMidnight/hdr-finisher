@@ -581,7 +581,6 @@ class GrainPreparation:
         self._close = finalize(self, close)
         self._tile_offsets = {}
         self._written_bytes = 0
-        from . import denoise_clean_split as split
 
         self._clean = controls.method == "clean_grain"
         splotches, fringes = _colour_controls(controls)

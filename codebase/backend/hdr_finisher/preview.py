@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import BytesIO
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess

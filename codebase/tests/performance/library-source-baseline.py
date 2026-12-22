@@ -100,7 +100,7 @@ def instrumented_worker(connection, root, parent_pid, paused):
         (loader, "classify_hdr", "analysis"),
         (gain, "normalize_to_acescg_bounded", "colour_range"),
         (gain, "transform_float32_bounded", "colour_range"),
-        (gain, "_normalize_to_acescg_in_strips", "colour_range"),
+        (gain, "normalize_to_acescg_bounded", "colour_range"),
         (gain, "_normalize_sdr_reference_in_strips", "colour_range"),
         (jpegxl, "normalize_to_acescg_bounded", "colour_range"),
         (loader, "transform_float32_bounded", "colour_range"),

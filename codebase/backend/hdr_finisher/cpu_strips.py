@@ -35,7 +35,6 @@ from __future__ import annotations
 from .export_timing import stage as _stage, timed as _timed_stage
 from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
-import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Callable, Sequence

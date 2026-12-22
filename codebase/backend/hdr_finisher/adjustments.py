@@ -966,7 +966,6 @@ def _apply_sdr_adjustments(
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
 ) -> np.ndarray:
-    sdr = adjustments.sdr
     result = _sdr_pre_highlight(image, adjustments)
     return _apply_sdr_post_highlight_tail(
         result,
@@ -1154,7 +1153,6 @@ def _apply_sdr_adjustments_to_reference(
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
 ) -> np.ndarray:
-    sdr = adjustments.sdr
     result = _sdr_reference_pre_highlight(image, adjustments)
     return _apply_sdr_post_highlight_tail(
         result,
@@ -2285,16 +2283,6 @@ def _film_stock_renderer(look, kind, master):
     return render
 
 
-def _radius_pixels(image: np.ndarray, percent_diagonal: float, maximum: int = 256) -> int:
-    """Return an output-relative radius for optical/display-space effects.
-
-    Bloom and image-structure diffusion intentionally use rendered-frame units;
-    they describe the finished optical image rather than a film-plane distance.
-    """
-    diagonal = float(np.hypot(image.shape[0], image.shape[1]))
-    return int(np.clip(round(diagonal * max(0.0, percent_diagonal) / 100.0), 0, maximum))
-
-
 def _film_gate_dimensions_mm(look: object) -> tuple[float, float]:
     if look.grain_film_format == "custom":
         return float(look.grain_custom_width_mm), float(look.grain_custom_height_mm)
@@ -2337,12 +2325,6 @@ def _box_blur_axis_lines(image: np.ndarray, radius: int, axis: int) -> np.ndarra
         return image
     from .box_blur import prefix_box_blur
     return prefix_box_blur(image, radius, axis)
-
-
-def _box_blur(image: np.ndarray, radius: int) -> np.ndarray:
-    if radius <= 0:
-        return image
-    return _box_blur_axis(_box_blur_axis(image, radius, 0), radius, 1)
 
 
 # Above this radius the exact tap-by-tap kernel costs more than the frame is

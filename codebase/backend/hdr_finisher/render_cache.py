@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from concurrent.futures import Future, wait
-from contextlib import ExitStack
 from contextvars import Context
 from dataclasses import InitVar, dataclass, field
 import hashlib
@@ -13,7 +11,7 @@ from pathlib import Path
 import shutil
 import struct
 from tempfile import TemporaryDirectory
-from threading import Condition, Event, Lock, RLock, get_ident
+from threading import Event, Lock, RLock, get_ident
 import time
 from typing import Any, Callable
 import zlib
@@ -31,7 +29,6 @@ from .cpu_strips import (
     StripExecutionRefused,
     StripReport,
     render_in_strips,
-    scan_sharpening_halo,
     strip_execution_refusals,
 )
 from .finishing import (
@@ -59,7 +56,7 @@ from .mask_work import (
     phase as mask_phase,
     shared_work as mask_shared_work,
 )
-from .models import AdjustmentState, FilmLookAdjustments, GeometryAdjustments, LocalAdjustment, MaskExpression, MaskPoint, PreviewKind
+from .models import AdjustmentState, GeometryAdjustments, LocalAdjustment, MaskExpression, MaskPoint, PreviewKind
 from .preview import ResizeCancelled, downsample_image, downsample_image_window
 from .preview_geometry import limit_geometry_overshoot
 
@@ -876,7 +873,7 @@ class SessionRenderCache:
         self._bloom_source_lock = Lock()
         self._ram_lru = OrderedDict()
         self._ram_key = 'grade-session-' + str(id(self))
-        app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_moderate_memory)
+        app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_memory)
         self._peak_candidates = {}
         if eager_peak_candidates:
             self._build_peak_candidates()
@@ -1941,14 +1938,13 @@ class SessionRenderCache:
                            *, denoise_controls=None, hsl_map=None, frame=None):
         from .adjustments import _film_diagnostic_map_active, apply_fixed_source_adjustments
         from .bloom import (BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
-                            compact_bloom_source, downsample_local_masks)
+                            downsample_local_masks)
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         branch = getattr(adjustments, lane.value)
         if not bloom_is_active(branch) or _film_diagnostic_map_active(branch):
             return None
         edge = BLOOM_SOURCE_LONG_EDGE
-        geometry = adjustments.shared.geometry
         source, space, _ = self.compact_bloom_source(lane, adjustments, is_current, frame=frame,
                                                      controls=denoise_controls)
         if local_adjustments:
@@ -2603,9 +2599,6 @@ class SessionRenderCache:
     def trim_memory(self, target):
         with self._lock: self._rebalance_locked(target)
 
-    def trim_moderate_memory(self, target):
-        with self._lock: self._rebalance_locked(target)
-
     def _evict_locked(self) -> None:
         while len(self._frames) > self.max_frames:
             evicted, _ = self._frames.popitem(last=False)
@@ -2689,21 +2682,6 @@ def encode_rgba_proxy_rows(
 ) -> tuple[bytes, int]:
     body, stride = _pack_rgba_proxy_rows(image, start_row, end_row, prefer_half, pixel_format)
     return bytes(body), stride
-
-
-def encode_rgba32f_proxy(image: np.ndarray) -> tuple[bytes, int]:
-    """Return WebGPU-ready rows whose byte stride is aligned to 256 bytes."""
-    height, width = image.shape[:2]
-    row_bytes = width * 4 * np.dtype(np.float32).itemsize
-    padded_row_bytes = ((row_bytes + 255) // 256) * 256
-    row_floats = padded_row_bytes // np.dtype(np.float32).itemsize
-    packed = np.empty((height, row_floats), dtype="<f4")
-    if row_floats > width * 4:
-        packed[:, width * 4 :] = 0
-    rgba = packed[:, : width * 4].reshape(height, width, 4)
-    rgba[..., :3] = image[..., :3]
-    rgba[..., 3] = 1.0
-    return packed.tobytes(), padded_row_bytes
 
 
 def encode_rgba_proxy(image: np.ndarray, prefer_half: bool = True) -> tuple[memoryview, int, str]:
