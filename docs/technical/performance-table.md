@@ -1,3 +1,102 @@
+## December 22, 2026 — Grade feedback and SDR zoom on Electron 45
+
+V1-031, V1-115 and V1-120. MacBook Neo A18 Pro, 8 GB on AC, 1408 × 794
+at 2×. Development build `5ea9668f`, Electron 45.8.2, Chromium
+156.0.8078.159. Fresh profiles under the shared lock. Independent
+process census approximately every 250 ms. Record both macOS readings.
+At warning the Mach reading determines the reserve. Never sum the two.
+
+**Clean Grain Amount.** Same DSC05622.ARW and protocol hashes as the
+[December 21 test](#december-21-2026--intermediate-clean-grain-on-the-neo).
+`grade-realtime-matrix.js --denoise-sliders --filter /clean-amount/ --release-samples`
+with and without `--light-grade` and `--sdr`. Each entry gives first
+visible change in ms and distinct live draws/s across the full drag.
+The 31-value gesture limits the rate to about 21/s. The capture holds
+the last value before release, so do not use its settle times as ordinary
+drag latency.
+
+| Grade | Enable to idle | Fit | 74% | 95% | 100% | 124.1% | 165% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Heavy HDR](../../codebase/output/neo-pass/v1031-dec22/heavy-hdr/matrix.json) | 6.34 s | 15 / 21.3 | 84 / 9.6 | 83 / 11.0 | 66 / 11.7 | 339 / 13.8 | 52 / 15.1 |
+| [Heavy SDR](../../codebase/output/neo-pass/v1031-dec22/heavy-sdr/matrix.json) | 7.70 s | 16 / 21.3 | 85 / 12.4 | 84 / 13.7 | 66 / 12.4 | 204 / 10.3 | 52 / 15.1 |
+| [Light HDR](../../codebase/output/neo-pass/v1031-dec22/light-hdr/matrix.json) | 6.74 s | 17 / 21.4 | 32 / 17.9 | 33 / 17.9 | 33 / 18.6 | 34 / 17.9 | 33 / 19.3 |
+| [Light SDR](../../codebase/output/neo-pass/v1031-dec22/light-sdr/matrix.json) | 6.48 s | 17 / 21.3 | 34 / 16.5 | 34 / 17.9 | 33 / 15.8 | 33 / 17.2 | 33 / 18.0 |
+
+All 24 changed during motion without loading or fallback and finished
+exactly. Held pixels matched settled pixels byte for byte. Fit samples
+the clipped screen picture, zooms sample three strips. The [cross-build
+comparison](../../codebase/output/neo-pass/v1031-dec22/pixel-compare.json)
+found identical light samples and small differences on heavy samples.
+Mean at most 0.000041 ΔE ITP on HDR strips and 0.000019 ΔE 2000 on SDR
+strips and Fit captures, p99.9 zero. See the [comparison procedure](../../codebase/output/neo-pass/v1031-dec22/compare.py).
+
+Worst live gaps 251–339 ms. At 124.1% heavy HDR the first response was
+339 ms versus 203 ms previously. Both heavy lanes fetched a region on
+the first draw and used the denoise cache on the next. The light lanes
+used the cache immediately. Only 44 ms of the 339 ms falls inside the
+reported tiled GPU wait. The remaining 295 ms is unattributed. Check
+the physical response with Steve before another timing investigation.
+
+**Reserve failed in every series.** Values in decimal GB, independently
+sampled app peak and host readings together at the lowest available point.
+The app and allocator peaks remained below their own limits.
+
+| Run | App peak | Allocator peak | Mach available | Percentage estimate |
+| --- | ---: | ---: | ---: | ---: |
+| [Heavy HDR](../../codebase/output/neo-pass/v1031-dec22/heavy-hdr.mem) | 2.720 | 1.063 | 1.014 | 2.147 |
+| [Heavy SDR](../../codebase/output/neo-pass/v1031-dec22/heavy-sdr.mem) | 2.629 | 1.150 | 0.933 | 2.062 |
+| [Light HDR](../../codebase/output/neo-pass/v1031-dec22/light-hdr.mem) | 2.417 | 0.732 | 1.105 | 2.835 |
+| [Light SDR](../../codebase/output/neo-pass/v1031-dec22/light-sdr.mem) | 2.287 | 0.732 | 1.036 | 2.233 |
+
+**Deep Clean SDR.** DSC00786.ARW, automatic lens correction.
+`high-iso-zoom-coverage.js --cold-zoom --sdr` switches methods at
+170.6%, zooms to 48.4%, resets the display, measures peak and goes to
+28.5%. The [original](../../codebase/output/neo-pass/v1031-dec22/sdr-zoom.log)
+and [1 MiB inspector trial](../../codebase/output/neo-pass/v1031-dec22/sdr-limited.log)
+found no missing or black samples in 1,728 and 1,645 frames. Both
+declined optional background Fit under pressure. App peaks 2.507 and
+2.210 GB. [Original low](../../codebase/output/neo-pass/v1031-dec22/sdr-zoom.mem)
+1.134 GB and [trial low](../../codebase/output/neo-pass/v1031-dec22/sdr-limited.mem)
+1.173 GB. These are separate sessions under variable pressure.
+
+With the Grade inspector limit applied in the runner, the [final replay](../../codebase/output/neo-pass/v1031-dec22/sdr-check.log)
+detected both calibration faults and found zero faults in 1,595 subsequent
+samples. Switch 7.21 s, first zoom-out 9.64 s, reset plus measurement
+and zoom-out 21.85 s. [App peak](../../codebase/output/neo-pass/v1031-dec22/sdr-check.mem)
+2.254 GB. Reserve failed again at 1.278 GB Mach versus 2.835 GB by
+percentage. The test covers sampled window pixels. A brief physical
+flash still needs Steve's check.
+
+## December 22, 2026 — Resized Sony SDR transfer on Electron 45
+
+V1-033 and V1-118. Same Neo, runtime and build as above. Replayed the
+[saved 4,000 px Sony](#december-21-2026--resized-sony-memory-and-recording-on-the-neo)
+with seven repairs, Ultra HDR JPEG Q95, 1,000 nits. The hidden delivery
+recorder was off. The [first export](../../codebase/output/neo-pass/v1031-dec22/resize.log)
+at the 3 GiB admission setting refused the SDR source stream with HTTP
+507. The native stream needed 0.28 GiB above the host reserve and had
+none. The CPU fallback failed the mandatory GPU assertion before Proof
+or the second cap. No valid speed comparison.
+
+[Independent samples](../../codebase/output/neo-pass/v1031-dec22/resize.mem)
+showed six readings below 2 GB starting 9.4 s into observation. Mach
+1.201 GB versus 2.577 GB by percentage, app 2.018 GB. The
+[app events](../../codebase/output/neo-pass/v1031-dec22/resize-events.jsonl)
+identify PID 24270 as the GPU process. Its charged memory grew from
+0.581 to 1.385 GB in 0.29 s while both renderers together stayed near
+0.266 GB. At 9.75 s the app requested a trim. The GPU charge fell from
+1.438 GB to 0.859 GB by 10.18 s, before the CPU route was logged at
+10.32 s. At 10.9 s pressure was normal with 3.95 GB by percentage.
+The recovery cannot erase the low or establish that waiting would work.
+
+For this resize the [worker](../../codebase/frontend/gpu-delivery.js)
+already waits for submitted work and drops the native source before
+finishing. [Readback](../../codebase/frontend/gpu-delivery-finishing.js)
+releases its texture and buffer after the last row acknowledgement.
+SDR has to request the source again. Align the GPU peak with HDR drawing,
+resize and SDR admission before attributing it to retained uploads.
+Keep the separate end-of-SDR check.
+
 ## December 22, 2026 — Build Previews with Clean Grain on the Neo
 
 Local `c8a34d7d` and the paired Library change. A18 Pro, 8 GB, AC,

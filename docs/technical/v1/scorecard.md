@@ -17,6 +17,14 @@ link to that row. Use a separate row for each machine and workload.
 A18 Pro, 8 GB unified memory, 1408 × 794 points at 2×. Measure action to the
 first correct picture and to the exact settled result separately.
 
+**December 22 development checkpoint.** `5ea9668f`, Electron 45.8.2,
+Chromium 156.0.8078.159. [Grade feedback and SDR zoom](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)
+passed the sampled image checks. Heavy 124.1% Amount and a possible
+physical flash remain for Steve. The 2 GB reserve failed across the
+slider and zoom probes. The [repaired Sony resize](../performance-table.md#december-22-2026--resized-sony-sdr-transfer-on-electron-45)
+fell back to CPU at the second source upload. Keep V1-115, V1-118 and
+V1-120 open. The earlier normal-pressure results remain historical.
+
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |
 | Cold launch and quit | Time to usable window, backend health and clean exit. Include missing backend. | [Electron 45](../performance-table.md#december-22-2026--electron-45-on-the-neo) first launch after install 6.03 s, then 2.09–2.18 s. [Dec 16 lifecycle](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) passed three launches and missing backend. [Dec 21 visibility check](../performance-table.md#december-21-2026--launch-and-quit-on-the-neo) reached an enabled Add in 2.03–2.55 s. |

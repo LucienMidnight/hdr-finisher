@@ -47,6 +47,29 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · Performance checks on the updated runtime
+
+Neo coordinator on `5ea9668f`. [V1-031](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)
+covered 24 release-recipe gestures and the reported Deep Clean SDR zoom.
+The zoom driver now uses the same 1 MiB inspector limits as the other
+Grade probes. Both fault calibrations still ran. All three replays
+crossed the reserve. Keep the memory work with V1-115 and V1-120.
+Bring the remaining physical checks to the [single pass](#one-physical-pass-for-steve).
+
+[V1-033 and V1-118](../performance-table.md#december-22-2026--resized-sony-sdr-transfer-on-electron-45)
+reproduced the SDR source refusal with the hidden recorder disabled.
+The host guard refused before the transfer. Check room between lanes
+as well as the previous end-of-upload low. Preserve the refusal when
+there is insufficient room and keep all confirmation and output checks.
+A wait of up to two seconds before falling back is awaiting Steve's
+decision. It would leave the earlier reserve violation unresolved.
+
+[Node](../../../codebase/output/neo-pass/v1031-dec22/fast/node.log)
+passed 2,032 with one skip.
+[Python](../../../codebase/output/neo-pass/v1031-dec22/fast/python.log)
+passed 5,701 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Inventory and maintenance passed.
+
 ## December 22 · Memory and performance review
 
 Steve requested a [focused rerun](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
@@ -637,15 +660,18 @@ visible issue. Keep earlier approvals unless a relevant change affects them.
    42 MP Sony, then edit a masked eye, Match HDR, switch lanes, retouch,
    undo and redo. Save and reopen. Check the mask, retouch and grade.
 2. Try Clean Grain Amount at Fit, intermediate and native zoom. Include
-   74, 95, 100, 124.1 and 165% across HDR and SDR. Watch release and
+   74, 95, 100, 124.1 and 165% across HDR and SDR. After 100%, try
+   the first Amount move at 124.1% on a heavy grade. Check whether it
+   pauses before the photo changes. Watch release and
    return to Fit. Try Texture followed immediately by short reversals.
    Watch the photo for a wider flash, black patch or moving older edit.
    Open Scopes and peak, use the region overlay, hide and reopen them.
    Steve [accepted zoom and Film Look for v1](../v1/scorecard.md#december-21-neo-performance-pass)
    on the Neo at `4941b5a7`. No separate cold zoom replay is needed.
    Check Compare, Edge Feather, Film, Bloom and Local.
-3. Switch while zoomed to DSC00786, enable Deep Clean, return to Fit
-   in SDR and watch for a flicker. Apply perspective and crop in a heavy
+3. Switch while zoomed to DSC00786, enable Deep Clean, zoom out in SDR
+   from 170.6% through 48.4% and 28.5% to Fit and watch for a flash.
+   Apply perspective and crop in a heavy
    grade. Check the first Luminance drag and the Fit width at Apply.
 4. Publish a saved repaired 4000 px Sony, open Delivered and toggle
    Auto and Force SDR. Judge the wait. Save a 50 MP edit and send one

@@ -1,5 +1,17 @@
 # Realtime Grade drag ledger
 
+## December 22 — Clean Grain Amount on Electron 45
+
+[Updated Neo checks](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)
+on `5ea9668f`. All 24 held samples matched release. First change
+15–85 ms except heavy 124.1%, 339 ms HDR and 204 ms SDR. Both first
+draws used a source region, followed by native cache hits. Only 44 ms
+of the HDR wait was attributed to the tiled GPU queue. The first input
+after moving from 100% needs a hands-on check. All four series crossed
+the host reserve. Keep V1-115 open. The 31 inputs limit this gesture
+to about 21 updates/s. Use the [v1.1 brief](v1-1-grade-performance.md)
+for the later 30 fps target.
+
 ## December 22 — Film finish on Electron 45
 
 [Neo paired checks](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
