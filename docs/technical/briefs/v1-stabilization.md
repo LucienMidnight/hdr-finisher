@@ -17,8 +17,8 @@ comparison evidence. Neither qualifies a new runtime.
    Isolate changes so failures can be attributed to one upgrade. Compare
    the installed and packaged libraries, including the offline Flatpak
    sources. Record outstanding platform checks for V1-051.
-2. **Design · V1-126.** Complete the token pass before returning to
-   performance work. Preserve all themes, display scales and control states.
+2. **Design · V1-126.** [Verified on the Neo](#december-22--v1-126-design-tokens).
+   Preserve all themes, display scales and control states.
    The [Grade requirements](../../product/modules/grade.md#december-22--design-token-review)
    cover approval and checks.
 3. **Performance and memory.** Resume the open [scorecard](../v1/scorecard.md)
@@ -55,6 +55,16 @@ photo content. The earlier stylesheet audit missed inline launcher rules
 and the read-only browser Proof page. The latter is page chrome only.
 Keep the media route, bytes, colour processing and all photo, picker,
 overlay and graph data unchanged.
+
+### Verification
+
+Geometry `017d7fa9`, finishes `3a2dc201`, window and Proof `5fac42cf`.
+The Neo verified the group on December 22. Editor 2,031 passed, one
+skipped. Desktop 74 passed. Python 5,694 parallel and 54 serial passed,
+117 skipped, with the existing Starlette test client warning. The test
+inventory and catalogue are current. The handoff and maintenance checks
+passed. See `codebase/output/v1-126/{editor,desktop,python}-final.log`.
+The startup correction below is the sole approved visual difference.
 
 ### Exact matches
 
