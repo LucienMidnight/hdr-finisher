@@ -1138,7 +1138,13 @@ also embeds 1.23.7. Keep the package smoke check in step with those
 versions. [Neo comparisons](../../technical/briefs/v1-stabilization.md#december-22--v1-123-image-decoders)
 cover orientation, profiles, metadata, Apple HDR reconstruction, SDR
 references and delivered pixels. Repeat on frozen packages under V1-051.
-Recheck the unused ImageMath advisory under V1-125.
+The [V1-125 review](../../technical/briefs/v1-stabilization.md#december-22--v1-125-dependency-review)
+found no ImageMath use. Recheck at freeze.
+
+**December 22 · V1-125, Steve approved.** Refuse a DNG when the XMP packet
+read for merge crops declares an XML document type. Stop before expanding
+entities, even within the 2 MiB input limit. Preserve ordinary crop and
+orientation handling. This can prevent reopening a nonstandard DNG.
 
 General RAW, colour and codec upgrades wait for v1.1 or later under the
 [release priorities](../PRD.md#6-release-priorities). Existing signed RAW

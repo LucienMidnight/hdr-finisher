@@ -46,6 +46,119 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-125 dependency review
+
+Neo coordinator from `074e671b`. Repeated the audits on December 22
+with Node 22.23.5, npm 10.9.9 and Python 3.12.16. This is a dated
+assessment. Repeat it at freeze and on the actual packages.
+
+### DNG metadata
+
+Steve approved refusing a DNG whose crop XMP declares an XML document
+type. The Neo's Python uses Apple's Expat 2.7.4. A 2 MiB packet limit
+does not bound entity expansion. The XML parser now stops at the document
+type before processing the internal subset, including in UTF-16. This
+protects both Grade and Library inspection. A cached or embedded thumbnail
+can still be visible. The source remains untouched.
+
+The initial ElementTree callback rejected the file but its C handler
+could continue parsing. Use the direct Expat callback, which calls
+`XML_StopParser` on an exception. Checked both 2.7.4 and 2.11.0 with
+UTF-8 and UTF-16. All four stopped at the declaration with parser
+status 35 (aborted), before the entity or element callbacks.
+
+Before the change, two synthetic DNGs with declarations opened.
+[Focused checks](../../../codebase/output/v1-125/dng.log) passed 68 cases
+afterwards, including refusal, a harmless comment containing the same
+text, a namespaced crop and orientation. All 50 test photos matched
+their manifest. DJI and Leica still routed as mosaiced DNGs and DxO as
+linear. Recheck the actual system parser and vendor fixes on each OS.
+The [Library comparison](../performance-table.md#december-22-2026--dng-inspection-on-the-neo)
+passed DJI and Leica. DxO reached the separate memory check and failed
+twice on the forced CPU preview. The decoder required the full import
+estimate including the SDR reference. The preview grant did not wait
+for that amount. Preserve this finding and the full safety check.
+
+### JavaScript and packaging
+
+Clean installs passed for the browser tools (3 packages), desktop (287)
+and [offline Flatpak](../../../codebase/output/v1-125/npm-offline.log)
+(284 on the Mac). All three passed `npm ls --all`. The browser audit
+and desktop `npm audit --omit=dev` returned zero. Flatpak lists the
+builder as a production dependency of its separate build directory.
+It copies only the packaged desktop app from that step.
+
+Both [desktop](../../../codebase/output/v1-125/desktop-test-audit.json)
+and [Flatpak](../../../codebase/output/v1-125/npm-test-audit.json)
+still report five high and five moderate packages. The advisory lists
+match. Six entries inherit the findings below through osx-sign 1.3.3,
+universal 2.0.3 and the 26.15.3 builder, app-builder-lib, dmg-builder and
+Squirrel packages. Even builder 26.18.0 requires the affected ranges.
+Avoid npm's proposed downgrade to 24.13.3 and incompatible overrides.
+
+| Affected component | Exposure and decision |
+| --- | --- |
+| tar 7.5.22 → 7.5.24 | Both locks and the offline cache now include the [PAX size fix](https://github.com/advisories/GHSA-ph3c-p786-j4rp). The 22 remaining advisories in the linked reports cover link traversal, header and framing confusion, hangs, errors and resource exhaustion. They require 8.0.0 or [8.0.2](https://github.com/advisories/GHSA-7c32-79xj-j3jp). Builder and node-gyp require 7.x. |
+| minimatch 9.0.9 and 10.2.6 | Builder uses checked-in file patterns. Neither it nor universal requests [level 2 optimisation](https://github.com/advisories/GHSA-g3hv-75wg-m249) or calls [escape](https://github.com/advisories/GHSA-c859-jr93-m5j4). Fixes start at 11.0.1 and 11.0.8 respectively. |
+| plist 3.1.0 | The [binary parser advisory](https://github.com/advisories/GHSA-rwwr-mcmf-whxp) lists versions below 5.0.1. This installed parser uses xmldom and has no binary parser. Inputs are build property lists. |
+| semver 7.7.4 under app-builder-lib | [Range parsing](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) uses controlled build versions and package metadata. The top-level copy is 7.8.6. The builder requires ~7.7.3, excluding that fix. |
+
+The tar extractor is reachable during builds. Electron uses ZIP and the
+builder supplies checksums for tool archives such as 7zip and NSIS.
+There are no native production npm modules needing node-gyp headers.
+Flatpak also disables npm rebuild. No photo, project or downloaded
+user archive goes through these packages. Preserve trusted checkouts,
+verified downloads and private build caches. Reopen exposure before
+allowing untrusted builds, new download sources or native npm modules.
+
+### Python, native tools and offline sources
+
+Compared PyPI's per-version advisory records across the installed,
+fresh development and offline environments (96 distinct package/version
+pairs). Both Mac environments passed `pip check`. The only active record
+was [Pillow ImageMath](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+through 13.0.0, with no published fix. No app, decoder or other installed
+Python source in the clean environment invokes it. Recheck before freeze.
+
+- Flatpak CPython 3.12.11 → [3.12.16](https://www.python.org/downloads/release/python-31216/)
+  takes the 3.12 security fixes. Its bundled Expat 2.9.0 predates further
+  [XML parser fixes](https://libexpat.github.io/doc/news/), including
+  entity expansion and malformed UTF-16. Link 2.11.0 privately and check
+  the loaded version and a parsed document during the build.
+- Flatpak Perl 5.42.0 → [5.42.3](https://github.com/Perl/perl5/blob/v5.42.3/pod/perldelta.pod)
+  includes the [compression update](https://www.cve.org/CVERecord?id=CVE-2026-4176).
+  ExifTool reads compressed PNG metadata. Its source does not call the
+  [affected checksum-combination functions](https://www.cve.org/CVERecord?id=CVE-2026-27171).
+  The system Mac Perl 5.34.1 links Apple's zlib. Windows ExifTool 13.59.3
+  and 13.69.0 both include perl532.dll and Compress::Raw::Zlib 2.100.
+  Confirm loaded libraries and vendor fixes under V1-051 before release.
+- Built the downloaded sources on the Neo in isolation. Python loaded
+  Expat 2.11.0 without a shared Expat dependency. This XML-only check
+  used a temporary build without several optional modules including SSL.
+  Perl loaded Compress::Raw::Zlib 2.222 with zlib 1.3.2 and ran ExifTool
+  13.59. The project interpreter and OS libraries were unchanged.
+- Checked all 269 npm blobs and cache index entries against the lock,
+  both Linux Electron ZIPs against the verified release checksum file,
+  all 38 Python distributions against PyPI and their actual bytes, the
+  three runtime archives and both ExifTool downloads. Confirmed the
+  three native Git revisions and the peeled libavif tag. The [libavif
+  1.4.2 workaround](https://github.com/AOMediaCodec/libavif/blob/v1.4.2/src/codec_aom.c)
+  for libaom 3.13.2 concerns encoding a scaled first layer of a layered
+  image. Our encoder does not request that mode.
+- The [offline install](../../../codebase/output/v1-125/wheel-install.log)
+  populated a separate target with 37 Linux x86-64 Python 3.12 wheels.
+  All 36 applicable dependency constraints matched under Linux markers.
+  V1-051 still needs the actual Linux SDK,
+  isolated pyvips source build, installed Flatpak and desktop packages.
+
+The final [Python run](../../../codebase/output/v1-125/python.log)
+passed 5,693 parallel and 54 serial tests, with 117 skips, 178 subtests
+and the existing Starlette test-client warning. [Editor](../../../codebase/output/v1-125/editor.log)
+passed 2,029 with one Windows skip. [Desktop](../../../codebase/output/v1-125/desktop.log)
+passed 73. Refreshed inventory and catalogue. Steve approved waiting
+for full import headroom on the affected previews. Track that separately
+as V1-129.
+
 ## December 22 · V1-124 Python tools
 
 Neo coordinator from `18dd98df`. Pin pytest 9.2.0 and setuptools 84.2.1

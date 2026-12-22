@@ -19,3 +19,8 @@ its isolated build requirements, the Python 3.12 cffi wheel and the matching
 libvips binary wheel. Verify SHA-256 against PyPI for every file. The offline
 build imports the binding, checks the native version and reads a synthetic
 image. Also test a large photo through Library in the packaged sandbox.
+
+The Python build links a private static Expat for DNG metadata. Keep the
+archive checksums, build-time version checks and third-party notices in
+sync when updating Perl, Python or Expat. Preserve the Expat notice when
+removing its build files.

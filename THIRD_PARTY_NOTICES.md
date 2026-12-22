@@ -208,8 +208,10 @@ included. Source: https://github.com/photostructure/exiftool-vendored.exe and
 https://github.com/photostructure/exiftool-vendored.pl; upstream https://exiftool.org/.
 The build fetcher verifies pinned SHA-512 package integrity before extraction.
 macOS uses /usr/bin/perl; Debian declares perl as a dependency. Flatpak ships
-Perl 5.42.0 from CPAN, under the Artistic/GPL dual terms, with Artistic and
+Perl 5.42.3 from CPAN, under the Artistic/GPL dual terms, with Artistic and
 Copying under /app/share/licenses/io.github.LucienMidnight.hdr-finisher.
+Flatpak's Python 3.12.16 links Expat 2.11.0 (MIT). Its notice is installed
+as Expat-COPYING in the same directory. Source: https://libexpat.github.io/.
 
 Library reduced reading uses pyvips 3.2.0 (MIT) and the unmodified
 pyvips-binary 8.18.8 wheel. Its Python wrapper notice is MIT; its native

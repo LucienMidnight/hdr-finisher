@@ -403,7 +403,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_trim_concurrency.py | A blocked disk spill must not own the shared transport lock. | 1 | 0.0572 | 0.0436 |  |
 | tests/test_library_worker.py | Checks library worker behavior and regression contracts. | 25 | 38.4441 | 21.7622 |  |
 | tests/test_linear_dng_probe.py | Checks linear dng probe behavior and regression contracts. | 11 | 0.0071 | 0.0026 |  |
-| tests/test_linear_dng.py | Checks linear dng behavior and regression contracts. | 26 | 0.7191 | 0.6058 | needs_native_helper; needs_test_photos; Conditional skip: compression in {'jpegxl', 'jpegxl_lossy'}; Conditional skip: not imagecodecs.JPEGXL.available; Conditional skip: not root.exists(); pytest.skip("Shared HDR Test Images corpus is not present."); pytest.skip('JPEG XL decoder unavailable') |
+| tests/test_linear_dng.py | Checks linear dng behavior and regression contracts. | 29 | 0.7191 | 0.2002 | needs_native_helper; needs_test_photos; Conditional skip: compression in {'jpegxl', 'jpegxl_lossy'}; Conditional skip: not imagecodecs.JPEGXL.available; Conditional skip: not root.exists(); pytest.skip("Shared HDR Test Images corpus is not present."); pytest.skip('JPEG XL decoder unavailable') |
 | tests/test_linked_sdr_tail_probe.py | Checks linked sdr tail probe behavior and regression contracts. | 8 | 0.0122 | 0.0053 |  |
 | tests/test_linux_launcher.py | Checks linux launcher behavior and regression contracts. | 1 | 0.0003 | 0.0003 | posix_only; pytest.mark.skipif(os.name == "nt", reason="POSIX parent-process behavior") |
 | tests/test_loader_fixtures.py | Checks loader fixtures behavior and regression contracts. | 61 | 0.8659 | 0.2575 | needs_test_photos |

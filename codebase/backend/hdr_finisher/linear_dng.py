@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
-import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 import numpy as np
 
@@ -640,15 +640,26 @@ def _merge_xmp_crop(page: Any, root: Any) -> tuple[float, float, float, float] |
     payload = bytes(tag.value)
     if len(payload) > 2 * 1024**2:
         raise LinearDngError("DNG XMP metadata exceeds the 2 MiB safety limit.")
+    values: dict[str, str] = {}
+
+    def collect_attributes(name: str, attributes: dict[str, str]) -> None:
+        for key, value in attributes.items():
+            values[key.rsplit("}", 1)[-1]] = value
+
+    def reject_doctype(*_args: object) -> None:
+        raise LinearDngError(
+            "For safety, HDR Finisher cannot open a DNG with a document type declaration in its XMP metadata."
+        )
+
+    # The packet limit cannot bound expanded entities. Raising in a direct
+    # Expat callback stops parsing before the DTD's internal subset is read.
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartDoctypeDeclHandler = reject_doctype
+    parser.StartElementHandler = collect_attributes
     try:
-        document = ET.fromstring(payload)
-    except ET.ParseError as exc:
+        parser.Parse(payload, True)
+    except expat.ExpatError as exc:
         raise LinearDngError(f"DNG XMP metadata is malformed: {exc}") from exc
-    values = {
-        key.rsplit("}", 1)[-1]: value
-        for element in document.iter()
-        for key, value in element.attrib.items()
-    }
     if values.get("IsMergedHDR", "").lower() != "true" or values.get("HasCrop", "").lower() != "true":
         return None
     try:

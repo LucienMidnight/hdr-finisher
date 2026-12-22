@@ -8,17 +8,18 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 21 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 22 · P2 4 · P3 0. 15 blocked across all phases.
 
 **Next · V1-125** — Re-audit runtime and build dependencies, including desktop and offline Flatpak. Assess each advisory against actual use.
 
 **Finish when** — Fix applicable findings, document evidence for non-applicable findings and keep unresolved risks open. Verify clean installs and offline source integrity.
 
-Recheck the [Pillow ImageMath advisory](../briefs/v1-stabilization.md#december-22--v1-123-image-decoders) against available patches and actual use.
+Neo coordinator from 074e671b. Clean installs and offline source checks passed. Verify the approved DNG guard, complete suites and unpacked Mac build. See the [dependency review](../briefs/v1-stabilization.md#december-22--v1-125-dependency-review).
 
 ## Current work
 
-- **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
+- **V1-125 · Resolve remaining applicable security findings** (P1, All, active)
+- **V1-129 · Wait for full import memory on linear DNG previews** (P1, Neo, open)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
 
 ## Evidence and handoff

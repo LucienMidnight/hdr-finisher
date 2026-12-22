@@ -147,6 +147,37 @@ def test_active_area_crop_precedes_orientation() -> None:
     assert np.array_equal(crop_and_orient(image, metadata), np.rot90(cropped, 3))
 
 
+@pytest.mark.parametrize(("declaration", "encoding"), [
+    ("<!DOCTYPE crop>", "utf-8"),
+    ('<!DOCTYPE crop [<!ENTITY label "test">]>', "utf-16"),
+])
+def test_dng_refuses_xmp_document_types_before_development(tmp_path: Path, declaration: str, encoding: str) -> None:
+    from hdr_finisher.library_raw import camera_raw
+    from hdr_finisher.linear_dng import LinearDngError
+
+    path = tmp_path / "declared.dng"
+    packet = (declaration + "<crop/>").encode(encoding)
+    _write_linear(path, np.zeros((8, 12, 3), np.uint16), extra_tags=[(700, "B", len(packet), packet, False)])
+    with pytest.raises(LoaderError) as error:
+        load_image(path)
+    assert isinstance(error.value.__cause__, LinearDngError)
+    with pytest.raises(LinearDngError):
+        camera_raw(path)
+
+
+def test_dng_xmp_crop_allows_literal_doctype_in_comment(tmp_path: Path) -> None:
+    path = tmp_path / "cropped.dng"
+    packet = (
+        '<!-- <!DOCTYPE crop> --><crop xmlns:c="urn:crop" c:IsMergedHDR="true" c:HasCrop="true" '
+        'c:CropLeft="0.25" c:CropTop="0" c:CropRight="0.75" c:CropBottom="1"/>'
+    ).encode("utf-16")
+    _write_linear(path, np.zeros((8, 12, 3), np.uint16), extra_tags=[(700, "B", len(packet), packet, False)])
+    inspection = inspect_dng(path, resource_snapshot=RESOURCES)
+    assert inspection.metadata["xmp_merge_crop"] == (0.25, 0, 0.75, 1)
+    image, _ = decode_linear_dng(path, inspection)
+    assert image.shape == (8, 6, 3)
+
+
 def test_untouched_hdr_merge_xmp_crop_follows_orientation() -> None:
     image = np.arange(6 * 8 * 3, dtype=np.float32).reshape(6, 8, 3)
     metadata = {

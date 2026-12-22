@@ -2,9 +2,17 @@
 
 Follow the [master PRD](../PRD.md#6-release-priorities) and
 [work order](../../technical/briefs/v1-stabilization.md#v1-work-order).
-The security and token work is approved for v1 and remains open.
+Keep the package security checks open through qualification.
 The October remediation plan and the private Mac build do not set the
 current release sequence.
+
+## December 22, 2026 · Packaging dependencies
+
+Desktop and offline Flatpak use tar 7.5.24 within electron-builder's
+supported range. Build only trusted source with the pinned tools.
+Flatpak checks Perl 5.42.3 and CPython 3.12.16 with a private Expat
+2.11.0. The [V1-125 review](../../technical/briefs/v1-stabilization.md#december-22--v1-125-dependency-review)
+records the application and build paths for each remaining warning.
 
 ## December 22, 2026 · Python test and build security
 
@@ -598,12 +606,11 @@ investigation; the test remains failing.
 3. **Build and test security (V1-051).** Verify fresh Windows MSVC builds
    of the four libraries and C/C++ research helpers. Repeat the desktop
    and offline Flatpak builds on the frozen sources.
-4. **Remaining advisories (V1-125).** Re-audit the browser tools, desktop
-   and Flatpak lockfiles and the shipped runtime. For each finding record affected versions, exposure
-   in the app or build, resolution and evidence. Resolve applicable
-   issues or escalate blockers. Keep compatible ranges and verify offline
-   installation. The [audit inventory](../../technical/briefs/v1-stabilization.md#dependency-review)
-   includes future upgrades outside v1.
+4. **Recheck advisories (V1-051).** Repeat the browser, desktop, Flatpak
+   and shipped dependency review at freeze. Verify the actual Perl, zlib
+   and XML libraries on each platform and the offline Linux build. Keep
+   the builder warnings open for compatible fixes. Reassess exposure if
+   inputs, build commands or package contents change.
 5. Include startup, splash and native shell surfaces in V1-126. Follow
    the [release brief](../../technical/briefs/v1-stabilization.md#v1-work-order)
    for stabilisation, freeze, packages and public presentation.

@@ -5820,10 +5820,10 @@
       "suite": "python",
       "area": "linear",
       "purpose": "Checks linear dng behavior and regression contracts.",
-      "test_count": 26,
+      "test_count": 29,
       "seconds": {
         "windows": 0.7191,
-        "mac": 0.6058
+        "mac": 0.2002
       },
       "markers": [
         "needs_native_helper",

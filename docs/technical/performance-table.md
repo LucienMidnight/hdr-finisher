@@ -1,3 +1,20 @@
+## December 22, 2026 — DNG inspection on the Neo
+
+V1-125 from `074e671b` with the XML guard, MacBook Neo A18 Pro, 8 GB,
+Electron 45.8.2, 1408 × 794. Shared lock, fresh profiles, default memory
+limits. The [combined Library run](../../codebase/output/v1-125/dng-gpu.log)
+finished the DJI grid picture in 14.72 s CPU and 5.04 s GPU. The next
+photo, the 42 MP DxO linear DNG, failed CPU development with 1.76 GiB
+safe versus 1.93 GiB needed. [DxO alone](../../codebase/output/v1-125/DSC04375.log)
+also failed with 1.68 GiB. Both reached the memory check after XMP parsing.
+
+Isolated [DJI](../../codebase/output/v1-125/DJI.log) and
+[Leica](../../codebase/output/v1-125/Leica-X2-L1021324.log) comparisons
+passed SDR and HDR, including borders. Grid completion CPU / GPU was
+15.29 / 4.65 s and 4.86 / 2.14 s respectively. The 59 geometry cases,
+cancellation and allocation safeguards passed. Keep the DxO refusal
+separate from the native 100% case in V1-100.
+
 ## December 22, 2026 — Python test runner on the Neo
 
 V1-124, `2385b3f8`, A18 Pro, 8 GB, Python 3.12.16, pytest 9.2.0 and

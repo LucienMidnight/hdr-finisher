@@ -28,30 +28,50 @@ modules:
       - ./Configure -des -Dprefix=/app -Dman1dir=none -Dman3dir=none
       - make -j${FLATPAK_BUILDER_N_JOBS}
       - make install
+      - /app/bin/perl -MCompress::Zlib -e 'die unless $^V eq v5.42.3'
       # rofiles-fuse refuses to modify hard-linked files; give each its own copy.
       - for f in /app/bin/*; do if [ -f "$f" ] && [ "$(stat -c %h "$f")" -gt 1 ]; then cp -p "$f" "$f.copy" && mv -f "$f.copy" "$f"; fi; done
       - install -Dm644 Artistic /app/share/licenses/io.github.LucienMidnight.hdr-finisher/Perl-Artistic
       - install -Dm644 Copying /app/share/licenses/io.github.LucienMidnight.hdr-finisher/Perl-Copying
     sources:
       - type: archive
-        url: https://www.cpan.org/src/5.0/perl-5.42.0.tar.xz
-        sha256: 73cf6cc1ea2b2b1c110a18c14bbbc73a362073003893ffcedc26d22ebdbdd0c3
+        url: https://www.cpan.org/src/5.0/perl-5.42.3.tar.xz
+        sha256: c9387e1473a1866935cb047ece7c2e0a80767a3acdecb79d4a375f8a95970ddc
+
+  # CPython 3.12.16 embeds Expat 2.9.0. Link the patched parser privately
+  # so the rest of the sandbox keeps its own shared library.
+  - name: python-expat
+    buildsystem: simple
+    build-commands:
+      - ./configure --prefix=/app/lib/python-expat --disable-shared --with-pic --without-xmlwf --without-examples --without-tests --without-docbook
+      - make -j${FLATPAK_BUILDER_N_JOBS}
+      - make install
+      - install -Dm644 COPYING /app/share/licenses/io.github.LucienMidnight.hdr-finisher/Expat-COPYING
+    cleanup: [/lib/python-expat]
+    sources:
+      - type: archive
+        url: https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz
+        sha256: 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
 
   - name: cpython-3.12
     buildsystem: simple
     build-options:
       cflags: -O2 -fPIC
       cxxflags: -O2 -fPIC
+      env:
+        LIBEXPAT_CFLAGS: -I/app/lib/python-expat/include
+        LIBEXPAT_LDFLAGS: /app/lib/python-expat/lib/libexpat.a
     build-commands:
-      - ./configure --prefix=/app --enable-shared --with-ensurepip=install --with-lto
+      - ./configure --prefix=/app --enable-shared --with-ensurepip=install --with-lto --with-system-expat
       - make -j${FLATPAK_BUILDER_N_JOBS}
       - make install
+      - /app/bin/python3.12 -c 'import sys, pyexpat, xml.etree.ElementTree as ET; assert sys.version_info[:3] == (3, 12, 16) and pyexpat.version_info == (2, 11, 0) and ET.fromstring("<crop/>").tag == "crop"'
       - ln -sf python3.12 /app/bin/python3
       - ln -sf pip3.12 /app/bin/pip3
     sources:
       - type: archive
-        url: https://www.python.org/ftp/python/3.12.11/Python-3.12.11.tar.xz
-        sha256: c30bb24b7f1e9a19b11b55a546434f74e739bb4c271a3e3a80ff4380d49f7adb
+        url: https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz
+        sha256: b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
 
   - generated-sources/python-sources.json
 

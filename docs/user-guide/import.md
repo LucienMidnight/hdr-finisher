@@ -31,6 +31,10 @@ Accepted extensions include EXR, TIFF, HDR, PFM, HEIC/HEIF, AVIF, JPEG XL, PNG, 
 
 ## Experimental DNG Import
 
+For safety, HDR Finisher refuses to open a DNG if its XMP metadata
+contains an XML document type declaration (DTD). If you see this message,
+keep the original and try exporting a new copy from the source application.
+
 Apple ProRAW files with supported integer LinearRaw data and a
 LinearizationTable are decoded using that table. The Library develops these
 files on the CPU and caches the pictures. Apple's optional profile gain-table
