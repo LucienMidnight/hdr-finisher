@@ -8,17 +8,14 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 21 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 20 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-129** — Wait for a fresh memory reading before starting a linear DNG preview that requires full import. Keep the existing reduced route and all safety checks.
+**Next · V1-126** — Consolidate exact token matches. Present missing values for approval and extend checks against hardcoded styles.
 
-**Finish when** — Test a one-byte shortage, exact fit and cancellation. Check DxO in the Library on CPU and GPU with unchanged budgets, picture comparisons and no unsupported fallback.
-
-Neo coordinator from 1b6d3792. [Preview checks](../briefs/v1-stabilization.md#december-22--v1-129-linear-dng-previews) and full suites passed. Verify the combined unpacked Mac build.
+**Finish when** — Verify all themes, relevant scales and interaction states including dialogs and splash. Record approvals, preserve data colours and demonstrate the regression checks.
 
 ## Current work
 
-- **V1-129 · Wait for full import memory on linear DNG previews** (P1, Neo, active)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
 
 ## Evidence and handoff

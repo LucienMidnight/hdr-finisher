@@ -1,6 +1,6 @@
 ## December 22, 2026 — DNG inspection on the Neo
 
-V1-125 from `074e671b` with the XML guard, MacBook Neo A18 Pro, 8 GB,
+V1-125, `3249e1ac` with the XML guard, MacBook Neo A18 Pro, 8 GB,
 Electron 45.8.2, 1408 × 794. Shared lock, fresh profiles, default memory
 limits. The [combined Library run](../../codebase/output/v1-125/dng-gpu.log)
 finished the DJI grid picture in 14.72 s CPU and 5.04 s GPU. The next
@@ -15,7 +15,7 @@ passed SDR and HDR, including borders. Grid completion CPU / GPU was
 cancellation and allocation safeguards passed. Keep the DxO refusal
 separate from the native 100% case in V1-100.
 
-V1-129 from `1b6d3792`, same Neo and setup. After applying the full import
+V1-129, `a3583d17`, same Neo and setup. After applying the full import
 requirement, [DxO alone](../../codebase/output/v1-129/dxo.log) showed the
 grid picture in 0.297 / 0.193 s and completed explicit development in
 9.67 / 4.19 s CPU / GPU. In the [original sequence](../../codebase/output/v1-129/mixed.log)

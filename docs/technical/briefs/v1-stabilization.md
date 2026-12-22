@@ -76,6 +76,14 @@ test-client warning remains. [Editor](../../../codebase/output/v1-129/editor.log
 passed 2,029 with one Windows skip. [Desktop](../../../codebase/output/v1-129/desktop.log)
 passed 73. Refreshed the inventory and catalogue.
 
+On `a3583d17` the [unpacked Mac build](../../../codebase/output/v1-129/build.log)
+passed strict signature and revision checks, loaded all four native
+helpers and contained no npm modules in the ASAR. The [packaged smoke
+test](../../../codebase/output/v1-129/smoke.log) passed with GPU disabled,
+including decoder checks, save, export, cancellation and shutdown.
+The same three larger layouts exceeded the available screen height.
+Maintenance passed. Keep cross-platform qualification under V1-051.
+
 ## December 22 · V1-125 dependency review
 
 Neo coordinator from `074e671b`. Repeated the audits on December 22
