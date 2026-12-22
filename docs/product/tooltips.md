@@ -81,7 +81,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | expand aria-label | &#96;Expand ${folder.name}&#96; | dynamic expression | codebase/frontend/photo-library.js:2020 · [source](../../codebase/frontend/photo-library.js#L2020) |
 | name.title | folder.path | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2021 · [source](../../codebase/frontend/photo-library.js#L2021) |
 | ) aria-label | &#96;${closed ? "Expand" : "Collapse"} ${side === "left" ? "folders" : "details"}&#96; | dynamic expression | codebase/frontend/photo-library.js:2264 · [source](../../codebase/frontend/photo-library.js#L2264) |
-| closed — text used by dynamic tooltips | !(library.classList.contains("library-left-closed") && library.classList.contains("library-right-closed")) | dynamic supporting definition | codebase/frontend/photo-library.js:2745 · [source](../../codebase/frontend/photo-library.js#L2745) |
+| closed — text used by dynamic tooltips | !(library.classList.contains("library-left-closed") && library.classList.contains("library-right-closed")) | dynamic supporting definition | codebase/frontend/photo-library.js:2741 · [source](../../codebase/frontend/photo-library.js#L2741) |
 | library — text used by dynamic tooltips | $("library") | dynamic supporting definition | codebase/frontend/photo-library.js:7 · [source](../../codebase/frontend/photo-library.js#L7) |
 | .title | &#96;Sorted by ${item.textContent.toLowerCase()}&#96; | dynamic expression | codebase/frontend/photo-library.js:2293 · [source](../../codebase/frontend/photo-library.js#L2293) |
 | item — text used by dynamic tooltips | event.target.closest("[data-sort]") | dynamic supporting definition | codebase/frontend/photo-library.js:2311 · [source](../../codebase/frontend/photo-library.js#L2311) |
@@ -90,12 +90,12 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | label — text used by dynamic tooltips | state.descending ? "Descending. Switch to ascending" : "Ascending. Switch to descending" | dynamic supporting definition | codebase/frontend/photo-library.js:2295 · [source](../../codebase/frontend/photo-library.js#L2295) |
 | state — text used by dynamic tooltips | { photos: [], allPhotos: [], reading: false, hdr: false, zoom: false, zoomX: .5, zoomY: .5, zoomScale: 1, native: null, nativeMeta: null, nativeLoading: false, fitMeta: null, displayEpoch: 0, scanError: "", sort: "time", descending: false, filters: {}, index: -1, path: "", view: "grid", review: false, beforeReview: "grid", pins: [], cells: new Map(), filmCells: new Map(), size: 190, selection: new Set(), anchor: -1, scan: null, single: null, active: true, timing: false, picker: null, hiddenFiles: 0, folderSelection: new Set(), folderAnchor: "", collection: null, smartFilters: null, allFacts: false, labelNames: {}, indexing: null } | dynamic supporting definition | codebase/frontend/photo-library.js:8 · [source](../../codebase/frontend/photo-library.js#L8) |
 | .title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2296::2 · [source](../../codebase/frontend/photo-library.js#L2296) |
-| ) aria-label | Dock Library | name only (fallback candidate) | codebase/frontend/photo-library.js:2824 · [source](../../codebase/frontend/photo-library.js#L2824) |
-| .title | Return Library to the main window | fixed | codebase/frontend/photo-library.js:2825 · [source](../../codebase/frontend/photo-library.js#L2825) |
-| notice.title | job.stage | dynamic expression | codebase/frontend/photo-library.js:2855 · [source](../../codebase/frontend/photo-library.js#L2855) |
-| job — text used by dynamic tooltips | jobs.filter(j=&gt;j.path===cell.dataset.path && j.kind!=="quick" && j.reason==="needs more memory").sort((a,b)=&gt;b.estimate-a.estimate)[0] | dynamic supporting definition | codebase/frontend/photo-library.js:2851 · [source](../../codebase/frontend/photo-library.js#L2851) |
+| ) aria-label | Dock Library | name only (fallback candidate) | codebase/frontend/photo-library.js:2820 · [source](../../codebase/frontend/photo-library.js#L2820) |
+| .title | Return Library to the main window | fixed | codebase/frontend/photo-library.js:2821 · [source](../../codebase/frontend/photo-library.js#L2821) |
+| notice.title | job.stage | dynamic expression | codebase/frontend/photo-library.js:2851 · [source](../../codebase/frontend/photo-library.js#L2851) |
+| job — text used by dynamic tooltips | jobs.filter(j=&gt;j.path===cell.dataset.path && j.kind!=="quick" && j.reason==="needs more memory").sort((a,b)=&gt;b.estimate-a.estimate)[0] | dynamic supporting definition | codebase/frontend/photo-library.js:2847 · [source](../../codebase/frontend/photo-library.js#L2847) |
 | stage — text used by dynamic tooltips | $("single-stage") | dynamic supporting definition | codebase/frontend/photo-library.js:1534 · [source](../../codebase/frontend/photo-library.js#L1534) |
-| notice aria-label | job.stage+" Open memory settings" | dynamic expression | codebase/frontend/photo-library.js:2856 · [source](../../codebase/frontend/photo-library.js#L2856) |
+| notice aria-label | job.stage+" Open memory settings" | dynamic expression | codebase/frontend/photo-library.js:2852 · [source](../../codebase/frontend/photo-library.js#L2852) |
 
 ### library albums
 

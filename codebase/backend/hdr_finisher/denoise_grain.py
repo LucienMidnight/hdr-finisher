@@ -566,7 +566,7 @@ class GrainPreparation:
     """The selected source's native denoised RGB and live colour correction."""
 
     def __init__(self, height, width, read, model, controls, fit, is_current, disk_cache, source_path=None,
-                 *, log_fields=None):
+                 *, log_fields=None, library_preview=False):
         self.height = height
         self.width = width
         self._lock = Lock()
@@ -606,7 +606,17 @@ class GrainPreparation:
             waiting, writing = self._write(origin, rows)
             return (resolved - start, coloured - resolved, packed - coloured, waiting, writing, 0)
 
+        # Each worker enters a fresh Context. Opt in inside it, not on the
+        # request thread. The ordered loops fall back to NumPy if unavailable.
+        if library_preview and prepared:
+            from . import denoise_clean_split
+            resolve = denoise_clean_split.delivery_tile()(resolve)
         self._base = _TilePass(size, resolve, height, width, started=started, log_fields=log_fields or {})
+
+    @property
+    def complete(self):
+        with self._tiles_lock:
+            return not self._closed and len(self._base.done) == self._base.count
 
     @property
     def usable(self):

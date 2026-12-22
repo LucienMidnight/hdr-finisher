@@ -11325,7 +11325,7 @@
     }
 
     async analyzeAdaptiveDenoise(sessionId, lane, frame, longEdge, editRevision, geometrySignature, generation, controls, refresh, nativeEdge,
-      { signal, isCurrent, onGrain, gradeGpuGrain, repairGeneration, deliveryGrainSource, beforeDeliverySubmit, deliveryGrainModel,
+      { signal, isCurrent, onGrain, screenGrainToken, gradeGpuGrain, repairGeneration, deliveryGrainSource, beforeDeliverySubmit, deliveryGrainModel,
         action, onCpuWork } = {}) {
       const startedAt = performance.now();
       this.denoiseCounters.analysisCalls += 1;
@@ -11377,7 +11377,8 @@
         this.grainEvent?.("grain_cpu_prepare_started", "cpu", grainFallbackReason, action, { lane, method: controls.method });
         const prepare = async () => {
           const response = await fetch(`${url}?${query}&refresh=${refresh}`, {
-            method: "POST", signal, headers: headers({ "Content-Type": "application/json" }),
+            method: "POST", signal, headers: headers({ "Content-Type": "application/json",
+              ...(screenGrainToken ? { "X-HDR-Screen-Grain": screenGrainToken } : {}) }),
             body: JSON.stringify({
               method: controls.method, amount: controls.amount, luminance: controls.luminance,
               color_noise: controls.colorNoise, detail_recovery: controls.detailRecovery,

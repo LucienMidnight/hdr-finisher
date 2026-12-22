@@ -309,6 +309,65 @@ def test_library_thumbnail_keeps_grain_until_the_draw_releases_it(context, monke
     assert client.get(region + query).status_code == 409
 
 
+@pytest.mark.parametrize("change", ["same", "sdr_first", "controls", "model", "authored", "released", "unfinished"])
+def test_library_screen_grain_handoff(context, monkeypatch, tmp_path, change):
+    from hdr_finisher import library_live
+
+    client, frame = context
+    live = library_live.LivePictures(tmp_path, None)
+    reference = frame.image * .5 if change == "authored" else None
+    frame.adjustments.sdr.use_authored_base = reference is not None
+    meta = dict(key="live-pair", edge=2560, path="photo", source_key="stored",
+                adjustments=frame.adjustments.model_dump(mode="json"), scene_width=96, scene_height=64,
+                has_reference=reference is not None)
+
+    class Screen(SimpleNamespace):
+        pass
+
+    monkeypatch.setattr(live, "_frame", lambda _: Screen(
+        session_id=meta["key"], image=frame.image, sdr_reference_image=reference,
+        adjustments=frame.adjustments, render_cache=SessionRenderCache(frame.image, reference)))
+    monkeypatch.setitem(library_live._registry, meta["key"], (live, meta))
+    base = "/api/session/live-pair/denoise-grain/"
+    region = "?x=0&y=0&width=96&height=64&frame_width=96&frame_height=64"
+    controls = {"method": "clean_grain", "grain_evenness": 0}
+    first, second = ("sdr", "hdr") if change == "sdr_first" else ("hdr", "sdr")
+
+    def prepare(lane, previous=None):
+        response = client.post(base + lane + "?long_edge=2560", json=controls,
+                               headers={"X-HDR-Screen-Grain": previous} if previous else {})
+        assert response.status_code == 200, response.text
+        return response.json()["token"]
+
+    for kind in dm.PreviewKind:
+        key = dm._context(None, meta["key"], kind, 2560, None, None)[0]
+        dm._remember(key, {"model": MODEL})
+    token = prepare(first)
+    previous = base + first + "/" + token
+    if change != "unfinished":
+        original = client.get(previous + region)
+        assert original.status_code == 200
+    if change == "released":
+        assert client.delete(previous).status_code == 204
+    if change == "controls":
+        controls["amount"] = .1
+    if change == "model":
+        dm._remember(key, {"model": {**MODEL, "a": .002}})
+    next_token = prepare(second, token)
+    current = base + second + "/" + next_token
+    try:
+        assert (next_token == token) == (change in ("same", "sdr_first"))
+        assert client.get(previous + region).status_code == 409
+        assert client.delete(previous).status_code == 204
+        result = client.get(current + region)
+        assert result.status_code == 200
+        if change in ("same", "sdr_first", "released"):
+            assert result.content == original.content
+    finally:
+        assert client.delete(current).status_code == 204
+    assert client.get(current + region).status_code == 409
+
+
 def test_replaced_grain_fit_never_starts_tile_work(context, monkeypatch):
     from hdr_finisher import denoise_grain
 

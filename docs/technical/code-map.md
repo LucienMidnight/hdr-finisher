@@ -31,6 +31,11 @@ token identifies the calculation. The renderer also checks the active source,
 generation and cancellation before using a result. An expired token (409)
 invalidates that preparation. A cancelled draw can leave another valid owner.
 
+- For Library pairs, `library-gpu.js` releases the first draw's GPU tiles
+  and passes a token to the next screen draw. `denoise_measurement.py`
+  moves only complete matching disk tiles between opposite renditions
+  of one live scene. Expiry and deletion are scoped to the owning
+  rendition. Grade's native tile cache is independent.
 - `preparedGrainTile` shares a pending Fit texture by token, frame and region.
   A failed producer drops its own cache entry or destroys its uncached texture.
   For a bounded Fit upload, keep the response and queue copy charged until

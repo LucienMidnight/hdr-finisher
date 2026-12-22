@@ -1628,10 +1628,10 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library camera-raw-gpu keeps old shape during loading",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0165,
-        "mac": 0.0121
+        "mac": 0.0192
       },
       "markers": [],
       "requirements": [],
@@ -3327,10 +3327,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 24,
+      "test_count": 31,
       "seconds": {
         "windows": 2.607,
-        "mac": 1.7635
+        "mac": 2.7892
       },
       "markers": [
         "parametrize"

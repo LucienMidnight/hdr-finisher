@@ -1,12 +1,18 @@
-## December 22 — Library Clean Grain review
+## December 22 — Library Clean Grain
 
-[Two-worker check on the Neo](../../technical/performance-table.md#december-22-2026--library-clean-grain-calculation-on-the-neo).
-The existing compiled delivery loops matched the current packed fields
-for one synthetic screen preview. Whole-action speed remains unverified.
-Library still prepares each rendition separately. Any trial sharing
-corrections must check the source pixels, edit revision, geometry,
-measurement, fit and controls. Keep authored SDR separate and release
-scratch on cancellation, replacement, expiry or completion.
+Steve approved testing the exact CPU route after the two-stage review.
+Prepared 640 and 2560 px Library tiles use the ordered compiled loops
+already used in delivery, with the existing NumPy fallback. Matching
+2560 px draws in either order can transfer completed disk tiles within
+one live scene. Check the source identity, epoch, geometry, refresh,
+measured model and reconstruction controls again on the second draw.
+Never share with an authored SDR base. No cross-photo cache or extra
+workers. Each draw still releases its GPU resources.
+
+[Build Previews on the Neo](../../technical/performance-table.md#december-22-2026--build-previews-with-clean-grain-on-the-neo)
+was 3.63× faster on the Olympus with matching HDR and SDR bytes.
+Keep the Sony reserve failure open. Active Grade already uses native
+GPU cores and gains nothing from sharing these Library tiles.
 
 ## December 21 — Unfinished Fit work
 

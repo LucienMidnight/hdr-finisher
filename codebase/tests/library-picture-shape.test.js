@@ -48,6 +48,50 @@ test('Library sends the saved HDR target through its GPU graph', async()=>{
  assert.equal(canvas.dataset.peakNits,'400');
 });
 
+test('a Clean Grain pair releases each texture and both draw handles, including interruption',async()=>{
+ const events=[];
+ const controller=new AbortController();
+ let stop=false;
+ class Base {
+  constructor(){
+   this.surfaceKeys=new Map();this.denoiseTiles=new Map();
+   this.prepareLibraryDraw=async()=>{};this.prepareLibraryPipelines=async()=>{};
+  }
+  setDetectedVideoMemory(){}
+  async initialize(){return true;}
+  async analyzeDenoiseProxy(key,lane,...args){
+   const {onGrain,screenGrainToken}=args.at(-1);
+   events.push([lane,screenGrainToken]);
+   const token=screenGrainToken || lane;
+   this.denoiseTiles.set(lane,{grainToken:token});
+   onGrain({url:'/grain/'+lane,token});
+   return true;
+  }
+  async renderTo(){return {rendered:true};}
+  async waitForSubmittedWork(){}
+  dropDenoiseTiles(keys){
+   for(const key of keys){events.push('free '+key);this.denoiseTiles.delete(key);}
+   if(stop)controller.abort();
+  }
+ }
+ const context=vm.createContext({window:{},document:{createElement:()=>({dataset:{},getContext:()=>({unconfigure(){}})})},
+  navigator:{gpu:{getPreferredCanvasFormat:()=>'bgra8unorm'}},HDRWebGPUPreview:Base,
+  fetch:async(url,options)=>events.push(options.method+' '+url),
+  performance,structuredClone,clearInterval(){},sampleCurvePoints(){},HDRLibraryStopwatch(){},
+  HDRLibrarySceneScheduler:require('../frontend/library-scene-scheduler')});
+ vm.runInContext(fs.readFileSync(require.resolve('../frontend/library-gpu.js'),'utf8'),context);
+ const meta={key:'pair',edge:2560,adjustments:{hdr:{}},denoise:{enabled:true,controls:{method:'clean_grain'}}};
+ const run=()=>context.window.HDRLibraryPictures.showScreens(meta,controller.signal,()=>true,['sdr','hdr']);
+ await run();
+ assert.deepEqual(events,[['sdr',undefined],'free sdr',['hdr','sdr'],'free hdr','DELETE /grain/hdr/sdr','DELETE /grain/sdr/sdr']);
+ events.length=0;meta.has_reference=true;
+ await run();
+ assert.deepEqual(events,[['sdr',undefined],'free sdr','DELETE /grain/sdr/sdr',['hdr',undefined],'free hdr','DELETE /grain/hdr/hdr']);
+ events.length=0;meta.has_reference=false;stop=true;
+ await run();
+ assert.deepEqual(events,[['sdr',undefined],'free sdr','DELETE /grain/sdr/sdr']);
+});
+
 test('a saved Fit cannot reset the renderer during native Compare detail',async()=>{
  const started=gate(),release=gate(),events=[];
  class Base {

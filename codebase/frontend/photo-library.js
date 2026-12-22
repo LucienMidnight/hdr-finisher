@@ -2539,14 +2539,10 @@
           if(!current())return;
           await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
           if(entry.installing)await entry.installing;
-          for(const rendition of [lane,lane==="hdr"?"sdr":"hdr"]) {
-            if(rendition===packet.captured_lane)continue;
-            for(const scene of packet.scenes.filter(scene=>scene.edge!==640)) {
-              if(!current())return;
-              const canvas=document.createElement("canvas");
-              try{await HDRLibraryPictures.show({...scene,handoff:true,draw_priority:80},canvas,entry.controller.signal,current,rendition==="hdr");}
-              finally{canvas.getContext("webgpu")?.unconfigure();canvas.width=canvas.height=0;}
-            }
+          const lanes=[lane,lane==="hdr"?"sdr":"hdr"].filter(value=>value!==packet.captured_lane);
+          for(const scene of packet.scenes.filter(scene=>scene.edge!==640)) {
+            if(!current())return;
+            await HDRLibraryPictures.showScreens({...scene,handoff:true,draw_priority:80},entry.controller.signal,current,lanes);
           }
         })().catch(error=>{if(!aborted(error))console.debug("Grade screen handoff:",error.message);});
         entry.finished=true;

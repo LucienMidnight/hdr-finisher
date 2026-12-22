@@ -1,3 +1,49 @@
+## December 22, 2026 — Build Previews with Clean Grain on the Neo
+
+Local `c8a34d7d` and the paired Library change. A18 Pro, 8 GB, AC,
+Electron 45, 1408 × 794. [Olympus run](../../codebase/output/dec22-pair/pair-olympus.js)
+with [normal response logging limits](../../codebase/output/dec22-pair/limit.cjs).
+P1010004.ORF, 16 MP, +0.25 EV with Clean Grain. Fresh profile each time.
+Start in a populated grid after confirming both stored requests return
+204. Time Build Previews through completion with two protected 2560 px
+previews. Read and hash both responses after timing.
+
+* [Original](../../codebase/output/dec22-pair/control-clean/result.json)
+  **36.79 s**. Two CPU tile computations took 16.39 and 16.81 s.
+* [Final](../../codebase/output/dec22-pair/final-clean/result.json)
+  **10.14 s, 3.63×**. One 6.64 s computation. The second draw including
+  its separate finish took 0.78 s. Earlier candidates took
+  [10.16](../../codebase/output/dec22-pair/candidate-clean/result.json)
+  and [9.96 s](../../codebase/output/dec22-pair/olympus-clean-repeat/result.json).
+
+Both complete response hashes and lengths matched across all four.
+Sidecars unchanged, no fallback. Original and final app peaks 1.83 and
+1.92 GB, available minima 3.95 and 3.44 GB under the existing policy.
+No claim about cached opens, Single latency or peak memory savings.
+
+**After a Grade save.** [Wait for the thumbnail handoff](../../codebase/output/dec22-pair/ready.js)
+before returning. From return to the second background write,
+[original](../../codebase/output/dec22-pair/grade-ready-control/backend.log)
+37.94 s, [final](../../codebase/output/dec22-pair/grade-final/backend.log)
+9.52 s. Original and [early candidate](../../codebase/output/dec22-pair/grade-ready/memory.json)
+crossed the reserve at 1.77 and 1.52 GB. Final minimum 2.83 GB with
+separate drawing surfaces. Diagnostic only. Switching immediately can
+still cancel unfinished handoff after 500 ms. The [first quick return](../../codebase/output/dec22-pair/grade-quick/backend.log)
+wrote both, the [repeat](../../codebase/output/dec22-pair/grade-quick-repeat/run.log)
+and [initial probe](../../codebase/output/dec22-pair/grade-screen/run.log)
+timed out waiting for writes. These timeouts measure the probe, not grid latency.
+
+**V1-119 remains open.** [50 MP Sony](../../codebase/output/dec22-pair/pair.js)
+DSC00636.ARW completed with matching payloads but reserve failures in RAW
+development before the first screen draw. Minimum available
+[1.02 GB original](../../codebase/output/dec22-pair/sony-control-clean/memory.json)
+and [1.69 GB candidate](../../codebase/output/dec22-pair/sony-candidate-clean/memory.json).
+Exclude both from speed claims. Initial diagnostics with extra inspector
+response copies also crossed the reserve on Sony (0.995 GB) and Olympus
+(1.57 and 1.425 GB). Keep the two macOS readings in the adjacent
+`memory.jsonl` logs. The normal-pressure system reading and the free
+plus inactive diagnostic differ. No change to pressure handling or limits.
+
 ## December 22, 2026 — Library Clean Grain calculation on the Neo
 
 Review at `f5e855ae`. In the [earlier Sony save](../../codebase/output/library-grade-single-6JtaFf/backend.log),
@@ -63,6 +109,17 @@ incident. Peak app 2.495 / 2.539 GB, GPU allocator 575 / 568 MB,
 minimum available 3.006 / 2.749 GB. The 1.16× and 1.14× differences
 straddle the noise allowance. No evidence for 2× from this pass alone.
 Stock selection, zoom and other grades remain separate questions.
+
+**What repeated.** In the four full BAAB sweeps, all 89 accepted live
+draws used 24 cached native Clean Grain cores, zero new denoise tile
+resolves and cached Film grain. All 85 updates after the first in each
+sweep reused eight Global Detail inputs. The Detail analysis count fell
+from 136 to 48 passes per draw. Local Clarity still needed six passes
+per batch on the changed Texture result. No draw reused the pre-Film
+picture. The renderer counted 8.92 MP across both stages and tile margins
+for a 2.63 MP viewport. This counts different calculations on overlapping
+areas. It cannot establish how much work can be removed. See the
+[separate GPU measurements](#december-20-2026--local-and-film-during-texture-drags-on-the-neo).
 
 ## December 22, 2026 — DNG inspection on the Neo
 
@@ -232,7 +289,10 @@ can occur at different times. They must never be added. Keep a 2 GB floor.
   App peak 2.677 GB versus 2.977 on the earlier same-driver 453b7a3c.
   At the selected low of 3.092 GB, app 2.677 GB including GPU helper
   1.949 GB, renderer 253 MB and Python 197 MB. Mach low 1.536 GB.
-  First Fit 25.20 s, Apply 9.12 s, zoom 1.35 s, return 63 ms, halo
+  The December 22 review of the first Fit found 13.91 s in Bayer NLM,
+  4.68 s in late Bayer development and 2.78 s in native assembly.
+  Halving just the search would leave about 18.24 s, assuming all
+  other costs hold. First Fit 25.20 s, Apply 9.12 s, zoom 1.35 s, return 63 ms, halo
   19.99 / 20.24 s. One exact paired guide per pass. At 124.1%, first
   Luminance change 103 ms, 22 changes at 14.8/s, settle 82 ms, whole
   texture identical to the 453b7a3c control. Both traced trials and

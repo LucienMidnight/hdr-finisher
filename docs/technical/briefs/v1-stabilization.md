@@ -56,9 +56,21 @@ No product change. V1-031 remains open for the release recipe.
 The two-stage Opus review covered the seven open performance issues
 and other editing and delivery paths. The coordinator verified the
 [Library Clean Grain lead](../performance-table.md#december-22-2026--library-clean-grain-calculation-on-the-neo).
-Only a paired preview build has a credible 2× projection with matching
-test pixels. Neither a foreground speedup nor packaged support has been
-verified. Keep current memory limits and all release checks open.
+Steve approved the exact CPU recommendation. On `c8a34d7d` plus this change,
+[uncached Build Previews](../performance-table.md#december-22-2026--build-previews-with-clean-grain-on-the-neo)
+on the 16 MP Olympus took 36.79 → 10.14 s with identical preview bytes.
+The 50 MP Sony crossed the reserve during RAW development on both versions.
+Keep V1-119 open, including variable Grade returns. No packaged or Single
+claim. The active Grade trace already reused denoising on every live Texture
+draw. Keep V1-031 next and all existing limits.
+
+Neo checks under `codebase/output/dec22-pair/`. Editor 2,032 passed,
+one skipped after refreshing the tooltip line links and test catalogue.
+Python 5,701 plus 54 serial passed, 117 skipped. See
+`inventory/node-verified.log`, `inventory/python.log` and `build-check.log`.
+The locked Library check passed cancellation, reopen, selected discard
+and original preservation. Keep the failed reserve and immediate-return
+probes with the paired results.
 
 ## December 22 · V1-126 design tokens
 

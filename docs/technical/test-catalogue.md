@@ -144,7 +144,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-navigation.test.js | pin drag previews before/after insertion, persists that order and ignores photo drops | 1 | 0.0028 | 0.003 |  |
 | tests/library-overlays.test.js | temporary map pixels release the bitmap and canvas after readback or a draw failure | 28 | 0.1647 | 0.0802 |  |
 | tests/library-picture-errors.test.js | interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes | 7 | 0.0241 | 0.0086 |  |
-| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 5 | 0.0165 | 0.0121 |  |
+| tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 6 | 0.0165 | 0.0192 |  |
 | tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 9 | 0.0273 | 0.0226 |  |
 | tests/library-query.test.js | Capture dates sort with unknown dates last in both directions | 8 | 0.008 | 0.0058 |  |
 | tests/library-quick-draw.test.js | quick work runs independently and selected sharp follows only the in-flight neighbour | 2 | 0.0301 | 0.0134 |  |
@@ -255,7 +255,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0084 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0782 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2076 |  |
-| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 24 | 2.607 | 1.7635 |  |
+| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 31 | 2.607 | 2.7892 |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 4.5804 | 1.8457 |  |
 | tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 17 | 3.6798 | 1.7634 |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0507 | 0.0251 |  |

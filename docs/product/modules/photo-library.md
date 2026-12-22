@@ -1,3 +1,13 @@
+## December 22 · Paired Clean Grain previews
+
+Build Previews and the background redraw after a Grade save can use one
+completed Clean Grain preparation for both 2560 px pictures. Each picture
+keeps its own finish, surface and GPU lease. Release the scratch after the
+pair or on interruption. The 30 s expiry still applies to each owner.
+Keep single draws and authored SDR independent. The existing 500 ms
+fallback can cancel unfinished work on an immediate return to Library.
+See the [Neo timing and open reserve failures](../../technical/performance-table.md#december-22-2026--build-previews-with-clean-grain-on-the-neo).
+
 ## December 22 · Linear DNG previews
 
 Steve approved waiting for enough memory to develop a preview when a

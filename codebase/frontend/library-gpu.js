@@ -446,7 +446,31 @@ const HDRLibraryPictureFactory = (quick = false) => {
     promise.catch(()=>{if(preparingScreen?.promise===promise)preparingScreen=null;});
     return promise;
   }
-  function show(meta, canvas, signal, isCurrent, hdr = false) {
+  const releaseGrain = grain => fetch(`${grain.url}/${grain.token}`, {method:"DELETE"}).catch(()=>{});
+
+  // A pair owns only a handle to completed disk tiles. Each draw still
+  // releases its GPU textures and lease before the next one queues.
+  async function showScreens(meta, signal, current, lanes) {
+    const pair = lanes.length === 2 && meta.edge === 2560 && meta.denoise?.enabled
+      && meta.denoise.controls.method === "clean_grain"
+      && !(meta.has_reference && meta.adjustments.sdr?.use_authored_base !== false)
+      ? { firstHdr: lanes[0] === "hdr" } : null;
+    try {
+      for (const lane of lanes) {
+        if (signal.aborted || !current()) return;
+        const canvas = document.createElement("canvas");
+        try {
+          await show(meta, canvas, signal, current, lane === "hdr", pair);
+        } finally {
+          canvas.getContext("webgpu")?.unconfigure();
+          canvas.width = canvas.height = 0;
+        }
+      }
+    } finally {
+      if (pair?.held) await releaseGrain(pair.held);
+    }
+  }
+  function show(meta, canvas, signal, isCurrent, hdr = false, pair = null) {
     hdr = Boolean(hdr && !meta.unedited_raw);
     if (meta.bitmap) return (async()=>{
       const image = new Image(); image.src = meta.url; await image.decode();
@@ -496,7 +520,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
       const leasing = performance.now();
       const lease = meta.route === "library-live" ? await HDRLibraryScenes.lease(meta, signal, native) : null;
       window.HDRLibraryTrace?.mark(meta.trace,"picture_lease_wait",leasing,{...window.HDRLibraryPictureLog?.(meta),key:meta.key});
-      let result, refusal, thumbnailSave, grain;
+      let result, refusal, thumbnailSave, grain, handedOff = false;
       const rendering = performance.now();
       gpu.libraryFetchMs = 0; gpu.libraryUploadMs = 0;
       const previousBudget = gpu.deliveryBudgetBytes;
@@ -518,7 +542,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
       if ((denoise?.enabled && denoise.controls.method !== "high_iso")) {
         const analysis = performance.now();
         if (!await gpu.analyzeDenoiseProxy(meta.key,lane,adjustments,edge,0,identity,denoise.controls,0,null,
-          {signal,isCurrent,onGrain:value=>{grain=value;}})) {
+          {signal,isCurrent,screenGrainToken:pair?.held?.token,onGrain:value=>{grain=value;}})) {
           if (!isCurrent()) return;
           throw Error("Library Denoise analysis failed.");
         }
@@ -553,12 +577,17 @@ const HDRLibraryPictureFactory = (quick = false) => {
       window.HDRLibraryTrace?.mark(meta.trace,"picture_render",rendering,{...window.HDRLibraryPictureLog?.(meta),key:meta.key,
         duration_ms:performance.now()-rendering-gpu.libraryFetchMs-gpu.libraryUploadMs});
       refusal = gpu.lastRenderRefusal?.reason;
+      if (pair?.firstHdr === hdr && grain?.token && (result?.rendered || result?.execution === "direct")
+          && !signal.aborted && isCurrent()) {
+        pair.held = {url:grain.url, token:grain.token};
+        handedOff = true;
+      }
       } finally {
         if(!result)await gpu.waitForSubmittedWork().catch(()=>{});
         if (grain?.token) {
           grain.stale = true;
           gpu.dropDenoiseTiles([...gpu.denoiseTiles].filter(([, tile]) => tile.grainToken === grain.token).map(([key]) => key));
-          await fetch(`${grain.url}/${grain.token}`, {method:"DELETE"}).catch(()=>{});
+          if (!handedOff) await releaseGrain(grain);
         }
         if (native) { gpu.deliveryBudgetBytes = previousBudget; gpu.gpuAllocator?.setBudget(gpu.memoryBudgetBytes()); }
         if (lease) {
@@ -704,7 +733,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
     renderer.libraryMeta = null;
     return Math.max(0,before-renderer.resourceMemorySnapshot().resident.totalBytes);
   }
-  return Object.freeze({ show, initialize, prepare, prepareScreen, prepareDenoise, readyMemory, reclaimHost,
+  return Object.freeze({ show, showScreens, initialize, prepare, prepareScreen, prepareDenoise, readyMemory, reclaimHost,
     configure: async limits => { configuredLimits = limits; if (renderer) renderer.libraryLimits = limits; },
     lost: () => !!renderer?.deviceLost,
     usable: () => !!renderer?.available && !renderer.deviceLost && !renderer.adapterInfo?.fallback,

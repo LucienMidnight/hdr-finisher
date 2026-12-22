@@ -8,6 +8,15 @@ to show a doubling, skipping stock and grain during motion took accepted
 updates from 25.0 to 28.5/s. Both runs passed the memory checks. Keep
 the full calculation. This comparison covers one continuous edit.
 
+The [89 live updates](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
+all reused native Clean Grain. The Library CPU change does not enter this
+path. On warm updates Global Detail hit eight times, leaving six Local
+Clarity analysis passes per batch. The earlier GPU split put Local at
+6.2 ms and Film at 16.5 ms. Neither pass counts nor individual timings
+predict whole-drag speed. After v1 measure the first draw separately and
+test reducing repeated reads and writes across Local and Film, including
+overlapping tile margins, under the same memory and image checks.
+
 ## December 21 — Private guide lifetime
 
 [DSC05622 on e8c16cab](../performance-table.md#integrated-neo-checks-at-e8c16cab).

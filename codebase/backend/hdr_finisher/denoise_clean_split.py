@@ -21,8 +21,8 @@ ALIGNMENT = 4
 WAVELET_MARGIN = 76
 
 
-# Preview and Deep Clean also use these functions. Only the delivery tile
-# currently being reconstructed opts into the compiled loops.
+# Delivery and Library preview tiles opt into the compiled loops locally.
+# Other previews and Deep Clean also use these functions.
 _delivery_tile = ContextVar("clean_grain_delivery_tile", default=False)
 
 

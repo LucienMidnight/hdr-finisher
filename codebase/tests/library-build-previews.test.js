@@ -20,7 +20,9 @@ test("Build Previews skips a High ISO photo and finishes the next photo", async 
   const context = vm.createContext({
     AbortController, DOMException, Event, console, dispatchEvent() {}, HDRLibraryStopwatch() {},
     document: { createElement: () => ({}) },
-    HDRLibraryPictures: { initialize() {}, show: async meta => drawn.push(meta.path) },
+    HDRLibraryPictures: { initialize() {}, showScreens: async (meta, signal, current, lanes) => {
+      for (const lane of lanes) drawn.push([meta.path, lane]);
+    } },
     HDRLibraryScenes: { load: async path => ({
       path, denoise_notice: path === "high.iso" ? "Denoise not applied" : null,
     }) },
@@ -36,5 +38,5 @@ test("Build Previews skips a High ISO photo and finishes the next photo", async 
   assert.equal(job.done, 2);
   assert.equal(job.skipped, 1);
   assert.equal(job.notice, "Denoise not applied");
-  assert.deepEqual(drawn, ["ordinary.raw", "ordinary.raw"]);
+  assert.deepEqual(drawn, [["ordinary.raw", "hdr"], ["ordinary.raw", "sdr"]]);
 });

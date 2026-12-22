@@ -33,8 +33,8 @@ window.HDRLibraryBuildPreviews=(()=>{
               notice=meta.denoise_notice;
               if(notice)break;
               meta.buildPreview=true;meta.draw_priority=99;meta.log_view='build previews';
-              const canvas=document.createElement('canvas');
-              for(const hdr of (meta.unedited_raw ? [false] : [true,false]))await HDRLibraryPictures.show(meta,canvas,controller.signal,()=>!controller.signal.aborted,hdr);
+              await HDRLibraryPictures.showScreens(meta,controller.signal,()=>!controller.signal.aborted,
+                meta.unedited_raw ? ["sdr"] : ["hdr","sdr"]);
             }
             break;
           }catch(error){if(error.libraryYield&&!controller.signal.aborted){await wait(100);continue;}throw error;}

@@ -492,6 +492,22 @@ def create_router(store):
             library_draws[key] = preparation, timer
         timer.start()
 
+    def take_screen_draw(session_id, kind, token, signature):
+        # Move ownership, never alias it. The old URL and expiry callback
+        # must not be able to close the next rendition's scratch file.
+        other = PreviewKind.HDR if kind == PreviewKind.SDR else PreviewKind.SDR
+        with _lock:
+            held = library_draws.pop((session_id, other, token), None)
+        if held is None:
+            return None
+        preparation, timer = held
+        timer.cancel()
+        if (not preparation.authored_sdr and preparation.signature == signature
+                and preparation.corrections.complete):
+            return preparation
+        preparation.close()
+        return None
+
     @router.post("/api/session/{session_id}/denoise-grain/{kind}")
     async def prepare_grain(request: Request, session_id: str, kind: PreviewKind, controls: DenoiseLiveControls,
                       long_edge: int = Query(ge=256, le=16384), edit_revision: int | None = None,
@@ -502,7 +518,8 @@ def create_router(store):
         def build(current):
             nonlocal draw_key
             preparation = _prepare_grain(session_id, kind, controls, long_edge, edit_revision,
-                                         geometry_signature, refresh, current, action)
+                                         geometry_signature, refresh, current, action,
+                                         request.headers.get("x-hdr-screen-grain"))
             if session_id.startswith("live-") and preparation.corrections is not None:
                 draw_key = session_id, kind, preparation.token
                 hold_draw(draw_key, preparation)
@@ -522,7 +539,7 @@ def create_router(store):
             raise
 
     def _prepare_grain(session_id, kind, controls, long_edge, edit_revision, geometry_signature, refresh,
-                       current, action):
+                       current, action, screen_token):
         from .denoise_adaptive import AdaptiveControls
         from .denoise_grain import GrainPreparation, fit_grain
         from . import denoise_quality
@@ -577,9 +594,17 @@ def create_router(store):
         # Clean Grain fits one reference strength. The correction tiles
         # above still depend on the actual reconstruction controls.
         fit_signature = (*base_signature, "clean-reference-v1") if controls.method == "clean_grain" else signature
+        library_preview = (meta is not None and meta.get("edge") == long_edge
+                           and long_edge in (640, 2560) and controls.method == "clean_grain")
         with cache.grain_preparation_lock:
             if not is_current():
                 raise InterruptedError("A newer edit replaced the Denoise preparation.")
+            if library_preview and long_edge == 2560 and screen_token:
+                # Discard a mismatched first draw before requesting any new disk space.
+                expected = signature if cached_model is not None and not authored_sdr else None
+                shared = take_screen_draw(session_id, kind, screen_token, expected)
+                if shared is not None:
+                    return shared
             previous = cache.grain_preparation_for(kind)
             matching = cache.matching_grain_preparation(signature)
             if matching is not None and (matching.corrections is None or matching.corrections.usable):
@@ -627,7 +652,7 @@ def create_router(store):
                     source_path = (fields["path"] or "") if fields["usage"] == "Grade" else None
                     corrections = GrainPreparation(height, width, read, model, settings, fit,
                                                    source_current, _cache(), source_path=source_path,
-                                                   log_fields=tile_log_fields)
+                                                   log_fields=tile_log_fields, library_preview=library_preview)
             except InterruptedError:
                 raise
             except OSError as error:
