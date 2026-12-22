@@ -136,6 +136,7 @@ def test_row_delivery_borrows_only_local_immutable_grade_pixels(tmp_path, monkey
             assert not job["streamed"] and job["row_upload"]
             assert job["retire_before_finish"] is (input_kind != "mutable")
             assert job["direct_rows"] is native_jpeg
+            assert job["rgb_rows"] is native_jpeg
             assert job["socket_rows"] is (input_kind == "grade" and not native_jpeg)
             assert {"file_sources", "memory"}.isdisjoint(job)
             session = gpu_delivery.session(identity)
@@ -185,6 +186,7 @@ def test_native_gain_map_transfer_scope(tmp_path, monkeypatch, format_name, thre
             assert not job["streamed"]
             assert job["row_upload"] is rows
             assert job["direct_rows"] is (rows and not resize)
+            assert not job["rgb_rows"]
             assert job["socket_rows"] is socket
             assert job["lanes"] == ["hdr", "sdr"]
         finally:
@@ -829,6 +831,8 @@ def test_delivery_result_briefly_locked_after_publication(tmp_path, monkeypatch,
 @pytest.mark.parametrize("transport,lane,bad_value,capped", [
     ("shared", "hdr", 1e38, False),
     ("shared", "sdr", 1.01, False),
+    ("rgb", "hdr", .91, True),
+    ("rgb", "sdr", np.nan, False),
     ("http", "hdr", .91, True),
     ("http", "sdr", np.nan, False),
     ("websocket", "hdr", -1e-6, False),
@@ -845,7 +849,13 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
         frame.adjustments.hdr.highlight_section_enabled = True
     if transport == "websocket":
         frame.denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"method": "clean_grain"}})
-    monkeypatch.setattr(gpu_delivery, "streamed_delivery_enabled", lambda *args: transport != "shared")
+    streamed = transport in {"http", "websocket"}
+    rgb_rows = transport == "rgb"
+    if rgb_rows:
+        monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+        monkeypatch.setattr(app_memory, "machine_memory", lambda: app_memory.NEO_RAM)
+        monkeypatch.setattr(gpu_delivery, "GAIN_MAP_ROW_PIXELS", 24)
+    monkeypatch.setattr(gpu_delivery, "streamed_delivery_enabled", lambda *args: streamed)
     monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     monkeypatch.setattr(app_memory, "admit", lambda *a, **k: {"granted": True, "grantedBytes": 1 << 30})
 
@@ -864,6 +874,8 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
             endpoint = f"/api/delivery/gpu/{job['id']}"
             assert job["row_file_upload"] == (transport == "http")
             clean = np.full((4, 6, 4), .18, dtype="<f4")
+            if rgb_rows:
+                clean[..., :3] = np.linspace(.05, .18, 4 * 6 * 3, dtype=np.float32).reshape(4, 6, 3)
             clean[..., 3] = np.nan  # The encoder only consumes the RGB channels.
             for name in job["lanes"]:
                 invalid = corrupt and name == lane
@@ -875,6 +887,16 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
                     assert client.post(f"{endpoint}/pixels/{name}", content=pixels.tobytes()).status_code == 204
                     continue
 
+                if rgb_rows:
+                    assert job["rgb_rows"]
+                    url = f"{endpoint}/pixels/{name}"
+                    # Refuse a fourth channel, truncation and out-of-order strips.
+                    for row, body in ((0, pixels[:2]), (0, pixels[:1, :, :3]), (2, pixels[:2, :, :3])):
+                        assert client.post(url, params={"row": row, "rows": 2}, content=body.tobytes()).status_code == 400
+                    for row in (0, 2):
+                        body = pixels[row:row+2, :, :3].tobytes()
+                        assert client.post(url, params={"row": row, "rows": 2}, content=body).status_code == 204
+                    continue
                 if transport == "http":
                     for row in (0, 2):
                         resp = client.post(f"{endpoint}/pixels/{name}", params={"row": row, "rows": 2},
@@ -898,7 +920,7 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
                     break
             # A scheduler message must not retry a frame already rejected by
             # the streamed validator, even if it races with the worker error.
-            reply = {"error": "A higher-priority delivery needs the GPU."} if corrupt and transport != "shared" else {}
+            reply = {"error": "A higher-priority delivery needs the GPU."} if corrupt and streamed else {}
             assert client.post(f"{endpoint}/complete", json=reply).status_code == 200
             pair = pending.result(timeout=5)
             if corrupt:

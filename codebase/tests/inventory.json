@@ -381,11 +381,11 @@
       "file": "tests/delivery-memory-ack.test.js",
       "suite": "node",
       "area": "delivery",
-      "purpose": "delivery idle reports await the main process collection acknowledgement",
-      "test_count": 1,
+      "purpose": "delivery collection waits for acknowledgement (phase=true)",
+      "test_count": 2,
       "seconds": {
         "windows": 0.0025,
-        "mac": 0.0025
+        "mac": 0.0021
       },
       "markers": [],
       "requirements": [],
@@ -830,10 +830,10 @@
       "suite": "node",
       "area": "gpu",
       "purpose": "finish: job cleanup releases every allocation after failure at any setup or submission step",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 0.787,
-        "mac": 0.3053
+        "mac": 0.2935
       },
       "markers": [],
       "requirements": [],
@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 34,
+      "test_count": 35,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2709
+        "mac": 0.2983
       },
       "markers": [],
       "requirements": [],
@@ -4315,10 +4315,10 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 124,
+      "test_count": 126,
       "seconds": {
         "windows": 8.91,
-        "mac": 6.958
+        "mac": 6.8966
       },
       "markers": [
         "parametrize",

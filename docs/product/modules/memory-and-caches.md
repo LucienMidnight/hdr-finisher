@@ -1,3 +1,13 @@
+## December 22 — Hidden delivery window
+
+Tiled delivery omits the display copy. On unified-memory machines up
+to 8 GiB the hidden worker also collects spent upload buffers after
+each 96 MiB acknowledged across the native Ultra HDR JPEG direct RGB
+transfers. This is a cleanup interval. Keep the same admission estimates,
+job-end collection, cache limits and system reserve. [V1-118](../../technical/performance-table.md#december-22-2026--sony-delivery-memory-on-the-neo)
+passed both Sony checks at normal pressure. Verify both again when
+macOS naturally reports a warning.
+
 ## December 22 — Resized SDR source admission
 
 The [approved wait](export-and-proof.md#december-22--memory-between-hdr-and-sdr)

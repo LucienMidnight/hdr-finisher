@@ -55,7 +55,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/cpu-preview-singleflight.test.js | Concurrent identical CPU preview requests share one computation | 6 | 0.1858 | 0.1297 |  |
 | tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 5 | 0.079 | 0.0249 |  |
 | tests/delivery-activity.test.js | active exports can exceed 60 seconds indefinitely | 3 | 0.0115 | 0.006 |  |
-| tests/delivery-memory-ack.test.js | delivery idle reports await the main process collection acknowledgement | 1 | 0.0025 | 0.0025 |  |
+| tests/delivery-memory-ack.test.js | delivery collection waits for acknowledgement (phase=true) | 2 | 0.0025 | 0.0021 |  |
 | tests/delivery-settings.test.js | delivery setting saves a CPU override and can turn it off | 2 | 0.0031 | 0.0025 |  |
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.5391 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 1.4528 |  |
@@ -87,7 +87,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0079 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2603 |  |
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0196 | 0.0131 |  |
-| tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 12 | 0.787 | 0.3053 |  |
+| tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 13 | 0.787 | 0.2935 |  |
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 3 | 4.1722 | 3.7014 |  |
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.3078 | 0.2398 |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.2027 | 0.1888 |  |
@@ -101,7 +101,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0321 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 5.8965 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 5 | 0.0014 | 0.3289 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 34 | 0.2854 | 0.2709 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 35 | 0.2854 | 0.2983 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0688 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0138 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 39 | 0.6387 | 0.6862 |  |
@@ -314,7 +314,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 1.06 |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.2987 | 0.3081 |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.4645 | 0.6038 |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 122 | 8.91 | 6.5328 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 126 | 8.91 | 6.8966 | pytest.mark.skipif(os.name != "nt", reason="Windows open readers deny deletion of the request file"); pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission"); pytest.mark.skipif(os.name != "nt", reason="Windows result-file sharing") |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.1067 | 0.0601 |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 47 | 4.4021 | 2.7212 |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 2.3266 | 1.7551 |  |
@@ -421,7 +421,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_metadata_helper_lifecycle.py | Metadata helper shutdown releases pipes as well as the child process. | 1 | 0.2047 | 0.1661 |  |
 | tests/test_metadata.py | Checks metadata behavior and regression contracts. | 16 | 0.0162 | 0.0087 |  |
 | tests/test_model_declaration_contracts.py | Checks model declaration contracts behavior and regression contracts. | 2 | 0.0092 | 0.0061 |  |
-| tests/test_native_source_stream.py | Checks native source stream behavior and regression contracts. | 16 | 0.1964 | 0.108 |  |
+| tests/test_native_source_stream.py | Checks native source stream behavior and regression contracts. | 22 | 0.1964 | 0.093 |  |
 | tests/test_negative_source_gamut.py | Import-boundary gamut projection: signed conversion, shared routes and cache identity. | 11 | 0.0284 | 0.0154 |  |
 | tests/test_peak_accuracy.py | Checks peak accuracy behavior and regression contracts. | 6 | 0.3109 | 0.1558 |  |
 | tests/test_performance_pipeline.py | Checks performance pipeline behavior and regression contracts. | 12 | 0.2275 | 0.1306 |  |

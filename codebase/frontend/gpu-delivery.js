@@ -423,6 +423,11 @@
           }
           stamp("deep_clean_scene_ms");
         }
+        // Chromium can retain POST bodies through the entire job. About
+        // a third of the 24 MP Sony RGB lane kept the hidden renderer
+        // bounded. Count acknowledged bytes across lanes for larger photos.
+        const collectAfterBytes=96*1024**2;
+        let acknowledgedRgbBytes=0;
         for(const lane of job.lanes||["hdr","sdr"]){
           await permit();
           const signature=JSON.stringify(job.adjustments.shared.geometry);
@@ -486,9 +491,17 @@
           const sendRows=async(row,rows,pixels)=>{
             // Acknowledged before readback reuses this band. Avoid retaining
             // Blob bodies across consecutive large Windows gain-map jobs.
+            if(job.rgb_rows)pixels=HDRGpuDeliveryFinishing.packRgbRows(pixels);
             const body=job.direct_rows?pixels:new Blob([pixels]);
             const uploaded=await fetch(`${endpoint}?row=${row}&rows=${rows}`,{method:"POST",body});
             if(!uploaded.ok)throw Error("GPU encoder strip handoff failed.");
+            if(job.rgb_rows){
+              acknowledgedRgbBytes+=pixels.byteLength;
+              if(acknowledgedRgbBytes>=collectAfterBytes){
+                await window.hdrDeliveryMemory?.releaseUploads();
+                acknowledgedRgbBytes=0;
+              }
+            }
           };
           const texture=await finishing.finish(capture,job,lane);stamp("finishing_ms",lane);
           if(job.row_upload){

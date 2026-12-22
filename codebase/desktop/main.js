@@ -720,9 +720,10 @@ function registerIpc() {
   ipcMain.handle('desktop:delivery-memory-idle', async (event, idle) => {
     if (!deliveryWindow || deliveryWindow.isDestroyed() || event.sender !== deliveryWindow.webContents
         || event.senderFrame !== event.sender.mainFrame) return;
-    // Acknowledged at the job boundary, after runJob's ArrayBuffers go out of
-    // scope. A following job must not cancel collection of the previous one.
-    if (idle === true) await collectDeliveryMemory().catch(error =>
+    // The hidden worker can release completed HTTP bodies during a large
+    // transfer. At idle also collect buffers that went out of scope with
+    // runJob. A following job must not cancel the previous collection.
+    if (idle === true || idle === 'uploads') await collectDeliveryMemory().catch(error =>
       libraryStage('chromium_pressure_error', {reason:error.message}));
   });
   handleWindow("desktop:reclaim-library-storage", async record => {

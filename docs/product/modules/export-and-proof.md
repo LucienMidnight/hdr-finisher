@@ -1,3 +1,14 @@
+## December 22 · GPU delivery copies
+
+Tiled Export and Proof copy the finished tiles straight into the
+delivery capture. Only visible previews need a separate display target
+and canvas swap. On the 8 GB Neo, native Ultra HDR JPEG direct transfers
+from 18 MP send three float32 channels in place of four. Preserve every
+RGB bit, the 32-row acknowledgement, separate CPU copies and validation
+before encoding. Resized transfers keep their existing layout and
+[SDR admission wait](#december-22--memory-between-hdr-and-sdr).
+See the [two Sony checks](../../technical/performance-table.md#december-22-2026--sony-delivery-memory-on-the-neo).
+
 ## December 22 · Memory between HDR and SDR
 
 Steve approved up to two seconds of waiting for resized exports and

@@ -398,6 +398,16 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
       timing?.("transfer",sendMs);
     }
   }
+  // The direct JPEG receiver only consumes RGB. Pack forward in the
+  // reusable readback strip, preserving all float bits for validation.
+  static packRgbRows(pixels) {
+    const words=new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length);
+    let out=0;
+    for(let i=0;i<words.length;i+=4){
+      words[out++]=words[i];words[out++]=words[i+1];words[out++]=words[i+2];
+    }
+    return pixels.subarray(0,out);
+  }
   async read(texture,sendRows){
     const width=texture.width,height=texture.height,stride=Math.ceil(width*16/256)*256;
     const rows=Math.max(1,Math.min(sendRows?32:128,Math.floor(this.device.limits.maxBufferSize/stride)));

@@ -628,16 +628,19 @@ def _render_pair(frame, owner, settings, adjustments):
                 with _lock:
                     _deep_clean_fit_sources[identity] = kept
         row_upload = grain_trial or deep_clean or resized
-        # Only replace whole-image uploads. Preserve streamed file output,
-        # existing resize transfers and both destination RGBA buffers.
+        # Only replace whole-image uploads. Keep streamed files, resize
+        # and the dedicated denoise transfers on their existing paths.
         small_mac_jpeg = (settings.format == "jpeg_ultrahdr" and app_memory.unified_memory()
                           and app_memory.machine_memory() <= app_memory.NEO_RAM)
         direct_rows = ((os.name == "nt" or small_mac_jpeg) and not streamed and not row_upload
                        and settings.format in {"avif_gain_map", "jpeg_ultrahdr"}
                        and output[0] * output[1] >= GAIN_MAP_ROW_PIXELS)
-        # Both resize and large native JPEG can release the creative
-        # source before finishing. Upload the second lane afresh when needed.
-        release_source = resized or (small_mac_jpeg and direct_rows)
+        # Two native RGBA transfers retain an unused channel through the
+        # final SDR upload (194 MB at 24 MP). Keep the float32 RGB planes
+        # and their usual validation, including the exact HDR ceiling.
+        rgb_rows = small_mac_jpeg and direct_rows
+        # Release the creative source before finishing. Upload SDR afresh.
+        release_source = resized or rgb_rows
         # Keep Grade's immutable file-backed source until both uploads finish
         # instead of copying a 42 MP image into 509 MB of shared memory.
         # Raw development needs a writable destination. Separate workers
@@ -668,7 +671,7 @@ def _render_pair(frame, owner, settings, adjustments):
             for lane in lanes:
                 owner_memory = DeliveryMemory()
                 resources.append(owner_memory.close)
-                lane_memory[lane], transfers[lane] = owner_memory.allocate((output[1], output[0], 4))
+                lane_memory[lane], transfers[lane] = owner_memory.allocate((output[1], output[0], 3 if rgb_rows else 4))
                 output_releases[lane] = owner_memory.close
         raw_memory = None
         if raw:
@@ -703,6 +706,7 @@ def _render_pair(frame, owner, settings, adjustments):
             "row_file_upload": streamed and not grain_trial and (not deep_clean or full_finish),
             "row_upload": row_upload or direct_rows,
             "direct_rows": direct_rows,
+            "rgb_rows": rgb_rows,
             "socket_rows": borrow and not streamed and not direct_rows,
             "retire_before_finish": release_source and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
@@ -733,7 +737,7 @@ def _render_pair(frame, owner, settings, adjustments):
                 resources.remove(release)
             else:
                 # Detach before validation. The other lane must not need
-                # room for two full RGBA mappings plus both RGB copies.
+                # room for two full transfer mappings plus both RGB copies.
                 image = transfers.pop(lane)[..., :3].copy()
                 release = output_releases[lane]
                 release()
@@ -1529,7 +1533,8 @@ def create_gpu_delivery_router():
             if (lane not in {"hdr", "sdr"} or row is None or rows is None
                 or row != next_rows.get(lane, 0) or not (1 <= rows <= 32) or row + rows > height):
                 raise HTTPException(400, "Incorrect delivery pixel rows.")
-            start, stop = row * width * 16, (row + rows) * width * 16
+            stride = width * (12 if value.get("rgb_rows") else 16)
+            start, stop = row * stride, (row + rows) * stride
         else:
             start, stop = 0, None
         await copy_shared(start, stop)

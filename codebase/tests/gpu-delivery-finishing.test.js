@@ -112,6 +112,24 @@ for (const streamed of [false, true]) {
   });
 }
 
+test('native RGB transfer keeps exact sample bits in the same strip, including the partial last row', async () => {
+  const { finishing } = fixture();
+  const width = 3, height = 35, received = [];
+  await finishing.read(finishing.texture(width, height), async (row, count, pixels) => {
+    const rgb = finishing.constructor.packRgbRows(pixels);
+    assert.equal(rgb.buffer, pixels.buffer);
+    assert.equal(rgb.length, width * count * 3);
+    assert.equal(received.length, row * width * 3);
+    received.push(...rgb);
+  });
+  assert.deepEqual(received, Array.from({length: width * height * 4}, (_, i) => i).filter(i => i % 4 !== 3));
+  const words = Uint32Array.of(42, 0, 1, 2, 3, 0x80000000, 0x7fc00001, 0x7f800000, 4, 43);
+  const rgb = finishing.constructor.packRgbRows(new Float32Array(words.buffer, 4, 8));
+  assert.deepEqual(Array.from(new Uint32Array(rgb.buffer, rgb.byteOffset, rgb.length)), [0, 1, 2, 0x80000000, 0x7fc00001, 0x7f800000]);
+  assert.equal(words[0], 42);
+  assert.equal(words.at(-1), 43);
+});
+
 test('encoder rejection releases the readback buffer and delivered texture', async () => {
   const { finishing, resources } = fixture();
   await assert.rejects(finishing.read(finishing.texture(3, 35), async () => { throw Error('encoder closed'); }), /encoder closed/);

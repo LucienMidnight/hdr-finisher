@@ -5909,7 +5909,10 @@
       // The retained target holds the accepted frame between generations, so a
       // viewport pass can load it and process only its foreground tiles.
       const endScratch = mark?.("tile scratch / presentation allocation");
-      const presentationTarget = measureOnly
+      // Delivery already copies each finished tile into its own texture.
+      // A second full-size picture and canvas swap in the hidden worker
+      // can exhaust the system reserve before resize even starts.
+      const presentationTarget = measureOnly || options.delivery
         ? null
         : this.ensurePresentationTarget(pictureWidth, pictureHeight, surface.format, targetRegion);
       let cancelled = false;
@@ -7166,7 +7169,7 @@
           peakPass.end();
           }
         }
-        if (!measureOnly) {
+        if (presentationTarget) {
           const endComposite = mark?.("Finish/Presentation (encode)");
           const overlayView = options.overlayIndex >= 0
             ? maskMatrix[index][options.overlayIndex].texture.createView()
@@ -7195,9 +7198,8 @@
         }
         });
         // Only a tile that was actually composited may be recorded as current
-        // for this generation. A measurement pass never presents, so it must
-        // not make the pan cache believe its tiles are in the retained frame.
-        if (!measureOnly) for (const member of members) {
+        // for this generation. Measurements and delivery leave the pan cache alone.
+        if (presentationTarget) for (const member of members) {
           if (!croppedPicture || Contract.covers(pictureRegion, intersect(member.rect, targetRegion))) {
             compositedTiles.push(member.key);
           }

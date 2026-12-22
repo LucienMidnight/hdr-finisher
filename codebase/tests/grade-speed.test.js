@@ -322,6 +322,27 @@ function tiledFixture(width = 64) {
   return { preview, detail, context, Scheduler, proxy, params, used };
 }
 
+test('tiled delivery copies every finished tile without a display target or canvas swap', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(150);
+  const delivery = { texture: {} };
+  const copies = [];
+  const encoder = preview.device.createCommandEncoder;
+  preview.device.createCommandEncoder = () => ({
+    ...encoder(),
+    copyTextureToTexture(source, target, size) {
+      if (target.texture === delivery.texture) copies.push([...target.origin, ...size]);
+    },
+  });
+  preview.ensurePresentationTarget = () => assert.fail('delivery allocated a display target');
+  context.getCurrentTexture = () => assert.fail('delivery presented a canvas frame');
+  const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tileSize: 64, delivery, tileBatchSize: 2,
+  });
+  assert.equal(result.rendered, true);
+  assert.deepEqual(copies.sort((a, b) => a[0] - b[0]), [[0, 0, 64, 64], [64, 0, 64, 64], [128, 0, 22, 64]]);
+  assert.equal(delivery.params.length, params.length);
+});
+
 test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
   params[indices.DETAIL_ENABLED] = 1;

@@ -1,7 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-test('delivery idle reports await the main process collection acknowledgement',async()=>{
+for (const phase of [true, 'uploads']) {
+test(`delivery collection waits for acknowledgement (phase=${phase})`,async()=>{
  let bridge,ack;
  const calls=[];
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../desktop/delivery-memory-preload.cjs'),'utf8'),{
@@ -11,8 +12,9 @@ test('delivery idle reports await the main process collection acknowledgement',a
   }})
  });
  let settled=false;
- const pending=bridge.idle(true).then(()=>{settled=true;});
+ const pending=(phase === true ? bridge.idle(true) : bridge.releaseUploads()).then(()=>{settled=true;});
  await Promise.resolve();assert.equal(settled,false);
- assert.deepEqual(calls,[['desktop:delivery-memory-idle',true]]);
+ assert.deepEqual(calls,[['desktop:delivery-memory-idle',phase]]);
  ack();await pending;assert.equal(settled,true);
 });
+}

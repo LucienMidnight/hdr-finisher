@@ -1,3 +1,60 @@
+## December 22, 2026 — Sony delivery memory on the Neo
+
+V1-118 and V1-033. MacBook Neo A18 Pro, 8 GB on AC, 1408 × 794 at 2×.
+Electron 45.8.2, Chromium 156.0.8078.159. Fresh profiles on `2f50aae4`
+plus the changes below. Hidden network recording off throughout. The
+[previous warning](#december-22-2026--resized-sony-sdr-memory-wait)
+preceded the approved SDR wait. These runs keep that wait and all limits.
+
+**42 MP resized.** `gpu-delivery-repeat.js`, DSC04375 with seven repairs,
+5320 × 7968 to 2671 × 4000, Ultra HDR JPEG Q95 4:4:4, full gain map,
+1,000 nits. The [allocation trace](../../codebase/output/neo-pass/v118-trace/trace.alloc)
+found a second 339 MB HDR target and a 170 MB SDR target for display in
+the hidden window. Each lane already had a complete capture. Skipping
+display brought peak GPU process footprint from 1.782 to 1.242 GB
+([control](../../codebase/output/neo-pass/v118-trace/trace.gpu),
+[capture only](../../codebase/output/neo-pass/v118-trace/offscreen.gpu)).
+The separate 20 ms sampler measures charges. The temporary allocation
+hooks measured requests and explicit releases, excluding the driver.
+Removed the hooks before checking publication.
+
+[Final repeat](../../codebase/output/neo-pass/v118-trace/combined.json)
+with both changes, export / full-size Proof artifact at 3 GiB admission
+8.801 / 8.313 s, then at 2 GiB 8.004 / 8.197 s. All four files retained
+`f29c7d05…` and 986.77 nits on GPU. Neither cap needed the SDR wait.
+[Independent census](../../codebase/output/neo-pass/v118-trace/combined.mem)
+peaked at 1.944 GB for the app. Available minimum 3.092 GB.
+[Forced CPU control](../../codebase/output/neo-pass/v118-trace/final.json)
+after removing the display copy took 10.452 / 11.016 s, 985.27 nits,
+exact Proof. HDR ΔE ITP mean 0.0098, p99.9 0.0330 and SDR ΔE 2000
+mean 0.0081, p99.9 0.0322 against GPU. Keep the separate JPEG fidelity
+diagnostics under V1-014 and V1-015.
+
+**24 MP native.** `open-export-baseline.js` with delivery agreement,
+DSC08360 default, 6024 × 4024, Ultra HDR JPEG Q85/Q88, 50% and 100%.
+[Removing display alone](../../codebase/output/open-export-baseline/v118-sony-no-canvas.json)
+left a [1.211 GB warning](../../codebase/output/neo-pass/v118-trace/native.mem)
+against 2.405 GB by percentage. Sending only RGB saved 194 MB across
+two mappings but [Proof still dipped to 1.686 GB](../../codebase/output/neo-pass/v118-trace/verify.mem).
+Changing HTTP clients, lending the final arrays and streaming the
+finish separately still saw warnings of 1.358, 1.236 and 1.402 GB
+respectively. Reverted all three. See the `http`, `limited` and `stream`
+censuses in the [trace folder](../../codebase/output/neo-pass/v118-trace/).
+
+[Final native repeat](../../codebase/output/open-export-baseline/v118-proof.json)
+with RGB and collection after each 96 MiB of acknowledged uploads.
+GPU exports 6.672 and 6.475 s, independent visible Proof 7.096 s.
+Float32 pictures, encoder inputs and file bytes matched, retaining
+`ee100430e379…`. [Hidden renderer peak](../../codebase/output/neo-pass/v118-trace/proof.mem)
+fell from 571 to 236 MB. App peak 2.357 GB, minimum available 3.092 GB.
+
+**Warning recovery is still open.** All 329 resized and 175 native
+samples on the final code were normal. The 250 ms census uses the
+percentage reading at normal pressure. Secondary Mach lows were 1.354
+and 1.482 GB respectively. Mach governs during a warning. Keep both
+readings and per-process charges on the next natural warning for each
+workload. A normal pass cannot clear the earlier reserve failures.
+
 ## December 22, 2026 — Resized Sony SDR memory wait
 
 V1-118 and V1-033. MacBook Neo A18 Pro, 8 GB, AC, 1408 × 794 at 2×,
