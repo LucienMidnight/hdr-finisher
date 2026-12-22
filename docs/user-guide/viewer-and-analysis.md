@@ -4,25 +4,23 @@ The viewer shows the current HDR or SDR branch. The analysis dock measures the p
 
 ## Preview paths
 
-On a supported GPU, the WebGPU canvas is both the interactive and settled authoring preview. Input events are coalesced to one render per animation frame, and settling does not request or decode a PNG/AVIF replacement. The CPU/export pipeline remains authoritative for Chrome Proof and final export.
+On a supported GPU, the WebGPU canvas is both the interactive and settled authoring preview. Input events are coalesced to one render per animation frame, and settling does not request or decode a PNG/AVIF replacement. The CPU/export pipeline remains authoritative for Proof and final export.
 
 Without WebGPU, the app uses the backend renderer and presents raw RGBA8 pixels in a persistent canvas. Native-scale CPU requests use bounded strips where the authored graph supports them. If that route cannot render the graph, the viewer keeps the last valid frame and reports the refusal; export quality is unchanged.
 
 The preview shows full detail at all times, including while you drag a slider or zoom. When you let go of a slider, the picture you were looking at is already the finished one; the scopes and readouts catch up a moment later.
 
-If dragging feels jerky on your computer, open **Preview** in the viewer toolbar (or **Settings > General**) and turn on **Faster dragging**. While you drag, the image may then look softer, and the viewer labels it **Coarse**. It sharpens as soon as you let go, and a soft image is never left on screen after you release. Zooming follows the same setting. It's off by default, and it never changes exports, peak readings or delivery checks.
-
-This replaces the earlier Responsive / Balanced / Precise choice. Your earlier choice carries over without a prompt: Precise and Balanced become the default (off), and Responsive turns Faster dragging on.
+If dragging feels jerky on your computer, open **Settings** and turn on **Faster dragging**. While you drag, the image may then look softer, and the viewer labels it **Coarse**. It sharpens as soon as you let go, and a soft image is never left on screen after you release. Zooming follows the same setting. It's off by default, and it never changes exports, peak readings or delivery checks.
 
 ## HDR and SDR viewing
 
-**HDR Controls** shows the authored HDR rendition, transported to the browser as BT.2020/PQ when HDR presentation is available. On an SDR system, the backend produces a deterministic SDR-viewable representation so the interface remains usable, but that is not true HDR output.
+**HDR grade** shows the authored HDR rendition, transported to the browser as BT.2020/PQ when HDR presentation is available. On an SDR system, the backend produces a deterministic SDR-viewable representation so the interface remains usable, but that is not true HDR output.
 
-**SDR Controls** shows the authored sRGB fallback.
+**SDR grade** shows the authored sRGB fallback.
 
-The comparison icons select single frame, vertical split, horizontal split, side-by-side, or stacked viewing. HDR stays on the left or top and SDR stays on the right or bottom. The active **HDR Controls** or **SDR Controls** branch is highlighted; edits and scopes always follow that active branch while the other preview remains at its last settled result.
+The comparison icons select single frame, vertical split, horizontal split, side-by-side, or stacked viewing. HDR stays on the left or top and SDR stays on the right or bottom. The active **HDR grade** or **SDR grade** branch is highlighted; edits and scopes always follow that active branch while the other preview remains at its last settled result.
 
-In single-frame mode, tap `V` (or click the active single-frame icon) to switch branches and hold `V` to peek at the other prepared branch. In a two-frame mode, `V` changes the active editing branch while both remain visible. Comparing branches is useful for composition and color continuity, but they are not intended to have identical highlight brightness.
+In single-frame mode, click the active single-frame icon to switch versions. To compare by keyboard, assign a key to **Hold to compare HDR / SDR** in **Settings > Shortcuts**. Tap it to switch versions or hold it to peek at the other one. In a two-frame view the key changes which version you edit.
 
 ### Two-frame comparisons are not always exact
 
@@ -176,21 +174,7 @@ not the brightness of the finished photo. Saturated pixels also depend on
 their brightest channel. Local ranges include opacity, but not the shape of
 the spatial mask. The same trace is drawn on the histogram or waveform.
 
-Hold **Alt** (Windows) or **Option** (Mac) while dragging **Blacks** or
-**Whites**, globally or locally, to inspect the finished image after Film
-Look and the final cap:
-
-- Whites uses a black background; Blacks uses a white background.
-- Red, green and blue marks identify channels measurably clipped at the final
-  cap. Multiple channels alternate rather than creating a new warning colour.
-- Pale dots mean a channel only touches the endpoint; that alone is not proof
-  of lost detail. Dashed RGB means a channel newly reached the endpoint since
-  the gesture began, also not necessarily lost detail.
-- In HDR, accent stripes mean above **100-nit SDR white**; warning stripes
-  mean above the reported primary display's peak; pale marks show the
-  **Highlight Compression target guide**. Display headroom is labelled
-  **unknown** when telemetry is missing. This is not a screen measurement or
-  an additional cap; the target is only guaranteed with HC enabled.
+Hold **Option** (Mac) or **Alt** (Windows) while dragging **Whites** or **Blacks** to see clipping. Whites turns the photo black and Blacks turns it white. Solid white or black marks show where all three channels reach the limit. Colours show which channels reach it elsewhere. See [Checking Blacks and Whites clipping](grading-controls-reference.md#checking-blacks-and-whites-clipping).
 
 Release the modifier or mouse to return to the image. Escape, cancellation
 or leaving Grade also clears the diagnostic. These previews do not change
@@ -223,7 +207,7 @@ They cannot reveal:
 - Ambient-light adaptation
 - Whether the monitor gamut is calibrated accurately
 
-Combine scopes with [Chrome Proof](proof.md) and physical delivery checks.
+Combine scopes with [Proof](proof.md) and physical delivery checks.
 
 ## Watch out for
 

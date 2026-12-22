@@ -2,26 +2,23 @@
 
 A local adjustment changes part of your photo instead of all of it. It has two pieces: a **mask** that says where, and its own small grade that says what. Use one to brighten a face, darken a sky, or add contrast to a single wall.
 
-Local adjustments live in **Grade > Local Adjustments**. They run after your global grade and its Detail, and before Film Look, Vignette and grain.
+Local adjustments live in **Grade > Local**. They run after your global grade and its Detail, and before Film Look, Bloom and Vignette.
 
 ## How a local adjustment works
 
 - The **mask** is shared. HDR and SDR use the same shape.
 - The **grade** is separate. Inside **Local Adjustment Controls**, switch between the **HDR** and **SDR** tabs. Each tab keeps its own settings, so you can lift a shadow in HDR and leave it alone in SDR.
-- **Match entire HDR grade** on the SDR side includes your local adjustments. See [SDR grading](grade-sdr.md).
+- **Match HDR** on the SDR side includes your local adjustments. See [SDR grading](grade-sdr.md).
 - You can have many adjustments. They apply from the top of the list to the bottom.
 
 The small circle beside the **Local Adjustments** heading switches the whole section on and off, so you can compare with and without every local change at once.
 
 ## Add a local adjustment
 
-1. Open **Grade > Local Adjustments**.
-2. Under **Mask Tools**, choose **Brush**, **Gradient**, **Luma** or **Path**.
-3. Press **+** under the list. A new row appears in the **Adjustments** list.
-4. Make the mask on the photo (see the sections below).
-5. Set sliders under **Local Adjustment Controls**.
-
-You can also press **+** first and pick the tool afterwards. The row reads **Pick a tool** until you choose. Once a row has a tool, that tool is fixed. To use a different kind of mask, press **+** again.
+1. In **Grade**, click **Local**.
+2. Under **New adjustment**, choose **Brush**, **Gradient**, **Hue**, **Luma** or **Path**. A new adjustment appears in the list.
+3. Make the mask on the photo.
+4. Choose **HDR grade** or **SDR grade** and adjust the sliders. Both versions share the mask and keep their own settings.
 
 ## Grade inside the mask
 
@@ -45,7 +42,7 @@ automatically. An empty mask or disabled HDR contribution makes no change.
 If a close enough match is not possible, the app explains and leaves your
 previous SDR settings alone; try a smaller HDR change or adjust SDR manually.
 
-**Match entire HDR grade** is different: it replaces every SDR local and asks
+**Match HDR** is different: it replaces every SDR local and asks
 before overwriting individually matched or edited SDR adjustments.
 
 ### Local controls
@@ -62,7 +59,7 @@ and Contrast, before its colour and Detail. One control does not move another
 control’s selected range. Center/Width defaults are Shadows −1.5/5 EV,
 Midtones 0/4 EV, and Highlights +2.25/4.5 EV HDR or +1.75/3.5 EV SDR. Blacks
 and Whites are narrow endpoints; Whites uses the project’s HDR target or SDR
-white, not monitor brightness. Open **Range** below Shadows, Midtones or Highlights to adjust its Center and Width.
+white, not monitor brightness. Click **+** beside Shadows, Midtones or Highlights to adjust its Center and Width.
 Older saved local Tone edits render differently under the new curves and
 strength units; there is no automatic conversion.
 

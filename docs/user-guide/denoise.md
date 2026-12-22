@@ -15,7 +15,7 @@ Find it in **Grade**, in the **Denoise** group, with the other settings shared b
 
 1. Open the **Denoise** group.
 2. Click the round switch at the right of the group header. It lights up when Denoise is on.
-3. Choose a **Method** and give it time to prepare. The Denoise header reads **Preparing**, then **Ready**. The current picture stays visible while it prepares, and you can keep adjusting the controls.
+3. Choose a **Method**. The picture stays visible while Denoise prepares. **Clean Grain** shows a message only when it needs your attention, for example when using the slower CPU. **Deep Clean** shows **Preparing…**, then **Ready**.
 
 Click the switch again to compare. Turning Denoise off shows the original picture.
 
@@ -31,7 +31,7 @@ If you open another photo while Denoise is preparing or updating, the old work i
   around strong marks. This helps retain colour in small features such as
   lips. Compare at 100% when judging a strong correction.
 
-  Clean Grain now prepares the picture so the sliders can update it as you drag. Older edits can look different in Grade and in exported files. **Color Splotches** includes the wider shadow cleanup. The old **Stronger mottle removal** checkbox is hidden and its saved value has no effect. At 100% zoom, balance **Luminance** for texture and **Color Noise** for fine coloured specks. Leave **Color Splotches** at 100% for patchy shadows. Try 50% if eyes or fabric lose warmth.
+  At 100% zoom, balance **Luminance** for texture and **Color Noise** for fine coloured specks. Leave **Color Splotches** at 100% for patchy shadows. Try 50% if eyes or fabric lose warmth.
 
   If a coloured rim is still visible, try **Stronger fringe repair** just below **Clean edge fringes**. It starts off and appears only when **Clean edge fringes** is checked. Compare at 100%, especially around neon or other coloured lights that you want to keep vivid. Grade, Proof and export use the same saved setting. Turning off **Clean edge fringes** pauses both repairs without forgetting the stronger setting.
 - **Deep Clean · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready. The shared **Clean edge fringes** checkbox starts on. Turn it off to skip fringe colour correction without losing edge brightness smoothing. **Stronger light-halo cleanup** starts off and is saved with the grade. Try it when noise clings to bright lights. It can soften fine detail a little.
@@ -43,8 +43,6 @@ If you open another photo while Denoise is preparing or updating, the old work i
 Deep Clean works with Lensfun, Crop, rotation, flips, straightening and Perspective in Grade, Proof and Export. Allow a few seconds for the corrected picture to appear after you apply an edit. Reopening a corrected photo can take longer while Deep Clean prepares it again. Grade needs GPU rendering. Export and Proof use the saved Deep Clean settings for both renditions and can fall back to the CPU when the GPU cannot finish. Retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make Deep Clean unavailable. Live Library pictures can show the grade without Deep Clean. Build Previews skips Deep Clean grades and reports **Denoise not applied**. Grade also shows that notice when an inactive HDR or SDR comparison uses an undenoised picture.
 
 While you zoom, Grade can show the denoised Fit picture enlarged until sharp detail is ready. If you turn on Deep Clean while zoomed in and there is no denoised Fit picture to use, Grade keeps the last covered view until it finishes the area you asked to see. When you change either Deep Clean checkbox, you can keep zooming with the previous Fit picture as cover while Grade prepares the new one.
-
-**Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 
 In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and evens it out most at 100%. Changing Splotch Size can require fresh preparation. **Even out harsh specks** at **×2.5** in Pixel cleanup is a separate RAW setting.
 
@@ -64,7 +62,7 @@ reduces wide colour pulls around bright lights and still works on narrow
 fringes. Some noisy colour marks can remain. Use **Show noise** to see what
 was removed, raise Color Noise, lower Color Splotches, or toggle the edge switches to compare.
 
-## Basic controls
+## Basic controls (Clean Grain)
 
 - **Amount** sets how much cleaning is applied overall. It starts at 60%. Raise it for stubborn noise. At 0% nothing changes.
 - **Luminance** and **Color Noise**, just below Amount, split that cleaning between brightness noise and colour noise. Amount affects both. The strongest settings can look similar once most of the noise is gone. Luminance starts at 50% and Color Noise at 75%. Colour noise is usually easy to remove without losing detail, so Color Noise often tolerates a high setting; raise it first when colour blotches remain.
@@ -72,7 +70,7 @@ was removed, raise Color Noise, lower Color Splotches, or toggle the edge switch
 
 These sliders update the picture as you drag.
 
-## Advanced controls
+## Advanced controls (Clean Grain)
 
 Click **Advanced** to show more.
 
@@ -88,7 +86,7 @@ Start with **Amount**. Use the size sliders only when one kind of noise is left,
 
 ## Check what Denoise removes
 
-Click **Show noise**. The picture turns grey and shows only what Denoise is taking away. The button then reads **Hide noise**, and a **Noise only · Denoise** badge appears over the picture.
+**Show noise** works with Clean Grain only. Click **Show noise**. The picture turns grey and shows only what Denoise is taking away. The button then reads **Hide noise**, and a **Noise only · Denoise** badge appears over the picture.
 
 - Even, grain-like speckle is what you want to see.
 - Visible edges, lettering or outlines mean real detail is being removed. Lower **Amount** or raise **Detail Recovery**.
@@ -97,14 +95,14 @@ Grade preview and **Show noise** use WebGPU. Show noise is unavailable in CPU pr
 
 ## Recalculate Denoise
 
-The app measures your photo once, then reuses that measurement while you drag sliders. If the view changes after that measurement, the status shows **Dirty**. The last good result stays on screen until you click **Recalculate Denoise**.
+The app reuses its measurement while you drag sliders. Click **Recalculate Denoise** to measure the noise again.
 
 Featureless blown-out highlights, such as a clipped flame or lamp, are ignored
 when they cannot provide useful noise evidence. They no longer make Denoise
 underestimate noise in nearby shadows. If too little useful evidence remains,
 the app uses its usual fallback estimate; no extra control is needed.
 
-The status line also shows **Recalculating**, or **Error** if the measurement failed. After an error the original picture is still available. Change a setting or click **Recalculate Denoise** to try again.
+After an error the original picture is still available. Change a setting or click **Recalculate Denoise** to try again.
 
 ## HDR and SDR
 
@@ -112,7 +110,7 @@ A photo has one Denoise, used by both the HDR and the SDR version. Turning it on
 
 The two versions share Denoise preparation when they come from the same pixels. An authored SDR base (an SDR picture that came with the file) is cleaned with the same settings but prepared from its own pixels, and cannot use Deep Clean because it has no sensor data.
 
-**Match entire HDR grade**, **Rematch** and **Revert** for one version leave Denoise as it is. Denoise presets and **Paste grade** treat Denoise as one setting for both versions.
+**Match HDR**, **Rematch** and **Revert** for one version leave Denoise as it is. Denoise presets and **Paste grade** treat Denoise as one setting for both versions.
 
 Photos graded before December 5, 2026 saved a Denoise for each version. They now open with Denoise off; if Denoise was on, Grade says some settings were replaced. Turn it on again to clean both versions.
 

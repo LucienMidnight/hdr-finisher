@@ -12,7 +12,7 @@ Before exporting, consider confirming:
 - **HDR branch ready:** highlights, color, and scope placement have been reviewed.
 - **SDR fallback reviewed:** the base image works on its own.
 - **Encoder available:** the selected backend reports available.
-- **Chrome proof reviewed, when useful:** the optional proof matches the selected format and is not stale.
+- **Proof reviewed, when useful:** the optional proof matches the selected format and is not stale.
 - **HDR reference white:** the export settings report the selected 203- or 100-nit project value. This is independent of measured content peak, mastering/export peak, proof target, false-color ceiling, display peak, and Windows SDR white.
 
 These checks cannot determine whether the image is artistically good or whether a future website will preserve the bytes.
@@ -229,7 +229,7 @@ The authored display-linear sRGB rendition is clipped/compressed to gamut as nee
 ## Validate the local file
 
 1. Open the file in a current supported Chromium browser on the HDR display.
-2. Compare highlight hierarchy and color with Chrome Proof.
+2. Compare highlight hierarchy and color with Proof.
 3. Move/reopen it on an SDR display and compare with the authored SDR branch or SDR PNG.
 4. Check that the file reports a gain map using the repository inspection tools.
 5. For JPEG, confirm an ordinary image viewer can still open the SDR primary.

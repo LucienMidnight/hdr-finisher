@@ -1,0 +1,24 @@
+name: Suggest a feature
+description: What are you trying to achieve?
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Remove private paths, location data and personal photos before posting.
+  - type: textarea
+    attributes:
+      label: Photographic goal
+      description: What are you trying to achieve?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Current workflow
+      description: Where does the current workflow fall short?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Suggested change
+      description: How would you like it to work?
+    validations:
+      required: false

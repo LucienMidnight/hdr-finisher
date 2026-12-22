@@ -6,6 +6,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 
 - [Current handoff](v1/status.md) shows the phase, next task and dependencies.
   Generated from the [issue register](v1/issues.jsonl).
+- [Repository maintenance](briefs/v1-stabilization.md#repository-maintenance) records v1 housekeeping, dependencies and outstanding decisions.
 - [Candidate handoff](briefs/v1-stabilization.md) covers manual testing,
   the remaining checks, register rules and public qualification.
 - [Stabilisation archive, December 13–18](archive/briefs/v1-stabilization-2026-12-18.md)

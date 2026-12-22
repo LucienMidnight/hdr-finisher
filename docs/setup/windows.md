@@ -125,7 +125,7 @@ Select the actual HDR display in Windows before changing HDR settings. Keep the 
 After moving the window:
 
 1. Wait for the display and browser to settle.
-2. Rebuild Chrome Proof if its selected display or target changed.
+2. Refresh the proof if its selected display or target changed.
 3. Reload the final exported image when validating native rendering.
 
 The application’s **Active display** list uses Windows QueryDisplayConfig and DXGI 1.6. Reported maximum luminance is display/driver telemetry, not a fresh meter reading and not proof of certification.

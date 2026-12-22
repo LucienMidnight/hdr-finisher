@@ -1,5 +1,7 @@
 # HDR Finisher Documentation
 
+This manual follows the current branch. For a downloaded build, use the manual linked from the [project README](../README.md).
+
 This manual is organized by what you are trying to do. You do not need to understand color science before using HDR Finisher, but the technical detail is available when a source, display, or delivery pipeline needs closer control.
 
 HDR Finisher is a full HDR photo editor: a photo Library, camera RAW development, HDR and SDR grading, local adjustments, Denoise, Film Look, Proof, and batch export to gain-map formats. The [project README](../README.md) summarises its capabilities and supported formats.
@@ -71,7 +73,7 @@ Pages carry their own verification dates where implementation freshness matters.
 - [Film Look](user-guide/film-look.md)
 - [Grading controls and direct-entry limits](user-guide/grading-controls-reference.md)
 - [Typed values reference: every slider and typed range](user-guide/typed-values-reference.md)
-- [Chrome Proof](user-guide/proof.md)
+- [Proof](user-guide/proof.md)
 - [Export and delivery](user-guide/export.md)
 
 ## Setup

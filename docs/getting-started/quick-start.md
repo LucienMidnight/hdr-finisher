@@ -10,7 +10,7 @@ On an SDR display, continue normally, but use the scopes for HDR placement and u
 
 ## 2. Open a photo
 
-The top bar shows **1 Library**, **2 Grade**, **3 Proof** and **4 Export**, joined by thin lines. The current page has a coloured round number badge. Click a page name or badge to switch pages. The app opens on the **Library**. Choose **Pin folder** and pick a folder of photos. Browse the grid, then double-click a photo to open it in **Grade**. See the [Photo Library guide](../user-guide/library.md) for rating, albums and copying grades. Its grade is saved automatically in a small `.hdrf` file beside the photo; the original is never changed.
+In **Library**, click **Add a folder** or **+** beside **Folders**. Select a folder you can write to and click **Pin folder**. Double-click a photo to open it in **Grade**. See [Photo Library](../user-guide/library.md) for rating, albums and copying grades.
 
 To work on a single file without the Library, choose **Choose image**.
 
@@ -24,7 +24,7 @@ If review is required, do not pick the option that merely looks nicest. Match th
 
 ## 3. Grade the HDR rendition
 
-Open **Grade > HDR Controls**.
+Open **Grade > HDR grade**.
 
 A safe order is:
 
@@ -32,29 +32,33 @@ A safe order is:
 2. **Highlight Compression** if bright detail is too abrupt: choose where it starts, the intended peak, and how softly highlights approach it.
 3. **Exposure Bands** for brightness-specific corrections.
 4. **Temperature, Tint, Saturation, and Vibrance** for broad color work.
-5. **Curves** or **Color Grading** for targeted finishing.
+5. **Curves** or **Color wheels** for targeted finishing.
 
-Then, as the photo needs: **Detail**, **Denoise**, **Black & White**, **Film Look**, and local adjustments for selective changes with brush, gradient, luminance-range, or path masks.
+Then, as the photo needs: **Detail**, **Denoise**, **Black & White**, **Film Look**, and local adjustments for selective changes with brush, gradient, hue, luminance-range, or path masks.
 
 Use the HDR waveform or histogram. The app labels the active project reference and retains fixed 100- and 203-nit guides; these are signal measurements, not a claim about emitted monitor luminance.
 
 ## 4. Author the SDR fallback
 
-Switch to **SDR Controls**. This image is what a legacy JPEG viewer, a non-HDR context, or a failed gain-map delivery will show.
+Switch to **SDR grade**. This image is what a legacy JPEG viewer, a non-HDR context, or a failed gain-map delivery will show.
 
-**Match entire HDR grade** is a quick start: it builds an SDR base from your whole HDR grade, including local adjustments and Film Look, and leaves the SDR controls free as trims. Or grade the SDR side yourself: adjust Exposure and Shadow until the subject reads naturally, then use **Highlight Compression** to shape the bright end.
+**Match HDR** is a quick start: it builds an SDR base from your whole HDR grade, including local adjustments and Film Look, and leaves the SDR controls free as trims. Or grade the SDR side yourself: adjust Exposure and Shadows until the subject reads naturally, then use **Highlight Compression** to shape the bright end.
 
 Do not treat the SDR version as an unimportant thumbnail. In a gain-map file it is the base image and often the most widely viewed rendition.
 
-## 5. Proof the delivery
+## 5. Save your work
 
-Open **Proof**, enable **Show Chromium proof**, select the export format, and choose a target display peak. Start at **1,000 nits** for a general web-HDR check, then inspect a lower target such as 400 or 500 nits.
+Autosave is on by default. Library keeps a `.hdrf` file beside the original. With Autosave off, press **Ctrl+S** or **⌘S** on Mac. To save a separate `.hdrfinisher` project, use **File > Save project as…** (**Save as…** on Mac). Keep the original photo too. See [Saving and reopening](../user-guide/projects.md).
+
+## 6. Proof the delivery
+
+Open **Proof**, choose a **Delivery format** and size, then click **Build proof**. Try **Auto** for this display and **Force SDR** to check the SDR base of a gain-map file. To check another screen brightness, open **Simulate a display**, choose a peak such as 400 or 600 nits and click **Show simulation**.
 
 Proof encodes the real export file and shows how it reconstructs at that display headroom. It is not a promise that every browser and display will look identical. See [Proofing](../user-guide/proof.md).
 
-## 6. Export
+## 7. Export
 
-Open **Export**, choose the format and preset, then select the destination. Proofing is optional. To export several photos, select them in the Library and choose **Quick export…** (Ctrl+Shift+E) with an export preset saved on the Export page; the batch runs in the background and the Library marks photos edited since their last export.
+Open **Export**, choose the format and preset, select the destination and click **Export…**. Proofing is optional. To export several photos, select them in the Library and choose **Quick export…** (Ctrl+Shift+E, or ⇧⌘E on Mac) with an export preset saved on the Export page; the batch runs in the background and the Library marks photos edited since their last export.
 
 Choose:
 

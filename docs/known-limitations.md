@@ -1,5 +1,16 @@
 # Known Limitations and Support Status
 
+## Current development branch · December 22, 2026
+
+- Keep your originals. Projects and presets from earlier test versions can be incompatible. See [saving and reopening](user-guide/projects.md).
+- Check a delivered file on the screen and service you plan to use. A hosting service can remove a gain map. Direct HDR JPEG XL has no SDR base. Linux hardware HDR validation remains open. Library rename, move and delete are unavailable on Linux.
+- Large files can encounter memory pressure or slower CPU recovery. See [current v1 work](technical/v1/status.md) for open cases and the [scorecard](technical/v1/scorecard.md) for test coverage.
+- The [December 18 Windows handoff](technical/pc-followups.md) supersedes the earlier replacement-card requirement. The current card remains in use with verification after recovery. Sony and Canon repeats and four offline Clean Grain comparisons agreed. Earlier bad GPU samples remain a risk. Zoomed navigation with real HEIC, Sony and DNG inputs still needs a Windows check.
+
+## Earlier findings by date
+
+These entries describe their original builds. Use the current handoff above for open work.
+
 ## December 5: Windows Phase 6 and verified CPU fallback
 
 The 131-driver Windows release check was not ready. The [complete

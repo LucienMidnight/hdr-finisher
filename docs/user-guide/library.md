@@ -85,7 +85,7 @@ The quick map reflects camera sharpening and JPEG detail. Use it as a guide, esp
 
 Each button has an **Enabled** / **Disabled** switch. The overlays are based on the source photo, not on your grade.
 
-They also work on RAW photos you have not developed. Exposure measures the RAW sensor data and lines it up with the camera preview. The quick Focus map already matches that preview; full-detail Focus uses RAW data and also needs alignment. If full detail cannot be aligned, the quick Focus map stays visible. An unalignable Exposure map shows **Exposure unavailable ? camera preview**; develop the photo to see it. Photos with a saved grade show **unavailable ? graded**.
+They also work on RAW photos you have not developed. Exposure measures the RAW sensor data and lines it up with the camera preview. The quick Focus map already matches that preview; full-detail Focus uses RAW data and also needs alignment. If full detail cannot be aligned, the quick Focus map stays visible. An unalignable Exposure map shows **Exposure unavailable · camera preview**; develop the photo to see it. Photos with a saved grade show **unavailable · graded**.
 
 ## Rate and label photos
 
@@ -299,7 +299,7 @@ If you move a photo outside the app, move its `.hdrf` file with it. A photo with
 ## Not available yet
 
 - Editing camera metadata (dates, captions and similar) from the Library.
-- Renaming, moving and deleting photos on macOS and Linux.
+- Renaming, moving and deleting photos on Linux.
 - Linking photos so grades stay in step.
 - Exporting a folder of photos and grades as one portable project.
 - Looks you can apply to many photos from a Library menu.

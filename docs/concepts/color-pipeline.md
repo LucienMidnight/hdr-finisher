@@ -114,20 +114,10 @@ This is an Apple-specific auxiliary-gain reconstruction, distinct from the later
 
 The HDR branch remains linear ACEScg. Current order:
 
-1. Exposure (`2^EV`)
-2. Shadow/black adjustment
-3. Contrast about a linear pivot
-4. White balance
-5. ACEScg primary/tint matrix
-6. Saturation and vibrance
-7. Monotonic scene-EV Exposure Bands
-8. Lift/Gamma/Gain luminance zones
-9. Shared-domain luma/R/G/B curves
-10. Detail and local adjustments
-11. Film Look: lens diffusion, resolution scatter, halation, negative/development, density grain, print, scan sharpening and levels, then Look Strength
-12. Detail Softness and Microcontrast
-13. Output Highlights: Peak Fit, Soft Ceiling, or Clip
-14. Final non-negative clip
+Follow the [HDR processing order](../user-guide/grade-hdr.md#processing-order).
+Tone and colour, Detail and local adjustments feed Film Look. Bloom and
+Vignette follow the look. The final highlight stage sees the finished grade,
+including output resize and sharpening when used.
 
 HDR luma coefficients are ACEScg-derived: `0.2722287 R + 0.6740818 G + 0.0536895 B`.
 
@@ -137,15 +127,9 @@ Peak Fit measures the final pre-compression grade. Smooth color rolloff measures
 
 ### From a scene-linear source
 
-1. SDR exposure and shadow in ACEScg
-2. Independent SDR color in ACEScg, optionally initialized by copying the HDR color controls
-3. Apply fixed SDR placement (`0.18` scene-linear to `100/203` display-linear)
-4. Convert to display-linear sRGB with CAT02
-5. Apply SDR Highlight Compression, then compress to the sRGB cube toward display luma
-6. Monotonic display-linear SDR Exposure Bands
-7. Contrast and Lift/Gamma/Gain
-8. Shared-domain curves
-9. Film Look physical stages (as above), then Detail Softness and Microcontrast
+Follow the [SDR processing order](../user-guide/grade-sdr.md#processing-order).
+Scene exposure and colour precede placement into display-linear sRGB. The
+authored SDR base described below takes a separate route.
 
 ### From an authored SDR HEIC reference
 
@@ -173,9 +157,9 @@ pixels untouched.
 
 ## Film Look
 
-Both branches carry the same nested `film_look` schema and a separate top-level bypass. Lens diffusion, resolution scatter and halation act before the negative. Push/Pull changes development; grain perturbs developed density before print and scan. Slides skip print. Neutral has a straight baseline with physical paper controls. Print Contrast acts on paper layers, independently of Film Exposure. Scan Sharpening is RGB unsharp masking before the single Look Strength mix; Detail structure follows it. HDR values above reference white keep their ratios.
+Both branches carry the same nested `film_look` schema and a separate top-level bypass. Resolution scatter and halation act before the negative. Push/Pull changes development; grain perturbs developed density before print and scan. Slides skip print. Neutral has a straight baseline with physical paper controls. Print Contrast acts on paper layers, independently of Film Exposure. Scan Sharpening is RGB unsharp masking before the single Look Strength mix. HDR values above reference white keep their ratios.
 
-The CPU renderer and WebGPU routes share stage order and physical parameter meanings. `shared.film_grain_seed` anchors grain across HDR and SDR. Reduced preview averages native-scale grain samples before printing to approximate the downsized native export. Halation and grain maps are viewer diagnostics suppressed for export. Phase 3 is complete; Phase 3b lens validation is in progress. Lens Filter uses all 27 Gaussian components of the pinned spektrafilm PSF, cropped and normalized inside the existing reach. None bypasses it. See the Film Look PRD and known-limitations.md for the extreme HDR preview range.
+The CPU renderer and WebGPU routes share stage order and physical parameter meanings. `shared.film_grain_seed` anchors grain across HDR and SDR. Reduced preview averages native-scale grain samples before printing to approximate the downsized native export. Halation and grain maps are viewer diagnostics suppressed for export. [Bloom](../user-guide/grade-hdr.md#bloom) sits outside the film model and can be applied independently.
 
 ## Scopes and overlays
 

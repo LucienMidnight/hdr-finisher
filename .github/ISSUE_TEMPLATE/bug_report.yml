@@ -1,0 +1,24 @@
+name: Report a problem
+description: Start with the page or tool. Include the source format and delivery settings if relevant.
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Remove private paths, location data and personal photos before posting.
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Start with the page or tool. Include the source format and delivery settings if relevant.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected and actual result
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Build and system
+      description: Version, build commit if known, operating system, GPU, memory and HDR or SDR display.
+    validations:
+      required: false

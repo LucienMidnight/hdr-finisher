@@ -1,6 +1,6 @@
-# Chrome Proof and Display Adaptation
+# Proof and Display Adaptation
 
-Chrome Proof shows the actual encoded delivery in the app's Chromium viewer. Use **Auto** for your current display or **Force SDR** to check the same file as an SDR viewer would see it.
+Proof shows the actual encoded delivery in the app's Chromium viewer. Use **Auto** for your current display or **Force SDR** to check the same file as an SDR viewer would see it.
 
 It does not alter the grade or export.
 
@@ -25,6 +25,8 @@ Therefore, a 1,000-nit-authored result may appear closer to SDR on a 400-nit dis
 2. Select a delivery format and proof size.
 3. Click **Build proof** once. If highlights are still being measured, Proof waits and then builds automatically. Editing the photo, changing delivery settings, switching photos or turning Proof off cancels the queued build.
 4. Use **Auto** or **Force SDR** in the Delivered preview switches.
+
+After an edit, click **Refresh proof**. Keep **HDR** selected at the top of Proof Settings. The proof pauses on **SDR**. To inspect the fallback, stay on HDR and use **Force SDR**. Each new photo starts at **Reduced**, so choose **Full size** again for a final check.
 
 The proof is generated from encoded media, not merely from the live working image. That catches encoder metadata, quantization, gamut, and endpoint behavior that an unencoded simulation could miss.
 
@@ -105,7 +107,7 @@ Investigate when you see:
 The proof stage:
 
 1. Processes the current HDR and SDR branches.
-2. Encodes a content-hashed JPEG Ultra HDR or AVIF proof artifact.
+2. Encodes a JPEG Ultra HDR, AVIF or direct HDR JPEG XL proof.
 3. Shows the actual temporary file in the Chromium viewer.
 4. Applies SDR display limits in Force SDR, without changing the file.
 5. Reconstructs a separate target only if asked to simulate one or if native decoding is unavailable.
@@ -123,7 +125,7 @@ For web delivery:
 
 ## Limits
 
-Chrome Proof does not simulate:
+Proof does not simulate:
 
 - A particular monitor’s local dimming, ABL, or gamut
 - Ambient light or visual adaptation

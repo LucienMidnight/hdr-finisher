@@ -44,7 +44,7 @@ still has its normal collapse, bypass, reset and preset controls.
 If the app knows your display's peak and your target exceeds it, a note below
 Peak explains that your display cannot show the full target. **Use this display**
 sets Peak to that display's reported brightness, rounded to the slider's 25-nit
-step within 200–10,000 nit. One Undo restores your previous settings. Nothing
+step within 225–10,000 nit. One Undo restores your previous settings. Nothing
 changes automatically: Peak describes delivery, not the current screen. No note
 appears when the display peak is unknown or the target fits. At the slider's
 minimum, a dimmer display may still be unable to show the full target.
@@ -130,7 +130,7 @@ The implementation contract and CPU/GPU parameter mapping are documented in [Hig
 
 Peak Fit's Target Peak is the endpoint for the measured final-grade signal. Preserve color may leave a saturated channel above its luminance-based curve endpoint; the final delivery-primary ceiling still guarantees Target Peak for every mode.
 
-The source peak is measured at full resolution, but Standard preview scopes analyze a downsampled rendition. If the exact brightest sample is filtered away, the preview can read below Target Peak even though Peak Fit's full-resolution endpoint is correct. This is especially visible with nonzero Highlight Detail because nearby samples deliberately retain contrast below the endpoint. Use High-res Preview or a full-resolution export for the authoritative peak check.
+The source peak is measured at full resolution, but Standard preview scopes analyze a downsampled rendition. If the exact brightest sample is filtered away, the preview can read below Target Peak even though Peak Fit's full-resolution endpoint is correct. This is especially visible with nonzero Highlight Detail because nearby samples deliberately retain contrast below the endpoint. Use a **Full size** proof or a full-resolution export for the authoritative peak check.
 
 ## Exposure Bands
 
@@ -229,13 +229,12 @@ With every slider at 0 the conversion is the same as Saturation −100. The eigh
 
 The **presets** set the sliders the way classic filters and films do: Yellow, Orange, Red, Green and Blue filters, an Infrared look and Orthochromatic film. They only move the sliders; they never turn the module on or off. **Reset** puts every slider back to 0 and leaves the module on or off as it was.
 
-Black & White runs straight after Color and before the highlight stage measures the picture, so Highlight Compression and the output ceiling always see the grey picture. With it on, Film Look adds no colour back: halation is neutral, grain has no colour, and the red/green/blue print response is off (your saved Film Look values are kept). Later controls can still add colour on purpose: Color Grading wheels for split toning, RGB Curves, and local adjustments.
+Black & White runs straight after Color and before the highlight stage measures the picture, so Highlight Compression and the output ceiling always see the grey picture. With it on, Film Look adds no colour back: halation is neutral, grain has no colour, and the red/green/blue print response is off (your saved Film Look values are kept). Later controls can still add colour on purpose: Color wheels for split toning, RGB Curves, and local adjustments.
 
 ## Film Look
 
 Film Look follows local adjustments. Choose a stock, then develop, print and scan it. **Neutral** starts with a straight response. **Look Strength** mixes the completed look once.
 
-- **Lens Filter** spreads light before the film: None, Black Pro-Mist, Pro-Mist, Glimmerglass or CineBloom. None bypasses the filter. **Strength** runs continuously from 1/8 to 2, with commercial grade marks. **Size** runs from 0.25 to 4 (1 is the filter's normal scale). Format changes its physical size. The filter moves light instead of adding it; bright cores soften and surrounding areas receive that light.
 - **Development** provides whole-stop Push/Pull from -2 to +2. Portra 800 has measured +1/+2 variants; other choices use an approximation.
 - **Print** provides the stock's default paper, Kodak 2383 or Fujifilm Crystal Archive Type II, exposure and paper contrast controls. Slides bypass Print.
 - **Scan** provides sharpening (off by default) and optional Lab Levels.
@@ -243,7 +242,9 @@ Film Look follows local adjustments. Choose a stock, then develop, print and sca
 - **Grain** is developed density before paper and scan. Its seeded field is shared between HDR and SDR. Fit preview approximates the full-resolution export downsized. Its map is also excluded from export.
 - **Film Resolution** softens fine resolving character before the negative.
 
-The filter's longest tails are shortened at the existing processing limit and redistributed inside it. Large Size on small formats can therefore look tighter than an uncapped physical model. Existing saved Film Look projects and presets containing retired Bloom fields must be recreated; there is no conversion. Built-in Looks are due for rebuilding in Phase 5.
+## Bloom
+
+Use **Amount** for the strength of the glow, **Threshold** to select the brighter areas and **Radius** to control how far their light spreads. Bloom works with or without a film stock.
 
 ## Processing order
 
@@ -255,8 +256,8 @@ The current HDR order is:
 4. Five-control Tone: Blacks, Shadows, Midtones, Highlights and Whites
 5. HSL, Curves, color wheels and Detail
 6. Ordered local adjustments
-7. Film Look: lens diffusion, resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
-8. Vignette
+7. Film Look: resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
+8. Bloom, then Vignette
 9. Output resize/sharpening, then Highlight Compression and the delivery-primary ceiling
 
 Order matters. A curve sees the result of every preceding enabled section.
@@ -270,7 +271,7 @@ Order matters. A curve sees the result of every preceding enabled section.
 - Assuming the 10,000-nit encoding ceiling is a desirable creative target.
 - Forgetting that the gain-map result adapts to lower-headroom displays.
 
-Finish by checking [the SDR rendition](grade-sdr.md) and [Chrome Proof](proof.md).
+Finish by checking [the SDR rendition](grade-sdr.md) and [Proof](proof.md).
 
 Color wheels shows one range at a time. Choose Shadows, Midtones or Highlights
 above the wheel; each keeps its own Hue, Saturation and Luminance. A dot marks

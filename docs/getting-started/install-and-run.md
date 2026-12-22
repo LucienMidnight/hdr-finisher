@@ -4,9 +4,6 @@ HDR Finisher is currently a technical alpha. Windows x64, Apple Silicon macOS, a
 
 ## Minimum specification
 
-Steve, November 16 and 22, 2026. Every feature must work on the 8 GB
-MacBook Neo. Windows requires 16 GB RAM.
-
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
 | Processor | Apple silicon (arm64). No Intel Mac build. Minimum class: Apple A18 Pro, 6 cores (MacBook Neo). | x64 | x86_64 |
@@ -25,7 +22,7 @@ HDR display you can still grade, export and check HDR with the scopes.
 - A graphics card with WebGPU support. Preview, export, Proof and Library pictures render on the GPU; the app falls back to the CPU, more slowly, when no usable GPU is found.
 - An HDR-capable GPU/display chain for visual HDR review. Without one, you can still grade, export and check HDR with the scopes.
 - The desktop packages include everything else, including the encoders for AVIF gain maps and JPEG Ultra HDR.
-- To run from source: Python 3.12 or newer and Node.js (see [Run from source](#run-from-source)).
+- To run from source: Python 3.12 and Node.js (see [Run from source](#run-from-source)).
 
 The application works offline. The native desktop shell starts a private local FastAPI sidecar and displays the editor in its own window. Keep the application open while you work. Images remain on the local machine unless you separately upload an export elsewhere.
 
@@ -43,23 +40,23 @@ The installer and portable executable contain the Python processing backend and 
 
 1. Download `HDR-Finisher-<version>-macOS-arm64.dmg` on an Apple Silicon Mac.
 2. Open the DMG and drag **HDR Finisher** to Applications.
-3. Because technical-preview artifacts are not yet Developer ID signed or notarized, Control-click the app in Finder, choose **Open**, then confirm **Open** once. Do not disable Gatekeeper globally.
+3. Try opening the app. If macOS blocks this unnotarized build, verify its origin and checksum first. Only for a trusted download, use **System Settings > Privacy & Security > Open Anyway**. See [Apple’s guidance](https://support.apple.com/en-us/102445).
 4. Open `.hdrfinisher` projects from Finder or use the application File menu.
 
 The package contains its Python processing backend and native encoder tools; Python and Node are not required on the destination Mac. Intel Macs are not yet shipped as a binary artifact.
 
 ## Run the Linux release
 
-For the first-class Kubuntu/Ubuntu package:
+From the download folder, use the actual filename in place of the example below. On Kubuntu or Ubuntu run the following for the Debian package.
 
 ```bash
 sudo apt install ./HDR-Finisher-<version>-Linux-x86_64.deb
 ```
 
-For a locally built Flatpak:
+For the downloaded Flatpak bundle, use the following commands.
 
 ```bash
-flatpak-builder --force-clean --user --install build-flatpak packaging/flatpak/io.github.LucienMidnight.hdr-finisher.yml
+flatpak install --user ./HDR-Finisher-<version>-Linux-x86_64.flatpak
 flatpak run io.github.LucienMidnight.hdr-finisher
 ```
 
@@ -67,46 +64,7 @@ Both packages include the Python backend and pinned native encoders. The Flatpak
 
 ## Run from source
 
-From `codebase/`, create a virtual environment and install development dependencies.
-
-### Windows PowerShell
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
-python run_app.py
-```
-
-To run the Electron shell rather than the browser launcher:
-
-```bash
-cd desktop
-npm ci
-npm start
-```
-
-### macOS shell
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python run_app.py
-```
-
-Open the local address in Chrome, Edge, or Brave. Current physical HDR and delivery validation is Windows/Chromium-focused; see [macOS status](../setup/macos.md).
-
-### Linux shell
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-cd desktop
-npm ci
-npm start
-```
+Follow the [development guide](../technical/development.md) to install Git, Python 3.12, Node.js, native tools and project dependencies. Run the setup script from the repository root, then `npm --prefix codebase/desktop start`. Downloaded packages need none of these steps.
 
 ## Encoder capabilities
 
@@ -116,7 +74,7 @@ The UI reports encoder availability. Missing an HDR encoder does not prevent imp
 
 JPEG Ultra HDR requires a compatible `ultrahdr_app` in `codebase/bin/` or on `PATH`. HDR Finisher rejects the result unless it decodes and contains both Ultra HDR v1 and ISO 21496-1 metadata.
 
-On Windows, the pinned source build can be reproduced with:
+From `codebase/` on Windows, rebuild the pinned encoder with the following command.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_libultrahdr_windows.ps1
@@ -179,4 +137,4 @@ For contributor-level verification, run the relevant suites under `codebase/test
 
 ## Security and privacy boundary
 
-The server binds to the local loopback address by default. HDR Finisher has no account system or database. Sessions, previews, and temporary encoder files are local and transient; finished exports are written only to the destination you choose.
+The server binds to the local loopback address by default. No account is required. Library keeps a local database and caches previews. Grades are saved beside your photos. Exports go to the chosen destination. Keep the source and its grade together when backing up.

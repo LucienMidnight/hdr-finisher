@@ -47,7 +47,7 @@ highlights to a picture that does not contain them.
 
 - Rows with several handles on one track: the Local Adjustments luminance
   range, its refine range and the gradient luminance ramp. Drag the handles.
-- Curves, the Color Grading wheels (their Hue and Saturation have ordinary
+- Curves, the Color wheels (their Hue and Saturation have ordinary
   number boxes beside the wheel), crop and perspective handles on the picture.
 - Number boxes (zoom, Vignette Center X and Y, custom crop ratio, export size,
   custom proof peak, lens data, film gate size) are ordinary fields with their

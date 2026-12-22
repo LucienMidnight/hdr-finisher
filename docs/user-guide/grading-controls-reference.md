@@ -4,7 +4,7 @@ The full list of every number that can be typed, with its slider range and typed
 
 Every numeric readout in the HDR and SDR Control Panels can be edited directly. Double-click the value, type a number, and press **Enter**. You can also focus a value with the keyboard and press **Enter** or **F2**. Press **Escape** to cancel; clicking elsewhere commits the value.
 
-For on-screen sliders, hold **Ctrl** for approximately 10× finer pointer or arrow-key movement. Hold **Shift** to use the authored landing positions; the rails intentionally show no tick marks. Shift takes precedence when both modifiers are held. Curves and Exposure Bands use Ctrl for fine graph movement without Shift snapping. Exposure Bands keeps **Ctrl/Command+Left/Right** for moving the selected band horizontally. See [Application settings and shortcuts](application-settings-and-shortcuts.md#slider-and-graph-modifiers) for the full modifier contract.
+For on-screen sliders, hold **Ctrl** for approximately 10× finer pointer or arrow-key movement. Hold **Shift** to use the labelled stops shown on the slider. Shift takes precedence when both modifiers are held. Curves and Exposure Bands use Ctrl for fine graph movement without Shift snapping. Exposure Bands keeps **Ctrl/Command+Left/Right** for moving the selected band horizontally. See [Application settings and shortcuts](application-settings-and-shortcuts.md#slider-and-graph-modifiers) for the full modifier contract.
 
 Units are optional. For example, `100`, `100 nit`, and `100 nits` all set a nit control to 100. Saturation and Vibrance are entered as the percentage shown in the interface, so typing `125` means +125%. If an entry exceeds its safety limit, HDR Finisher uses the nearest allowed value. When a typed value lies beyond normal slider travel, the value remains exact while the slider rests at its nearest end and uses the warning color.
 
@@ -80,14 +80,14 @@ independent. Existing projects with edited curves can look different.
 
 In both lanes, Highlight Compression is the first graded module, followed by
 Tone, Exposure Bands, Curves, Color sliders, HSL, Color wheels, Black & White,
-Detail, Film Look and Vignette. RAW highlight recovery, Denoise and framing stay
+Detail, Film Look, Bloom and Vignette. RAW highlight recovery, Denoise and framing stay
 above these modules. Panel order does not change processing order.
 
 Within Highlight Compression, **Peak** comes before Mode in every mode. HDR Peak
 is the existing delivery target (called Target Peak below). When it exceeds a
 known display peak, the helper's **Use this display** button makes one undoable
 edit: round the reported peak to the ordinary 25-nit slider step and clamp it
-to 200–10,000 nit. The existing Start/Peak separation rule still applies.
+to 225–10,000 nit. The existing Start/Peak separation rule still applies.
 Telemetry alone never changes a setting; no note appears for unknown or
 sufficient display peaks. SDR instead shows the non-adjustable **Peak: SDR
 white (100%)**. Mode-specific controls, graph and Advanced highlight controls
@@ -95,7 +95,7 @@ follow Peak and Mode, with the same visibility rules as before.
 
 | Control | Purpose in plain English | How it works | Normal slider range | Direct-entry range |
 |---|---|---|---|---|
-| Peak (Target Peak) | Sets the brightest intended finished highlight. | Peak Fit maps the selected final-grade signal to this value. Soft Ceiling treats it as an asymptote. Clip clamps every linear BT.2020 channel to it. HDR transport still has a 10,000-nit PQ ceiling. | 200 to 10,000 nit | **2 to 10,000 nit**; it must remain above Start |
+| Peak (Target Peak) | Sets the brightest intended finished highlight. | Peak Fit maps the selected final-grade signal to this value. Soft Ceiling treats it as an asymptote. Clip clamps every linear BT.2020 channel to it. HDR transport still has a 10,000-nit PQ ceiling. | 225 to 10,000 nit | **225 to 10,000 nit**; it must remain above Start |
 | Exposure | Makes the whole HDR rendition brighter or darker. | Multiplies scene-linear light by `2^EV`; +1 EV doubles light. | Narrow -2 to +2 EV; Medium -3 to +3 EV; Wide -4 to +4 EV | **-8 to +8 EV** |
 | Compression Mode | Chooses the kind of output highlight treatment. Peak Fit is the default; the section bypass is the single on/off control. | Peak Fit anchors a monotonic shoulder to the measured finished peak. Soft Ceiling is asymptotic. Clip imposes a strict per-channel delivery ceiling. | Peak Fit, Soft Ceiling, Clip | Same choices |
 | Compression Start | Protects tones below the shoulder and says where highlight bending should begin. | Converts the entered reference-nit level to scene-linear ACEScg. Peak Fit can move the effective start lower when necessary to keep an extreme compression ratio smooth and monotonic; the graph and caption show this. | 100 to 4,000 nit | **1 to 9,999 nit**; it must remain below Target Peak |
@@ -240,7 +240,7 @@ Use the panel switch to compare with and without the glow.
 
 ## Global and Local Tone ranges in HDR and SDR
 
-Open **Range** below Shadows, Midtones or Highlights to reveal Center and
+Click **+** beside Shadows, Midtones or Highlights to reveal Center and
 Width. The closed heading shows both values in EV. Range starts closed when
 the app opens and stays open or closed for that zone as you switch between
 HDR, SDR, Global and Local.

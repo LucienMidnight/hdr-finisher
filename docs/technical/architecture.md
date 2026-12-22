@@ -2,7 +2,7 @@
 
 HDR Finisher is a local web application packaged as an Electron desktop app. Python owns file decoding, the reference colour maths, the CPU fallback renderer, file encoding, and the Library helper. The browser side owns the interface, the HDR-capable viewport, and the WebGPU renderer.
 
-**GPU first (October 18, 2026).** Preview, export, batch export, Proof, and Library pictures all render on the GPU. Export, Proof, and Library pictures use a hidden Electron renderer that reuses Grade's renderer and shaders; the CPU path in Python is the fallback when there is no usable GPU or the GPU fails. GPU and CPU results agree within a perceptual tolerance rather than pixel for pixel. Encoding to AVIF, Ultra HDR JPEG, and JPEG XL stays on the CPU. See the [Export and Proof module PRD](../product/modules/export-and-proof.md). Some older sections below still describe the CPU as the export reference; where they disagree, the module PRDs win.
+Preview and the hidden renderer for export, Proof and Library pictures share WebGPU code. Python provides CPU recovery. Try the GPU once. Retry only for a transient external failure such as preemption or a restarting device. Invalid results, unsupported sizes and validation failures go straight to CPU. Both routes must satisfy the same output checks. Encoding runs on CPU. See the [master PRD](../product/PRD.md) and [Export and Proof requirements](../product/modules/export-and-proof.md).
 
 ## Why this architecture
 
@@ -29,6 +29,9 @@ flowchart LR
     F --> I["sRGB SDR endpoint"]
     H --> J["AVIF/libultrahdr encoders"]
     I --> J
+    H --> N["Direct HDR JPEG XL"]
+    N --> K
+    N --> L
     J --> K["Validated local export"]
     J --> L["Encoded proof artifact"]
     L --> M["Fixed-headroom reconstruction"]
@@ -269,6 +272,7 @@ Complex delivery formats are delegated to pinned/discoverable tools:
 
 - libavif tools: AVIF HDR alternate and gain-map assembly/inspection
 - Google libultrahdr: JPEG Ultra HDR encoding/decoding
+- imagecodecs: direct JPEG XL encoding and decoding
 
 Backends stage output in temporary files, validate it, then atomically replace the destination. Capability gating keeps unavailable formats visible without pretending an encode will succeed.
 

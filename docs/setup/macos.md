@@ -78,7 +78,7 @@ The repository’s automated proofing and physical evidence are Chromium-focused
 - Verify each exported format directly; browser support and gain-map behavior can differ by version.
 - Compare the exported file on both HDR and SDR displays or devices.
 
-The deterministic Chrome Proof remains useful on macOS, but **Auto** cannot use native macOS display telemetry. Select a fixed target such as 400, 500, 600, or 1,000 nits based on the display’s credible capability.
+In **Proof**, **Auto** shows how Chromium presents the delivered file on this display. For a simulation, pick a fixed target such as 400, 600 or 1,000 nits. macOS does not supply a dependable peak reading for the simulation.
 
 macOS does not expose the same user-facing SDR-white slider as Windows. Do not infer project reference white from display brightness, an XDR preset, EDR headroom, or an external monitor setting. New projects still default to 203 nits independently.
 

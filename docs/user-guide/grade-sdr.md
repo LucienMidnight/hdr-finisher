@@ -51,7 +51,7 @@ While linked, a changed local Match returns the photo to its independent SDR
 global settings. A refused or equal result keeps the link.
 See [local Match instructions](local-adjustments.md#match-this-adjustment-to-sdr).
 
-Whole-picture **Match entire HDR grade** is different: it still replaces all
+Whole-picture **Match HDR** is different: it still replaces all
 SDR locals. A confirmation warns before replacing individually matched or
 non-neutral SDR local grades, including manual edits. Cancel keeps them.
 
@@ -64,7 +64,7 @@ Every numeric readout can also be typed directly, including controlled values be
 Below RAW highlight recovery, Denoise, Crop & Rotate and Perspective, SDR uses
 the same order as HDR: Highlight Compression → Tone → Exposure Bands → Curves
 → Color sliders → HSL → Color wheels → Black & White → Detail → Film Look →
-Vignette. This is browsing order, not a processing-order change.
+Bloom → Vignette. This is browsing order, not a processing-order change.
 
 Highlight Compression starts with **Peak: SDR white (100%)**, a fixed reference,
 not an adjustable target. Mode comes next, then applicable controls, the graph
@@ -176,9 +176,9 @@ SDR Curves work from 0 to 1 rather than the HDR logarithmic upper range. Luma ch
 
 ## Match HDR film look
 
-When SDR is active, **M** on Film Look makes a one-time copy of the HDR Film Look preset identity, all continuous Film Look values, and the lens filter choice and the Halation and Grain enabled states. It deliberately preserves the SDR Film Look section's top-level bypass state. After the copy, every SDR value remains independent; later HDR changes are not linked. SDR also has its own Film Look preset browser; built-in models cannot be deleted, while user-created presets can be removed there.
+When SDR is active, **M** on Film Look makes a one-time copy of the HDR Film Look preset identity, all continuous Film Look values, and the Halation and Grain enabled states. It deliberately preserves the SDR Film Look section's top-level bypass state. After the copy, every SDR value remains independent; later HDR changes are not linked. SDR also has its own Film Look preset browser; built-in models cannot be deleted, while user-created presets can be removed there.
 
-Lens filters copy their physical family, commercial strength and size. Halation uses its fixed branch-relative threshold; no Sensitivity control remains. Both branches sample the same seeded grain field to keep gain-map reconstruction from mixing unrelated noise patterns.
+Halation uses its fixed branch-relative threshold; no Sensitivity control remains. Both branches sample the same seeded grain field to keep gain-map reconstruction from mixing unrelated noise patterns.
 
 ## Processing order
 
@@ -190,8 +190,8 @@ For a scene-linear source without an authored SDR reference:
 4. Exposure Bands and Contrast/Pivot
 5. Five-control Tone
 6. HSL, Curves, color wheels, Detail and ordered locals
-7. Film Look: lens diffusion, resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
-8. Vignette
+7. Film Look: resolution scatter, halation, negative/development, density grain, print, scan, then Look Strength
+8. Bloom, then Vignette
 
 For an authored SDR reference such as supported Apple HDR HEIC:
 
@@ -202,7 +202,7 @@ For an authored SDR reference such as supported Apple HDR HEIC:
 5. Five-control Tone
 6. HSL, Curves, color wheels, Detail and ordered locals
 7. Film Look and spatial finishing
-8. Vignette
+8. Bloom, then Vignette
 
 Both paths then apply SDR exposure comp and finish with output resize/sharpening, Highlight Compression (bypassed by default for authored SDR), then unconditional hue-preserving sRGB gamut mapping to [0,1].
 

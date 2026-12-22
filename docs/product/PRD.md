@@ -28,7 +28,8 @@ Windows, macOS and Linux. Its focus is HDR photographs for the web. It
 takes a photo from the camera RAW (or a finished HDR file from another
 editor), grades it while showing true HDR on an HDR display, and delivers
 two authored renditions in one file: an HDR picture and an SDR fallback,
-joined by a gain map (Ultra HDR JPEG, AVIF, JPEG XL).
+joined by a gain map (Ultra HDR JPEG or AVIF). Direct JPEG XL HDR carries
+only the HDR rendition.
 
 It began in August 2026 as a finishing-only utility, the last step after
 another editor. Since then it has grown into a full editor: camera RAW

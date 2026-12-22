@@ -1,15 +1,11 @@
-# Projects and Compatibility
+# Save and reopen your work
 
-New projects use edit-document schema v4 and default to a 203-nit HDR Reference White. A project stores its selected reference white, source-luminance description, independent false-color band-anchor and ceiling settings, neutral Detail controls, and inactive SDR Match state.
+When you open a photo from the [Library](library.md), its grade is kept in a small `.hdrf` file beside it. Autosave is on by default. If you turn it off, choose **Save** or press **Ctrl+S** (**⌘S** on Mac). Reopen the photo in Library to continue editing.
 
-Schemas v1 through v3 are rejected. Project migration is not supported; create a new v4 project from the original source.
+Use **File > Save project as…** (**Save as…** on Mac) to make a separate `.hdrfinisher` project. Open it from **File** in the ≡ menu on Windows or Linux, or from the Mac menu bar. For a recent project, use **Recent projects** (**Open recent** on Mac).
 
-This pre-release change intentionally rejects prototype schema v1 and v2 projects. There is no migration, legacy fallback, or compatibility mode: create a new project and re-import the source. The error identifies the unsupported schema instead of silently reinterpreting old pixels.
+Keep the original photo with your saved work. The grade records your edits. To make a picture you can share, [export a copy](export.md).
 
-Both 203- and 100-nit presets save and reopen without changing meaning. Changing only the project reference white invalidates rendered/proof results while retaining the decoded source proxy; changing source interpretation requires a source re-decode.
+New projects use 203 nits for [HDR reference white](hdr-reference-white.md). Both 203 and 100 nits are saved with the project. Check [source interpretation](import.md) if the original opens with a warning.
 
-See [HDR Reference White](hdr-reference-white.md), [Import and metadata](import.md), and [Export and delivery](export.md).
-
-Open saved projects from File in the ≡ menu on Windows/Linux, or the system
-menu bar on macOS. Recent projects is in File (Open recent on macOS).
-
+Projects from the first three test formats cannot be opened. Start again from the original photo.

@@ -14,7 +14,7 @@ In the desktop app, open **Settings** from **File > Settings** or use the assign
 
 Rendering mode does not change final export quality.
 
-**Faster dragging** is off by default, and then the preview shows full detail at every moment, including while you drag a slider. Turn it on only if dragging feels jerky on your computer: while you drag, the image may look softer, and it sharpens as soon as you let go. The same checkbox is in the viewer's **Preview** menu. It doesn't affect exports or measurements.
+**Faster dragging** is off by default, and then the preview shows full detail at every moment, including while you drag a slider. Turn it on only if dragging feels jerky on your computer: while you drag, the image may look softer, and it sharpens as soon as you let go. It doesn't affect exports or measurements.
 
 **Maximum GPU memory for previews** sets how much of the graphics card the preview may use. **Auto** uses up to half of the card's own memory, or 2 GiB when the card's memory can't be read. With more memory the preview processes the whole image in one fast pass. Choose a lower limit if you run other graphics-heavy apps at the same time. Export is unaffected.
 
@@ -52,7 +52,7 @@ Each global grading group has a **Preset** button beside **Reset**. A preset cap
 
 Choose **Preset**, select **Apply** beside a saved preset, or enter a name and choose **Save current**. Saving with an existing name offers to replace that group preset. Presets can also be deleted from the same dialog. Desktop presets are individual `.hdrf-grade.json` files in the **Grading** subfolder of the configured HDRF preset library, making them reusable across projects. Browser-only development sessions use local browser storage instead.
 
-Film Look also includes read-only built-in presets for Large Format Fine, 35mm Fine, 35mm Balanced, 35mm Fast, and 16mm Fine. These replace the former Reference Model dropdown. Built-ins can be applied and then edited, but they cannot be overwritten or deleted. Film Look's normal Reset state is Neutral.
+Film Look includes built-in Looks such as **Portra 400 Natural**, **Clean Cinema** and **Velvia Landscape**. You can edit the result and save your own version. See [Film Look](film-look.md).
 
 On macOS, shortcut labels use **⌘ Command**, **⇧ Shift**, **⌥ Option** and
 **⌃ Control**. Combined modifiers appear in the order **⌃⌥⇧⌘**. Library Copy,
@@ -66,7 +66,7 @@ The Shortcuts section lists application commands and continuous grading controls
 
 If a key combination is already assigned, HDR Finisher offers to move it to the new command. Each row can be reset independently, and **Reset all** restores the complete default mapping.
 
-The defaults are intentionally conservative. They cover conventional application commands such as Settings, Help, Open/Import, Save, Save as, Export, Undo, and Redo. Viewer controls, grading adjustments, crop tools, compare actions, and other quick actions start unassigned. On macOS, HDR Finisher uses the standard **Command-Shift-Z** convention for Redo and avoids assigning system combinations used for screenshots, Spotlight, application switching, window management, and other operating-system features. If you deliberately record a known macOS system combination, the app warns that macOS may consume it before HDR Finisher receives it.
+The defaults are intentionally conservative. They cover conventional application commands such as Settings, Help, Open/Import, Save, Save as, Export, Undo, and Redo. **Shift+R** toggles Scope Region. Most other viewer controls, grading adjustments, crop tools, compare actions, and other quick actions start unassigned. On macOS, HDR Finisher uses the standard **Command-Shift-Z** convention for Redo and avoids assigning system combinations used for screenshots, Spotlight, application switching, window management, and other operating-system features. If you deliberately record a known macOS system combination, the app warns that macOS may consume it before HDR Finisher receives it.
 
 Named presets capture the currently resolved shortcut map. Use **Save preset** to store a map and **Load** to activate one. This is useful for switching between a laptop layout and a dedicated editing-controller layout.
 
@@ -84,7 +84,7 @@ The shortcut acts on the named HDR, SDR, or shared control. Actions labeled **Ac
 ## Slider and graph modifiers
 
 - Hold **Ctrl** while dragging a slider or pressing its arrow keys for approximately 10× finer adjustment. You can press or release Ctrl during a drag without making the value jump.
-- Hold **Shift** while dragging a slider to land on its authored semantic positions. **Shift+Arrow** moves to the next landing position. The rail stays visually empty; the landing profile still includes the control's home value and uses meaningful EV, percentage, Kelvin, degree, nit, or dynamic-range anchors where applicable.
+- Hold **Shift** over a slider to see **SNAP** and the labelled stops. Drag to snap to them or use **Shift+Arrow** to move to the next stop. **Ctrl** shows **FINE**, smaller ticks and extra precision.
 - When Ctrl and Shift are held together on a slider, snapping takes precedence.
 - Curves and Exposure Bands use **Ctrl** for fine graph movement. Shift does not snap graph points.
 - In Exposure Bands, **Ctrl/Command+Left/Right** keeps its established meaning: move the selected band horizontally. **Ctrl+Up/Down** and Ctrl-drag provide fine adjustment.

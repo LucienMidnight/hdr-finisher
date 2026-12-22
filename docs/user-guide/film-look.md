@@ -169,7 +169,7 @@ There is nothing to set for either.
 
 If **Black & White** is on, Film Look adds no colour back. Halation is neutral, grain has no colour, and the print's colour response is off. Your Film Look values are kept, so turning Black & White off brings them back.
 
-Later colour tools can still add colour on purpose, such as Color Grading wheels for split toning, RGB Curves and local adjustments. See [Grade HDR](grade-hdr.md).
+Later colour tools can still add colour on purpose, such as Color wheels for split toning, RGB Curves and local adjustments. See [Grade HDR](grade-hdr.md).
 
 ## Credit
 
