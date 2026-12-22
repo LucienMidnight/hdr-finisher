@@ -16,28 +16,37 @@ from .library_scheduler import scheduler, priority_class
 from .resource_preflight import detect_memory_resources
 
 
-def grant_estimate(path, kind, ceiling, edge):
+def grant_estimate(path, kind, ceiling, edge, unified_gpu_bytes=0):
     """Pair the working estimate with any stricter import reserve."""
     amount, reason = estimate_details(path, kind, ceiling, edge)
     if reason or kind not in {"source", "cpu", "edge-cpu"} or Path(path).suffix.lower() != ".dng":
         return amount, reason, 0
-    from .linear_dng import LinearDngError, inspect_dng
+    from .linear_dng import LINEAR_RAW, LinearDngError, inspect_dng
+    from .library_dng import bounded_linear_read
     try:
         inspection = inspect_dng(Path(path))
     except (LinearDngError, OSError, ValueError):
         return amount, reason, 0
     # A temporary shortage still supplies the decoder's actual header-based
     # estimate. Preserve the ordinary error path for invalid files.
-    # Mandatory camera corrections need full AHD even for a thumbnail.
-    # Reduced linear DNGs keep their own bounded route.
-    if (kind == "source" or edge != 100000) and not (
-            getattr(inspection, "samples_per_pixel", None) == 1 and inspection.required_opcodes):
-        return amount, reason, 0
     estimate = inspection.resource_estimate
     if (estimate is None or estimate.safety_reserve_bytes is None
             or (inspection.rejection and inspection.rejection.code != "unsafe_resources")):
         return amount, reason, 0
-    return max(amount, estimate.conservative_import_peak_bytes), reason, estimate.safety_reserve_bytes
+    peak = estimate.conservative_import_peak_bytes
+    if kind == "source" or edge != 100000:
+        samples = getattr(inspection, "samples_per_pixel", None)
+        if samples == 3 and inspection.metadata.get("photometric") == LINEAR_RAW:
+            if bounded_linear_read(inspection, edge):
+                return amount, reason, 0
+            # The scheduler adds the entire unified GPU reservation to the
+            # linear source charge. Keep that sum and require at least the
+            # import peak before decode, without counting the GPU twice.
+            if kind == "source":
+                peak -= unified_gpu_bytes
+        elif not (samples == 1 and inspection.required_opcodes):
+            return amount, reason, 0
+    return max(amount, peak), reason, estimate.safety_reserve_bytes
 
 
 class Runtime:
@@ -210,9 +219,10 @@ def add_routes(router, marks):
                     if kind not in {"source","cpu","edge-cpu","quick","sensor"}:
                         raise ValueError("Invalid Library job")
                     edge = int(command.get("edge", 2560))
-                    amount, reason, reserve = await asyncio.to_thread(grant_estimate, path, kind, scheduler.ceiling, edge)
                     gpu = max(0, int(command.get("gpu_bytes", 0)))
                     unified = bool(command.get("gpu_unified"))
+                    amount, reason, reserve = await asyncio.to_thread(
+                        grant_estimate, path, kind, scheduler.ceiling, edge, gpu if unified else 0)
                     payload = await asyncio.to_thread(source_payload_bound, path, kind, edge, amount, reason) if gpu and unified else 0
                     scheduler.ask(id,owner,path,kind,amount,
                         "now" if kind=="quick" and amount>64_000_000 else priority_class(int(command.get("priority",10))),notify,reason,order=command.get("order"),

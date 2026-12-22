@@ -340,6 +340,61 @@ def test_native_dng_waits_for_fresh_import_headroom_without_charging_reserve_to_
     assert plan() == (normal, "", 0)
 
 
+def test_linear_dng_preview_waits_for_full_import_and_preserves_gpu_charge(tmp_path, monkeypatch):
+    from dataclasses import replace
+    import numpy as np
+    from hdr_finisher import library_dng, library_estimates, linear_dng
+    from hdr_finisher.resource_preflight import ResourceSnapshot, estimate_resources
+    from test_linear_dng import _write_linear
+
+    path = tmp_path / "preview.dng"
+    _write_linear(path, np.zeros((8, 12, 3), np.uint16))
+    original = linear_dng.inspect_dng(path)
+    w, h = 7954, 5304
+    ram = 8 * 1024**3
+    estimate = estimate_resources(width=w, height=h, samples=3, bytes_per_sample=2,
+        resources=ResourceSnapshot(ram, 3_500_000_000, "test"), full_float_intermediates=3)
+    peak, reserve = estimate.conservative_import_peak_bytes, estimate.safety_reserve_bytes
+    source = replace(original, width=w, height=h, route=linear_dng.DngRoute.UNSUPPORTED_DNG,
+        metadata=dict(original.metadata, sdr_preview_series_index=1), resource_estimate=estimate,
+        rejection=linear_dng.DngRejection("unsafe_resources", "busy"))
+    monkeypatch.setattr(linear_dng, "inspect_dng", lambda path: source)
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: (w, h))
+    assert library_dng.for_estimate(source).route is linear_dng.DngRoute.LINEAR_DNG
+    with pytest.raises(library_dng.ImportHeadroomChanged):
+        library_dng.decoded(path, {}, edge=640)
+    for kind in ("cpu", "edge-cpu", "source"):
+        for edge in (640, 2560):
+            assert library_grants.grant_estimate(path, kind, 4_000_000_000, edge) == (peak, "", reserve)
+    for gpu in (0, 500_000_000, 1_100_000_000):
+        scheduler = Scheduler()
+        scheduler.update(available=ram, ram=ram)
+        scheduler.update_gpu(3_000_000_000)
+        amount, reason, floor = library_grants.grant_estimate(path, "source", scheduler.ceiling, 640, gpu)
+        job = scheduler.ask("preview", "window", str(path), "source", amount, host_reserve=floor,
+                            gpu_bytes=gpu, gpu_unified=True, size_reason=reason)
+        expected = max(peak, 28*w*h + gpu)
+        assert job.estimate == expected and job.granted is None
+        scheduler.update(available=expected + reserve - 1, ram=ram)
+        assert job.granted is None and job.reason == "system reserve"
+        cancelled = scheduler.ask("cancel", "window", str(path), "cpu", peak, host_reserve=floor)
+        assert cancelled.granted is None
+        scheduler.finish("cancel", outcome="cancelled")
+        scheduler.update(available=expected + reserve, ram=ram)
+        assert "cancel" not in scheduler.jobs
+        assert job.granted is not None and scheduler.gpu_reserved() == gpu
+
+    # An operation-free root image that really reduces keeps its smaller grant.
+    source = replace(source, width=24000, height=6000,
+                     metadata=dict(source.metadata, sdr_preview_series_index=None))
+    monkeypatch.setattr(library_estimates, "dimensions", lambda path: (24000, 6000))
+    assert library_grants.grant_estimate(path, "source", 4_000_000_000, 640) == (6*24000*6000, "", 0)
+    source = replace(source, width=w, height=h,
+                     rejection=linear_dng.DngRejection("unsupported_layout", "invalid"))
+    assert library_grants.grant_estimate(path, "cpu", 4_000_000_000, 640)[2] == 0
+    assert library_dng.for_estimate(source) is source
+
+
 def test_camera_dng_waits_for_import_headroom_even_at_thumbnail_size(tmp_path, monkeypatch):
     from dataclasses import replace
     import tifffile

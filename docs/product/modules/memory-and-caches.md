@@ -1,3 +1,12 @@
+## December 22 — Library linear DNG preview admission
+
+Steve approved the same fresh host reading and import reserve for a
+preview that needs the full linear DNG decoder as for full detail.
+Keep the greater of the import peak and the existing Library charge,
+including the full GPU reservation on unified memory. The host reserve
+is separate from the application charge. Keep the qualified reduced
+read, final decoder preflight and all limits. See [V1-129](../../technical/briefs/v1-stabilization.md#december-22--v1-129-linear-dng-previews).
+
 ## December 21 — Desktop memory freshness
 
 The desktop memory endpoint shares one sampler. A routine poll gives

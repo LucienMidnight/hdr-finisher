@@ -1,3 +1,11 @@
+## December 22 · Linear DNG previews
+
+Steve approved waiting for enough memory to develop a preview when a
+linear DNG requires full import. A temporary shortage must preserve GPU
+eligibility during planning. Only use the reduced read when the existing
+header checks qualify it. Keep the final decoder refusal for invalid or
+unsafe inputs. See [V1-129](../../technical/briefs/v1-stabilization.md#december-22--v1-129-linear-dng-previews).
+
 ## December 22 · Single presentation
 
 When the selected picture finishes during a memory check, confirm that

@@ -46,6 +46,36 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-129 linear DNG previews
+
+Neo coordinator, security change `3249e1ac` and test correction `1b6d3792`.
+The 42 MP DxO file includes a full SDR reference. The Library planned
+a preview while the importer still needed 2,076,984,160 bytes above a
+2 GiB reserve. The [two refusals](../performance-table.md#december-22-2026--dng-inspection-on-the-neo)
+occurred after successful metadata parsing. Steve approved waiting.
+
+Use the header estimate to wait for a fresh reading. When the GPU shares
+RAM, require the greater of the existing CPU plus GPU charge and the
+import peak. The scheduler still adds the entire GPU charge. The route
+used for planning cannot authorise a decode. Reinspect before reading
+pixels and preserve genuine rejections. Share the existing exception
+for eligible reduced reads of operation-free root images at least 100 MP
+with a long edge above 10,240 and no lookup table or SDR reference.
+
+The [focused tests](../../../codebase/output/v1-129/target.log) passed
+245 cases, including one byte short, exact fit, cancellation, changed
+headroom, GPU accounting and reduced reads. [DxO alone](../../../codebase/output/v1-129/dxo.log)
+and the [original three-photo sequence](../../../codebase/output/v1-129/mixed.log)
+passed on both routes. All 12 whole-picture and border comparisons
+passed in SDR and HDR. No GPU fallback. [Observed waits](../performance-table.md#december-22-2026--dng-inspection-on-the-neo)
+include time waiting for memory.
+
+[Python](../../../codebase/output/v1-129/python.log) passed 5,694 parallel
+and 54 serial cases, 178 subtests and 117 skips. The existing Starlette
+test-client warning remains. [Editor](../../../codebase/output/v1-129/editor.log)
+passed 2,029 with one Windows skip. [Desktop](../../../codebase/output/v1-129/desktop.log)
+passed 73. Refreshed the inventory and catalogue.
+
 ## December 22 · V1-125 dependency review
 
 Neo coordinator from `074e671b`. Repeated the audits on December 22

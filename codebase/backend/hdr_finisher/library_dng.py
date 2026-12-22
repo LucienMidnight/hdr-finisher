@@ -15,24 +15,22 @@ class ImportHeadroomChanged(Exception):
 
 
 def waiting_for_import(inspection):
-    from .linear_dng import DngRoute
+    from .linear_dng import DngRoute, LINEAR_RAW
     return (inspection.route is DngRoute.UNSUPPORTED_DNG and inspection.rejection
             and inspection.rejection.code == "unsafe_resources"
-            and inspection.samples_per_pixel == 1 and inspection.required_opcodes
+            and ((inspection.samples_per_pixel == 1 and inspection.required_opcodes)
+                 or (inspection.samples_per_pixel == 3 and inspection.metadata.get("photometric") == LINEAR_RAW))
             and inspection.resource_estimate.safety_reserve_bytes is not None)
 
 
 
 def for_estimate(inspection):
-    """A temporary shortage changes admission, never the camera's opcodes.
-
-    Only inspect_dng's otherwise valid, mandatory-correction mosaic can
-    reach this rejection with one sample. Never pass this copy to decode.
-    """
+    """Keep the real route while estimating a temporary shortage. Never decode this copy."""
     from dataclasses import replace
     from .linear_dng import DngRoute
     if waiting_for_import(inspection):
-        return replace(inspection, route=DngRoute.MOSAICED_RAW_DNG, rejection=None)
+        route = DngRoute.MOSAICED_RAW_DNG if inspection.samples_per_pixel == 1 else DngRoute.LINEAR_DNG
+        return replace(inspection, route=route, rejection=None)
     return inspection
 
 
@@ -85,6 +83,17 @@ def geometry(metadata, width, height):
     return output.shape[1],output.shape[0],list(map(int,ax)),list(map(int,ay))
 
 
+def bounded_linear_read(inspection, edge):
+    from .linear_dng import LINEAR_RAW
+    return (edge <= 2560 and inspection.metadata.get("photometric") == LINEAR_RAW
+            and inspection.width * inspection.height >= 100_000_000
+            and max(inspection.width, inspection.height) > 10240
+            and inspection.primary_page_index is not None
+            and not (inspection.required_opcodes or inspection.optional_opcodes)
+            and inspection.metadata.get("linearization_table") is None
+            and inspection.metadata.get("sdr_preview_series_index") is None)
+
+
 def inspect_source(path, edge=100000):
     """Keep full-source safety separate from the qualified bounded Library read.
 
@@ -93,18 +102,12 @@ def inspect_source(path, edge=100000):
     physical reserve and GPU estimate; native/Grade/import keep full preflight.
     """
     from dataclasses import replace
-    from .linear_dng import inspect_dng, DngRoute, LINEAR_RAW
+    from .linear_dng import inspect_dng, DngRoute
     inspection = inspect_dng(Path(path))
-    if (edge <= 2560 and inspection.route is DngRoute.UNSUPPORTED_DNG
+    if (inspection.route is DngRoute.UNSUPPORTED_DNG
             and inspection.rejection is not None
             and inspection.rejection.code == "unsafe_resources"
-            and inspection.metadata.get("photometric") == LINEAR_RAW
-            and inspection.width * inspection.height >= 100_000_000
-            and max(inspection.width, inspection.height) > 10240
-            and inspection.primary_page_index is not None
-            and not (inspection.required_opcodes or inspection.optional_opcodes)
-            and inspection.metadata.get("linearization_table") is None
-            and inspection.metadata.get("sdr_preview_series_index") is None):
+            and bounded_linear_read(inspection, edge)):
         return replace(inspection, route=DngRoute.LINEAR_DNG, rejection=None)
     return inspection
 

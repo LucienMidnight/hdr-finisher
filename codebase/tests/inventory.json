@@ -5246,10 +5246,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 0.2345,
-        "mac": 0.0589
+        "mac": 0.0598
       },
       "markers": [],
       "requirements": [],

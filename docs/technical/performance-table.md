@@ -15,6 +15,14 @@ passed SDR and HDR, including borders. Grid completion CPU / GPU was
 cancellation and allocation safeguards passed. Keep the DxO refusal
 separate from the native 100% case in V1-100.
 
+V1-129 from `1b6d3792`, same Neo and setup. After applying the full import
+requirement, [DxO alone](../../codebase/output/v1-129/dxo.log) showed the
+grid picture in 0.297 / 0.193 s and completed explicit development in
+9.67 / 4.19 s CPU / GPU. In the [original sequence](../../codebase/output/v1-129/mixed.log)
+the DxO grid picture appeared in 0.217 / 0.192 s. Explicit development
+took 11.71 / 21.33 s including admission. DJI and Leica grid completion
+was 14.34 / 4.77 s and 3.76 / 2.08 s respectively. No limits changed.
+
 ## December 22, 2026 — Python test runner on the Neo
 
 V1-124, `2385b3f8`, A18 Pro, 8 GB, Python 3.12.16, pytest 9.2.0 and

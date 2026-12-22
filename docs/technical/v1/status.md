@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Test a one-byte shortage, exact fit and cancellation. Check DxO in the Library on CPU and GPU with unchanged budgets, picture comparisons and no unsupported fallback.
 
-Neo coordinator from 3249e1ac. Steve approved waiting. See the [two refusals](../performance-table.md#december-22-2026--dng-inspection-on-the-neo).
+Neo coordinator from 1b6d3792. [Preview checks](../briefs/v1-stabilization.md#december-22--v1-129-linear-dng-previews) and full suites passed. Verify the combined unpacked Mac build.
 
 ## Current work
 

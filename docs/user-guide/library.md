@@ -327,6 +327,10 @@ working in Grade while Library jobs wait.
 use leaves too little room after the system reserve. Waiting is not a
 failed photo; work resumes when enough memory is available.
 
+Some DNG previews need the same memory as opening the full photo.
+You may see the embedded picture right away while **Develop** waits
+for enough free memory.
+
 ### Unsupported photos, interrupted decoders and offline folders
 
 Unedited RAWs show their embedded camera picture in the grid, filmstrip, Single, fullscreen and Compare when its long edge is at least 1024 pixels. They develop only for detail beyond that picture, or when you choose **Develop** from the right-click menu. Develop applies to the selection and never changes grades or sidecars.
