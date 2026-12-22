@@ -25,7 +25,12 @@ slider and zoom probes. The [repaired Sony resize](../performance-table.md#decem
 initially fell back to CPU at the second source upload. With the
 [approved wait](../performance-table.md#december-22-2026--resized-sony-sdr-memory-wait)
 both caps stayed on GPU with exact Proof. The low of 1.185 GB came
-before SDR. Keep V1-115, V1-118 and V1-120 open.
+before SDR. The [delivery changes](../performance-table.md#december-22-2026--sony-delivery-memory-on-the-neo)
+in `dbf85268` reduced peak GPU process memory by 540 MB in the resize
+trace. Native 24 MP upload cleanup reduced the hidden renderer peak
+from 571 to 236 MB. Both final checks kept GPU output and Proof exact
+with at least 3.092 GB available at normal pressure. V1-118 awaits
+natural warning coverage for both. Keep V1-115 and V1-120 open.
 
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |

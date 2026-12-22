@@ -84,6 +84,29 @@ passed 2,032 with one skip.
 passed 5,709 parallel and 54 serial with 117 skips and the existing
 Starlette warning. Inventory and maintenance passed.
 
+### V1-118 · Hidden delivery memory
+
+The coordinator traced the two Sony cases from `2f50aae4` and retained
+the [delivery changes](../performance-table.md#december-22-2026--sony-delivery-memory-on-the-neo)
+in `dbf85268`. Removing the hidden display copy addressed the resized
+peak. Native delivery still crossed the reserve with RGB alone. Collect
+completed upload buffers during that transfer as well. Both final
+runs stayed on GPU with exact files and Proof at normal pressure.
+Keep V1-118 blocked pending natural warning samples for **each** case.
+Match process charges and both host readings to each transfer and
+the first low sample. Keep the approved wait, both caps and 2 GB floor.
+V1-033 still needs Steve’s impression of the visible wait.
+
+[Guard](../../../codebase/output/neo-pass/v118-trace/guard.log) and
+[smoke](../../../codebase/output/neo-pass/v118-trace/smoke.log) passed.
+The first Node run found stale catalogue counts from the earlier SDR
+work. Regenerated from the refreshed inventory of 466 files.
+[Node](../../../codebase/output/neo-pass/v118-trace/fast/node-final.log)
+passed 2,035 with one skip.
+[Python](../../../codebase/output/neo-pass/v118-trace/fast/python.log)
+passed 5,711 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Maintenance passed.
+
 ## December 22 · Memory and performance review
 
 Steve requested a [focused rerun](../performance-table.md#december-22-2026--film-finish-retest-on-the-neo)
