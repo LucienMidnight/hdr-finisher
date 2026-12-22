@@ -64,9 +64,10 @@ copy_executable() {
   fi
   cp "$source_path" "$destination"
   chmod 755 "$destination"
-  if otool -L "$destination" | grep -Eq '/opt/homebrew|/usr/local|macos-native-tools'; then
+  dependencies="$(otool -L "$destination")"
+  if grep -Eq '/opt/homebrew|/usr/local|macos-native-tools' <<<"$dependencies"; then
     echo "$name has a non-portable library dependency:" >&2
-    otool -L "$destination" >&2
+    echo "$dependencies" >&2
     exit 1
   fi
 }

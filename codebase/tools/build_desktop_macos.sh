@@ -29,7 +29,8 @@ fi
   echo "HDR Finisher requires Python 3.12 or newer." >&2
   exit 1
 }
-export PATH="$(dirname "$python_bin"):$PATH"
+PATH="$(dirname "$python_bin"):$PATH"
+export PATH
 export PYINSTALLER_CONFIG_DIR="$codebase_dir/.pyinstaller-cache"
 
 if [[ $skip_native_tools -eq 0 ]]; then

@@ -24,7 +24,8 @@ fi
   echo "Linux release builds require Python 3.12 exactly for a stable PyInstaller baseline." >&2
   exit 1
 }
-export PATH="$(dirname "$python_bin"):$PATH"
+PATH="$(dirname "$python_bin"):$PATH"
+export PATH
 export PYINSTALLER_CONFIG_DIR="$codebase_dir/.pyinstaller-cache"
 
 if [[ $skip_native_tools -eq 0 ]]; then "$script_dir/build_native_linux.sh"; fi

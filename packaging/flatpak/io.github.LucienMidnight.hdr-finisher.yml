@@ -55,6 +55,32 @@ modules:
 
   - generated-sources/python-sources.json
 
+  - name: python3-pyvips
+    buildsystem: simple
+    only-arches: [x86_64]
+    build-commands:
+      - pip3 install --no-index --find-links="file://${PWD}" --prefix=/app pyvips==3.2.0 pyvips-binary==8.18.7
+      - /app/bin/python3.12 -c 'import pyvips as v; assert tuple(map(v.version, range(3))) == (8, 18, 7) and v.Image.black(2, 2).avg() == 0'
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/df/f3/90993aab504fa2e1f28fcc09aa16b6ea4f00e75a037d9136e737855833e2/pyvips-3.2.0.tar.gz
+        sha256: 5fa47cdce4e7f450747c118c12fde913e0710850c6015d8ec4f5af490003a347
+      - type: file
+        url: https://files.pythonhosted.org/packages/97/4e/dbdf6444c243b5262257f5b9ded22eb4758aa9b8430e453badda4dc58ac4/pyvips_binary-8.18.7-cp37-abi3-manylinux_2_28_x86_64.whl
+        sha256: 312046c567abd89ce577ccb0dda8c8cbd9f37d520d5246290cdf8e114e91fbfc
+      - type: file
+        url: https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+      - type: file
+        url: https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl
+        sha256: a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+      - type: file
+        url: https://files.pythonhosted.org/packages/75/6f/f7ec07fba48f07c555cc4099481df644fbbc12067879072c17ac229f6556/pkgconfig-1.6.0-py3-none-any.whl
+        sha256: 98e71754855e9563838d952a160eb577edabb57782e49853edb5381927e6bea1
+      - type: file
+        url: https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl
+        sha256: ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+
   - name: python3-lensfunpy
     buildsystem: simple
     build-commands:
@@ -145,6 +171,7 @@ modules:
       - cp -a source/codebase/backend source/codebase/frontend source/codebase/samples /app/hdr-finisher-runtime/
       - cp -a source/docs /app/hdr-finisher-runtime/docs
       - install -m644 source/codebase/run_app.py /app/hdr-finisher-runtime/run_app.py
+      - cp -a source/codebase/bin/licenses /app/hdr-finisher-runtime/bin/
       - cp -a exiftool-runtime /app/hdr-finisher-runtime/bin/exiftool-runtime
       - install -m755 /app/bin/avifenc /app/bin/avifdec /app/bin/avifgainmaputil /app/bin/ultrahdr_app /app/hdr-finisher-runtime/bin/
       - install -Dm755 source/packaging/flatpak/hdr-finisher.sh /app/bin/hdr-finisher

@@ -35,6 +35,7 @@ datas += [
     (str(source), str(source.parent))
     for source in Path("bin").rglob("*")
     if source.is_file()
+    and (sys.platform == "win32" or source.parent != Path("bin") or source.suffix.lower() not in {".exe", ".dll"})
     and (source.name != "hdrf-library-avif-decode" or sys.platform == "darwin")
     and (
         source.stem not in native_tool_names

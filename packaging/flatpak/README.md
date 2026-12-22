@@ -11,4 +11,11 @@ flatpak run io.github.LucienMidnight.hdr-finisher
 
 The sandbox intentionally has Wayland/fallback-X11, DRI, IPC, and network access, with no `home` or `host` filesystem grant. Electron file dialogs use XDG portals. Projects opened by a document portal may require relinking if their document grant is unavailable after moving between the Flatpak and `.deb` builds.
 
-Before submitting to Flathub, copy this manifest and metadata into the Flathub repository, replace the local `type: dir` application source with the signed `v0.8.7` archive plus SHA-256, and validate with `flatpak-builder-lint manifest` and `flatpak-builder-lint repo`. `generate-sources.sh` reproduces the offline dependency manifests; run it with Python 3.12 and the official `flatpak-builder-tools` generators.
+Before submitting to Flathub, copy this manifest and metadata into the Flathub repository, replace the local `type: dir` application source with the archive for the approved release tag and its verified SHA-256, and validate with `flatpak-builder-lint manifest` and `flatpak-builder-lint repo`. `generate-sources.sh` reproduces the offline dependency manifests; run it with Python 3.12 and the official `flatpak-builder-tools` generators.
+
+The manifest separately pins x86_64 lensfunpy and pyvips. Keep these in sync
+with the backend requirements. For pyvips, include the source distribution,
+its isolated build requirements, the Python 3.12 cffi wheel and the matching
+libvips binary wheel. Verify SHA-256 against PyPI for every file. The offline
+build imports the binding, checks the native version and reads a synthetic
+image. Also test a large photo through Library in the packaged sandbox.

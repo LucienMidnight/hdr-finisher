@@ -19,7 +19,8 @@ done < <(find "$extract_dir" -type d -name '*.libs' -print0)
 
 elf_count=0
 while IFS= read -r -d '' candidate; do
-  if ! file "$candidate" | grep -q 'ELF'; then continue; fi
+  description="$(file -b "$candidate")"
+  if [[ "$description" != *ELF* ]]; then continue; fi
   elf_count=$((elf_count + 1))
   report="$(LD_LIBRARY_PATH="$library_path:${candidate%/*}" ldd "$candidate" 2>&1 || true)"
   if grep -q 'not found' <<<"$report"; then
@@ -36,12 +37,12 @@ done < <(find "$extract_dir" -type f -print0)
 
 [[ $elf_count -gt 0 ]] || { echo "No ELF files were found in the package." >&2; exit 1; }
 for tool in avifenc avifdec avifgainmaputil ultrahdr_app; do
-  find "$extract_dir" -type f -name "$tool" -perm -111 -print -quit | grep -q . || {
+  find "$extract_dir" -type f -name "$tool" -perm -111 -print -quit | grep . >/dev/null || {
     echo "Packaged encoder is missing: $tool" >&2
     exit 1
   }
 done
-find "$extract_dir" -type f -path '*/licenses/*' -print -quit | grep -q . || {
+find "$extract_dir" -type f -path '*/licenses/*' -print -quit | grep . >/dev/null || {
   echo "Packaged third-party notices are missing." >&2
   exit 1
 }
