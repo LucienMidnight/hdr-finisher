@@ -82,3 +82,7 @@ codebase/desktop/output/
 
 # Pinned metadata runtime fetched and checked by tools/fetch_exiftool.py
 codebase/bin/exiftool-runtime/
+
+# Local lint caches
+.ruff_cache/
+.eslintcache

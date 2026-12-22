@@ -3,7 +3,7 @@
 The Flatpak recipe supplies the Library's pinned pyvips stack offline
 and includes the bundled licence directory. Non-Windows backend packages
 exclude Windows tools from the top of bin. Only the publishing job has
-write access. Verify these recipes on their target builders before release.
+write access. The app ships variable Afacad faces and the IBM Plex Mono weights used by the interface and watermark renderer. Verify these recipes on their target builders before release.
 See the [maintenance record](../../technical/briefs/v1-stabilization.md#repository-maintenance).
 
 ## December 18, 2026 · Private Mac candidate
