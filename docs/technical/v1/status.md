@@ -14,7 +14,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Verify all themes, relevant scales and interaction states including dialogs and splash. Record approvals, preserve data colours and demonstrate the regression checks.
 
-Neo coordinator from 51f7fbdf. Steve approved the existing corners, icons, logos and colour finishes. Geometry matches exactly. Consolidate the finishes and verify the group.
+Neo coordinator from 51f7fbdf. Corners, icons and logos in 017d7fa9. Existing finishes and effects approved. Align the light startup with the app and rerun appearance checks.
 
 ## Current work
 

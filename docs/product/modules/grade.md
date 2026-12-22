@@ -3429,8 +3429,12 @@ Keep image and data colours separate. Extend automated checks to catch
 new hardcoded styles and colour mixing.
 
 Steve approved all existing corner, icon and logo sizes on December 22.
-Keep the 4 px top corners square at the bottom where specified. Relative
+Keep the lower corners square on controls with only the top corners rounded. Relative
 icon dimensions must continue to follow the text or tile size.
+Steve approved the existing gradients as complete button plates, along
+with the other [listed finishes and effects](../../technical/briefs/v1-stabilization.md#proposed-values-for-steve).
+Only the shared palette may blend the approved colour pairs. New recipes
+require approval. Custom accents must still update all finishes.
 
 The first pass reuses the disabled opacity, chevron, 17 px glyph and
 mask values. The active accent now drives the existing strong and low

@@ -149,6 +149,15 @@ The visible Reset action and accessible state supply meaning alongside the dot.
 
 Runtime `frontend/visual-tokens.css` owns the three current neutral palettes and material faces. The v1 reference [tokens.json](v1-visual-refinement/tokens.json) retains the deprecated Default Dark column as history, not a current theme. `visual-controls.css` applies runtime tokens to the existing app structure. Do not add literal interface colours in component styles.
 
+On December 22 Steve approved the existing gradients as part of the
+button plates. Use the complete `--plate-primary` face with its
+`--plate-primary-edge`, keeping the separate Batch and Library edges.
+The same rule covers the existing slider fills, switches, interaction
+states, translucent surfaces, shadows and filters. Only the
+[listed recipes](../technical/briefs/v1-stabilization.md#proposed-values-for-steve)
+may use `color-mix()`, in the shared palette. New recipes need approval.
+Control styles and scripts consume the finished values.
+
 November 26: exact-value extraction centralizes the fixed wheel/rail spectra,
 shared `space-*` scale, graph-selection ink and Retouch overlays in the runtime
 tokens. These common-root values are available in every theme; they are not

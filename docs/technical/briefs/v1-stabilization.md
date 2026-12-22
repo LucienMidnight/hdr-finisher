@@ -111,8 +111,12 @@ mark 54 × 46 px. The splash background illustration is artwork.
 
 ### Proposed values for Steve
 
-One proposed exception covers the existing colour recipes in the
-shared palette only. A fixed swatch cannot track a custom accent or
+Steve approved the primary button gradient as part of the plate and
+extended the same decision to the existing finishes, shadows and
+brightness effects on December 22. The exception covers these recipes in
+the shared palette only. Expanded values matched the previous styles in
+all six affected sources. The focused tests rejected unapproved blends,
+including a changed percentage under an existing name. A fixed swatch cannot track a custom accent or
 the theme behind translucent controls. Use the original sRGB shares
 below. The second colour contributes the remainder.
 

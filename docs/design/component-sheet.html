@@ -76,8 +76,8 @@
   .hf-button.wide { width: 100%; }
   /* Primary: the existing accent plate (keeps today's formula). */
   .hf-button.primary {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), color-mix(in srgb, var(--accent) 90%, black));
-    border-color: color-mix(in srgb, var(--accent) 45%, black); color: var(--on-accent); font-weight: var(--font-weight-semibold);
+    background: var(--plate-primary);
+    border-color: var(--plate-primary-edge); color: var(--on-accent); font-weight: var(--font-weight-semibold);
   }
   .hf-button.primary:active:not(:disabled) { box-shadow: var(--plate-press); color: var(--on-accent); }
   .hf-button.primary:disabled { background: var(--plate-up); border-color: var(--plate-edge); color: var(--muted); opacity: 1; }
@@ -193,7 +193,7 @@
   }
   .hf-switch::after { content: "OFF"; position: absolute; right: 5px; top: 0; bottom: 0; display: grid; place-items: center; color: var(--muted); font: var(--font-weight-semibold) var(--font-size-min)/var(--line-height-none) var(--font-body); letter-spacing: var(--tracking-caps); }
   .hf-switch:checked { background: var(--accent); }
-  .hf-switch:checked::before { transform: translate(28px, -50%); background: linear-gradient(180deg, white, color-mix(in srgb, white 85%, var(--muted))); }
+  .hf-switch:checked::before { transform: translate(28px, -50%); background: var(--knob-checked); }
   .hf-switch:checked::after { content: "ON"; right: auto; left: 6px; color: var(--on-accent); }
   .hf-switch:disabled { opacity: var(--disabled-opacity); cursor: default; }
   /* A labelled switch row: no border, no fill. */
@@ -215,7 +215,7 @@
     left: calc(min(var(--v), var(--home)) * 100%); width: calc(max(var(--v) - var(--home), var(--home) - var(--v)) * 100%);
     background: var(--fill-neutral);
   }
-  .hf-slider.modified .hf-rail > .fill { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 42%, color-mix(in srgb, var(--accent) 78%, black)); box-shadow: var(--plate-lift); }
+  .hf-slider.modified .hf-rail > .fill { background: var(--fill-modified); box-shadow: var(--plate-lift); }
   .hf-rail > .origin { position: absolute; left: calc(var(--home) * 100%); top: calc(var(--instrument-slider-track-top) + 1px); width: 1px; height: calc(var(--instrument-slider-track-h) - 2px); background: var(--origin-line-idle); }
   .hf-slider.modified .hf-rail > .origin { background: var(--origin-line); }
   .hf-rail > .thumb {
@@ -268,7 +268,7 @@
   .hf-list-row { display: flex; align-items: center; gap: 8px; height: var(--list-row-h); padding: 0 6px 0 12px; border-bottom: 1px solid var(--hairline); color: var(--text); font: var(--font-weight-medium) var(--font-size-sm) var(--font-body); cursor: pointer; }
   .hf-list-row:hover { background: var(--plate-up-hover); }
   /* Selected is neutral: the row is pushed in like a selected tab; only the 2px edge carries the accent. */
-  .hf-list-row[aria-selected="true"] { background: var(--accent-bed); box-shadow: var(--plate-press), inset 2px 0 var(--accent); }
+  .hf-list-row[aria-selected="true"] { background: var(--accent-bed); box-shadow: var(--list-selection-shadow); }
   .hf-library-row { position: relative; display: flex; align-items: center; min-height: var(--library-row-h); padding: 0 12px; color: var(--body); font-size: var(--font-size-md); }
   .hf-library-row[aria-selected="true"] { background: var(--deep); }
   .hf-library-row[aria-selected="true"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--accent); }

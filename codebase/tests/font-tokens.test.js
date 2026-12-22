@@ -60,6 +60,47 @@ test('editor and splash styles use the shared palette and type metrics',()=>{
  assert.deepEqual(bad,[]);
 });
 
+// December 22 approval covers these sRGB pairs and proportions only.
+// Check the ingredients, including both ends of a gradient, independently
+// of whitespace and the placement of the token in the theme stylesheet.
+const approvedMixes=new Map([
+ ['accent-strong','accent 72%, white'],
+ ['accent-low','accent 82%, black'],
+ ['plate-primary','accent 86%, white | accent 90%, black'],
+ ['plate-primary-edge','accent 45%, black'],
+ ['fill-modified','accent 62%, white | accent 78%, black'],
+ ['fill-default','muted 78%, text'],
+ ['fill-base','accent 42%, input'],
+ ['knob-checked','white 85%, muted'],
+ ['luma-track-checked','accent 58%, deep | accent 68%, text'],
+ ['scope-toggle-active','accent 16%, raised'],
+ ['scope-handle-face','raised 88%, transparent'],
+ ['scope-badge-edge','accent 62%, hairline'],
+ ['scope-badge-face','accent 13%, transparent'],
+ ['false-color-key-face','panel 64%, transparent'],
+ ['featured-control-face','raised 45%, transparent'],
+ ['selection-face','accent 18%, raised'],
+ ['control-group-face','deep 72%, app'],
+ ['match-actions-face','panel 92%, accent 8%'],
+ ['luma-presets-face','viewer 64%, transparent'],
+ ['luma-preset-focus','accent 12%, transparent'],
+ ['luma-preset-active','accent 24%, panel'],
+ ['luma-nit-rail','border 78%, viewer'],
+ ['option-hover-edge','accent 45%, border'],
+ ['perspective-tool-active','accent 12%, raised'],
+ ['geometry-tool-active','accent 14%, raised'],
+ ['ready-badge-edge','ready 34%, border'],
+ ['ready-badge-face','ready 8%, panel'],
+ ['local-folder-face','deep 22%, transparent'],
+ ['library-note-face','panel 88%, transparent'],
+]);
+function approvedFinish(key,value) {
+ const simple=value.replace(/var\(\s*--([\w-]+)\s*\)/g,'$1').replace(/\s+/g,' ').replace(/\s*,\s*/g,', ');
+ const pairs=[...simple.matchAll(/color-mix\(in srgb, ([^()]+)\)/g)];
+ return pairs.length===(simple.match(/color-mix\s*\(/gi)||[]).length &&
+   pairs.map(match=>match[1]).join(' | ')===approvedMixes.get(key.slice(2));
+}
+
 // Keep this check usable in the deterministic job, which runs Node without
 // npm install. Inspect declarations, not picker values, SVG paths, or the
 // colours of the image/overlay pixels drawn into a canvas.
@@ -69,13 +110,13 @@ function styleFindings(source, file) {
  const css=(text)=>{
   const clean=withoutFontFaces(text.replace(/\/\*[^]*?\*\//g,'').replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi,'url()'));
   for(const [,selector,block] of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
-   const icon=/(?:\bsvg|\.window-control img|[.-]icon(?:\.sm)?|\.product-(?:logo|mark)|\.mark)(?:::[\w-]+)?\s*$/i.test(selector)
+   const icon=/(?:\bsvg|\.window-control img|\.unified-menu-button::before|[.-]icon(?:\.sm)?|\.product-(?:logo|mark)|\.mark)(?:::[\w-]+)?\s*$/i.test(selector)
      || /(?:^|;)\s*(?:-webkit-)?mask:\s*(?:url|var)\(/i.test(block);
    for(const [,key,raw] of block.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)){
     const prop=key.toLowerCase(),value=raw.replace(/\s*!important\s*$/i,'').trim();
     const detail=selector.trim()+' { '+key+': '+value+' }';
     if(file==='visual-tokens.css'&&key.startsWith('--')){
-     if(/\bcolor-mix\s*\(/i.test(value)&&!['--accent-strong','--accent-low'].includes(key))report('mix',detail);
+     if(/\bcolor-mix\s*\(/i.test(value)&&!approvedFinish(key,value))report('mix',detail);
      continue;
     }
     const literal=value.replace(/var\(\s*--[\w-]+\s*\)/gi,'').trim();
@@ -112,6 +153,7 @@ test('design check catches literal and mixed UI styles without treating image da
  for(const [file,source,kind] of [
   ['new.css','a{display:block;color:color-mix(in srgb,var(--accent),transparent)}','mix'],
   ['visual-tokens.css',':root{--new:color-mix(in srgb,var(--accent),white)}','mix'],
+  ['visual-tokens.css',':root{--accent-low:color-mix(in srgb,var(--accent) 90%,black)}','mix'],
   ['new.css','a:hover{background:linear-gradient(white,var(--panel))}','colour'],
   ['new.css','a{border-top-left-radius:2px!important}','corner'],
   ['new.css','a{border-radius:var(--space-4)}','corner'],
@@ -131,18 +173,10 @@ test('design check catches literal and mixed UI styles without treating image da
 });
 
 test('editor, Library, launcher, Proof and splash cannot add hardcoded styles during V1-126',()=>{
- // Outstanding review counts, not approved values. Remove each entry as
- // Steve signs off the replacement. A new file or category starts at zero.
  const pending={
-  'hsl.css':{effect:1},
-  'launcher.html':{effect:1},
-  'photo-library.css':{mix:2},
-  'styles.css':{effect:10,mix:24,colour:1},
-  'visual-controls.css':{mix:5},
   '../backend/hdr_finisher/main.py':{colour:3,type:1},
   '../desktop/main.js':{native:1},
   '../desktop/lib/splash-window.js':{native:1},
-  '../../docs/design/component-sheet.html':{mix:4,shadow:1},
  };
  const files=[...sources,...fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!sources.includes(f)), '../backend/hdr_finisher/main.py', '../desktop/main.js',
   '../desktop/lib/splash-window.js','../../docs/design/component-sheet.html'];

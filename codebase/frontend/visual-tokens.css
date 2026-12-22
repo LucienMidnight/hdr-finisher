@@ -7,6 +7,7 @@
 @font-face { font-family: "IBM Plex Mono"; src: url("./assets/fonts/ibm-plex-mono/IBMPlexMono-Medium.ttf"); font-weight: 500; font-style: normal; font-display: swap; }
 /* Runtime tokens; the v1 reference palette is historical design material. */
 :root, [data-theme="modern-dark"] {
+  --window-control-icon-filter: brightness(0) invert(72%);
   --viewer: #080808;
   --app: #0c0c0c;
   --panel: #121212;
@@ -29,7 +30,7 @@
   --accent-strong: color-mix(in srgb, var(--accent) 72%, white);
   --accent-low: color-mix(in srgb, var(--accent) 82%, black);
   --accent-bed: var(--plate-down);
-  --on-accent: #120c08;
+  --on-accent: var(--ink-on-bright-accent);
   --accent-preset-purple: #9b7bff;
   --accent-preset-burnt-orange: #d0612a;
   --accent-preset-blue-gray: #566481;
@@ -101,6 +102,7 @@
   --tooltip-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 [data-theme="default-light"] {
+  --window-control-icon-filter: brightness(0) invert(28%);
   --viewer: #dcdcdc;
   --app: #eaeaea;
   --panel: #f1f1f1;
@@ -121,7 +123,7 @@
   --accent-strong: color-mix(in srgb, var(--accent) 72%, white);
   --accent-low: color-mix(in srgb, var(--accent) 82%, black);
   --accent-bed: var(--plate-down);
-  --on-accent: #120c08;
+  --on-accent: var(--ink-on-bright-accent);
   --attention: #735600;
 
   --star: #1c1c1c;
@@ -183,7 +185,7 @@
   --accent-strong: color-mix(in srgb, var(--accent) 72%, white);
   --accent-low: color-mix(in srgb, var(--accent) 82%, black);
   --accent-bed: var(--plate-down);
-  --on-accent: #120c08;
+  --on-accent: var(--ink-on-bright-accent);
 
   --star: #f2f2f2;
 
@@ -326,6 +328,51 @@
   --switch-track: linear-gradient(180deg, #222222 0%, #2c2c2c 100%);
   --knob-face: linear-gradient(180deg, #555555 0%, #444444 100%);
   --knob-lift: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Steve approved these complete finishes on December 22. Resolve them
+   where the theme and user accent are set so custom accents stay live. */
+:root, [data-theme] {
+  --ink-white: #ffffff;
+  --ink-on-bright-accent: #120c08;
+  --plate-primary: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), color-mix(in srgb, var(--accent) 90%, black));
+  --plate-primary-edge: color-mix(in srgb, var(--accent) 45%, black);
+  --plate-accent: linear-gradient(180deg, var(--accent-strong), var(--accent-low));
+  --fill-modified: linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 42%, color-mix(in srgb, var(--accent) 78%, black));
+  --fill-default: linear-gradient(180deg, color-mix(in srgb, var(--muted) 78%, var(--text)), var(--quiet));
+  --fill-base: color-mix(in srgb, var(--accent) 42%, var(--input));
+  --knob-checked: linear-gradient(180deg, white, color-mix(in srgb, white 85%, var(--muted)));
+  --luma-track-checked: linear-gradient(180deg, color-mix(in srgb, var(--accent) 58%, var(--deep)) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 68%, var(--text)) 100%);
+  --scope-toggle-active: color-mix(in srgb, var(--accent) 16%, var(--raised));
+  --scope-handle-face: color-mix(in srgb, var(--raised) 88%, transparent);
+  --scope-badge-edge: color-mix(in srgb, var(--accent) 62%, var(--hairline));
+  --scope-badge-face: color-mix(in srgb, var(--accent) 13%, transparent);
+  --false-color-key-face: color-mix(in srgb, var(--panel) 64%, transparent);
+  --featured-control-face: color-mix(in srgb, var(--raised) 45%, transparent);
+  --selection-face: color-mix(in srgb, var(--accent) 18%, var(--raised));
+  --control-group-face: color-mix(in srgb, var(--deep) 72%, var(--app));
+  --match-actions-face: color-mix(in srgb, var(--panel) 92%, var(--accent) 8%);
+  --luma-presets-face: color-mix(in srgb, var(--viewer) 64%, transparent);
+  --luma-preset-focus: color-mix(in srgb, var(--accent) 12%, transparent);
+  --luma-preset-active: color-mix(in srgb, var(--accent) 24%, var(--panel));
+  --luma-nit-rail: color-mix(in srgb, var(--border) 78%, var(--viewer));
+  --option-hover-edge: color-mix(in srgb, var(--accent) 45%, var(--border));
+  --perspective-tool-active: color-mix(in srgb, var(--accent) 12%, var(--raised));
+  --geometry-tool-active: color-mix(in srgb, var(--accent) 14%, var(--raised));
+  --ready-badge-edge: color-mix(in srgb, var(--ready) 34%, var(--border));
+  --ready-badge-face: color-mix(in srgb, var(--ready) 8%, var(--panel));
+  --local-folder-face: color-mix(in srgb, var(--deep) 22%, transparent);
+  --library-note-face: color-mix(in srgb, var(--panel) 88%, transparent);
+
+  --hsl-focus-shadow: drop-shadow(0 0 3px var(--accent));
+  --perspective-guide-shadow: drop-shadow(0 0 1px var(--deep)) drop-shadow(0 0 2px var(--deep));
+  --vignette-guide-shadow: drop-shadow(0 0 1px var(--deep)) drop-shadow(0 0 1px var(--deep));
+  --list-selection-shadow: var(--plate-press), inset 2px 0 var(--accent);
+  --control-hover-filter: brightness(1.08);
+  --launcher-hover-filter: brightness(1.12);
+  --unavailable-filter: grayscale(1);
+  --product-logo-filter: invert(1);
+  --window-control-hover-filter: brightness(0) invert(96%);
 }
 
 :root {

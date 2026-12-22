@@ -18,8 +18,8 @@ button, input, select, textarea, output { font-family: var(--font-body); font-va
 :root :is(.button-secondary, .tool-button, .top-icon-button, .panel-collapse-button, .curve-channel):active:not(:disabled),
 :root :is(.tool-button, .curve-channel)[aria-pressed="true"] { background: var(--plate-down); color: var(--accent-strong); box-shadow: var(--plate-press); }
 :root .button-primary, :root .export-sheet .sheet-actions .button-primary {
- background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), color-mix(in srgb, var(--accent) 90%, black));
- border-color: color-mix(in srgb, var(--accent) 45%, black); color: var(--on-accent); box-shadow: var(--plate-lift); font-weight: var(--font-weight-semibold);
+ background: var(--plate-primary);
+ border-color: var(--plate-primary-edge); color: var(--on-accent); box-shadow: var(--plate-lift); font-weight: var(--font-weight-semibold);
 }
 :root .button-primary:active { box-shadow: var(--plate-press); }
 :root #apply-raw-settings[aria-pressed="true"]:not(:disabled) {
@@ -100,7 +100,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root input[type="range"]::-webkit-slider-thumb { width: var(--instrument-slider-thumb-w); height: var(--instrument-slider-thumb-h); border: 0; border-radius: var(--radius-1); background: var(--thumb-face); box-shadow: var(--thumb-shadow); }
 :root .range-shell .slider-track { background: var(--rail-face); box-shadow: var(--rail-shadow); border: 0; }
 :root .range-shell .slider-fill { top: calc(var(--instrument-slider-track-top) + 2px); height: calc(var(--instrument-slider-track-h) - 4px); background: var(--fill-neutral); box-shadow: none; opacity: 1; }
-:root .range-shell[data-modified="true"] .slider-fill { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 42%, color-mix(in srgb, var(--accent) 78%, black)); box-shadow: var(--plate-lift); opacity: 1; }
+:root .range-shell[data-modified="true"] .slider-fill { background: var(--fill-modified); box-shadow: var(--plate-lift); opacity: 1; }
 :root .range-shell[data-home-mid="true"][data-fill-direction="right"] .slider-fill { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
 :root .range-shell[data-home-mid="true"][data-fill-direction="left"] .slider-fill { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
 .slider-origin { position: absolute; z-index: 1; left: var(--home); top: calc(var(--instrument-slider-track-top) + 1px); width: 1px; height: calc(var(--instrument-slider-track-h) - 2px); background: var(--origin-line-idle); pointer-events: none; }
@@ -171,7 +171,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root .product-logo { height: var(--product-logo-compact-h); width: auto; max-width: var(--product-logo-w); }
 :root .top-actions { gap: var(--space-8); }
 :root .top-actions .text-button { padding-inline: var(--space-5); white-space: nowrap; }
-:root #batch-run { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), color-mix(in srgb, var(--accent) 90%, black)); border-color: var(--accent-low); color: var(--on-accent); }
+:root #batch-run { background: var(--plate-primary); border-color: var(--accent-low); color: var(--on-accent); }
 :root .group-preset { height: var(--compact-action-size); width: var(--compact-action-size); padding: 0; font-size: 0; }
 :root .group-preset::before { content: ''; display: block; width: var(--icon-15); height: var(--icon-15); background: currentColor; mask: url('assets/icons/tabler/adjustments-horizontal.svg') center/contain no-repeat; }
 :root .status-entry.status-attention { color: var(--attention); }
@@ -253,7 +253,7 @@ html.desktop-shell .top-bar { -webkit-app-region: drag; user-select: none; paddi
 html.desktop-shell .top-bar :is(button, nav) { -webkit-app-region: no-drag; }
 html.desktop-shell .product-lockup { position: relative; overflow: visible; }
 html.desktop-shell .unified-menu-button { position: relative; display: block; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; line-height: var(--line-height-none); font-size: 0; }
-html.desktop-shell .unified-menu-button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 12px; background: linear-gradient(var(--body), var(--body)) top/100% 2px no-repeat, linear-gradient(var(--body), var(--body)) center/100% 2px no-repeat, linear-gradient(var(--body), var(--body)) bottom/100% 2px no-repeat; }
+html.desktop-shell .unified-menu-button::before { content: ""; position: absolute; inset: 0; margin: auto; width: var(--icon-18); height: var(--icon-12); background: linear-gradient(var(--body), var(--body)) top/100% 2px no-repeat, linear-gradient(var(--body), var(--body)) center/100% 2px no-repeat, linear-gradient(var(--body), var(--body)) bottom/100% 2px no-repeat; }
 html.desktop-shell .window-menu-bar { position: absolute; top: 100%; left: 0; z-index: 120; background: var(--panel); border: 1px solid var(--border); padding: var(--space-4); }
 html.desktop-shell .window-menu-trigger { min-height: 30px; }
 html.desktop-shell .window-control { height: var(--top-h); min-height: var(--top-h); }
@@ -391,7 +391,7 @@ body:is([data-workflow="proof"], [data-workflow="export"]) .app-shell > .splitte
 
 /* On switches retain the recessed accent track and use a light soft knob. */
 :root :is(.checkbox-row, .film-module-toggle, .proof-enable-row, .gradient-luma-toggle) > input[type="checkbox"]:checked::before {
- background: linear-gradient(180deg, white, color-mix(in srgb, white 85%, var(--muted)));
+ background: var(--knob-checked);
 }
 :root .batch-settings-section .batch-setting-row.checkbox-row {
  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;

@@ -13,7 +13,7 @@
   function apply(value, doc = root.document) {
     const accent = normalize(value), style = doc.documentElement.style;
     style.setProperty("--accent", accent.color);
-    style.setProperty("--on-accent", luminance(accent.color) > .18 ? "#120c08" : "#ffffff");
+    style.setProperty("--on-accent", luminance(accent.color) > .18 ? "var(--ink-on-bright-accent)" : "var(--ink-white)");
     doc.documentElement.dataset.accent = JSON.stringify(accent);
     doc.dispatchEvent(new CustomEvent("appearancechange"));
     return accent;

@@ -12,7 +12,7 @@
 .hsl-title span,.hsl-notice { font-size:var(--font-size-min); color:var(--muted); }
 .hsl-wheel { width:100%; max-width:320px; display:block; margin:0 auto; color:var(--text); touch-action:none; }
 .hsl-wheel [data-hsl-handle] { cursor:grab; }
-.hsl-wheel [data-hsl-handle]:focus { outline:none; filter:drop-shadow(0 0 3px var(--accent)); }
+.hsl-wheel [data-hsl-handle]:focus { outline:none; filter:var(--hsl-focus-shadow); }
 :root .hsl-customs [aria-pressed="true"] { color:var(--accent-strong); }
 .hsl-notice { min-height:2em; margin:var(--space-8) 0; }
 #hsl-local-panel { padding:var(--space-8) 0; }
