@@ -117,19 +117,39 @@ original RGB calculation and passed the exact comparison. Preserve the
 prior warning lows and the 30 s first scroll. The EXR still has little
 margin when two 48 MP DNGs and a six-second CPU job run before it.
 
-Keep the [system reserve exception](../archive/briefs/library-resource-scheduler-design-2026-10-30.md)
-pending Steve’s decision. A large background job can still pass a
-selected photo that is waiting for memory. Holding those background
-jobs may delay filmstrip pictures. If approved, protect visible work
-and the fast lane. At the next natural warning record both host readings,
-process charges and unspent grants through the next photo. Preserve
-the 500 ms immediate Grade return fallback.
-
 [Node](../../../codebase/output/neo-pass/v119/fast/node.log) passed
 2,036 with one skip. [Python](../../../codebase/output/neo-pass/v119/fast/python.log)
 passed 5,711 parallel and 54 serial with 117 skips and the existing
 Starlette warning. Refreshed the 466-file inventory. Catalogue and
 maintenance passed.
+
+### V1-119 · Selected photo priority
+
+Steve approved delaying large background developments while the selected
+photo waits for memory. The coordinator reproduced the [queue jump](../../../codebase/output/neo-pass/v119-priority/before.log)
+on `e8532900` for both a new selection and a promoted filmstrip request.
+`e497c4e8` narrows the [system reserve exception](../archive/briefs/library-resource-scheduler-design-2026-10-30.md).
+Small previews and visible pictures keep their usual checks. Large
+background work can yield at a safe point and remains charged until
+release. Filmstrip pictures may finish later.
+
+[Single and grid](../performance-table.md#december-22-2026--selected-library-photo-priority-on-the-neo)
+passed at normal pressure. The Sony yielded to the first selected DJI.
+Keep V1-119 blocked until a natural warning. Record both host readings,
+process charges and unspent grants through the next photo. Preserve the
+30 s first scroll and 500 ms immediate Grade return fallback.
+
+The [first Python run](../../../codebase/output/neo-pass/v119-priority/fast/python-first.log)
+found a test double that rejected the selection flag. Kept the missing
+RAW recovery and release checks with an isolated real scheduler.
+[Focused checks](../../../codebase/output/neo-pass/v119-priority/focused-final.log)
+passed 95. [Node](../../../codebase/output/neo-pass/v119-priority/fast/node.log)
+passed 2,036 with one skip.
+[Python](../../../codebase/output/neo-pass/v119-priority/fast/python.log)
+passed 5,717 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Refreshed the 466-file inventory.
+[Catalogue](../../../codebase/output/neo-pass/v119-priority/catalogue.log)
+and maintenance passed.
 
 ## December 22 · Memory and performance review
 

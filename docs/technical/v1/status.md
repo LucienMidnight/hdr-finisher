@@ -21,7 +21,7 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 - **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — Steve’s consolidated pass for the first heavy Amount move at 124.1%, release and Deep Clean SDR zoom-out on DSC00786. Memory remains under V1-115 and V1-120.
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve checks the visible 4,000 px Sony wait in the consolidated pass. V1-118 still needs natural warning coverage.
 - **V1-118 · Protect the reserve during resized and native Sony GPU delivery** (P1, Neo, blocked) — Both Sony cases passed at normal pressure. Keep each open until a natural macOS memory warning on the Neo during export or Proof.
-- **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, blocked) — Natural memory warning on the Neo. Grid 50/50 and Single 20/20 passed at normal pressure. Steve’s decision on delaying large background developments while a selected photo waits for memory is pending.
+- **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, blocked) — Natural macOS memory warning on the Neo. With selected photo priority, Single 20/20 and grid 50/50 passed at normal pressure only.
 - **V1-120 · Keep the reserve and live feedback through perspective and halo changes** (P1, Neo, open)
 - **V1-053 · Review the faster Film Look before main** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
 - **V1-054 · Review standalone Bloom** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
