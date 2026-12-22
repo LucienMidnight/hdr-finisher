@@ -2,6 +2,50 @@
 
 [Handoff](../v1/status.md) · [Register](../v1/issues.jsonl) · [Performance](../v1/scorecard.md) · [Stabilisation archive](../archive/briefs/v1-stabilization-2026-12-18.md)
 
+## V1 work order
+
+Steve approved the [release priorities](../../product/PRD.md#6-release-priorities)
+on December 22, 2026. The maintenance audit (V1-121) is complete. Its
+recommendations below now have an order in the [live handoff](../v1/status.md).
+The December 18 private installer and December 21 performance pass remain
+comparison evidence. Neither qualifies a new runtime.
+
+1. **Stability · V1-122 through V1-125.** Start with Electron. Then address
+   image decoding, Python tooling and residual advisories in that order.
+   Use the [dependency review](#dependency-review) as a dated inventory.
+   Check current upstream support and fixes before choosing versions.
+   Isolate changes so failures can be attributed to one upgrade. Compare
+   the installed and packaged libraries, including the offline Flatpak
+   sources. Record outstanding platform checks for V1-051.
+2. **Design · V1-126.** Complete the token pass before returning to
+   performance work. Preserve all themes, display scales and control states.
+   The [Grade requirements](../../product/modules/grade.md#december-22--design-token-review)
+   cover approval and checks.
+3. **Performance and memory.** Resume the open [scorecard](../v1/scorecard.md)
+   cases on the updated stack. Keep the original pressure events and
+   unresolved [Windows follow-ups](../pc-followups.md). Compare like
+   machines and settings. Recheck affected baselines after Chromium changes.
+4. **Review and freeze.** Include the pending visual reviews in Steve’s
+   [single hands-on pass](#one-physical-pass-for-steve). Record the result
+   against each existing issue and resolve findings. Under V1-127, freeze
+   the feature set and dependencies at a specific commit. Name the 1.0
+   writer so V1-040 can capture redistributable projects, sidecars,
+   presets and expected renders.
+5. **Qualification · V1-050 and V1-051.** Follow the
+   [qualification sequence](#qualification-sequence) on the frozen candidate.
+   If code or dependencies change, identify the new build and repeat the
+   affected checks. Keep evidence tied to the build actually tested.
+6. **Publication preparation · V1-052.** Finalise the guide, release notes,
+   limitations, README, screenshots and proposed GitHub metadata after
+   qualification. Obtain Steve’s release decision and separate permission
+   for external actions. Existing build, testing and publication rules
+   in [AGENTS.md](../../../AGENTS.md) still apply.
+
+**After release.** General package updates and broad changes to RAW, colour
+science and native codecs wait for v1.1 or later. Keep the
+[architecture project](../code-map.md#after-v1) separate. Compare each
+change against v1 before proceeding to the next one.
+
 ## December 21 · Neo performance pass from b719442e
 
 Use the [18-row scorecard](../v1/scorecard.md#december-21-neo-performance-pass)
@@ -32,6 +76,11 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
   current grade covers the new area.
 
 ### One physical pass for Steve
+
+Use the updated build before freeze. Include the [outstanding visual checks](../../product/PRD.md#7-waiting-on-steve)
+in this session, recording V1-025, V1-053 through V1-060, V1-105 and
+V1-116 individually. Capture the build, photo, grade and any refusal or
+visible issue. Keep earlier approvals unless a relevant change affects them.
 
 1. Scroll a mixed Library, step through Sony and DJI in Single, open a
    42 MP Sony, then edit a masked eye, Match HDR, switch lanes, retouch,
@@ -509,9 +558,11 @@ node codebase/tools/v1-status.cjs --write
 node codebase/tools/v1-status.cjs --check
 ```
 
-The summary shows the first active or open item in the earliest unresolved
-phase. Read its full row. Only the coordinator edits the register. Order
-dependencies first. Create a new ID for each independently fixable defect.
+The summary shows the single active item, otherwise the first open item
+in the earliest unresolved phase. Within phase 2, follow V1-122 through
+V1-126 in order. Read the full row before starting. Only the coordinator
+edits the register. Order dependencies first. Create a new ID for each
+independently fixable defect.
 Keep historical evidence in its original location and link it via `source`.
 
 - **P0** covers possible data loss, wrong files and wrong output. **P1**
@@ -533,6 +584,10 @@ Keep historical evidence in its original location and link it via `source`.
   and performance ledger current under the existing rules.
 
 ## Qualification sequence
+
+Enter after the [review and freeze](#v1-work-order) and V1-040 fixture
+checks. Pre-freeze physical feedback and final release acceptance serve
+different purposes. Carry the review results forward unless a fix affects them.
 
 1. On the frozen revision, inspect [test selection and limits](../../../codebase/tests/release/README.md)
    and the [catalogue](../test-catalogue.md). The December 18 plan at `fb0b32ea`
@@ -558,11 +613,12 @@ Keep historical evidence in its original location and link it via `source`.
    Linux and Flatpak builds and packaged smoke tests. Confirm physical GPU
    and HDR behaviour separately. Never infer Windows qualification from a
    successful recovery on the suspect card.
-5. Recommend a week of ordinary editing on a frozen candidate. Record
-   regressions, owner acceptance, independent review and release notes.
-   Treat the duration as a recommendation. Steve decides release timing.
-   Never push or tag without the applicable permission. Archive this final handoff
-   and refresh links when v1 ships.
+5. A week of ordinary editing on the frozen candidate remains recommended.
+   Record regressions, independent review and owner acceptance. Prepare
+   release-matched [public material](#decisions-and-follow-up) for Steve.
+   He decides release timing. Obtain permission before pushing, tagging,
+   publishing or changing live GitHub settings. Archive this handoff and
+   refresh links when v1 ships.
 
 ## Repository maintenance
 
@@ -705,21 +761,27 @@ otherwise select a different stack from the one tested here.
 
 ### Decisions and follow-up
 
-| Recommendation | Alternative and trade-off | Engineering estimate |
+The [December 22 work order](#v1-work-order) supersedes the audit’s
+recommendations. These estimates exclude time waiting for hardware or review.
+
+| Work | Timing | Estimate |
 |---|---|---|
-| Prioritise supported Electron, then builder and browser tests. Check preload isolation, startup, HDR presentation, GPU recovery and encoded Proof on real hardware. | A same-major patch buys very little time. A major change carries Chromium rendering and packaging risk. | 2–4 days plus platform access |
-| Qualify Pillow and HEIF fixes before public distribution. Hold other codec and RAW changes for independent pixel comparisons, including the exact ceiling and Proof identity. | Keeping the stack preserves existing results but leaves decoder risks. A wholesale refresh makes changes difficult to attribute. | 1–2 days for HEIF, 3–5 more for other codecs |
-| Update Python build and test tools in isolation, then align Linux and CI. | Holding old caps leaves advisories. Changing everything at once risks compiler, test selection and request failures. | 1–2 days plus target builds |
-| Approve exact semantic tokens for repeated mixed colours and missing radii after visual review. | Use nearest tokens only if a visible change is acceptable. Keeping current CSS retains the drift. | Half to one day plus review |
-| Keep the five large files intact through v1. Revisit parameter packing, WGSL composition, adjustment stages, source ownership and delivery staging separately. | Splitting now could simplify navigation but risks texture lifetime, shader identity, cache invalidation or transaction order. Require shader pins, CPU/GPU checks, race tests and exact Proof/export comparisons per extraction. | 1–3 days per boundary after v1 |
-| Publish the description below with approved demonstration media when ready. | A text-only page is safe while screenshots may reveal private photos or an unreleased interface. | Under half a day with approved inputs |
+| Supported Electron and browser checks | V1-122 | 2–4 days plus platform access |
+| HEIF decoder security | V1-123 | 1–2 days |
+| Python build and test security | V1-124 | 1–2 days plus target builds |
+| Remaining build and runtime advisories | V1-125 | Depends on affected paths |
+| Token compliance and safeguards | V1-126 | Half to one day plus review |
+| Public presentation | V1-052 after qualification | Under half a day with approved inputs |
+| General codec upgrades | v1.1 or later | 3–5 days for comparisons |
+| Large-file refactors | Separate v1.1 project | 1–3 days per boundary |
 
 Suggested GitHub description
 
 > “Desktop HDR photo editor for RAW and rendered images. Grade HDR and SDR, proof the result and export gain-map JPEG or AVIF, or direct HDR JPEG XL.”
 
 Keep the existing topics and consider `photo-editor`, `raw-processing`, `gain-map`, `ultra-hdr`, `jpeg-xl`, `webgpu`.
-Use a rights-cleared photo with a release-matched Grade view and SDR comparison.
-No remote changes. Leave natural memory pressure and performance work in
-their existing rows. See [PC follow-ups](../pc-followups.md) and V1-051
-for target packages, actual displays and candidate qualification.
+Use rights-cleared photographs on the qualified interface. Show Library,
+HDR Grade, HDR/SDR comparison, local masks, Film Look, Proof and Export.
+Check for private filenames, paths and metadata. Keep links pointed at the
+public release until the new downloads exist. Prepare changes locally for
+Steve’s approval.

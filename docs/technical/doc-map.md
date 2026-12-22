@@ -4,11 +4,13 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 
 ## V1 candidate and stabilisation history
 
+- [Release priorities](../product/PRD.md#6-release-priorities) record Steve’s
+  December 22 decision on v1 requirements and v1.1 deferrals.
 - [Current handoff](v1/status.md) shows the phase, next task and dependencies.
   Generated from the [issue register](v1/issues.jsonl).
-- [Repository maintenance](briefs/v1-stabilization.md#repository-maintenance) records v1 housekeeping, dependencies and outstanding decisions.
-- [Candidate handoff](briefs/v1-stabilization.md) covers manual testing,
-  the remaining checks, register rules and public qualification.
+- [Repository maintenance](briefs/v1-stabilization.md#repository-maintenance) records the audit, dependency inventory and trade-offs.
+- [V1 work order](briefs/v1-stabilization.md#v1-work-order) covers security,
+  design tokens, stabilisation, review, freeze, qualification and publication.
 - [Stabilisation archive, December 13–18](archive/briefs/v1-stabilization-2026-12-18.md)
   preserves the integration base, decisions, investigations and test results.
 - [Performance scorecard](v1/scorecard.md) links workflows and measurements.
@@ -220,23 +222,19 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   Implemented zero RAW starting Exposure. Steve’s visual review and
   Library-to-Grade picture agreement are still open.
 - [`docs/technical/briefs/prerelease-remediation-plan-2026-10-24.md`](briefs/prerelease-remediation-plan-2026-10-24.md):
-  prerelease test remediation plan.
-- [`docs/technical/briefs/proposal-next-version-2026-11-13.md`](briefs/proposal-next-version-2026-11-13.md): proposal for
-  0.9.3, 0.10 and 1.0 (open 0.9.2 items, local AI feasibility, feature
-  parity, phased plan, decisions for Steve). Approved November 13
-  (phases 1–3; decision 9 still open).
-- [`docs/technical/briefs/mac-phases-1-3-2026-11-13.md`](briefs/mac-phases-1-3-2026-11-13.md): the current work.
-  Phases 1–3 built and tested on Steve's MacBook (Mac set-up first; the
-  Windows PC becomes the advisory release-point check).
+  October test failures and original remediation plan.
+- [November 13 proposal](briefs/proposal-next-version-2026-11-13.md) and
+  [Mac phases](briefs/mac-phases-1-3-2026-11-13.md) preserve the earlier
+  roadmap. Steve accepted Retouch on December 18. V1-025 tracks Match.
+  Windows and Linux checks remain required for v1.
 - [`docs/technical/research/next-version-2026-11-13/`](research/next-version-2026-11-13/): the 12 research
   reports behind that proposal (A1–A5, A1b, A1c, B1–B3, C, C2).
-- [`docs/technical/briefs/sprint-0-9-3-feedback-2026-11-15.md`](briefs/sprint-0-9-3-feedback-2026-11-15.md): the current
-  sprint. Steve's 0.9.3 notes, review findings on the November 15 PC
+- [`docs/technical/briefs/sprint-0-9-3-feedback-2026-11-15.md`](briefs/sprint-0-9-3-feedback-2026-11-15.md): November feedback.
+  Steve's 0.9.3 notes, review findings on the November 15 PC
   changes, status board, decisions and work packages W1–W7.
 - [`docs/technical/briefs/denoise-v1-quality-trial-2026-11-16.md`](briefs/denoise-v1-quality-trial-2026-11-16.md): Denoise
-  v1 quality trial (AI or classical): goal, measured quality contract,
-  candidates, phases and open questions for Steve. Research reports go in
-  [`docs/technical/research/denoise-v1-2026-11-16/`](research/denoise-v1-2026-11-16/).
+  quality trial history, measurement criteria and candidates. See the
+  [Denoise PRD](../product/modules/denoise.md) for current decisions.
 - [`docs/technical/research/denoise-v1-2026-11-16/`](research/denoise-v1-2026-11-16/): Phase 1 Denoise research;
   `candidates.md` checks weight/code licences, classical alternatives,
   minimum-Mac feasibility and the four recommended prototype adapters.

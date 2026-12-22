@@ -1,5 +1,9 @@
 # Prerelease remediation plan — October 24, 2026
 
+> **Historical plan.** Keep the evidence and decisions below in their
+> original context. For v1 work use the [December 22 priorities](../../product/PRD.md#6-release-priorities)
+> and [current handoff](../v1/status.md) for the branch, sequence and open checks.
+
 Status: REVIEWED BY CLAUDE (October 24, 2026). Approved with the changes in "Claude review corrections" below; where they disagree with a later section, the corrections win. Planning only; no application/test changes, test execution, packaging, commits, or release certification performed for this review.
 
 ## Objective and evidence

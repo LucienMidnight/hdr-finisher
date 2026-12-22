@@ -1,5 +1,9 @@
 # Proposal: what to do after 0.9.2 (November 13, 2026)
 
+> **Historical plan.** Keep the evidence and decisions below in their
+> original context. For v1 work use the [December 22 priorities](../../product/PRD.md#6-release-priorities)
+> and [current handoff](../v1/status.md) for the branch, sequence and open checks.
+
 **Status:** approved by Steve, November 13, 2026: phases 1–3, and
 decisions 1–8 as recommended, except that the work moves to his MacBook
 (this changes decision 6 and section 3.12). Decision 9 is still open.

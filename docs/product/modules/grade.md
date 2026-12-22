@@ -3412,6 +3412,24 @@ separate because the heavy grade already uses HSL Feather.
 
 ## 5. Open work, in order
 
+### December 22 · Design token review
+
+**V1-126.** Complete this after the security work and before resuming
+performance work. Use the [guidelines](../../design/HDR_Finisher_Design_Guidelines.md),
+[component sheet](../../design/component-sheet.html) and
+[runtime tokens](../../../codebase/frontend/visual-tokens.css). Start with
+the [audit findings](../../technical/briefs/v1-stabilization.md#coverage-and-results).
+Consolidate identical uses. For missing values, show Steve the purpose,
+exact value and why an existing token cannot match it. Obtain approval
+before adding a token or exception. Preserve the current appearance.
+
+Compare all three themes and relevant display scales, including disabled,
+focus, selected and hover states, generated controls, dialogs and splash.
+Keep image and data colours separate. Extend automated checks to catch
+new hardcoded styles and colour mixing.
+
+### Existing Grade checks
+
 - **Informative Denoise measurement GPU validation pending (November 17).**
   Combine measurement parity (including signed/positive flame and clean flats),
   adaptive reconstruction and Proof/export Denoise parity with signed RAW

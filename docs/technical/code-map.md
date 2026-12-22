@@ -10,10 +10,19 @@ For how the application works (data flow, session lifecycle, preview
 scheduling) see [architecture](architecture.md). For testing rules see
 `AGENTS.md` at the repository root.
 
-The November 28 cleanup audit deferred splitting `webgpu-preview.js`,
-`webgpu-shaders.js`, `adjustments.py`, `render_cache.py` and `exporters.py`.
-They still span multiple responsibilities. Assess seams and the targeted
-behaviour checks for each in separate work.
+## After v1
+
+Steve deferred the November 28 audit’s large refactors to a separate
+v1.1 project on [December 22](../product/PRD.md#6-release-priorities).
+Keep v1 fixes focused. Use the released build for comparison.
+
+| File | Responsibility to review | Preserve |
+|---|---|---|
+| `webgpu-preview.js` | Render scheduling and texture ownership | Cancellation, reuse, retirement and memory ceilings |
+| `webgpu-shaders.js` | WGSL composition and shared functions | Pinned sources, parameter layouts and pixel agreement |
+| `adjustments.py` | Individual processing stages | Processing order, saved appearance and HDR ceiling |
+| `render_cache.py` | Source lifetime and invalidation | Race recovery, memory limits and correct frame publication |
+| `exporters.py` | Format encoding, staging and validation | Safe publication, decoded checks and Proof identity |
 
 ## Clean Grain upload ownership (V1-042, December 14, 2026)
 

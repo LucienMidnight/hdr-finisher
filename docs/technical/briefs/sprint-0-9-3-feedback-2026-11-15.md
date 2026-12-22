@@ -1,5 +1,9 @@
 # Sprint brief: 0.9.3 feedback (November 15, 2026)
 
+> **Historical plan.** Keep the evidence and decisions below in their
+> original context. For v1 work use the [December 22 priorities](../../product/PRD.md#6-release-priorities)
+> and [current handoff](../v1/status.md) for the branch, sequence and open checks.
+
 **Owner:** Steve. **Coordinator:** Claude (Opus 5.5): keeps this brief
 current, checks every report, takes decisions to Steve one at a time.
 **Workers:** Codex `gpt-6.1-sol`, one per work package, each in its own

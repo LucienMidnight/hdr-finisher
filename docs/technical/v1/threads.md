@@ -16,6 +16,13 @@ Use that same prompt after each handoff. For a narrower assignment,
 replace “the next eligible task” with an issue ID. Add “review only,
 no edits or tests” for advice alone.
 
+## Choosing the next task
+
+Follow the [approved order](../briefs/v1-stabilization.md#v1-work-order)
+and read the full register row before claiming work. Complete the security
+and token pass before resuming the performance queue. Earlier branch,
+installer and sprint instructions are historical. Keep v1.1 work separate.
+
 ## Investigating Grade performance
 
 For V1-113 or V1-115 through V1-117, read the [test chooser](../../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)

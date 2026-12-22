@@ -4,28 +4,25 @@
 
 [Release brief](../briefs/v1-stabilization.md) · [Performance](scorecard.md) · [Thread prompts](threads.md) · [Register](issues.jsonl)
 
-**Phase 3 · Performance** — release pending.
+**Phase 2 · Stability** — release pending.
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 19 · P2 3 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 24 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-031** — Use the selected release recipe for heavy and light grades. Compare Fit, intermediate and native feedback, release jump and the reported Deep Clean SDR zoom-out.
+**Next · V1-122** — Upgrade Electron from 43.4.0. Recheck the proposed 45.8.2 target against supported security fixes before choosing the patch. Keep desktop and Flatpak aligned.
 
-**Finish when** — Record first changed frame, continuity and exact settle. No stale frame or visible jump. Steve judges any remaining perceptible delay.
+**Finish when** — Record the tested versions and check preload isolation, startup, shutdown, WebGPU, HDR, recovery, memory and encoded Proof. Identify remaining target checks for V1-051.
 
-[SDR and HDR probes](../performance-table.md#december-21-2026--neo-cold-fit-and-sdr-zoom) from b719442e. No sampled black or uncovered frames. [24 Amount gestures](../performance-table.md#december-21-2026--intermediate-clean-grain-on-the-neo) matched held and settled visible samples. 100% first 67 / 65 ms heavy. 124.1% heavy HDR 203 ms. [Continuous replay](../performance-table.md#december-21-2026--continuous-grade-and-compare-on-the-neo) covered Compare and immediate Texture pan. No uncovered interval. Keep physical checks and rate goal. [Heavy perspective](../performance-table.md#december-21-2026--deep-clean-geometry-and-live-guides-on-the-neo). Confirmed Deep Clean size removed a second RAW warp. Failed control 4,326 ms to first change, 119 ms with reuse. Keep rates, pressure and physical checks open. [Paired reduction](../performance-table.md#december-21-2026--one-deep-clean-native-pass-on-the-neo) keeps the prepared descriptor from 2db4771e and exact 1024 planes. First Fit Luminance 70 ms. Retain Clarity 7/s and physical checks. [Integrated replay](../performance-table.md#december-21-2026--integrated-editing-on-the-neo) on 5268b289 passed all 19 steps. First response within 117 ms. The 20–30/s goal and physical SDR review remain open. See the [single physical pass](../briefs/v1-stabilization.md#one-physical-pass-for-steve). [Clean Grain repeat](../performance-table.md#december-21-2026--clean-grain-window-replacement-on-the-neo) matched held and settled at six scales. 253 ms first live at 124.1%. Keep release stalls. Steve reported zoom-out pixelation on c5532e34. [Three short zoom-outs](../performance-table.md#december-21-2026--magnified-zoom-out-on-the-neo) kept native coverage in the replay. [Steve on ba2c37d4](../performance-table.md#december-21-2026--cold-and-warm-zoom-during-editing-on-the-neo) accepted warm zoom. [Cold replay](../performance-table.md#december-21-2026--cold-zoom-and-film-handoff-on-the-neo) on DSC05293. b3f13b4e and 752e0c15 hold current Clean Grain coverage while drawing the requested view. 5.63 → 0.23 s for a simulated missing cover. The manual 2.9 s cause remains uncertain. f16ec934 keeps compatible Deep Clean Fit work through Film edits and warms Fit after zoomed enable. Last scripted selection 7.66 → 5.17 s. 31e5cb2a fixed cold Tone hover. Large jumps can still hold for seconds. [Steve accepted zoom and Film Look for v1](scorecard.md#december-21-neo-performance-pass) on the Neo at 4941b5a7, December 21. Keep slider feedback, release and the specific SDR flicker check open.
+[Approved order](../briefs/v1-stabilization.md#v1-work-order) · [Dependency inventory](../briefs/v1-stabilization.md#dependency-review). Keep upgrades isolated and preserve the comparison build.
 
 ## Current work
 
-- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, open)
-- **V1-033 · Review the wait for resized Sony exports** (P2, Neo, open)
-- **V1-118 · Protect reserve during native GPU resize** (P1, Neo, open)
-- **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, open)
-- **V1-120 · Keep the reserve and live feedback through perspective and halo changes** (P1, Neo, open)
-- **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, open)
-- **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, open)
-- **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Check the isolated wider reversal frame on the physical panel during the final editing pass.
+- **V1-122 · Move to a supported, patched Electron runtime** (P1, All, open)
+- **V1-123 · Resolve image-decoder security advisories** (P1, All, open)
+- **V1-124 · Secure Python test and build tools** (P1, All, open)
+- **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
+- **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
 
 ## Evidence and handoff
 

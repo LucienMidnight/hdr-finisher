@@ -1,3 +1,11 @@
+## December 22, 2026 · Release priorities
+
+Follow the [master PRD](../PRD.md#6-release-priorities) and
+[work order](../../technical/briefs/v1-stabilization.md#v1-work-order).
+The security and token work is approved for v1 and remains open.
+The October remediation plan and the private Mac build do not set the
+current release sequence.
+
 ## December 22, 2026 - Packaging maintenance
 
 The Flatpak recipe supplies the Library's pinned pyvips stack offline
@@ -567,16 +575,30 @@ investigation; the test remains failing.
 
 ## 5. Open work, in order
 
-**V1 scope (Steve, October 26, 2026; status reconciled November 13):**
-items 1–3 are now implemented. Before v1 comes the
-repair of the broken release checks (reviewed plan:
-`docs/technical/briefs/prerelease-remediation-plan-2026-10-24.md`), then the
-installer and a methodical bug hunt.
+1. **Runtime security (V1-122).** Move from Electron 43.4.0 to a supported,
+   patched release. The December target is 45.8.2. Verify the current patch
+   and support window first. Keep desktop and Flatpak in sync. Exercise
+   sandboxed preload, startup, shutdown, WebGPU, HDR presentation, memory,
+   recovery and encoded Proof before relying on earlier measurements.
+2. **Decoders (V1-123).** Apply the [import requirements](import-and-raw.md#decoder-security)
+   to the libraries actually loaded on each target.
+3. **Build and test security (V1-124).** Validate fixed pytest and setuptools
+   versions in clean environments, including the Windows compiler helper,
+   phased runner, test selection and memory policy. Change CI or packaging
+   tools as needed for security and compatibility.
+4. **Remaining advisories (V1-125).** Re-audit the browser tools, desktop
+   and Flatpak lockfiles and the shipped runtime. For each finding record affected versions, exposure
+   in the app or build, resolution and evidence. Resolve applicable
+   issues or escalate blockers. Keep compatible ranges and verify offline
+   installation. The [audit inventory](../../technical/briefs/v1-stabilization.md#dependency-review)
+   includes future upgrades outside v1.
+5. Include startup, splash and native shell surfaces in V1-126. Follow
+   the [release brief](../../technical/briefs/v1-stabilization.md#v1-work-order)
+   for stabilisation, freeze, packages and public presentation.
 
-1. Linux warning lifecycle: implemented in P1-D; physical Linux trial remains.
-2. Flatpak 0.9.1 entry: verified present; no packaging change needed.
-3. Updates Releases link: implemented in P1-D.
-5. Explicit interfaces between frontend feature files, if Steve wants it.
+The Linux warning lifecycle and Updates link were implemented in P1-D.
+The Flatpak 0.9.1 entry was verified in November. Physical Linux evidence
+remains required. Revisit broader frontend interfaces after v1.
 
 ## 6. Detail and history
 

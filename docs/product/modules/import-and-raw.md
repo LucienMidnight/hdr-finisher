@@ -1130,6 +1130,22 @@ Library loading results and remaining AVIF/queue costs are in the Photo Library 
 
 ## 6. Open work, in order
 
+### Decoder security
+
+**December 22 · V1-123.** After Electron, choose the smallest supported
+change that fixes the image-decoding advisories. Check which libheif each
+Pillow/HEIF distribution loads, including the separate Flatpak wheels.
+Verify security coverage against the [dependency review](../../technical/briefs/v1-stabilization.md#dependency-review)
+and current upstream fixes. Compare orientation, ICC profiles, metadata,
+SDR bases and HDR gain maps on representative imports through Proof and
+export. Retain all existing agreement and ceiling checks.
+
+General RAW, colour and codec upgrades wait for v1.1 or later under the
+[release priorities](../PRD.md#6-release-priorities). Existing signed RAW
+and visual acceptance checks remain in scope.
+
+### Existing import checks
+
 **November 17 signed-development gate:** Bayer integration is implemented but
 not qualified for shipping. Complete signed X-Trans/unsupported-RAW coverage
 without substituting decoder policy; run the focused real-GPU RAW, highlights,

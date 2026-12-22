@@ -2,7 +2,11 @@
 
 [Current work](status.md) · [Measurement history](../performance-table.md) · [Memory rules](../../product/modules/memory-and-caches.md) · [Grade drag ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
 
-**Candidate results are pending.** See the [December 21 development results](#december-21-neo-performance-pass)
+**Candidate results are pending.** Follow the [release order](../briefs/v1-stabilization.md#v1-work-order).
+Record Electron and Chromium versions with the new measurements. Recheck
+affected cases on the updated runtime before comparing results.
+
+See the [December 21 development results](#december-21-neo-performance-pass)
 for all 18 rows. The starting examples below are historical leads.
 Use the release recipe on the named commit. Keep earlier results in the
 measurement history. Update this page with the latest comparable result and

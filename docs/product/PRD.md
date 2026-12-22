@@ -4,14 +4,11 @@
 - **Status:** Living document. Created October 18, 2026, replacing
   `HDR_Finisher_PRD_v1.2.md` and the sprint PRDs. Those are kept, unchanged,
   in [archive](archive/README.md).
+- **December 22, 2026** · Steve approved the [v1 release priorities](#6-release-priorities).
+  The [live handoff](../technical/v1/status.md) selects the next task.
 - **December 18, 2026** · Private Mac candidate for [manual testing](#v1-manual-testing).
   The [stabilisation archive](../technical/archive/briefs/v1-stabilization-2026-12-18.md)
   records the work through Retouch acceptance.
-- **Library batch, October 26:** Steve tests HDR and SDR in the app; Claude
-  traces backend.log with summarize_library_log.py. Logs record routes and
-  stage durations; the screen wins when they disagree. Five local parts, one
-  final fast run, only the focused shared-Denoise GPU check. Built work,
-  tolerance and remaining timing targets are in the [Library status](modules/photo-library.md).
 
 This page describes what HDR Finisher is, the ideas that shape it, and how
 it is divided into modules. Each module has its own PRD, which holds that
@@ -46,9 +43,10 @@ the current tagged release. Steve is the only tester.
 
 ### V1 manual testing
 
-Steve, try **Match entire HDR grade** on a few photos as you edit. Compare
-SDR colours with the HDR grade. If colours look wrong or Match fails,
-keep the photo, grade and any error message together (V1-025).
+During the [hands-on review](../technical/briefs/v1-stabilization.md#one-physical-pass-for-steve),
+try **Match HDR** on a few photos. Compare SDR colours with the HDR grade.
+If colours look wrong or Match fails, keep the photo, grade and any error
+message together (V1-025).
 
 ## 2. Philosophy
 
@@ -182,7 +180,7 @@ batch export, the photo Library, desktop packaging for three platforms.
 Clone run on the GPU with CPU fallback. Steve accepted the revised Inpaint
 texture and brush controls on December 18. See the [Grade PRD](modules/grade.md).
 
-The [v1 checklist](../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-checklist)
+The [December 14 scope checklist](../technical/archive/briefs/v1-stabilization-2026-12-18.md#december-14--v1-checklist)
 connects these requirements to the issue register. On December 14 Steve
 approved the hybrid Clean Grain appearance for v1. Keep Color Splotches
 adjustable at 100% by default. The coloured patches around the camera’s blue S
@@ -219,12 +217,12 @@ recognition, maps, cloud sync, phone companion, tethering, printing, web
 galleries, slideshows and video. Details are in each module's
 out-of-scope list.
 
-**Denoise quality trial for v1 (Steve, November 16, 2026).** Steve wants
-sensor noise removed without losing structure or sharpness, AI or not. A
-better Denoise (AI, classical or hybrid) may be tried for v1; it ships only
-if it clearly beats the current Denoise on the measured contract and Steve
-approves. Noise removal is restoration, not the excluded AI selection or
-generation. See the [Denoise v1 brief](../technical/briefs/denoise-v1-quality-trial-2026-11-16.md).
+**Denoise quality trial (November 16, 2026).** The [original brief](../technical/briefs/denoise-v1-quality-trial-2026-11-16.md)
+records the quality contract for preserving structure and sharpness during
+sensor noise removal. Restoration remains in scope. Any replacement method
+must clearly beat the existing method on that contract and receive Steve’s
+approval before shipping. The [Denoise PRD](modules/denoise.md) and December
+scope decisions above govern the v1 methods and outstanding reviews.
 
 **Deferred to v2 (Steve, October 21, 2026):** Library Looks, linked
 photos, portable projects, and an MCP server so an AI assistant can
@@ -232,9 +230,8 @@ operate the app. These are not v1 launch requirements. The MCP server
 will have its own PRD when work starts. Existing Film Look presets remain
 in v1; the deferred Looks feature is the Library browser and workflow.
 
-**Scope history (Steve, October 26, 2026).** Use the December checklist
-above for current assignments and the [module decisions](#7-waiting-on-steve)
-for remaining reviews.
+**Scope history (Steve, October 26, 2026).** See the [release priorities](#6-release-priorities)
+for the current order and [section 7](#7-waiting-on-steve) for remaining reviews.
 
 - Steve accepted Retouch for v1 on December 18. The local hue mask
   still needs a visual review alongside HSL.
@@ -342,77 +339,71 @@ Working rules for coding agents, including how much to test:
 | Memory and caches | Whole-app RAM ceiling and its split between caches, disk allowances, VRAM budget pointers, memory-pressure response | `app_memory.py`, `library_raw.py`, `library_pictures.py`, `library_cache.py`, `library-tile-pool.js`, `gpu-budget.js` | [memory-and-caches](modules/memory-and-caches.md) | 4 GB budget agreed October 29; implementation and acceptance status are recorded in the module PRD. |
 | Export and Proof | Output formats, settings, presets, batch export, Proof, HDR ceiling, **GPU delivery** | `exporters.py`, `batch_export.py`, `proofing.py`, `hdr_ceiling.py` | [export-and-proof](modules/export-and-proof.md) | GPU export, Proof and Library pictures built; repeatability and speed follow-ups remain open. |
 | Photo Library | Browsing, culling, albums, sidecars, thumbnails, paste, Library pictures | `library_*.py`, `photo-library.js`, `library-*.js` | [photo-library](modules/photo-library.md) | Slices 0 to 6 and paste built. Batch-export metadata built; Library Looks, links and portable projects deferred to v2. |
-| Desktop and release | Electron shell, windows, packaging, updates, platforms, release process | `codebase/desktop/`, `packaging/`, `.github/` | [desktop-and-release](modules/desktop-and-release.md) | 0.9.4 tagged. Linux leftovers open. |
+| Desktop and release | Electron shell, windows, packaging, updates, platforms, release process | `codebase/desktop/`, `packaging/`, `.github/` | [desktop-and-release](modules/desktop-and-release.md) | 0.9.4 tagged. Runtime security and platform qualification open. |
 
-## 6. Priorities (Steve, October 18, 2026)
+## 6. Release priorities
 
-**December 18, 2026.** Edit real photos on the private Mac build.
-Use the [handoff](../technical/briefs/v1-stabilization.md) for remaining
-performance, visual and release checks. Windows and Linux qualification
-remain in scope.
+**Steve’s decision, December 22, 2026.** This order supersedes earlier
+preparation plans, including the December 18 private build instructions.
+The [release brief](../technical/briefs/v1-stabilization.md#v1-work-order)
+defines how to verify each step. Track progress in the
+[register](../technical/v1/issues.jsonl).
 
-**Superseded October 26, 2026:** GPU delivery, Library responsiveness and
-the RAW Exposure zero start are built (pending Steve's reviews where noted
-in their modules). The remaining v1 work is the "V1 scope check" list in
-section 3; the October 18 list below is kept as history.
+1. **Secure the runtime and build tools.** Start with a supported, patched
+   Electron release. Its Chromium version can change HDR presentation,
+   WebGPU behaviour and memory use. Next address image decoders, Python
+   test and build tools, and the remaining dependency advisories. Resolve
+   applicable risks before release and document why any other findings
+   do not apply.
+2. **Finish design-token compliance.** Preserve the approved appearance
+   across themes. Consolidate exact matches, review missing token values
+   with Steve and add checks against new hardcoded styles.
+3. **Resume stabilisation.** Resolve the open memory, responsiveness and
+   correctness issues on the updated stack. Retain prior failures, the 8 GB
+   Neo baseline, all output guarantees and required Windows checks.
+4. **Review and freeze.** Steve makes one consolidated hands-on pass.
+   Address findings, then identify the exact code, feature set, dependencies
+   and 1.0 project writer for the candidate.
+5. **Qualify the frozen candidate.** Verify the protected project formats,
+   focused release checks, packages and physical hardware on Windows,
+   macOS and Linux, including Flatpak. Requalify affected areas after changes.
+6. **Prepare publication.** Finish the manual, release notes, limitations,
+   screenshots and GitHub presentation against the qualified interface.
+   Steve decides when to release. Permission to push, tag or publish stays
+   separate.
 
-1. **GPU delivery:** export, batch export, Proof and saved-grade Library
-   pictures on the GPU. Brief:
-   [codex-brief-gpu-delivery-build-2026-10-18](../technical/archive/briefs/codex-brief-gpu-delivery-build-2026-10-18.md).
-   Details: [export-and-proof](modules/export-and-proof.md).
-2. **Library responsiveness** (goal clarified by Steve, October 25): prepare
-   a folder of roughly 200-300 photos, then browse and rate fullscreen in real
-   time. Preparation completion must mean ready-to-display pictures; stored
-   development alone does not establish this. The existing October 18-19
-   develop-once/live-GPU architecture is under review for unchanged browsing.
-   Finished-preview caching, retention policy and measurable acceptance targets
-   are proposed, not implemented or approved. See
-   [Photo Library: prepared-folder culling](modules/photo-library.md#prepared-folder-fullscreen-culling-october-25-2026).
-3. **Starting exposure at zero and RAW tuning.** This was meant to come
-   before paste, but paste shipped first. See
-   [import-and-raw](modules/import-and-raw.md).
-4. The remaining v1 Library work: batch-export metadata, leftovers, then
-   the polish pass. Library Looks, linked photos and portable projects are
-   deferred to v2 (Steve, October 21, 2026). See
-   [photo-library](modules/photo-library.md).
-5. **V1 local adjustments** (Steve, October 21, 2026): add a healing brush
-   and a hue-selection mask. Both are built. Steve accepted Retouch on December 18. See
-   [grade](modules/grade.md).
+### V1.1 and later
 
-### Next performance round: heavy Film looks with Denoise (Steve, November 14, 2026)
+Use the qualified v1 build as the reference. Update general dependencies,
+RAW development, colour science and codecs one at a time. Bring an update
+forward only for a specific security, compatibility or correctness need.
 
-December 20 update. The [Neo Grade replay](../technical/v1/scorecard.md#neo-grading-replay--v1-114)
-now covers edits followed by zoom, pan and Fit. Use the [test chooser](../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
-to distinguish that workflow from individual slider checks. Other realistic
-workflows remain proposals.
+Plan the [five large-file refactors](../technical/code-map.md#after-v1)
+as a separate v1.1 engineering project. Verify each extraction independently.
+Keep focused fixes for v1 defects in scope. Existing v2 feature decisions
+in section 3 stand.
 
-November 14 report. On the MacBook Neo
-(minimum hardware), editing works with many Film look adjustments stacked
-together with Denoise, but it is slow. In Steve's November 14 manual test,
-Tone changes took about 2–3.7 s at 100% zoom; Fit was faster but still
-sluggish. Steve expected some slowness here, but this case is the next
-target: heavy Film stacks plus Denoise at Fit and 100%, measured on the
-Mac first. See [film-look](modules/film-look.md) and
-[grade](modules/grade.md).
+### Earlier priorities and evidence
 
-### To do: briefs to write (November 8, 2026)
-
-Found during the November 8 release check. Each needs a brief before work starts.
-
-1. **GPU exports may not repeat exactly.** Two GPU renders of the same grade
-   came out noticeably different (possibly tiling that depends on free
-   graphics memory). Affects export; Proof reuses the export's render, so
-   it no longer shows the difference. See
-   [export-and-proof](modules/export-and-proof.md).
-   November 11 W5: not reproduced with independent sessions and 3/2 GiB
-   admission caps (byte-identical files); cause still unconfirmed. Core
-   repeatability regression added; no rendering change.
-2. **Library delete, rename and move are slow.** About 10 seconds each with
-   Steve's cache, and saving marks or settings waits during that time. See
-   [photo-library](modules/photo-library.md).
-3. **Film export mismatch.** The GPU preview's half-precision shader limit
-   (the known film-stock-parity failure). Waiting on Steve: do the shader
-   work, or leave it as a known limit. See [film-look](modules/film-look.md).
+- **October 18–26.** Earlier priorities covered [GPU delivery](../technical/archive/briefs/codex-brief-gpu-delivery-build-2026-10-18.md),
+  [prepared-folder culling](modules/photo-library.md#prepared-folder-fullscreen-culling-october-25-2026),
+  [zero RAW starting exposure](modules/import-and-raw.md), batch metadata,
+  Heal and local hue selection. For culling, preparation means pictures are
+  ready to display while rating a folder of 200–300 photos. Logs help locate
+  delays. Steve judges the result on screen.
+- **November 8 release check.** Two GPU exports differed. The cause was
+  unconfirmed. Proof shared the render, so it could miss the difference.
+  Independent sessions with 3/2 GiB admission caps produced identical files
+  on November 11. Keep the [repeatability check](modules/export-and-proof.md) and the
+  original report. The same review recorded [file operations](modules/photo-library.md)
+  taking about ten seconds with Steve’s cache and the [Film Look](modules/film-look.md)
+  half-precision limit. Use the live register for their current disposition.
+- **November 14–December 21.** Steve saw Tone changes take about 2–3.7 s
+  at 100% with heavy Film Look and Denoise on the Neo. The
+  [Grade replay](../technical/v1/scorecard.md#neo-grading-replay--v1-114)
+  covers edits followed by zoom, pan and Fit. See the [later results](../technical/v1/scorecard.md#december-21-neo-performance-pass)
+  and [test chooser](../../codebase/tests/performance/README.md#choosing-a-grade-test-on-the-neo)
+  before scheduling checks.
 
 ## 7. Waiting on Steve
 
@@ -423,7 +414,9 @@ Found during the November 8 release check. Each needs a brief before work starts
 | V2 Library Looks: one menu or two | Deferred decision | Photo Library |
 | Nested tags | Unapproved idea outside the stabilisation checklist | Photo Library |
 | [Match during editing](#v1-manual-testing) | V1-025 | Grade |
-| First Clean Grain drag at 100%, zoom flicker and export waits | V1-030, V1-031 and V1-033 | Grade and Export |
+| First Clean Grain drag at 100%, zoom flicker and export waits | V1-031 and V1-033 | Grade and Export |
+| Clean Grain portrait and lettering, pan after editing | V1-105 and V1-116 | Denoise and Preview |
+| Missing design tokens | Review proposed values before introduction under V1-126 | Grade and Desktop |
 | Fast Film Look, Grain, Looks and separate Bloom | V1-053 and V1-054 before main | Film Look and Grade |
 | Match SDR highlights and stronger headroom | V1-055, separate from PC fit safety in V1-019 | Grade |
 | Desaturation, Tone, Black & White, HSL and local hue | V1-056 through V1-059 | Grade |

@@ -1075,8 +1075,11 @@ failed the reserve check.
    `desktop/main.js` creates the hidden `gpu-delivery.html` window; delivery
    implementation and qualification are recorded in Export and Proof.
 2. Measure Crop and Rotate cost if Steve finds them slow.
-3. **V1-031 · Cold zoom and Film Look.** Check the [shared Fit
-   work](denoise.md#december-21--unfinished-fit-work) and long cold waits. See the [replay plan](../../technical/v1/scorecard.md#december-21-neo-performance-pass).
+3. **V1-031 · Slider feedback and SDR flicker.** Resume after the
+   [security and token work](../../technical/briefs/v1-stabilization.md#v1-work-order).
+   Keep the [December 21 acceptance](../../technical/v1/scorecard.md#december-21-neo-performance-pass)
+   of warm zoom and Film Look. Recheck affected paths on the new Electron
+   runtime. Preserve the [cold Fit evidence](denoise.md#december-21--unfinished-fit-work).
 4. Linux HDR gradient dithering.
 5. The "Later" performance rows, when Steve asks.
 6. Narrow Grade's out-of-memory/timeout retry classification to established

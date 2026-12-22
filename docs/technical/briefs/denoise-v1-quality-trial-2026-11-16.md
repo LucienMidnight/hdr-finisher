@@ -1,5 +1,9 @@
 # Brief: a much better Denoise for v1 (quality trial)
 
+> **Historical plan.** Keep the evidence and decisions below in their
+> original context. For v1 work use the [December 22 priorities](../../product/PRD.md#6-release-priorities)
+> and [current handoff](../v1/status.md) for the branch, sequence and open checks.
+
 - **Owner:** Steve. **Coordinator:** Claude (this branch). **Workers:** Codex.
 - **Started:** November 16, 2026. **Branch:** `feat/denoise-v1` (from
   `feat/watermark-and-library-polish`). Keep all work on this branch; another
