@@ -573,13 +573,153 @@ Initial catalogue check clean. Preserve output, photos and archived evidence.
 One integration and test owner. Use grouped fast checks and serial locked
 interface checks. No release, timing sweep or change to output contracts.
 
-- [ ] Public release, GitHub metadata, setup, first photo and manual
-- [ ] Current technical docs, PRDs, links, maps and historical boundaries
-- [ ] Full tracked tree, hidden files, duplicate assets, paths, prototypes and packaging
-- [ ] Python, desktop, frontend, native, shaders, scripts and workflows
-- [ ] Dead code, comments, ownership and November/December deferrals
-- [ ] Tokens, themes, scale, splash, dialogs, panels and generated controls
-- [ ] Help coverage, keyboard access, copy and catalogue
-- [ ] Dependencies, notices, tools, CI and version decisions
-- [ ] Tests, inventory, prevention checks and agent guidance
-- [ ] Integrated verification, final diff, decisions and handoff
+- [x] Public release, GitHub metadata, setup, first photo and manual
+- [x] Current technical docs, PRDs, links, maps and historical boundaries
+- [x] Full tracked tree, hidden files, duplicate assets, paths, prototypes and packaging
+- [x] Python, desktop, frontend, native, shaders, scripts and workflows
+- [x] Dead code, comments, ownership and November/December deferrals
+- [x] Tokens, themes, scale, splash, dialogs, panels and generated controls
+- [x] Help coverage, keyboard access, copy and catalogue
+- [x] Dependencies, notices, tools, CI and version decisions
+- [x] Tests, inventory, prevention checks and agent guidance
+- [x] Integrated verification, final diff, decisions and handoff
+
+### Coverage and results
+
+Review closed at `08920d3a` on the Neo. The checklist records the maintenance
+pass, including review of the [November findings](../reports/sprint-cleanup-audit-2026-11-29.md)
+and [December PC triage](../audits/2026-12-05-pc-phase6-triage.md). Physical platform checks and decisions below remain open.
+
+| Area | Evidence and action |
+|---|---|
+| Root, .github, codebase, docs, packaging and prototypes | 2,624 tracked paths at review. Checked names, duplicate blobs, binary and generated content, ignored outputs and case portability. Removed 20 static Afacad and two unused Plex faces plus the unused family's licence. Kept the variable pair, all active weights and licences, watermark fonts, design references, prototypes, sample images, independent implementations and historic evidence. No changes to originals, user files, machine settings or installed packages. |
+| Backend, Library and cache | Consolidated cache identities on move and duplicate fingerprint work. Removed unused aliases, worker pool, imports and test-only conversions and blurs. Tests cover production upload bytes, pyramid results and the memory endpoint. Two reproductions returned stale strip pixels or peaks before `eb3540df`. Both cached and fresh work now check the source before publishing. |
+| Frontend, desktop and shaders | Removed unused GPU state and three uncalled WGSL helpers after checking generated strings and pins. Retained CPU, hardware, diagnostic and recovery paths. Removed assignment notes and stale history. Fixed tag replacement, dismissal and keyboard selection, dialog close cleanup and preset-specific warnings. No new default keybindings, pixel algorithms, budgets or project conversions. |
+| Interface | Reviewed Library, Single, Grade and both lanes, RAW, geometry, masks, Retouch, Denoise, Film Look, Bloom, scopes, overlays, Proof, Export, dialogs, errors, preferences and splash in source. Checked generated rows, help inheritance and conditional states separately. Linked 18 sliders to labels, added wheel descriptions, corrected value entry and compare help and clarified disabled masks, formats and quality. Tooltip catalogue clean before and after, 1,247 → 1,253 sources. Dynamic names, native menus and individual options still need judgement. |
+| Design | Used existing matching tokens. PostCSS found 31 declarations using colour mixes and 32 literal corner sizes (1, 2, 4, 7 or 12 px, including top corners). Current radii are 3, 5, 6 and 999 px. Preserve the current appearance pending approval. Reviewed 41 lines with important overrides, including layout and transient states. Image samples, picker colours and overlays are data. No new tokens or exemptions. |
+| Public documentation and product records | Compared public tag and downloadable assets, current guide, controls, PRDs, architecture, code and documentation maps, setup, workflow, shortcuts, formats, troubleshooting, platform limits and PC handoff. Corrected save, match, clipping, local tools, shared curve scale, Peak, Bloom, Denoise and Proof. Linked a retired source to its tagged version. Preserved dated findings and public release notes. Added local issue forms. |
+| Engineering checks | Ruff across Python, ESLint inspection of script, CommonJS and module sources, PostCSS and syntax/contract checks. Review included dynamically injected globals, destructuring, native bindings, fixtures and vendored code. The focused Ruff backend rules in [development](../development.md#checks-on-changes) pass. Broader exploratory diagnostics are not a zero-warning gate. Bash syntax and ShellCheck, four production C files with Clang, YAML, XML, npm manifests and spec file selection checked. PowerShell and Windows C++ tools inspected only. |
+| Prevention | `npm run check:maintenance` from codebase runs in deterministic CI. Isolated negative examples caught broken file and heading links, reserved paths, stale versions, manifests and missing offline hashes. Editor and splash token checks cover typography and literal CSS colours. Real app tests inspect slider labels and help even in collapsed panels. Updated driver briefs, removed two personal Desktop defaults and refreshed 466 file records from isolated reports. Missing reports fail before replacing inventory. Existing measurement history retained. |
+
+**Verification.** Complete phased Python on installed Python 3.12.16 passed
+5,689 parallel and 53 serial, with 117 skips. The FastAPI test client reports
+the Starlette httpx deprecation in both phases. Skips include Windows-only
+behaviour, optional GALOSH and ONNX research tools, native AVIF and private or
+large input cases. Editor passed 2,029, one Windows DLL exit-code skip.
+Desktop passed 73. Both JavaScript suites repeated with the same results.
+The last Python edits were comments and a film docstring. Executable syntax
+trees matched and 310 focused tests passed. No tolerance changes.
+
+**Locked app checks.** One at a time, with disposable profiles and the shared
+GPU lock. `webgpu-shader-compilation`, `photo-library-stage-b`, `batch-export-ui`,
+`theme-settings`, `grading-value-entry` and `ui-picker-help-selects` passed.
+No unexpected CPU recovery. A stale metadata field access stalled the first
+launch. Library setup initially waited for the wrong temporary path. The help
+check initially expected a hidden control to show a popup. Fixed the access,
+used disposable Library copies with explicit readiness and tested hidden
+sources separately from visible help. All three themes, normal 1408 × 794
+and minimum 1100 × 720 window coverage on the Mac at 2×. No complete
+theme-by-scale matrix, physical Windows/Linux run, package build, slow sweep
+or release qualification. Scratch output 42.4 GB at start and finish.
+
+### Dependency review
+
+December 22 snapshot from the local environment, manifests, npm audit, PyPI
+and upstream release records. Versions below are candidates for testing.
+The public tag remains v0.9.4. Use a clean environment per platform and
+record a constraints file from each accepted build. A floating install can
+otherwise select a different stack from the one tested here.
+
+- `06bc899d` and `2b97fc05` align Playwright's floor at 1.62.1 and Flatpak
+  application metadata at 0.9.4. Updated resolved xmldom 0.8.14 → 0.8.15,
+  js-yaml 4.3.1 → 4.3.3 and cross-spawn 7.0.6 → 7.1.2 where present, then
+  compatible brace-expansion, fast-uri, http-cache-semantics, semver and
+  undici releases. Verified tarball digests and clean installs with scripts
+  disabled (287 desktop, 284 offline Flatpak). The root browser tools have
+  zero npm findings. Desktop and Flatpak each report the same 11 affected
+  packages (six high, five moderate), including parent packages. Residual
+  issues involve [Electron](https://github.com/advisories/GHSA-qmv3-fv6v-rmhq),
+  [tar](https://github.com/advisories/GHSA-7c32-79xj-j3jp),
+  [plist](https://github.com/advisories/GHSA-rwwr-mcmf-whxp),
+  [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+  [semver](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+  Re-audit the complete builder tree before release. Avoid forcing major
+  versions under consumers with incompatible ranges.
+- The Flatpak offline recipe now supplies pyvips 3.2.0 and pyvips-binary
+  8.18.7 plus isolated build inputs. All six distribution hashes checked
+  against PyPI, Linux wheel resolution checked, synthetic import and read
+  added to the build. Linux execution still required. Retain replaceable
+  native libraries, LGPL notices and source access. Check bundle contents
+  on each OS, including ExifTool, Perl, fonts, Lensfun and the Windows
+  runtimes. Tracked DLLs and EXEs need a reproducible build provenance
+  record before replacement. No downloaded binaries committed.
+- Flatpak's generated sources differ from the Neo. They include FastAPI
+  0.141.1, Starlette 1.6.0, NumPy 2.5.2, imagecodecs 2026.8.16, OpenEXR
+  3.4.15 and pillow-heif 1.5.0. Regenerate and test on Linux when updating.
+  Check native Denoise and gain-map helpers separately from their fallback
+  paths. Keep Freedesktop 25.08, Electron BaseApp, Zypak and Node 24
+  together until a clean sandbox launch, portal and Wayland check.
+- [Electron releases](https://releases.electronjs.org/) and
+  [support calendar](https://releases.electronjs.org/schedule).
+  43.4.0 / Chromium 150.0.7871.224 → 45.8.2 / 156.0.8078.159.
+  43.10.1 is a short bridge (January 5 end of support), 44.13.3 ends
+  March 2 and 45 ends April 27, 2027. Test the supported landing version
+  at implementation time. Pair with builder 26.15.3 → 26.18.0 and
+  Playwright 1.62.1 → 1.66.1 in separate steps.
+- [Node](https://nodejs.org/en/about/previous-releases) 22.23.5 with npm
+  10.9.9 on the Neo. Prefer the CI 24 LTS line (24.24.0) for reproducible
+  development over moving straight to 26.15.1 and npm 12.2.3. Checkout,
+  setup-node and upload-artifact use current v7 majors. Test setup-python
+  6 → 7.1 and download-artifact 7 → 8.0.2 with cross-job artifact and
+  checksum handling. Only publication has write permission.
+- [Python](https://www.python.org/downloads/) keep 3.12 for ABI compatibility,
+  align Flatpak 3.12.11 to 3.12.16 after a Linux build, defer 3.15.3.
+  [pytest advisory](https://github.com/advisories/GHSA-6w46-j5rx-g56g)
+  and [setuptools advisory](https://github.com/advisories/GHSA-xmj3-9gf7-h52w)
+  put fixed versions outside current caps. Test pytest 8.4.2 → 9.2.0
+  (minimum 9.0.3) and setuptools 81 → 84.2.1 (minimum 84.1).
+  Keep xdist 3.8.0 until 3.9.0 passes the memory policy. Verify private
+  distutils compiler access on Windows. PyInstaller 6.22.3 unchanged.
+- Local HTTP stack, installed → upstream candidates. FastAPI 0.162.6 →
+  0.168.4, Uvicorn 0.54 → 0.58, python-multipart 0.0.33 → 0.0.37,
+  Pydantic 2.14.3 → 2.14.4, Starlette 1.10 → 1.11.2, httpx 0.28.1 →
+  0.29. Keep OpenTelemetry 1.45.2 below 1.46 until request tests exclude
+  the 500 response regression seen with 1.46.0 when testing 1.46.2. Address the test-client
+  warning as part of this update. `pip check` passed the present install.
+- [Pillow](https://pypi.org/project/Pillow/) 11.3.0 → 13.0.0 and
+  [pillow-heif](https://pypi.org/project/pillow-heif/1.9.0/) 1.8.1 → 1.9.0
+  together. Verify the actual wheel carries the [libheif security fixes](https://github.com/strukturag/libheif/releases/tag/v1.23.7)
+  beyond 1.23.6. Track [ImageMath](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+  separately. No app use found. Check metadata, orientation, profiles and
+  Apple gain maps on all platforms before relaxing the Pillow cap.
+- Freeze pixel dependencies until reference comparisons. NumPy 2.5.4 →
+  2.5.5, tifffile 2026.11.12 → 2026.12.12, ImageIO 2.38.1 → 2.39,
+  OpenEXR 3.5.4 → 3.5.5, rawpy 0.27.1 → 0.28 (LibRaw 0.22.1 →
+  0.22.3), OpenCV 5.0.0.93 → 5.1.0.95, libvips 8.18.7 → 8.18.8.
+  Keep imagecodecs 2026.11.11, lensfunpy 1.18, colour-science 0.4.7
+  and ExifRead 3.5.1. Check [libavif 1.4.2](https://github.com/AOMediaCodec/libavif/releases)
+  against 1.4.1 for tiled images and [libultrahdr 2.0.2](https://github.com/google/libultrahdr/releases)
+  against ad4a92ee. Keep Windows libjxl metadata SDK 0.12 separate from
+  imagecodecs' 0.13 until profile tests pass. Compare ExifTool vendored
+  13.59.3 → 13.69.0 with fresh hashes and metadata round trips.
+
+### Decisions and follow-up
+
+| Recommendation | Alternative and trade-off | Engineering estimate |
+|---|---|---|
+| Prioritise supported Electron, then builder and browser tests. Check preload isolation, startup, HDR presentation, GPU recovery and encoded Proof on real hardware. | A same-major patch buys very little time. A major change carries Chromium rendering and packaging risk. | 2–4 days plus platform access |
+| Qualify Pillow and HEIF fixes before public distribution. Hold other codec and RAW changes for independent pixel comparisons, including the exact ceiling and Proof identity. | Keeping the stack preserves existing results but leaves decoder risks. A wholesale refresh makes changes difficult to attribute. | 1–2 days for HEIF, 3–5 more for other codecs |
+| Update Python build and test tools in isolation, then align Linux and CI. | Holding old caps leaves advisories. Changing everything at once risks compiler, test selection and request failures. | 1–2 days plus target builds |
+| Approve exact semantic tokens for repeated mixed colours and missing radii after visual review. | Use nearest tokens only if a visible change is acceptable. Keeping current CSS retains the drift. | Half to one day plus review |
+| Keep the five large files intact through v1. Revisit parameter packing, WGSL composition, adjustment stages, source ownership and delivery staging separately. | Splitting now could simplify navigation but risks texture lifetime, shader identity, cache invalidation or transaction order. Require shader pins, CPU/GPU checks, race tests and exact Proof/export comparisons per extraction. | 1–3 days per boundary after v1 |
+| Publish the description below with approved demonstration media when ready. | A text-only page is safe while screenshots may reveal private photos or an unreleased interface. | Under half a day with approved inputs |
+
+Suggested GitHub description
+
+> “Desktop HDR photo editor for RAW and rendered images. Grade HDR and SDR, proof the result and export gain-map JPEG or AVIF, or direct HDR JPEG XL.”
+
+Keep the existing topics and consider `photo-editor`, `raw-processing`, `gain-map`, `ultra-hdr`, `jpeg-xl`, `webgpu`.
+Use a rights-cleared photo with a release-matched Grade view and SDR comparison.
+No remote changes. Leave natural memory pressure and performance work in
+their existing rows. See [PC follow-ups](../pc-followups.md) and V1-051
+for target packages, actual displays and candidate qualification.
