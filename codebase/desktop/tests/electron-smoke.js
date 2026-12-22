@@ -119,6 +119,19 @@ async function main() {
     }
     // The Library owns the start screen; the shared import input is the ready signal.
     await window.waitForFunction(() => document.body?.dataset.ready === "true", null, { timeout: 60000 });
+    // Hidden helper windows can appear or navigate between checks. Keep
+    // native actions tied to the exact page whose layout we assert.
+    const mainWindow = await electronApp.browserWindow(window);
+    const resizeMain = (width, height) => mainWindow.evaluate((win, size) => win.setSize(...size), [width, height]);
+    const waitForTitle = (timeout) => mainWindow.evaluate(async (win, timeout) => {
+      const deadline = Date.now() + timeout;
+      let title = win.getTitle();
+      while (title !== "HDR Finisher" && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        title = win.getTitle();
+      }
+      return title;
+    }, timeout);
     checkpoint("window ready");
     // The editor opens once a picture is loaded; the Library covers it until then.
     await window.locator("#file-input").setInputFiles(sourcePath);
@@ -128,12 +141,12 @@ async function main() {
     const nativeMacChrome = process.platform === "darwin";
     const selectMenuItem = async (menuLabel, itemLabel, customMenuLabel, selector) => {
       if (nativeMacChrome) {
-        await electronApp.evaluate(({ Menu, BrowserWindow }, { menuLabel, itemLabel }) => {
+        await electronApp.evaluate(({ Menu }, { menuLabel, itemLabel, mainWindow }) => {
           const item = Menu.getApplicationMenu()?.items.find((item) => item.label === menuLabel)
             ?.submenu?.items.find((item) => item.label === itemLabel);
           if (!item || !item.enabled) throw new Error(`Native menu item unavailable: ${menuLabel} > ${itemLabel}`);
-          item.click(undefined, BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")));
-        }, { menuLabel, itemLabel });
+          item.click(undefined, mainWindow);
+        }, { menuLabel, itemLabel, mainWindow });
       } else {
         await window.getByRole("button", { name: "Application menus", exact: true }).click();
         await window.locator(".window-menu-trigger").filter({ hasText: customMenuLabel }).hover();
@@ -144,10 +157,10 @@ async function main() {
       assert.equal(await window.locator(".window-chrome").isVisible(), false);
       assert.equal(await window.locator(".window-menu-bar").isVisible(), false);
       assert.equal(await window.locator(".window-controls").isVisible(), false);
-      const nativeWindow = await electronApp.evaluate(({ BrowserWindow, Menu }) => ({
-        titleBarHeight: BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).getBounds().height - BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).getContentBounds().height,
+      const nativeWindow = await electronApp.evaluate(({ Menu }, win) => ({
+        titleBarHeight: win.getBounds().height - win.getContentBounds().height,
         menus: Menu.getApplicationMenu().items.map((item) => item.label),
-      }));
+      }), mainWindow);
       // November 6 unified toolbar: inset traffic lights sit over the content
       // (titleBarStyle hiddenInset), and the toolbar leaves room for them. The
       // bounds/content difference varies while the window settles, so it is not checked.
@@ -155,7 +168,7 @@ async function main() {
       assert.ok(nativeWindow.menus.includes("File"));
       assert.ok(nativeWindow.menus.includes("Window"));
     }
-    await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).setSize(1100, 720));
+    await resizeMain(1100, 720);
     await window.waitForFunction(() => document.querySelector(".app-shell")?.classList.contains("compact-workspace"));
     const compactLayout = await window.evaluate(() => ({
       horizontalOverflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -193,16 +206,7 @@ async function main() {
     await window.screenshot({ path: path.join(outputDirectory, "metadata-overlay-compact.png") });
     await window.keyboard.press("Escape");
     assert.equal(await window.title(), "HDR Finisher");
-    const initialNativeTitle = await electronApp.evaluate(async ({ BrowserWindow }) => {
-      const deadline = Date.now() + 30000;
-      let title = "";
-      while (Date.now() < deadline) {
-        title = BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html"))?.getTitle() || "";
-        if (title === "HDR Finisher") break;
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      return title;
-    });
+    const initialNativeTitle = await waitForTitle(30000);
     assert.equal(initialNativeTitle, "HDR Finisher");
     assert.equal(await window.locator(".window-chrome").isVisible(), false);
     assert.equal(await window.locator(".top-bar").isVisible(), true);
@@ -250,11 +254,8 @@ async function main() {
     for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1600, 900], [1920, 1080]]) {
       // The OS may clamp or adjust the size later (macOS CI's small screen); poll until
       // the page matches the window's current content size (a fixed pause raced on CI).
-      const mainContentSize = () => electronApp.evaluate(({ BrowserWindow }) => {
-        const bounds = BrowserWindow.getAllWindows().find((item) => !item.webContents.getURL().includes("gpu-delivery.html")).getContentBounds();
-        return [bounds.width, bounds.height];
-      });
-      await electronApp.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows().find((item) => !item.webContents.getURL().includes("gpu-delivery.html")).setSize(...size), [width, height]);
+      const mainContentSize = () => mainWindow.evaluate(win => win.getContentSize());
+      await resizeMain(width, height);
       for (const deadline = Date.now() + 10000; ;) {
         const [content, page] = await Promise.all([mainContentSize(), window.evaluate(() => [window.innerWidth, window.innerHeight])]);
         if (Math.abs(content[0] - page[0]) <= 1 && Math.abs(content[1] - page[1]) <= 1) break;
@@ -322,7 +323,7 @@ async function main() {
       if (layout.leftHeaderHeight !== null) assert.equal(layout.leftHeaderHeight, 40, `Left header height changed at ${width}x${height}`);
       assert.ok(Math.abs(layout.gradeBottom - layout.viewport[1]) <= 1, `Right rail left a bottom shape/gap at ${width}x${height}: ${JSON.stringify(layout)}`);
     }
-    await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).setSize(1800, 900));
+    await resizeMain(1800, 900);
     await window.waitForFunction(() => !document.querySelector(".app-shell")?.classList.contains("compact-workspace"));
     await window.screenshot({ path: path.join(outputDirectory, "custom-shell-full.png") });
     await window.screenshot({ path: path.join(outputDirectory, "custom-shell-top.png"), clip: { x: 0, y: 0, width: 1800, height: 138 } });
@@ -332,7 +333,7 @@ async function main() {
       await window.screenshot({ path: path.join(outputDirectory, "custom-shell-file-menu.png"), clip: { x: 0, y: 0, width: 520, height: 360 } });
       await window.keyboard.press("Escape");
     }
-    await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).setSize(1100, 720));
+    await resizeMain(1100, 720);
     await window.waitForFunction(() => document.querySelector(".app-shell")?.classList.contains("compact-workspace"));
     assert.equal(await window.evaluate(() => typeof window.require), "undefined");
     const environment = await window.evaluate(() => window.hdrFinisherDesktop.environment());
@@ -805,16 +806,7 @@ async function main() {
     assert.equal(savedProject.global_adjustments.shared.false_color_ceiling_nits, 1000);
     assert.equal(Object.hasOwn(savedProject.global_adjustments.shared, "overlay_preset"), false);
     // The saved state reaches the native title asynchronously.
-    const savedNativeTitle = await electronApp.evaluate(async ({ BrowserWindow }) => {
-      const deadline = Date.now() + 10000;
-      let title = "";
-      while (Date.now() < deadline) {
-        title = BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html"))?.getTitle() || "";
-        if (title === "HDR Finisher") break;
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      return title;
-    });
+    const savedNativeTitle = await waitForTitle(10000);
     assert.equal(savedNativeTitle, "HDR Finisher");
     await selectMenuItem("File", "Open project…", "File", "#project-open");
     await window.locator("#directory-browser").waitFor({ state: "visible" });
@@ -869,7 +861,7 @@ async function main() {
     await window.evaluate(() => exportCurrentSession());
     assert.deepEqual(fs.readFileSync(exportPath), beforeCancel);
 
-    const nativeTitle = await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => !win.webContents.getURL().includes("gpu-delivery.html")).getTitle());
+    const nativeTitle = await mainWindow.evaluate(win => win.getTitle());
     process.stdout.write(JSON.stringify({ environment, projectPath, exportPath, title: nativeTitle, capabilities }) + "\n");
     passed = true;
   } catch (error) {

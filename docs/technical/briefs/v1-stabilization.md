@@ -159,6 +159,19 @@ passed 73. Refreshed inventory and catalogue. Steve approved waiting
 for full import headroom on the affected previews. Track that separately
 as V1-129.
 
+On `3249e1ac`, the [unpacked arm64 app](../../../codebase/output/v1-125/build.log)
+passed strict local signature and revision checks. All four native helpers
+loaded. The ASAR contained 40 entries and no npm modules. The first
+launcher used a second copy of Playwright outside the test wrapper.
+Using the runner's own copy exposed a [resize timeout](../../../codebase/output/v1-125/resize-timeout.log).
+A secondary window reached 1100 points while the editor stayed at 1800.
+Bind native checks to the editor page's window throughout. With the same
+package, [smoke](../../../codebase/output/v1-125/smoke.log) passed the
+runtime and decoder checks, edit, save, export, overwrite protection,
+cancellation and shutdown. GPU disabled. The 851-point screen height
+excluded the three larger layouts. Retain the failed profiles under
+`codebase/output/v1-125/failed-smoke` for investigation.
+
 ## December 22 · V1-124 Python tools
 
 Neo coordinator from `18dd98df`. Pin pytest 9.2.0 and setuptools 84.2.1
