@@ -87,7 +87,8 @@ async function main() {
   // The smoke runner may execute inside a nested Windows/Linux sandbox where
   // Chromium's own process sandbox cannot initialize. This switch is confined
   // to test launches and is never applied by the packaged application itself.
-  const launchArgs = packaged ? ["--no-sandbox"] : ["--no-sandbox", "."];
+  const launchArgs = process.platform === "darwin" ? [] : ["--no-sandbox"];
+  if (!packaged) launchArgs.push(".");
   const testOzonePlatform = process.env.HDR_FINISHER_TEST_OZONE_PLATFORM;
   if (["x11", "wayland"].includes(testOzonePlatform)) launchArgs.push(`--ozone-platform=${testOzonePlatform}`);
   const diagnostics = [];
@@ -335,6 +336,8 @@ async function main() {
     await window.waitForFunction(() => document.querySelector(".app-shell")?.classList.contains("compact-workspace"));
     assert.equal(await window.evaluate(() => typeof window.require), "undefined");
     const environment = await window.evaluate(() => window.hdrFinisherDesktop.environment());
+    assert.equal(environment.electronVersion, require("../package.json").devDependencies.electron);
+    checkpoint(`Electron ${environment.electronVersion}`);
     assert.equal(environment.apiVersion, 2);
     assert.equal(environment.packaged, packaged);
     assert.equal(typeof environment.sessionType, "string");

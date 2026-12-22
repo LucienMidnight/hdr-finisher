@@ -6,6 +6,13 @@ The security and token work is approved for v1 and remains open.
 The October remediation plan and the private Mac build do not set the
 current release sequence.
 
+## December 22, 2026 · Electron 45
+
+Desktop and offline Flatpak pin Electron 45.8.2. Check the actual running
+version in development and package smoke tests. Startup checks the OS
+sandbox on macOS and Windows, the isolated bridge and absence of Node
+access in the page. See [V1-122](../../technical/briefs/v1-stabilization.md#december-22--v1-122-electron-runtime).
+
 ## December 22, 2026 - Packaging maintenance
 
 The Flatpak recipe supplies the Library's pinned pyvips stack offline
@@ -575,11 +582,9 @@ investigation; the test remains failing.
 
 ## 5. Open work, in order
 
-1. **Runtime security (V1-122).** Move from Electron 43.4.0 to a supported,
-   patched release. The December target is 45.8.2. Verify the current patch
-   and support window first. Keep desktop and Flatpak in sync. Exercise
-   sandboxed preload, startup, shutdown, WebGPU, HDR presentation, memory,
-   recovery and encoded Proof before relying on earlier measurements.
+1. **Runtime qualification (V1-051).** Check support and security again at
+   freeze. Verify Electron in each package and repeat hardware checks on
+   Windows, Linux and the Neo. Keep the Library pressure failures open.
 2. **Decoders (V1-123).** Apply the [import requirements](import-and-raw.md#decoder-security)
    to the libraries actually loaded on each target.
 3. **Build and test security (V1-124).** Validate fixed pytest and setuptools

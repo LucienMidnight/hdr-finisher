@@ -46,6 +46,45 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-122 Electron runtime
+
+Neo coordinator from `b99e79ff`. Keep the December 18 installer and the
+December 21 measurements as historical comparisons. Only Electron changed
+in the dependency trees. Builder 26.15.3 and Playwright 1.62.1 stayed fixed.
+
+[Electron 45.8.2](https://releases.electronjs.org/release/v45.8.2) was
+the latest stable patch at selection. The [support schedule](https://releases.electronjs.org/schedule)
+lists April 27, 2027 as the tentative end of support. Recheck before
+freeze. This version is outside the [sandboxed preload advisory](https://github.com/advisories/GHSA-qmv3-fv6v-rmhq)
+range. The two npm audits each dropped from 11 to 10 affected packages.
+Electron cleared. Five high and five moderate findings remain in the build
+trees, including parents. V1-125 owns their disposition.
+
+Verified a clean 287-package desktop install and an isolated 284-package
+offline install from the Flatpak sources on the Mac with install scripts
+disabled. The Linux x64 ZIP matched the release SHA-256 and contained
+45.8.2. The x64 and arm64 hashes agree with the npm package. Removed the
+unavailable Linux armv7l archive and its links. Linux support stays x86_64.
+Maintenance checks the ZIP selected by the offline build. V1-051 still
+needs actual Linux and Flatpak builds, sandbox, portal, Wayland and
+hardware WebGPU tests, Windows HDR hardware and the frozen Mac package.
+
+The 8 GB Neo ran 45.8.2 with Chromium 156.0.8078.159 and Node 24.24.0.
+[Three launches and missing backend](../../../codebase/output/v1-122/startup/report.json)
+passed with no survivors. The OS reported a sandboxed renderer, the frozen
+bridge answered and the page had no Node access. A [forced renderer crash](../../../codebase/output/v1-122/recovery.log)
+left a healthy backend and safe choices for unsaved work.
+[Simulated HDR → SDR → HDR](../../../codebase/output/v1-122/display.log)
+replaced each frame on WebGPU. [Ultra HDR JPEG](../../../codebase/output/v1-122/proof.log)
+passed all 11 GPU and forced-CPU cases, including independent full-size
+Proof, watermark identity, finished-pixel agreement and ceiling checks.
+The lossy codec diagnostics still include outside-target cases. Only the
+deliberate validation fault triggered Grade recovery.
+
+[Library evidence](../performance-table.md#december-22-2026--electron-45-on-the-neo)
+keeps reserve failures under V1-119 and a separate presentation failure
+under V1-128. Grouped verification and unpacked Mac check pending.
+
 ## December 21 · Neo performance pass from b719442e
 
 Use the [18-row scorecard](../v1/scorecard.md#december-21-neo-performance-pass)

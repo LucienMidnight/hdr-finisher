@@ -1,3 +1,32 @@
+## December 22, 2026 — Electron 45 on the Neo
+
+V1-122 from b99e79ff with the runtime patch. A18 Pro, 8 GB, AC, 1408 × 794,
+shared lock and disposable profiles. Electron 45.8.2 / Chromium 156.0.8078.159.
+[Startup](../../codebase/output/v1-122/startup/report.json) to enabled Add
+was 6.034 s on first launch after installation and 2.090–2.175 s on the next
+two. Health followed within 4 ms. Quit took 66–150 ms. Missing backend
+exited in 333 ms. Keep the first launch separate. No OS cache purge.
+
+V1-119, 90 s mixed Library Single, ten forward and ten back.
+[First run](../../codebase/output/quick-library-check/v1-122/report.json)
+completed all 20 with no fallback. Longest frame and timer gaps 200 and
+224 ms. **Failed reserve** at 1.025 GB during DSC00264.ARW GPU development
+after DJI_0072.DNG. The app peaked at 2.704 GB, including 1.874 GB in
+the GPU helper. DJI_0071.DNG took 19.407 s to sharp. Its first source
+request waited 14.908 s for reserve, including time before selection.
+[Control](../../codebase/output/quick-library-check/v1-122-old/report.json)
+on the same code with Electron 43.4.0 / Chromium 150.0.7871.224 also
+failed during selected DSC00264. Mach 1.227 GB versus 2.577 GB by
+percentage, app 2.537 GB including 1.810 GB GPU helper. All 20 completed,
+no fallback. Frame and timer gaps failed at 702 and 722 ms. The control
+used the additional host trace. No speed comparison or reserve waiver.
+
+V1-128, [traced repeat](../../codebase/output/quick-library-check/v1-122-new/scenario.json)
+on Electron 45 stopped on step one. Single published DJI_0071-2.tif,
+cancelled that request about 6 ms later before presentation and started
+another draw of the same photo. Normal pressure throughout. No evidence
+of a different selection. Retain the failed presentation check.
+
 ## December 21, 2026 — Shared memory checks on the Neo
 
 V1-119 and the shared desktop relay. Development from e127c1f1, A18 Pro

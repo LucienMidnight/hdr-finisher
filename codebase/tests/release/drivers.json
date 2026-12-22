@@ -2781,7 +2781,7 @@
       "launch": {
         "method": "native"
       },
-      "brief": "Check the desktop window, import, editing and save flow in a disposable profile. On export, the Save dialog supplies a path. Check that Cancel protects the file there and that only explicit Overwrite replaces it. Use --packaged to check an unpacked app.",
+      "brief": "Check the running Electron version against the desktop pin, then test the window, import, editing and save flow in a disposable profile. The Mac keeps the Chromium sandbox enabled. On export, the Save dialog supplies a path. Check that Cancel protects the file there and that only explicit Overwrite replaces it. Use --packaged to check an unpacked app.",
       "expectedMinutes": {
         "win": null,
         "mac": null

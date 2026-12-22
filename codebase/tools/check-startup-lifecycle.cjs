@@ -1,5 +1,6 @@
 // Run through gpu-run-lock.py. Empty-app launch/quit regression, not a GPU driver.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const assert = require('node:assert/strict');
 const { Worker } = require('node:worker_threads');
 const { installOwnedLaunches, stopOwnedLaunches } = require('../tests/owned-electron-launch.cjs');
 installOwnedLaunches();
@@ -9,15 +10,36 @@ const desktop = path.resolve(__dirname, '../desktop');
 const out = path.resolve(__dirname, process.env.HDR_STARTUP_OUTPUT || '../output/startup-lifecycle');
 fs.mkdirSync(out, { recursive: true });
 const samples = [];
+async function checkRuntime(app, page) {
+  const runtime = await app.evaluate(({ app, webContents }, url) => {
+    const main = webContents.getAllWebContents().find(contents => contents.getURL() === url);
+    const pid = main.getOSProcessId();
+    const { sandboxed } = app.getAppMetrics().find(item => item.pid === pid);
+    const { electron, chrome, node } = process.versions;
+    return { electron, chrome, node, sandboxed, disabled: app.commandLine.hasSwitch('no-sandbox') };
+  }, page.url());
+  assert.equal(runtime.electron, require('../desktop/package.json').devDependencies.electron);
+  assert.equal(runtime.disabled, false);
+  // Electron reports OS sandbox status only on macOS and Windows.
+  if (process.platform !== 'linux') assert.equal(runtime.sandboxed, true);
+  const bridge = await page.evaluate(async () => ({
+    version: (await window.hdrFinisherDesktop.environment()).electronVersion,
+    frozen: Object.isFrozen(window.hdrFinisherDesktop),
+    node: typeof window.process !== 'undefined' || typeof window.require !== 'undefined',
+  }));
+  assert.deepEqual(bridge, { version: runtime.electron, frozen: true, node: false });
+  return runtime;
+}
+
 async function run(index, failure = false) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-finisher-test-startup-'));
-  let app, captured = [], usable_ms, healthy_ms, quit_ms;
+  let app, captured = [], usable_ms, healthy_ms, quit_ms, runtime;
   const start = Date.now();
   try {
     const env = { ...process.env, HDR_FINISHER_TEST_MODE: '1', HDR_FINISHER_USER_DATA_DIR: profile };
     delete env.ELECTRON_RUN_AS_NODE;
     if (failure) env.HDR_FINISHER_PYTHON = path.join(profile, 'missing-python.exe');
-    app = await _electron.launch({ executablePath: require(path.join(desktop,'node_modules/electron')), args: [desktop], env, timeout: 150000 });
+    app = await _electron.launch({ executablePath: require(path.join(desktop,'node_modules/electron')), args: [desktop], chromiumSandbox: true, env, timeout: 150000 });
     const pid = app.process().pid;
     if (failure) {
       await new Promise(resolve => app.process().once('exit', resolve));
@@ -36,6 +58,7 @@ async function run(index, failure = false) {
       const health = await page.evaluate(() => fetch('/health').then(r=>r.json()));
       if (health.status !== 'ok') throw Error('Unhealthy backend');
       healthy_ms = Date.now() - start;
+      runtime = await checkRuntime(app, page);
       captured = treeOf(listProcesses(), [{ pid, created: start }]);
       const quitting = Date.now();
       await app.close();
@@ -43,7 +66,7 @@ async function run(index, failure = false) {
     }
     const report = stopProcessTree(captured);
     if (report.survivors.length || report.notes.length) throw Error(JSON.stringify(report));
-    samples.push({ index, failure, usable_ms, healthy_ms, quit_ms, elapsed_ms: Date.now() - start, processes: captured, survivors: report.survivors });
+    samples.push({ index, failure, runtime, usable_ms, healthy_ms, quit_ms, elapsed_ms: Date.now() - start, processes: captured, survivors: report.survivors });
   } finally {
     stopOwnedLaunches();
     const logs = path.join(profile, 'logs/backend.log');

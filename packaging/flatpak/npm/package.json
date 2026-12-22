@@ -3,7 +3,7 @@
   "version": "0.9.4",
   "private": true,
   "dependencies": {
-    "electron": "43.4.0",
+    "electron": "45.8.2",
     "electron-builder": "26.15.3"
   }
 }

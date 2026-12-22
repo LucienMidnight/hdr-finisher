@@ -48,8 +48,18 @@ for (const item of Object.values(json('packaging/flatpak/npm/package-lock.json')
     report(`Flatpak tarball missing or changed: ${item.resolved}`);
   }
 }
-if (!sources.has(`https://github.com/electron/electron/releases/download/v${flatpak.dependencies.electron}/SHASUMS256.txt`)) {
+const electronRelease = `https://github.com/electron/electron/releases/download/v${flatpak.dependencies.electron}`;
+if (!sources.has(`${electronRelease}/SHASUMS256.txt`)) {
   report('Flatpak Electron checksums are out of date');
+}
+// The offline builder bypasses npm's runtime download and uses this ZIP directly.
+const archive = `electron-v${flatpak.dependencies.electron}-linux-x64.zip`;
+const runtime = sources.get(`${electronRelease}/${archive}`);
+const recipe = read('packaging/flatpak/io.github.LucienMidnight.hdr-finisher.yml');
+const dist = recipe.match(/-c\.electronDist=(\S+)/)?.[1];
+if (runtime?.['dest-filename'] !== archive || !/^[a-f0-9]{64}$/.test(runtime.sha256) ||
+    !dist?.endsWith(`/${runtime.dest}/${archive}`)) {
+  report('Flatpak Electron archive and build recipe must match the desktop runtime');
 }
 
 // Public and in-development versions can differ.
