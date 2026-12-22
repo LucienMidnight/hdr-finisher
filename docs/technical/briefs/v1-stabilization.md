@@ -92,6 +92,17 @@ Starlette test-client warning remains with the HTTP review. [Editor](../../../co
 passed 2,029 with one Windows skip. [Desktop](../../../codebase/output/v1-124/desktop.log)
 passed 73. Refreshed the inventory and catalogue.
 
+On `2385b3f8` the isolated [PyInstaller build](../../../codebase/output/v1-124/backend.log)
+started without prebuilt helper libraries. All four compiled and
+loaded from the [unpacked arm64 app](../../../codebase/output/v1-124/build.log).
+Verified its signature and embedded revision. The [packaged smoke test](../../../codebase/output/v1-124/smoke.log)
+passed decoder versions, import, editing, metadata, save, export,
+overwrite protection, cancellation and shutdown. It disables the GPU.
+No GPU driver directly tests pytest or setuptools. The 851-point screen
+height excluded 1440 × 900, 1600 × 900 and 1920 × 1080. V1-051 retains
+the frozen Mac, Windows, Linux and offline Flatpak builds and hardware
+checks. Inventory, catalogue and maintenance checks passed.
+
 ## December 22 · V1-123 image decoders
 
 Neo coordinator from `1a1a8049`. The Mac loaded Pillow 11.3.0,

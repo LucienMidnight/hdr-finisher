@@ -8,17 +8,16 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 22 · P2 4 · P3 0. 15 blocked across all phases.
+**Outstanding** — P0 0 · P1 21 · P2 4 · P3 0. 15 blocked across all phases.
 
-**Next · V1-124** — Test fixed pytest and setuptools versions in clean environments. Update affected constraints and setup or CI instructions.
+**Next · V1-125** — Re-audit runtime and build dependencies, including desktop and offline Flatpak. Assess each advisory against actual use.
 
-**Finish when** — Confirm test selection, memory policy, compiler helpers and build compatibility. Record platform checks still due under V1-051.
+**Finish when** — Fix applicable findings, document evidence for non-applicable findings and keep unresolved risks open. Verify clean installs and offline source integrity.
 
-Neo from 18dd98df. Both clean setups, compiler probes, selection, memory and full suites passed. Verify the unpacked app with a fresh native build.
+Recheck the [Pillow ImageMath advisory](../briefs/v1-stabilization.md#december-22--v1-123-image-decoders) against available patches and actual use.
 
 ## Current work
 
-- **V1-124 · Secure Python test and build tools** (P1, All, active)
 - **V1-125 · Resolve remaining applicable security findings** (P1, All, open)
 - **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
 

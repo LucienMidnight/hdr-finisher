@@ -1,3 +1,11 @@
+## December 22, 2026 — Python test runner on the Neo
+
+V1-124, `2385b3f8`, A18 Pro, 8 GB, Python 3.12.16, pytest 9.2.0 and
+xdist 3.8.0 with the automatic memory policy. The [complete local run](../../codebase/output/v1-124/python.log)
+with inventory reporting took 516 s including startup, 470 s in the
+parallel phase and 44 s serial. The new isolated low-memory runner
+case took 2.9 s. This records test duration only.
+
 ## December 22, 2026 — Image decoders on the Neo
 
 V1-123 from `1a1a8049`, A18 Pro, 8 GB, 1408 × 794, shared lock.
