@@ -14,9 +14,11 @@ Priority describes the risk being checked. Counts include tasks and unverified r
 
 **Finish when** — Verify all themes, relevant scales and interaction states including dialogs and splash. Record approvals, preserve data colours and demonstrate the regression checks.
 
+Neo coordinator from 647bd6e5. Exact matches and first appearance checks complete. Awaiting Steve’s approval of [missing values](../briefs/v1-stabilization.md#proposed-values-for-steve) before extraction.
+
 ## Current work
 
-- **V1-126 · Finish design-token compliance without changing appearance** (P2, All, open)
+- **V1-126 · Finish design-token compliance without changing appearance** (P2, All, active)
 
 ## Evidence and handoff
 

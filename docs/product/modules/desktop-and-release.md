@@ -6,6 +6,11 @@ Keep the package security checks open through qualification.
 The October remediation plan and the private Mac build do not set the
 current release sequence.
 
+The [V1-126 review](../../technical/briefs/v1-stabilization.md#december-22--v1-126-design-tokens)
+includes the pre-paint window backgrounds, splash mark, browser launcher
+and read-only browser Proof surround. Preserve the splash's independent
+dark startup palette and the light window's distinct pre-paint colour.
+
 ## December 22, 2026 · Packaging dependencies
 
 Desktop and offline Flatpak use tar 7.5.24 within electron-builder's

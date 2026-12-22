@@ -46,6 +46,101 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 22 · V1-126 design tokens
+
+Neo coordinator from `647bd6e5`. The acceptance limit is zero change to
+computed colours, typography, control dimensions, radii and effects for
+the same page, state, theme, accent and scale. Ignore animation time and
+photo content. The earlier stylesheet audit missed inline launcher rules
+and the read-only browser Proof page. The latter is page chrome only.
+Keep the media route, bytes, colour processing and all photo, picker,
+overlay and graph data unchanged.
+
+### Exact matches
+
+Reuse existing values for the 14 px select chevron, 17 px scope icon,
+round wheel mask ink, disabled opacity and component sheet title leading.
+Remove the duplicate strong and low accent calculations in JavaScript.
+The shared palette already responds to the selected accent in all three
+themes. No new token or exception has been approved.
+
+The [fast check](../../../codebase/tests/font-tokens.test.js) exercises
+12 deliberately bad examples and accepts data colours and token-based
+controls. The interim check limits findings by file and category while
+review is open. It cannot distinguish a replacement within the same
+count. Remove the pending entries as the values are approved and
+extracted. Preserve system colours in forced-colour mode.
+
+Electron on the Neo compared the live editor and embedded Library against
+`647bd6e5` at 1408 × 794 with 1, 1.25, 1.5 and 2 device pixel ratios.
+Modern Dark, Default Light and Studio Gray each used purple, blue-gray
+and a custom accent. Checked hover, keyboard focus, selected, disabled,
+generated sliders, pseudo-elements and the open Settings dialog. Also
+compared splash, launcher and browser Proof markup in isolated frames at
+all four scales. The first harness detached the font definitions and
+measured fallback widths. Keeping the same loaded fonts gave zero
+differences in the sampled computed styles and sizes. The separate theme
+driver passed selection, Library sync, keyboard outline and persistence.
+Local evidence is in `codebase/output/v1-126/{compare,themes}.log`.
+
+### Proposed values for Steve
+
+The existing 3, 5, 6 and 999 px corners cannot exactly reproduce the
+remaining shapes. Use 1, 2, 4, 7 and 12 px for existing control and
+panel corners, 50% for round marks, and 9 and 18 px for launcher fields
+and card. Keep square corners at zero. Keep the 14 px chevron and
+17 px eye. The other fixed glyph sizes have no matching icon scale.
+Use 11, 12, 13, 15, 16, 18, 19, 20, 21, 22 and 28 px for Library marks,
+window, menu, scope, Local, Retouch and toolbar icons. Keep the
+font-relative 1 em tool and 46% folder. The product mark is 31 × 26 px,
+the wordmark 131 × 40 px with a 26 px compact height, and the splash
+mark 54 × 46 px. The splash background illustration is artwork.
+
+One proposed exception covers the existing colour recipes in the
+shared palette only. A fixed swatch cannot track a custom accent or
+the theme behind translucent controls. Use the original sRGB shares
+below. The second colour contributes the remainder.
+
+| Where | First colour and share | Second colour |
+|---|---|---|
+| Primary face, top and bottom | Accent 86%, 90% | White, black respectively |
+| Primary edge | Accent 45% | Black |
+| Modified fill, top and bottom | Accent 62%, 78% | White, black respectively |
+| Scope, selection, perspective and geometry | Accent 16%, 18%, 12%, 14% | Raised |
+| Match actions and active luma | Accent 8%, 24% | Panel |
+| Luma focus and scope badge | Accent 12%, 13% | Transparent |
+| Scope badge edge | Accent 62% | Hairline |
+| Theme and frame hover | Accent 45% | Border |
+| Slider | Accent 42% | Input |
+| Checked track, top and bottom | Accent 58%, 68% | Deep, text respectively |
+| False colour key and Library messages | Panel 64%, 88% | Transparent |
+| Featured control and scope handle | Raised 45%, 88% | Transparent |
+| Control body | Deep 72% | App |
+| Presets | Viewer 64% | Transparent |
+| Luma rail | Border 78% | Viewer |
+| Good status edge and face | Ready 34%, 8% | Border, panel respectively |
+| Local folder | Deep 22% | Transparent |
+| Neutral slider | Muted 78% | Text |
+| Checked knob | White 85% | Muted |
+
+Keep the approved strong and low accent recipes (72% with white and
+82% with black). Fixed ink for the navigator and knob is white.
+Use the existing dark accent ink #120c08 or white as today. The
+focus shadow is 0 0 3 px in the accent. The perspective and vignette
+outlines have two deep shadows with zero offsets and blur radii of
+1 and 2 px, or 1 and 1 px respectively. The component sheet adds an
+inset 2 px horizontal accent with zero vertical offset on selected
+rows. Hover brightness is 1.08
+(launcher 1.12), unavailable controls use grayscale(1), logo inversion
+is 1 and window glyphs use brightness(0) with 72%, 28% or 96% inversion
+(dark/gray, light, hover). These effects have no matching material.
+
+The browser Proof surround, text and caption have no matching palette
+entries. Preserve #0d1011, #eef2f2, #b9c3c3 and 14 px system-ui,
+sans-serif. Desktop pre-paint uses #0c0c0c, #ededed and #2e2e2e
+(Modern Dark, Default Light and Studio Gray) and black for splash and
+fallback. Light differs from the app surface (#eaeaea).
+
 ## December 22 · V1-129 linear DNG previews
 
 Neo coordinator, security change `3249e1ac` and test correction `1b6d3792`.

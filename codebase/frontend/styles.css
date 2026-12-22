@@ -42,7 +42,7 @@
   --local-icon-color: var(--text);
   --local-stack-background: var(--raised);
   --local-stack-border: var(--border);
-  --local-disabled-opacity: 0.42;
+  --local-disabled-opacity: var(--disabled-opacity);
   --group-chevron-shape: url("assets/icons/tabler/chevron-right.svg");
 
   --group-disclosure-leading: 38px;
@@ -140,7 +140,7 @@ button:disabled,
 input:disabled,
 select:disabled {
   cursor: not-allowed;
-  opacity: 0.42;
+  opacity: var(--disabled-opacity);
 }
 
 h1,
@@ -1831,7 +1831,7 @@ span.tooltip-trigger {
 }
 
 .control-disabled {
-  opacity: 0.42;
+  opacity: var(--disabled-opacity);
 }
 
 .preview-quality-status {
@@ -3919,8 +3919,8 @@ input[type="text"] {
 }
 
 .scope-region-move svg {
-  width: 17px;
-  height: 17px;
+  width: var(--bypass-icon-size);
+  height: var(--bypass-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -6852,7 +6852,7 @@ input[type="range"]::-webkit-slider-thumb {
    unavailable row is visible for numbering/orientation but cannot open or
    imply that its controls affect the active image. */
 .module-unavailable {
-  opacity: .42;
+  opacity: var(--disabled-opacity);
   filter: grayscale(1);
 }
 

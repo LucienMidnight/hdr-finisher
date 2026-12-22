@@ -76,7 +76,7 @@ body:is(.slider-hover, .tool-key-hints) .slider-key-legend { opacity: 1; }
 :root .local-tool-strip > button { width: 40px; height: 34px; min-height: 34px; min-width: 40px; flex: 0 0 40px; padding: 0; background: var(--plate-up); border: 1px solid var(--plate-edge); border-radius: var(--radius-plate); box-shadow: var(--plate-lift); color: var(--body); }
 :root .local-tool-strip > button:is(.active, [aria-pressed="true"]) { background: var(--plate-down); box-shadow: var(--plate-press); color: var(--accent-strong); }
 :root .local-tool-strip > button svg { width: 19px; height: 19px; stroke-width: 1.6; }
-:root select { appearance: none; height: 30px; padding: 0 var(--space-30) 0 var(--space-8); border: 1px solid var(--plate-edge); border-radius: var(--radius-1); background: url("./assets/icons/tabler/chevron-down.svg") right 9px center/14px no-repeat, var(--plate-up); color: var(--text); box-shadow: var(--plate-lift); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); }
+:root select { appearance: none; height: 30px; padding: 0 var(--space-30) 0 var(--space-8); border: 1px solid var(--plate-edge); border-radius: var(--radius-1); background: url("./assets/icons/tabler/chevron-down.svg") right 9px center/var(--chevron-size) no-repeat, var(--plate-up); color: var(--text); box-shadow: var(--plate-lift); font: var(--font-weight-regular) var(--font-size-md) var(--font-body); }
 :root select option { background: var(--panel); color: var(--text); }
 :root :is(input[type="text"], input[type="number"], input[type="search"], textarea) { background: var(--input); color: var(--text); border-color: var(--border); box-shadow: var(--rail-shadow); }
 :root :is(.checkbox-row, .film-module-toggle, .proof-enable-row, .gradient-luma-toggle) { padding: var(--space-10) var(--space-12); border: 1px solid var(--border); border-radius: var(--radius-1); background: var(--panel); gap: var(--space-10); }
@@ -378,7 +378,7 @@ body:is([data-workflow="proof"], [data-workflow="export"]) .app-shell > .splitte
 :root .color-wheel-pad::after {
  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
  background: var(--wheel-rim-spectrum);
- mask: radial-gradient(circle closest-side, transparent calc(88% - .5px), black 88%);
+ mask: radial-gradient(circle closest-side, transparent calc(88% - .5px), var(--mask-erase) 88%);
 }
 .color-wheel-grid { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--muted); stroke-opacity: .55; pointer-events: none; }
 .color-wheel-grid :is(line, circle) { stroke-width: 1.25px; vector-effect: non-scaling-stroke; }

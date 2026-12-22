@@ -3428,6 +3428,11 @@ focus, selected and hover states, generated controls, dialogs and splash.
 Keep image and data colours separate. Extend automated checks to catch
 new hardcoded styles and colour mixing.
 
+The first pass reuses the disabled opacity, chevron, 17 px glyph and
+mask values. The active accent now drives the existing strong and low
+palette entries directly. Review the [outstanding values](../../technical/briefs/v1-stabilization.md#proposed-values-for-steve)
+before changing any remaining controls.
+
 ### Existing Grade checks
 
 - **Informative Denoise measurement GPU validation pending (November 17).**

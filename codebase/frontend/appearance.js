@@ -13,8 +13,6 @@
   function apply(value, doc = root.document) {
     const accent = normalize(value), style = doc.documentElement.style;
     style.setProperty("--accent", accent.color);
-    style.setProperty("--accent-strong", `color-mix(in srgb, ${accent.color} 72%, white)`);
-    style.setProperty("--accent-low", `color-mix(in srgb, ${accent.color} 82%, black)`);
     style.setProperty("--on-accent", luminance(accent.color) > .18 ? "#120c08" : "#ffffff");
     doc.documentElement.dataset.accent = JSON.stringify(accent);
     doc.dispatchEvent(new CustomEvent("appearancechange"));
