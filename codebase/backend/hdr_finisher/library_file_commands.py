@@ -541,7 +541,6 @@ class FileCommands:
                         self.marks._undo.append({'command':lambda:restore(self,completed),'file_command':True})
                 if completed and not recovery and record['action'] not in {'undo','delete','delete_rejected'}:
                     def undo():
-                        reverse=FileRequest(action='move',paths=[])
                         # Each prior destination can differ; combine previews into one record.
                         items=[];warnings=[]
                         for original in completed:

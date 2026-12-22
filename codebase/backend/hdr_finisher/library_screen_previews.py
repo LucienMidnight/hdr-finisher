@@ -10,7 +10,6 @@ from uuid import uuid4
 import numpy as np
 
 from .library_diagnostics import log
-from .library_documents import atomic_json
 from .library_copies import source
 from .library_live import finished_clean_grain_suffix, finished_tone_suffix, library_denoise_notice, quality
 from .library_pictures import picture_key, PICTURE_VERSION

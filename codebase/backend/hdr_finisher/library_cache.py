@@ -182,7 +182,7 @@ class LibraryCache:
     def reconcile_background(self, wait):
         """Recover drift after the first page, with no directory-sized lock."""
         from .library_diagnostics import startup_phase
-        root = self.prepare()
+        self.prepare()
         with startup_phase("cache_reconciliation"):
             with _LOCK:
                 self._recover_mutations(self._ledger())

@@ -390,10 +390,25 @@ def test_concurrent_memory_requests_share_one_process_census(monkeypatch):
     assert len(calls) == 1
 
 
-def test_memory_control_answers_while_default_request_workers_are_full():
+@pytest.fixture
+def memory_app(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from hdr_finisher.library_api import create_library_router
+    from hdr_finisher.library_worker import LibraryWorker
+    from hdr_finisher.media_browser import MediaBrowserStore
+
+    monkeypatch.setattr(app_memory, 'process_tree', lambda root: [dict(pid=1, workingSetBytes=100)])
+    worker = LibraryWorker(tmp_path)
+    monkeypatch.setattr(worker, '_send', lambda command: None)
+    app = FastAPI()
+    app.include_router(create_library_router(worker, MediaBrowserStore(tmp_path)))
+    return app
+
+
+def test_memory_endpoint_answers_while_default_request_workers_are_full(memory_app):
     import asyncio
     import anyio
-    from hdr_finisher.library_api import memory_control
+    import httpx
     async def run():
         limiter = anyio.to_thread.current_default_thread_limiter()
         previous = limiter.total_tokens
@@ -403,36 +418,34 @@ def test_memory_control_answers_while_default_request_workers_are_full():
             entered.set(); assert release.wait(2)
         task = asyncio.create_task(anyio.to_thread.run_sync(blocked))
         try:
-            while not entered.is_set(): await asyncio.sleep(.001)
-            assert await asyncio.wait_for(memory_control(lambda: 'responsive'), .5) == 'responsive'
+            assert await asyncio.to_thread(entered.wait, 2)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=memory_app), base_url='http://test') as client:
+                sample = await asyncio.wait_for(client.get('/api/library/memory'), .5)
+                assert sample.json()['totalBytes'] == 100
         finally:
-            release.set(); await task; limiter.total_tokens = previous
+            release.set()
+            try:
+                await task
+            finally:
+                limiter.total_tokens = previous
     asyncio.run(run())
 
 
 @pytest.mark.serial  # Native helper/process startup deadlines need uncontended CPU.
-def test_memory_endpoint_answers_during_coalesced_slow_reclaim(tmp_path, monkeypatch):
+def test_memory_endpoint_answers_during_coalesced_slow_reclaim(memory_app, monkeypatch):
     import asyncio
     import httpx
-    from fastapi import FastAPI
-    from hdr_finisher.library_api import create_library_router
-    from hdr_finisher.library_worker import LibraryWorker
-    from hdr_finisher.media_browser import MediaBrowserStore
     entered, release = Event(), Event()
     calls = []
     def reclaim(level):
         calls.append(level); entered.set(); assert release.wait(3)
     monkeypatch.setattr(app_memory, 'reclaim', reclaim)
-    monkeypatch.setattr(app_memory, 'process_tree', lambda root: [dict(pid=1, workingSetBytes=100)])
-    worker = LibraryWorker(tmp_path)
-    monkeypatch.setattr(worker, '_send', lambda command: None)
-    app = FastAPI(); app.include_router(create_library_router(worker, MediaBrowserStore(tmp_path)))
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=memory_app), base_url='http://test') as client:
             try:
                 result = await asyncio.wait_for(client.post('/api/library/memory-reclaim', json={}), .5)
                 assert result.json() == {'reclaiming': True}
-                while not entered.is_set(): await asyncio.sleep(.001)
+                assert await asyncio.to_thread(entered.wait, 2)
                 for _ in range(5):
                     assert (await client.post('/api/library/memory-reclaim', json={})).is_success
                 sample = await asyncio.wait_for(client.get('/api/library/memory'), .5)

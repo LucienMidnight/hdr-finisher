@@ -1,6 +1,5 @@
 """One session-start and previous grade per item; one bulk undo command."""
 from copy import deepcopy
-from pathlib import Path
 from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved

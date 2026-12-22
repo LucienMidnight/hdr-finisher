@@ -1,5 +1,4 @@
 """Small RAW scene thumbnails under the Library thumbnail allowance."""
-from io import BytesIO
 import json
 import os
 from pathlib import Path

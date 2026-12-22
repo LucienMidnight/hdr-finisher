@@ -4,7 +4,6 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 from fastapi import HTTPException
 from .library_folders import checked_folder

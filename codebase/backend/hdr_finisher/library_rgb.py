@@ -3,7 +3,6 @@ from pathlib import Path
 from time import perf_counter
 
 import numpy as np
-from PIL import Image
 
 from . import loader
 from .color import _LINEAR_SRGB_TO_ACESCG, _ACESCG_TO_LINEAR_SRGB, _ACESCG_TO_LINEAR_BT2020

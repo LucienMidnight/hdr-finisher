@@ -225,17 +225,6 @@ class MediaBrowserStore:
         self._record_recent(source.parent)
         return self.recents()
 
-    # Compatibility aliases preserve existing local clients while the UI and
-    # persisted terminology migrate from Favorites to Pinned.
-    def favorites(self) -> list[dict[str, Any]]:
-        return self.pinned()
-
-    def add_favorite(self, value: str) -> list[dict[str, Any]]:
-        return self.add_pin(value)
-
-    def remove_favorite(self, value: str) -> list[dict[str, Any]]:
-        return self.remove_pin(value)
-
     def folder_peek(self, value: str, *, cancel_event=None) -> dict[str, Any]:
         """Count direct photo children without opening images or indexing the Library."""
         path = Path(value).expanduser().resolve(strict=True)

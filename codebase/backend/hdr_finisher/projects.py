@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 
 from .models import EditDocument, ProjectResponse
-from .sessions import LoadedSession, SessionStore
+from .sessions import LoadedSession, SessionStore, _sha256_file
 
 
 PROJECT_STATE_NAME = "edit-state.json"
@@ -306,11 +306,3 @@ def _validate_ignoring_unknown_fields(state_payload: object) -> EditDocument:
 
 def validate_saved_document(state_payload: object) -> EditDocument:
     return validate_saved(EditDocument, state_payload)
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()

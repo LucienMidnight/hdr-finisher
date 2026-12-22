@@ -2109,8 +2109,11 @@ pictures window (1, 2, 5, 10 or 20 GB) unless noted.
 | Full-size scenes (`full_size`) | 10 GB | same |
 | Saved-grade pictures (`saved_grade`) | 2 GB | same |
 | Stored screen previews (protected and unprotected) | 10 GiB, fixed | `library_screen_previews.py` `LIMIT_BYTES` |
-| Browsing pictures (`library-pictures\`) | 2 GiB, trimmed to 90% | `library_pictures.py` `CACHE_LIMIT_BYTES` |
 | Add-folder media browser | 512 JPEG files | media-browser helper |
+
+Browsing pictures share these allowances. Under `library-pictures/`, JPEG,
+AVIF and JSON count toward saved grades. Other files, including NPZ, count
+toward thumbnails. See `library_cache.py` for classification and eviction.
 
 Background preparation stops when its allowance is full; cleanup never evicts
 protected previews. See [photo-library](photo-library.md) for what each cache

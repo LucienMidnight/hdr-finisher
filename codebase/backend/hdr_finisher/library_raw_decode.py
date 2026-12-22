@@ -76,9 +76,9 @@ def worker_main(connection, foreground):
     from .library_worker import _lower_priority
     _lower_priority()
     # Warm imports before reporting ready, not inside the first viewed decode.
-    import rawpy
+    import rawpy  # noqa: F401 - warm worker
     from .cpu_budget import raw_threads
-    from .library_pictures import default_look
+    from .library_pictures import default_look  # noqa: F401 - warm worker
     connection.send({"ready": True, "pid": os.getpid()})
     try:
         while True:

@@ -20,15 +20,15 @@ from . import loader, raw_import, app_memory
 from .import_defaults import calibrate_camera_raw, starting_adjustments
 from .library_diagnostics import audited, problem, log
 from .analysis import classify_hdr
-from .color import display_referred_sdr, map_negative_acescg, normalize_to_acescg, sdr_file_renditions
-from .file_gate import SOURCE_EXTENSIONS, is_photo_name
+from .color import display_referred_sdr, normalize_to_acescg, sdr_file_renditions
+from .color import map_negative_acescg as map_negative_acescg  # RAW worker and diagnostic probes
+from .file_gate import is_photo_name
 from .models import AdjustmentState
 from .projects import validate_saved
 from .render_cache import encode_rgba_proxy_rows
 
 SIDECAR_SUFFIX = ".hdrf"
 PICTURE_VERSION = "library-compact-texture-v16"
-CACHE_LIMIT_BYTES = 2 * 1024**3
 _CACHE_LOCKS = [RLock() for _ in range(64)]
 _TRIM_LOCK = RLock()
 
@@ -56,7 +56,7 @@ def picture_version(path):
 def picture_key(path, edge, quality):
     path = Path(path).resolve(strict=True)
     stat = path.stat()
-    return sha256(f"{picture_version(path)}:{path}:{stat.st_mtime_ns}:{stat.st_size}:{edge}:{quality}".encode()).hexdigest()
+    return indexed_picture_key(path, edge, quality, (stat.st_size, stat.st_mtime_ns))
 
 
 def indexed_picture_key(path, edge, quality, stamp):
@@ -679,7 +679,6 @@ def original_preview(path, edge):
 
 _CAMERA_PREVIEWS = OrderedDict()
 _CAMERA_PREVIEW_LOCK = RLock()
-_CAMERA_PREVIEW_BYTES = app_memory.limit('camera')
 
 
 def _trim_camera(target):

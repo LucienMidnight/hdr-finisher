@@ -1,6 +1,5 @@
 """Explicit screen-preview preparation; never modifies sources or settings."""
 import shutil
-from pathlib import Path
 from fastapi import HTTPException, Request
 from .library_screen_previews import StoredScreenPreviews
 from .library_diagnostics import log

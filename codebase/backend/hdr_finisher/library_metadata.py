@@ -9,7 +9,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from .file_gate import SOURCE_EXTENSIONS, is_cloud_placeholder, is_photo_name
+from .file_gate import is_cloud_placeholder, is_photo_name
 from .library_diagnostics import audited, problem
 
 # Every fact is None when the file does not record it; nothing is guessed.

@@ -1,7 +1,6 @@
 # Code map
 
-Where things live after the October 8 modularization sprint. Read this before
-searching the code. The [sprint PRD](../product/archive/Codebase_Modularization_Sprint_PRD_2026-10-06.md)
+Start with the ownership tables below. The [sprint PRD](../product/archive/Codebase_Modularization_Sprint_PRD_2026-10-06.md)
 records the moves and validation.
 
 **Keep it current.** A commit that moves code between files, or adds or
@@ -136,12 +135,11 @@ Open the file named for the thing you are changing. Most files are focused.
 
 | Area | Files |
 |---|---|
-| Web API and startup | `main.py` (74 routes; 34 are under `/api/session`), `launcher.py`, `config.py`, `desktop_security.py`, `folder_picker.py` |
+| Web API and startup | `main.py`, `launcher.py`, `config.py`, `desktop_security.py`, `folder_picker.py` |
 | Data shapes (every adjustment, mask and project field) | `models.py` |
 | Opening files | `loader.py`, `raw_import.py`, `linear_dng.py`, `dng_color.py`, `dng_opcodes.py`, `gainmap_decoders.py`, `jpegxl.py`, `avif_info.py`, `metadata.py`, `import_jobs.py`, `media_browser.py`, `resource_preflight.py` |
 | Colour | `color.py`, `color_context.py`, `sdr_gamut.py`, `analysis.py`, `source_luminance.py` |
 | Global adjustments (the exact reference) | `adjustments.py`, `detail.py`, `detail_size.py` (Texture and Clarity bands), `finishing.py` (geometry and output finishing), `film_grain.py`, `denoise_adaptive.py` (shared wavelet filter), `denoise_clean_split.py` (split-resolution Clean Grain), `denoise_clean_cn.py` (subtractive shadow colour repair), `denoise_defaults.py` (shared mottle default), `denoise_grain.py` (native preparation and shared grain primitives), `denoise_bayer.py` (shared signed Bayer preparation) |
-| Film Mist point spread | `lens_filter.py` (CPU), `lens-filters.js` (GPU coefficients and tile reach), and `webgpu-shaders.js` (convolution). Reproduce the eight-lobe RGB fit with [f2-fit-mist.py](research/film-speed-2026-11-28/f2-fit-mist.py). |
 | Local adjustments and masks | `local_adjustments.py`, `mask_softness.py`, `mask_work.py` |
 | Frame-aligned CPU filter windows | `pixel_rows.py` supplies bounded full-width rows to the existing OpenCV separable filters in Local hue selection and compact Texture, preserving full-frame rounding without a full-frame buffer. |
 | Shared float32 box pass | `box_blur.py`; detail, Film Look and local masks retain their own strip scheduling |
@@ -157,8 +155,10 @@ Open the file named for the thing you are changing. Most files are focused.
 | Library RAM scheduling (phase 3a) | `library_scheduler.py` (priority, floor, reserve, owner cleanup), `library_estimates.py` (header dimensions and approved rates), `library_grants.py` (WebSocket channel, Grade accounting, backend waits); frontend `library-grants.js` (one channel per window, cancellation, reconnect) |
 | Machine and tools | `capabilities.py`, `binaries.py`, `subprocess_utils.py`, `display_probe.py`; `tools/jpegxl-info/` builds the structured libjxl DATA/ORIGINAL metadata helper used by `jpegxl.py` (Windows executable, DLLs and licences in `bin/`) |
 
-The largest are `adjustments.py` and `main.py`. Neither
-is in the sprint; see its section 9.
+Session creation and project validation share the streaming source fingerprint
+in `sessions.py`. Library file moves and cache reads share `picture_key` and
+`map_key` in `library_pictures.py` and `library_overlays.py`. Use
+`render_cache.encode_rgba_proxy` for both half and full precision uploads.
 
 ## Frontend today
 
@@ -498,23 +498,9 @@ The PRD records the method, results and limits; raw JSON is ignored local output
 `tests/library-background-interaction.js --corpus <json> --grade-source <raw>`
 uses several actual camera formats without copying/writing the originals.
 
-### Library kept-picture production (slice 3 Stage B)
+### Library history and copies
 
-`library_kept.py` validates a saved EditDocument, opens its corrected source in
-an independent SessionStore, reduces it and calls the existing export branches
-and gain-map writer. `library_worker.py` hosts one low-priority kept lane with
-cooperative foreground gates. `LibraryGrades.save` queues production after its
-normal durable grade save. `KeptPictures` publishes only the latest matching
-grade/source, retaining older identity-keyed files for future history. The
-Library API provides settings, unopened-photo requests and pixel transport.
-`library-gpu.js` displays finished pixels with the existing composite shader;
-Grade's renderer is unchanged. `library_kept.jpeg_renditions` reconstructs only
-our writer's scalar gain-map files for fast Library display. Source, export and
-Proof readers remain unchanged. Slice 7 adds durable bulk scheduling, not another
-picture producer. Tests: `test_library_kept.py`, `library-kept-pictures.js` and
-the read-only `performance/library-kept-backend-trial.py`.
-
-Slice 3 Stage C: `library_history.py` owns target availability, all-file preflight,
+`library_history.py` owns target availability, all-file preflight,
 previous/session retention and one bulk Undo. `library_grade_api.py` exposes
 `/grade-reverts`; `grade-saving.js` activates open results, serializes polling and
 manual save, and keeps revert controls disabled through activation. Library menus
@@ -527,7 +513,6 @@ item keys. `library_grade_api.py` attaches Grade to the selected item, while
 `library_marks.py` translates copy rows into physical writer transactions;
 `library_grades.py` merges each item's grade/history into `virtual_copies`.
 `library_api.py` expands physical listings and independently indexes copy albums.
-`library_kept.py` keys pictures by item and saved grade but opens the shared source.
 `library-query.js` filters copies separately and sorts them beside their original.
 `grade-saving.js` offers Keep both and waits for session activation before polling.
 

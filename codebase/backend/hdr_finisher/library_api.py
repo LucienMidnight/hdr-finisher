@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.routing import APIRoute
 from fastapi.exceptions import RequestValidationError
 from .file_gate import is_cloud_placeholder
-from .library_diagnostics import log, recent, timed_lock
+from .library_diagnostics import log, recent
 from .library_worker import DecoderTimeout, ForegroundYield
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
@@ -30,12 +30,8 @@ from .library_marks import LibraryMarks, MarkChange, NameTaken
 from .library_index import LibraryIndex
 
 
-_memory_control = ThreadPoolExecutor(max_workers=2, thread_name_prefix="memory-control")
 _memory_sampler = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory-sampler")
 _memory_reclaimer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory-reclaim")
-
-async def memory_control(function, *args):
-    return await asyncio.get_running_loop().run_in_executor(_memory_control, function, *args)
 
 
 class DevelopmentFailure(BaseModel):

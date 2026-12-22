@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
-from threading import RLock
 from typing import Literal
 from uuid import uuid4
 

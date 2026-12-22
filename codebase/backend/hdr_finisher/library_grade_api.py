@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from .library_grades import LibraryGrades, grade_key
-from .models import EditDocument, EditCommand
+from .models import EditCommand
 from .projects import open_document, validate_saved_document
 
 
