@@ -1552,7 +1552,7 @@
       );
       const intermediateEntries = [...this.intermediates.values()];
       const gradingCoreBytes = intermediateEntries.reduce(
-        (sum, entry) => sum + entry.width * entry.height * 8 * 4,
+        (sum, entry) => sum + entry.width * entry.height * 8 * (entry.finishOnly ? 1 : 4),
         0,
       );
       const gradingSpatialBytes = intermediateEntries.reduce((sum, entry) => {
@@ -1731,7 +1731,7 @@
             const detailBytes = entry.detailATexture && entry.detailBTexture
               ? entry.width * entry.height * 8 * 2
               : 0;
-            return sum + entry.width * entry.height * 8 * 4 + spatialBytes + detailBytes + (entry.detailPyramid?.byteSize || 0);
+            return sum + entry.width * entry.height * 8 * (entry.finishOnly ? 1 : 4) + spatialBytes + detailBytes + (entry.detailPyramid?.byteSize || 0);
           }, 0),
           denoiseTextures: (this.denoiseSourceSelector?.resolved ? 1 : 0)
             + (this.denoiseSourceSelector?.cache?.textureCount || 0),
@@ -6512,6 +6512,9 @@
       if (!measureOnly && !checkpointHit) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
       const scopeCanvas = pictureRegion ? this.canvas : canvas;
       if (!measureOnly && isObjectKey(scopeCanvas)) this.scopeSources.delete(scopeCanvas);
+      if (highIsoWindow && viewerTiles && options.gradeMemory && options.gradePreview) {
+        this.retainDeepCleanFitPicture(scopeCanvas);
+      }
       let encoder = validate(() => {
         const commands = encodeDevice.createCommandEncoder();
         encodeDevice.queue.writeBuffer(tileParams, 0, slots);
@@ -8037,7 +8040,7 @@
       const releaseGradeScratch = this.committedGradeScratch(sourceOptions, params, activeLocals, lane,
         globalBandReads, localDetailActive, spatialActive);
       const retainedIntermediate = this.intermediates.get(canvas);
-      if (backgroundUnderlayer && (retainedIntermediate?.width !== proxy.width
+      if (backgroundUnderlayer && (retainedIntermediate?.finishOnly || retainedIntermediate?.width !== proxy.width
           || retainedIntermediate?.height !== proxy.height
           || (detailScratch && !retainedIntermediate.detailATexture)
           || (detailPyramid && !retainedIntermediate.detailPyramid)
@@ -8123,7 +8126,7 @@
           const spatialBytes = Math.ceil(width / spatialGrid) * Math.ceil(height / spatialGrid) * 8;
           return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format)
             + (fitModel ? pixels * 8 : 0)
-            + (resident ? 0 : pixels * 8 * 4)
+            + pixels * 8 * (resident?.finishOnly ? 3 : resident ? 0 : 4)
             + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
             + (detailPyramid && !resident?.detailPyramid ? graphScaleContract().detailPyramidBytes(width, height) : 0)
             + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0);
@@ -14486,6 +14489,19 @@
         Object.fromEntries(Object.entries(staged).map(([name, token]) => [name, compiled.get(token)])));
     }
 
+    retainDeepCleanFitPicture(canvas) {
+      // The sole tiled viewer has detached Direct scopes. A placeholder
+      // can still sample Finish, but the native remap uses its own scratch.
+      if (!this.grainMemorySample?.compactGrainFit || this.resourceRenderCount !== 1 || this.activeScopeCount) return;
+      const graph = this.intermediates.get(canvas);
+      if (!graph || graph.finishOnly) return;
+      const { width, height, finishTexture, ...scratch } = graph;
+      const picture = { width, height, finishTexture, finishOnly:true };
+      this.intermediates.set(canvas, picture);
+      if (this.placeholderSource?.intermediate === graph) this.placeholderSource.intermediate = picture;
+      this.retireIntermediate(scratch, true);
+    }
+
     destroyIntermediate(intermediate) {
       for (const resource of Object.values(intermediate)) resource?.destroy?.();
     }
@@ -14517,7 +14533,9 @@
           throw error;
         }
       };
-      if (current?.width === width && current?.height === height) {
+      const sameSize = current?.width === width && current?.height === height;
+      const retainedFinish = sameSize && current.finishOnly ? current.finishTexture : null;
+      if (sameSize && !retainedFinish) {
         if (spatialActive && (!current.spatialATexture || !current.spatialBTexture)) {
           try {
             current.spatialATexture = guard(createSpatialTexture, "spatial-a");
@@ -14551,7 +14569,7 @@
         current.spatialActive = spatialActive;
         return current;
       }
-      if (current) {
+      if (current && !retainedFinish) {
         this.intermediates.delete(canvas);
         this.retireIntermediate(current);
       }
@@ -14569,7 +14587,7 @@
           // Film Look, Vignette and grain resolve here so the output limiter can
           // measure the finished picture instead of predicting it, and so the
           // scope pass reads that result instead of computing it a second time.
-          finishTexture: allocate(createFilmTexture, "grading-finish"),
+          finishTexture: retainedFinish || allocate(createFilmTexture, "grading-finish"),
           localTexture: allocate(createTexture, "grading-local"),
           detailATexture: detailActive ? allocate(createTexture, "grading-detail-a") : null,
           detailBTexture: detailActive ? allocate(createTexture, "grading-detail-b") : null,
@@ -14587,9 +14605,12 @@
         return null;
       }
       this.intermediates.set(canvas, intermediate);
+      if (retainedFinish && this.placeholderSource?.intermediate === current) {
+        this.placeholderSource.intermediate = intermediate;
+      }
       this.recordAllocation(
         "grading-intermediates",
-        width * height * 8 * (4 + (detailActive ? 2 : 0)) + (spatialActive ? spatialWidth * spatialHeight * 8 * 2 : 0)
+        width * height * 8 * ((retainedFinish ? 3 : 4) + (detailActive ? 2 : 0)) + (spatialActive ? spatialWidth * spatialHeight * 8 * 2 : 0)
           + (intermediate.detailPyramid?.byteSize || 0),
         { width, height, spatialWidth: spatialActive ? spatialWidth : 0, spatialHeight: spatialActive ? spatialHeight : 0 },
       );

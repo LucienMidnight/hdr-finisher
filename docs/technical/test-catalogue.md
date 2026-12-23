@@ -107,7 +107,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 39 | 0.6387 | 0.6862 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0108 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 30 | 0.1427 | 0.0622 |  |
-| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 6 | unknown | 0.1439 |  |
+| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 7 | unknown | 0.1992 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0161 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0035 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0066 |  |
@@ -324,7 +324,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 99 | 306.5033 | 9.278 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
 | tests/test_hdr_delivery.py | Check decoded HDR ceilings and the shipping Web Default AVIF round trip. | 6 | 19.7969 | 0.2363 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.5379 | 0.3237 |  |
-| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 8 | unknown | 0.2186 |  |
+| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 9 | unknown | 0.532 |  |
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0136 | 0.0082 |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 14.717 | 1.2531 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_highlight_edge_colour.py | Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip. | 4 | 1.3659 | 0.7701 |  |
@@ -490,7 +490,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0046 | 0.004 |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 16 | 0.0137 | 0.0085 |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0079 | 0.0051 |  |
-| tests/webgpu-allocation-agreement.test.js | a pan releases its previous source before drawing but charges it until submitted copies finish | 26 | 0.8755 | 0.2335 |  |
+| tests/webgpu-allocation-agreement.test.js | a pan releases its previous source before drawing but charges it until submitted copies finish | 27 | 0.8755 | 0.4533 |  |
 | tests/webgpu-memory-diagnostics.test.js | Film input reserves before allocation and never spends pending retirement or app headroom | 17 | 0.0385 | 0.0236 |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0233 | 0.0117 |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0015 | 0.0014 |  |

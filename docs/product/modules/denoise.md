@@ -1,3 +1,18 @@
+## December 23 — Deep Clean during Sony upload and native zoom
+
+Grade fits Sony row offsets in full-width strips while the Bayer source
+uploads. Keep 512 output rows per strip, the 32-row Gaussian radius and
+one extra row for the gradient. Reflect only at the true sensor edges.
+Keep the existing numeric promotion, two workers, holdout columns and
+whole-sensor bank agreement. The synchronous delivery path is unchanged.
+
+In compact Grade the corrected native viewport can now release a developed
+input as soon as all tiles that need it have finished reading it. Count
+overlap after lens correction and perspective. A missing or partly covered
+tile keeps its inputs. Recheck current coverage after each completed
+remap. Keep the filtered Bayer, the paired exact guide and the corrected
+tiles for live controls. [Neo checks and pending warnings](../../technical/performance-table.md#december-23-2026--deep-clean-memory-on-the-neo).
+
 ## December 22 — Library Clean Grain
 
 Steve approved testing the exact CPU route after the two-stage review.

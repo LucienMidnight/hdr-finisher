@@ -144,7 +144,7 @@ test("a compact Deep Clean Fit frees developed cores after their last overlappin
   }
 });
 
-test("Deep Clean keeps native inputs until the remapped view has complete coverage", () => {
+test("Deep Clean keeps shared native inputs until the remapped view has complete coverage", () => {
   const tileCache = new Map([["a",{}],["b",{}]]);
   const nativeRemaps = new Map();
   const keys = [];
@@ -152,18 +152,43 @@ test("Deep Clean keeps native inputs until the remapped view has complete covera
   const context = vm.createContext({
     tileCache, nativeRemaps, compactGrade: () => compact, fields: r => [r.x],
     sceneTiles: () => [{x:0,y:0,width:8,height:4},{x:8,y:0,width:8,height:4}],
+    scene:null, nativeInput: () => ({tiles:[["a"],["b"]]}), limit:8, tileBytes:1024, pixelBytes:80,
     releaseCore(key) { keys.push(key); tileCache.delete(key); },
     intersect: (a,b) => ({x:Math.max(a.x,b.x),y:0,width:Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x),height:4}),
   });
-  vm.runInContext(declarations("covers", "retireRemappedCores"), context);
+  vm.runInContext(declarations("covers", "planRemapWindow", "retireRemappedCores"), context);
   const view = {x:4,y:0,width:10,height:4};
   nativeRemaps.set("0",{bounds:{x:4,y:0,width:4,height:4}});
   nativeRemaps.set("8",{bounds:{x:8,y:0,width:6,height:4}});
-  context.retireRemappedCores(view);
+  context.retireRemappedCores(context.planRemapWindow(view,"view"));
   compact = true;
-  context.retireRemappedCores({...view,width:11});
+  context.retireRemappedCores(context.planRemapWindow({...view,width:11},"wider"));
   assert.deepEqual(keys,[]);
-  context.retireRemappedCores(view);
+  context.retireRemappedCores(context.planRemapWindow(view,"view"));
   assert.deepEqual(keys,["a","b"]);
+  assert.equal(nativeRemaps.size,2);
+});
+
+test("a partial native remap releases only inputs with no remaining lens or warp reads", () => {
+  const tileCache = new Map([["1",{}],["2",{}],["3",{}]]);
+  const nativeRemaps = new Map();
+  const left = { x:0, y:0, width:8, height:4 }, right = {...left, x:8};
+  const context = vm.createContext({
+    tileCache, nativeRemaps, compactGrade: () => true, fields: r => [r.x],
+    sceneTiles: () => [left,right], intersect: r => r, scene: {},
+    window: { HDRGeometryResample: { sceneTile: (_,r) => ({ input:{x:r.x+1} }) } },
+    nativeInput: r => ({ tiles:r.x === 1 ? [[1],[2]] : [[2],[3]] }),
+    releaseCore: key => tileCache.delete(key), limit:8, tileBytes:1024, pixelBytes:80,
+  });
+  vm.runInContext(declarations("covers","planRemapWindow","retireRemappedCores"),context);
+  const plan = context.planRemapWindow({...left,width:16},"view");
+  assert.equal(plan.budget, 6*1024);
+  nativeRemaps.set("0",{bounds:left});
+  nativeRemaps.set("8",{bounds:{...right,width:7}});
+  context.retireRemappedCores(plan);
+  assert.deepEqual([...tileCache.keys()],["2","3"]);
+  nativeRemaps.set("8",{bounds:right});
+  context.retireRemappedCores(plan);
+  assert.equal(tileCache.size,0);
   assert.equal(nativeRemaps.size,2);
 });

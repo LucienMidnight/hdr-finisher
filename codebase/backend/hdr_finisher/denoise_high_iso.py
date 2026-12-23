@@ -112,7 +112,7 @@ def row_curve(totals, counts):
     return curve - smooth(curve, 14)
 
 
-def _row_evidence(plane, heldout_columns, cancelled):
+def _row_evidence(plane, heldout_columns, cancelled, *, first=0, stop=None):
     def check():
         if cancelled and cancelled():
             raise InterruptedError("High-ISO row fitting cancelled")
@@ -129,14 +129,14 @@ def _row_evidence(plane, heldout_columns, cancelled):
         train = (x < left - 16) | (x >= right + 16)
     banks = (x // 128) % 2
     bank_masks = [train & (banks == bank) for bank in (0, 1)]
-    counts = np.empty((2, height), dtype=np.int64)
-    sums = np.empty((2, height), dtype=np.float64)
-    # Keep both exact whole-plane blurs. Band only the pointwise scratch,
-    # retaining one adjacent row for the old gradient and summing full
-    # contiguous rows in NumPy's original order, including masked zeros.
-    for y in range(0, height, 64):
+    stop = height if stop is None else stop
+    counts = np.empty((2, stop-first), dtype=np.int64)
+    sums = np.empty((2, stop-first), dtype=np.float64)
+    # Vote only on the requested rows, retaining one adjacent blurred row
+    # for the gradient. Sum full contiguous rows including masked zeros.
+    for y in range(first, stop, 64):
         check()
-        bottom = min(height, y + 64)
+        bottom = min(stop, y + 64)
         top = max(0, y - 1)
         dy = np.gradient(slow[top:min(height, bottom + 1)], axis=0)[y-top:bottom-top]
         rows = slow[y:bottom]
@@ -147,18 +147,42 @@ def _row_evidence(plane, heldout_columns, cancelled):
         residual = np.clip(plane[y:bottom] - prediction[y:bottom], -cap, cap)
         for bank, train_mask in enumerate(bank_masks):
             mask = flat & train_mask[None, :]
-            counts[bank, y:bottom] = mask.sum(axis=1)
-            sums[bank, y:bottom] = (residual * mask).sum(axis=1, dtype=np.float64)
+            counts[bank, y-first:bottom-first] = mask.sum(axis=1)
+            sums[bank, y-first:bottom-first] = (residual * mask).sum(axis=1, dtype=np.float64)
+    return counts, sums
+
+
+def _sensor_row_evidence(phase, black, holdout, cancelled):
+    # Grade uploads the Bayer texture while fitting the Sony row offsets.
+    # Keep the full row width and original float promotion, but never hold
+    # two full-size float blurs per worker alongside the upload. The sigma-8
+    # blur reads 32 rows on each side, the gradient one more. This also
+    # covers the 24-row prediction radius. Only real edges use reflection.
+    height = phase.shape[0]
+    counts = np.empty((2, height), dtype=np.int64)
+    sums = np.empty((2, height), dtype=np.float64)
+    step, border = 512, 33
+    for y in range(0, height, step):
+        if cancelled and cancelled():
+            raise InterruptedError("High-ISO row fitting cancelled")
+        end = min(height, y + step)
+        top = max(0, y - border)
+        plane = phase[top:end + border].astype(np.float32) - black
+        counts[:, y:end], sums[:, y:end] = _row_evidence(
+            plane, holdout, cancelled, first=y-top, stop=end-top)
     return counts, sums
 
 
 def estimate_rows(plane, heldout_columns=None, *, cancelled=None):
     """Estimate signed-DN offsets for one Bayer phase from flat working samples."""
-    counts, sums = _row_evidence(plane, heldout_columns, cancelled)
+    return _row_offsets(*_row_evidence(plane, heldout_columns, cancelled))
+
+
+def _row_offsets(counts, sums):
     support = counts.min(axis=0)
     reliable = support >= 48
     reliable[:20] = reliable[-20:] = False
-    offsets = np.zeros(plane.shape[0], np.float32)
+    offsets = np.zeros(support.size, np.float32)
     if reliable.sum() < 20:
         return offsets, {"reliable_rows": int(reliable.sum()), "gain": 0.}
 
@@ -228,13 +252,15 @@ class HighIsoBayerSource:
             "readSigmaY": float(np.sqrt(np.sum(self.project**2 * noise[:, 1]))),
         }
 
-    def _fit_rows(self, sensor, black, holdout, cancelled):
+    def _fit_rows(self, sensor, black, holdout, cancelled, *, streaming=False):
         started = perf_counter()
 
         def phase(item):
             k, (dy, dx) = item
             if cancelled and cancelled():
                 raise InterruptedError("High-ISO row fitting cancelled")
+            if streaming:
+                return _row_offsets(*_sensor_row_evidence(sensor[dy::2, dx::2], black[k], holdout, cancelled))
             # Preserve the Step 13 promotion from the integer black level.
             plane = sensor[dy::2, dx::2].astype(np.float32) - black[k]
             return estimate_rows(plane, holdout, cancelled=cancelled)
@@ -250,7 +276,7 @@ class HighIsoBayerSource:
     def finish_rows(self, cancelled):
         if self._row_input is not None:
             original, self._row_input = self._row_input, None
-            self._fit_rows(*original, cancelled)
+            self._fit_rows(*original, cancelled, streaming=True)
         return self.rows
 
     def fit_scene_model(self, cancelled=None):

@@ -43,6 +43,13 @@ passed 20/20 and 50/50 at normal pressure. The Sony yielded to the
 selected DJI. EXR at 28.32 s. Keep the variable first screen and
 earlier warning failures open.
 
+[V1-120 Deep Clean](../performance-table.md#december-23-2026--deep-clean-memory-on-the-neo)
+from `9030f72d`. All 12 actions exact and covered. Live Luminance
+at Fit and 124.1% with 29 / 24 changes and no loading. Smaller Sony
+row workspace and earlier GPU releases. The 2 GB reserve still failed
+at first Fit (1.251 GB), native zoom and edit (1.286 GB), and separately
+on cold SDR zoom (1.290 GB). No speed comparison during indexing.
+
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |
 | Cold launch and quit | Time to usable window, backend health and clean exit. Include missing backend. | [Electron 45](../performance-table.md#december-22-2026--electron-45-on-the-neo) first launch after install 6.03 s, then 2.09–2.18 s. [Dec 16 lifecycle](../performance-table.md#december-16-2026--library-and-recovery-on-macbook-neo) passed three launches and missing backend. [Dec 21 visibility check](../performance-table.md#december-21-2026--launch-and-quit-on-the-neo) reached an enabled Add in 2.03–2.55 s. |

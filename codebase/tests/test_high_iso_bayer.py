@@ -184,3 +184,31 @@ def test_deep_clean_bayer_reuses_a_tile_halo_without_a_boundary_seam():
     actual = np.concatenate((search(raw[:, 10:110].copy(), (42, 12, 58, 21)),
                              search(raw[:, 25:125].copy(), (43, 12, 56, 21))), axis=1)
     np.testing.assert_array_equal(actual, expected)
+
+
+def test_deferred_sony_rows_bound_blurs_and_keep_whole_sensor_results(monkeypatch):
+    # A short last strip, a real sensor edge and both flat and textured banks.
+    y, x = np.indices((2050, 1038))
+    sensor = (530 + 9 * np.sin(y) + 30 * np.cos(x / 55)
+              + np.random.default_rng(120).normal(0, 1, y.shape)).astype(np.uint16)
+    sensor[980:1090, 765:] += 800
+    black = np.array([512, 506, 510, 500], dtype=np.int64)
+    source = HighIsoBayerSource.__new__(HighIsoBayerSource)
+    original_blur = cv2.GaussianBlur
+    heights = []
+
+    def observe(image, *args, **kwargs):
+        heights.append(image.shape[0])
+        return original_blur(image, *args, **kwargs)
+
+    for holdout in (None, (151, 174)):
+        source._fit_rows(sensor, black, holdout, None)
+        expected, reports = source.rows.tobytes(), source.row_fits
+        assert np.any(source.rows)
+        heights.clear()
+        with monkeypatch.context() as m:
+            m.setattr(cv2, "GaussianBlur", observe)
+            source._row_input = sensor, black, holdout
+            assert source.finish_rows(None).tobytes() == expected
+        assert source.row_fits == reports and source._row_input is None
+        assert 0 < max(heights) < sensor.shape[0] // 2

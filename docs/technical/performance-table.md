@@ -1,3 +1,70 @@
+## December 23, 2026 — Deep Clean memory on the Neo
+
+V1-120. MacBook Neo A18 Pro 8 GB on AC, 1408 × 794 at 2×, Electron
+45.8.2, Chromium 156.0.8078.159. Shared lock, fresh profiles, 1 MiB
+inspector setting. From `9030f72d`. Same [heavy HDR Sony geometry case](#december-21-2026--deep-clean-input-lifetime-on-the-neo)
+with DSC05622.ARW, auto lens, HSL, Texture, Clarity, Sharpen, Bloom,
+perspective and crop. Luminance and Clarity at Fit and 124.1%, Fit
+return and both halo changes. Independent process samples about every
+250 ms, decimal units. Keep each .host, .log, .mem and .json together
+in [v120](../../codebase/output/neo-pass/v120/). Spotlight indexing
+throughout, with varying Codex, WebKit and T3 Code footprints. These
+are real memory and correctness checks. Exclude from speed comparisons.
+
+**[Control](../../codebase/output/neo-pass/v120/control.mem).** First
+warning 4.39 s into sampling during ordinary RAW open, before Deep Clean.
+Mach 1.506 GB vs 3.436 GB by percentage. App 1.227 GB, Codex 955 MB
+at the nearest outside-process sample. Later, at the zoomed Luminance
+low, app 2.423 GB including GPU helper 1.789 GB. Mach 1.111 GB vs
+2.577 GB by percentage. Warnings in 207 of 427 samples. The optional
+middle preview was already absent at first Fit. All 12 actions finished.
+
+**[Strip and remap changes](../../codebase/output/neo-pass/v120/bounded.json).**
+During enable the largest Python process peaked at 447 MB versus
+844 MB in the control. [Whole sensor comparison](../../codebase/output/neo-pass/v120/sensor.log)
+found identical counts, sums, reports and offset bytes in all four
+phases. The GPU helper peaked at 1.914 GB at native zoom versus 1.982 GB.
+App peak 2.641 GB versus 2.604 GB. All 16 warning samples out of 423
+were around native zoom and Luminance. Low 1.257 GB.
+
+**[Also release idle Fit buffers](../../codebase/output/neo-pass/v120/finish.json).**
+First Fit 25.38 s, Apply 9.48 s, zoom 1.38 s, return 62 ms, halo
+20.39 / 20.74 s. Shared sensor filter and single 1024 guide alongside
+each reduction, 216 cores then 117 per transformed pass. Largest Python
+process during enable 485 MB. Native GPU helper peak 1.806 GB. **No
+whole-app peak improvement established.** At peak, 2.632 GB including
+183 MB in Electron main vs 86 MB at control peak.
+
+[25 warnings in 419 samples](../../codebase/output/neo-pass/v120/finish.mem).
+Nine during first Fit, 16 during native zoom and Luminance. The first
+warning was at 31.76 s, with 1.994 GB in the app, 1.372 GB in its GPU
+helper and roughly 835 MB in Codex. Minimum 1.251 GB Mach vs 2.921 GB
+by percentage during late Fit assembly with the optional 212 MB middle
+preview. That preview is discarded on geometry change. The separate
+native low was 1.286 GB vs 3.006 GB. No warning at Apply or either halo
+change. Keep all earlier failures. No forced pressure or limit changes.
+
+**[Image and live checks](../../codebase/output/neo-pass/v120/finish-compare.log).**
+All 12 current pictures exact, covered and on GPU. Luminance showed
+29 and 24 changes without loading, first at 67 and 82 ms. Clarity
+showed 10 and 24 changes, with the usual Grade loading labels in both
+control and replay, as in the December 21 run. The driver checks no
+loading specifically for Denoise. Full visible 1656 × 1034 native
+Luminance hash matched. Seven of eight Fit captures matched the control
+exactly. Only the immediate Apply capture differed. In both revised
+runs its central 2022 × 1282 pixels matched the settled pre-drag picture
+exactly. The control's wider capture differed from its own settled
+picture during layout. Both revised runs matched each other on all eight.
+
+**[Separate cold SDR zoom](../../codebase/output/neo-pass/v120/sdr.log).**
+DSC00786.ARW, 170.6% switch 8.77 s, first zoom-out 10.54 s, display
+reset with measurement and second zoom-out 24.44 s. The optional
+background Fit was refused for insufficient spare memory. Both injected
+faults detected, zero black or missing samples across 1,746 subsequent
+frames. [App peak](../../codebase/output/neo-pass/v120/sdr.mem) 2.301 GB.
+46 warnings in 251 samples. Available low 1.290 GB vs 2.835 GB by
+percentage. Keep the physical flash check and reserve failure open.
+
 ## December 22, 2026 — Selected Library photo priority on the Neo
 
 V1-119. Development from `e8532900` with the approved priority change.

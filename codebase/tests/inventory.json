@@ -1110,10 +1110,10 @@
       "suite": "node",
       "area": "high",
       "purpose": "Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": null,
-        "mac": 0.1439
+        "mac": 0.1992
       },
       "markers": [],
       "requirements": [],
@@ -4498,10 +4498,10 @@
       "suite": "python",
       "area": "high",
       "purpose": "Whole-sensor row fitting and signed packed views for the Step 15 source.",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": null,
-        "mac": 0.2186
+        "mac": 0.532
       },
       "markers": [],
       "requirements": [],
@@ -7277,10 +7277,10 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "a pan releases its previous source before drawing but charges it until submitted copies finish",
-      "test_count": 26,
+      "test_count": 27,
       "seconds": {
         "windows": 0.8755,
-        "mac": 0.2335
+        "mac": 0.4533
       },
       "markers": [],
       "requirements": [],

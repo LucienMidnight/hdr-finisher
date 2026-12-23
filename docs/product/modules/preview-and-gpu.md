@@ -1,3 +1,13 @@
+## December 23 — Deep Clean Fit picture during native zoom
+
+Compact Grade can keep the finished Fit texture as a placeholder and
+release its drawing buffers when a bounded native Deep Clean draw takes
+over. Only the sole viewer draw can do this, with Direct scopes detached
+and no scope reader active. A finished picture alone cannot serve a
+background draw that requires resident scratch. On return to the same
+Fit size, admit the missing buffers and reuse the finished texture.
+See the [memory checks](../../technical/performance-table.md#december-23-2026--deep-clean-memory-on-the-neo).
+
 ## December 22 - CPU preview source replacement
 
 Whole-frame and bounded strip renders must reject a source replaced before

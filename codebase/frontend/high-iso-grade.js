@@ -644,15 +644,30 @@
         } catch (error) { out.release(); throw error; }
       },Boolean(probeSignal));
     }
-    function retireRemappedCores(viewport) {
-      // A completed viewport blends the corrected planes directly. Keep
-      // those planes for live controls, but no second copy of their inputs.
+    function planRemapWindow(viewport, key) {
+      // Use the same sensor footprints for admission and last-use checks.
+      // Lens correction and perspective can both extend across tile edges.
+      const footprints = [...sceneTiles(viewport,true)].map(core => {
+        const bounds = intersect(core,viewport);
+        const input = scene ? window.HDRGeometryResample.sceneTile(scene,bounds).input : bounds;
+        return { key:String(fields(core)), bounds, sources:nativeInput(input).tiles.map(String) };
+      });
+      const largest = Math.max(...footprints.map(f => f.sources.length));
+      const budget = Math.max(0,limit-largest)*tileBytes;
+      return { key, footprints, budget, fits:viewport.width*viewport.height*pixelBytes <= budget };
+    }
+    function retireRemappedCores({footprints}) {
       if (!tileCache.size || !compactGrade()) return;
-      for (const core of sceneTiles(viewport,true)) {
-        const entry = nativeRemaps.get(String(fields(core)));
-        if (!entry || !covers(entry.bounds,intersect(core,viewport))) return;
+      // A pan, eviction or interrupted draw can leave partial coverage.
+      // Only the corrected tiles still present can stand in for their inputs.
+      const needed = new Set();
+      for (const {key,bounds,sources} of footprints) {
+        const entry = nativeRemaps.get(key);
+        if (!entry || !covers(entry.bounds,bounds)) {
+          for (const source of sources) needed.add(source);
+        }
       }
-      for (const key of tileCache.keys()) releaseCore(key);
+      for (const key of tileCache.keys()) if (!needed.has(key)) releaseCore(key);
     }
     function writeNativeLens(area, viewport, controls, current, action, encode, destination, destinationOrigin) {
       return run(current, async check => {
@@ -666,15 +681,7 @@
         limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
         const windowKey = String(fields(viewport));
         if (remapWindow?.key !== windowKey) {
-          // Hold only the final corrected planes. Leave enough room for
-          // the largest source footprint including lens and warp borders.
-          const sizes = [...sceneTiles(viewport,true)].map(core => {
-            const bounds = intersect(core,viewport);
-            const input = scene ? window.HDRGeometryResample.sceneTile(scene,bounds).input : bounds;
-            return nativeInput(input).tiles.length;
-          });
-          const budget = Math.max(0,limit-Math.max(...sizes))*tileBytes;
-          remapWindow = { key:windowKey, budget, fits:viewport.width*viewport.height*pixelBytes <= budget };
+          remapWindow = planRemapWindow(viewport,windowKey);
         }
         // Do not thrash the cache if the entire working view is too large.
         if (!remapWindow.fits) return null;
@@ -714,13 +721,14 @@
                   remapBytes += bytes;
                 },null,{fitScratch:scratch},false,true);
               } finally { scratch.close(); }
+              // onScene has waited for all reads of the developed planes.
+              retireRemappedCores(remapWindow);
               misses++;
             }
             check();
             entry.readers++;
             reads.push({entry,part:intersect(area,bounds)});
           }
-          if (misses) retireRemappedCores(viewport);
           const origin = { x: area.x - (destinationOrigin?.x || 0), y: area.y - (destinationOrigin?.y || 0) };
           const parameters = encode(encoder => reads.map(({entry,part}) => dispatch(encoder,
             "native",part,{0:view(entry.owner.resource),2:destination.createView()},

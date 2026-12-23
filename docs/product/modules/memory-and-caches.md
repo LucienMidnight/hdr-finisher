@@ -1,3 +1,13 @@
+## December 23 — Compact Deep Clean zoom
+
+The [native remap](denoise.md#december-23--deep-clean-during-sony-upload-and-native-zoom)
+keeps the largest input footprint in the existing tile allowance.
+Charge [retired Fit buffers](preview-and-gpu.md#december-23--deep-clean-fit-picture-during-native-zoom)
+until submitted GPU reads finish. Count the retained finished texture once
+and charge three new core textures plus any required detail and spatial
+buffers to return to the same size. Keep the system reserve, GPU and app
+limits unchanged. V1-120 still crosses the reserve at warning.
+
 ## December 22 — Library RAW previews
 
 Keep the full camera reservation, import and system reserves and corrected

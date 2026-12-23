@@ -1,5 +1,16 @@
 # Realtime Grade drag ledger
 
+## December 23 — Deep Clean geometry on Electron 45
+
+[Neo memory replay](../performance-table.md#december-23-2026--deep-clean-memory-on-the-neo)
+from `9030f72d`. After earlier release of sensor tiles and Fit scratch,
+Luminance at Fit and 124.1% showed 19.7 and 16.3 changes/s. First
+67 / 82 ms, settle 80 / 160 ms. No loading. Clarity still showed the
+normal loading labels, 10 changes at Fit and 24 at native zoom.
+The native Luminance picture matched the control exactly. Treat these
+as feedback checks only given Spotlight activity. Keep the first Fit
+and native memory warnings open.
+
 ## December 22 — Clean Grain Amount on Electron 45
 
 [Updated Neo checks](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)

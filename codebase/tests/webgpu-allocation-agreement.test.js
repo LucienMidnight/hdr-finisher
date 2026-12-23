@@ -743,3 +743,40 @@ test("ordinary mask loaders skip the private live scope dimensions", async () =>
   preview.loadGpuAnalyticLeaf("photo", {}, 384, "{}", canRead, live);
   assert.deepEqual(heights, [256, 257], "only the live caller may opt in to the live dimensions");
 });
+
+test("compact Deep Clean zoom keeps the Fit placeholder and charges released scratch through its fence", async () => {
+  const { preview, ledger } = createPreview();
+  const canvas = {};
+  const graph = preview.ensureIntermediate(canvas, 640, 480, true, true, true);
+  const original = ledger.liveTextureBytes;
+  const finish = graph.finishTexture;
+  preview.placeholderSource = {canvas, sessionId:"photo", lane:"hdr", geometrySignature:"crop",
+    intermediate:graph, texture:finish};
+  preview.grainMemorySample = {compactGrainFit:true};
+  const fence = Promise.withResolvers();
+  preview.device.queue = { onSubmittedWorkDone: () => fence.promise };
+  for (const [renders, scopes, compact] of [[1,1,true],[2,0,true],[1,0,false]]) {
+    preview.activeRenderCount = renders;
+    preview.activeScopeCount = scopes;
+    preview.grainMemorySample.compactGrainFit = compact;
+    preview.retainDeepCleanFitPicture(canvas);
+    assert.equal(ledger.liveTextureBytes, original);
+  }
+  preview.grainMemorySample.compactGrainFit = true;
+  preview.retainDeepCleanFitPicture(canvas);
+  preview.retainDeepCleanFitPicture(canvas);
+  assert.equal(preview.placeholderFor(canvas,"photo","hdr","crop"), finish);
+  assert.equal(preview.placeholderFor(canvas,"photo","hdr","other"), null);
+  assert.equal(ledger.liveTextureBytes,640*480*8);
+  assert.equal(preview.pendingGpuRetireBytes, original-ledger.liveTextureBytes);
+  const snapshot = preview.diagnosticsSnapshot().resources;
+  assert.equal(snapshot.gradingIntermediateBytes,ledger.liveTextureBytes);
+  assert.equal(snapshot.memory.resident.categories.gradingCoreBytes,ledger.liveTextureBytes);
+  fence.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(preview.pendingGpuRetireBytes,0);
+  const restored = preview.ensureIntermediate(canvas,640,480,true,true,true);
+  assert.equal(restored.finishTexture,finish);
+  assert.equal(ledger.liveTextureBytes,original);
+  assert.ok(restored.baseTexture && restored.filmTexture && restored.localTexture);
+});
