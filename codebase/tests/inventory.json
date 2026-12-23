@@ -7277,10 +7277,10 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "a pan releases its previous source before drawing but charges it until submitted copies finish",
-      "test_count": 27,
+      "test_count": 28,
       "seconds": {
         "windows": 0.8755,
-        "mac": 0.4533
+        "mac": 0.4186
       },
       "markers": [],
       "requirements": [],

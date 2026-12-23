@@ -17,6 +17,14 @@ link to that row. Use a separate row for each machine and workload.
 A18 Pro, 8 GB unified memory, 1408 × 794 points at 2×. Measure action to the
 first correct picture and to the exact settled result separately.
 
+**December 23 · V1-115.** [Clean Grain zoom and pan](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+on the Neo from `25a44985`. Four complete 19-step runs, all exact,
+all below reserve at warning. Releasing idle Fit buffers saved 66 MB
+of live resources on first zoom. The standard replay reached 1.164 GB
+available on first pan, before cache release. No hidden graphs.
+Eight native images and 20 peaks matched in separate captures.
+Keep the warm revisit variation and all reserve failures visible.
+
 **December 22 development checkpoint.** `5ea9668f`, Electron 45.8.2,
 Chromium 156.0.8078.159. [Grade feedback and SDR zoom](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)
 passed the sampled image checks. Heavy 124.1% Amount and a possible
@@ -88,7 +96,8 @@ Both triggered reclamation after the low. Keep both reserve failures.
 [Native allocation review](../performance-table.md#december-21-2026--native-grade-allocation-overlap-on-the-neo)
 reduced first-pan overlap by 32 MB and repeat-pan time from 280 to
 130 ms. Normal pressure passed. The smaller upload trial failed
-the reserve and was discarded. Next check a natural warning.
+the reserve and was discarded. The December 23 replay above caught
+natural warnings on zoom and pan.
 The runner bounds inspector copies to 1 MiB for the two Grade tests. V1-116 needs physical evidence for a
 wider frame seen in isolated window capture. For V1-117 use the
 [whole-drag results](../performance-table.md#december-21-2026--texture-from-input-to-window-on-the-neo).

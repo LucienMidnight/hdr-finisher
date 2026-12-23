@@ -47,6 +47,34 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 23 · V1-115 Clean Grain on the Neo
+
+The coordinator [replayed the 19-step edit](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+on `25a44985` and with earlier Fit buffer release. The compact native
+viewer keeps the finished Fit texture and all prepared zoom inputs.
+[Focused tests](../../../codebase/output/neo-pass/v115/focused.log)
+passed 134, including the return after a failed scratch allocation.
+[Separate comparisons](../../../codebase/output/neo-pass/v115/reduced/check.log)
+matched every measured peak and native image. The first comparison
+script assumed every pan had a slider release. Use the gesture start
+for pan-only rows.
+
+Keep V1-115 open. The standard run caught a warning on first zoom,
+the revised one on first pan. Both lows preceded actual reclamation.
+No scope graph was dispatched. At the revised instrumented pan warning
+staging occupied 1.2 MB. GPU source proxies, denoise tiles and the
+drawing workspace still occupied about 114, 185 and 119 MB. Preserve
+the prepared tiles, zoom responsiveness and the 2 GB reserve.
+
+Separate [peak and lane](../../../codebase/output/neo-pass/v115/peak.log)
+and [region overlay](../../../codebase/output/neo-pass/v115/region.log)
+checks passed after preview replacement, reopening Scopes, switching
+to SDR and using Shift+R. These were normal-pressure fixture checks.
+[Node](../../../codebase/output/neo-pass/v115/fast/node.log) passed
+2,039 with one skip. [Python](../../../codebase/output/neo-pass/v115/fast/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Updated the inventory and catalogue. Maintenance passed.
+
 ## December 23 · V1-083 default RAW export and Proof
 
 The coordinator checked `5b928387` on the 8 GB Neo. [All 20 files and

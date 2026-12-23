@@ -1,3 +1,60 @@
+## December 23, 2026 — Clean Grain native zoom and the Neo reserve
+
+V1-115 on `25a44985` before and with earlier Fit buffer release. MacBook
+Neo A18 Pro 8 GB, AC, Electron 45.8.2, Chromium 156.0.8078.159,
+1408 × 794 at 2×. Locked fresh sessions. Heavy DSC05622.ARW, HDR,
+Clean Grain, Portra, Local, HSL and Detail, then Bloom. Scopes collapsed.
+[Replay protocol](v1/scorecard.md#neo-grading-replay--v1-114). All four
+runs finished 19 exact GPU steps without uncovered or older-grade frames.
+Each recorded 20 finite peaks and no hidden graph work or 960 / 1200 px
+source requests. **All four failed the 2 GB system reserve.** Neither
+the 4 GB app ceiling nor the 2 GiB GPU limit failed. No forced pressure.
+
+**Standard [control](../../codebase/output/neo-pass/v115/standard/workflow.json).**
+First 100% zoom. Last source transfer ended at 26.505 s on the renderer
+clock. GPU wait 26.551–27.348 s. At 27.152 s the first warning was
+already the low, 1.400 GB Mach versus 2.921 GB by percentage. App
+2.054 GB, GPU helper 1.276 GB. Desktop warning 27.169 s. Grade released
+43 MB of masks and Film data at 27.357 s. Five samples below reserve.
+The 512 px proxy followed at 27.379 s. App peak 2.261 GB, allocator
+733 MB. The peak check and transfer were separate from the hidden graphs.
+
+**Standard [replay after release](../../codebase/output/neo-pass/v115/final/workflow.json).**
+First zoom stayed normal. First pan transfers ended at 30.818 s,
+warning at 30.852 s, GPU wait 30.857–31.536 s. Desktop warning
+31.107 s. Low at 31.178 s, 1.164 GB Mach versus 2.577 GB by percentage.
+App 2.168 GB including GPU helper 1.432 GB and renderer 337 MB.
+Grade released 51 MB of masks and Film data at 31.542 s. Normal
+pressure at 37.259 s after 26 low samples. Partial outside charges
+at first warning totalled 7.992 GB versus 8.167 GB in the control.
+Do not add these figures to the app or available memory. App peak
+2.174 GB, allocator 741 MB. The warning arrived after the transfer
+and the reserve was already breached before the desktop could react.
+
+**[Allocation and picture checks](../../codebase/output/neo-pass/v115/reduced/check.log).**
+The [diagnostic copy](../../codebase/output/neo-pass/v115/grade-workflow.js)
+tracked WebGPU objects, peak values and eight visible native hashes
+separately from standard timing. [Before](../../codebase/output/neo-pass/v115/baseline/workflow.json)
+and [after](../../codebase/output/neo-pass/v115/reduced/workflow.json),
+all eight 2054 × 1282 pictures and all 20 peak values matched exactly.
+First zoom live resources fell from 836 to 770 MB and first pan
+from 970 to 913 MB. Fit drawing buffers fell from 75 to 9 MB during
+zoom. The peak upload allocation remained about 68 MB. At the revised
+pan warning only 1.2 MB of staging was live. The source and prepared
+tiles were still resident. The trace counts WebGPU objects. Physical
+memory comes from the independent process samples. Warning lows 1.242 and 1.315 GB before, 1.429 GB after.
+Keep the [comparison script and logs](../../codebase/output/neo-pass/v115/).
+
+**Navigation.** Standard first zoom sharp in 1110 / 1045 ms from last
+input, first pan 979 / 1032 ms. Repeat zoom and pan 142 / 129 ms before
+and 258 / 263 ms after, outside 15% and 30 ms. The instrumented pair
+showed the reverse, 260 / 262 ms before and 127 / 131 ms after. Tiled
+GPU waits were 86–99 ms on fast revisits and 224–228 ms on slow ones,
+with no new source transfers during those draws. Both versions showed
+both ranges. Pressure varied and Spotlight was active at the start of
+the instrumented control. No attribution or speed claim. Keep the
+warm tile cache and the earlier failures.
+
 ## December 23, 2026 — Default RAW queue and Proof on the Neo
 
 V1-083, `5b928387`, MacBook Neo A18 Pro 8 GB on AC, Electron 45.8.2,

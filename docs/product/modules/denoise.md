@@ -1,3 +1,11 @@
+## December 23 — Clean Grain at native zoom
+
+On the compact profile release idle Fit drawing buffers once a native
+Clean Grain draw has its own workspace. Keep the finished image,
+reduced inputs and native tiles for return visits. [Eight native
+pictures and 20 peak values](../../technical/performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+matched. Keep the 2 GB reserve failure under V1-115.
+
 ## December 23 — Deep Clean during Sony upload and native zoom
 
 Grade fits Sony row offsets in full-width strips while the Bayer source

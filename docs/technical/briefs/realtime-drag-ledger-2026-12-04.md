@@ -1,5 +1,16 @@
 # Realtime Grade drag ledger
 
+## December 23 — Clean Grain zoom with Scopes closed
+
+[Neo replay](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve) from `25a44985`.
+Earlier Fit buffer release kept every gesture live. In the revised
+standard replay Exposure into zoom gave 23.8 changes/s, first 24 ms.
+Texture into pan gave 16.5 and 15.8/s without and with Bloom, first
+83 and 67 ms. All native picture hashes and peak readings matched
+in the separate allocation comparison. Warm revisits varied with
+GPU wait, both before and after. All four runs failed the system
+reserve. Keep the pan warning separate from hidden graph work.
+
 ## December 23 — Deep Clean at 50% on the Neo
 
 [First zoom trial](../performance-table.md#december-23-2026--deep-clean-first-intermediate-zoom-on-the-neo) on `bde5c524`, heavy HDR DSC05622.

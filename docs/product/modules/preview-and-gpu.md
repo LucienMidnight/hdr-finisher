@@ -1,3 +1,12 @@
+## December 23 — Clean Grain Fit picture during native zoom
+
+The compact viewer now releases idle Fit drawing buffers when it has
+a native GPU Clean Grain tile plan. It retains the finished Fit texture,
+prepared tiles and zoom levels. The same ownership and return rules as
+Deep Clean apply. A failed allocation during the return must leave the
+finished picture usable. [Native picture and peak checks](../../technical/performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+matched exactly. The system reserve still failed during a pan.
+
 ## December 23 — Deep Clean Fit picture during native zoom
 
 Compact Grade can keep the finished Fit texture as a placeholder and

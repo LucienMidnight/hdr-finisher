@@ -6512,8 +6512,8 @@
       if (!measureOnly && !checkpointHit) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
       const scopeCanvas = pictureRegion ? this.canvas : canvas;
       if (!measureOnly && isObjectKey(scopeCanvas)) this.scopeSources.delete(scopeCanvas);
-      if (highIsoWindow && viewerTiles && options.gradeMemory && options.gradePreview) {
-        this.retainDeepCleanFitPicture(scopeCanvas);
+      if ((highIsoWindow || (nativePlan && gpuGrain)) && viewerTiles && options.gradeMemory && options.gradePreview) {
+        this.retainDenoiseFitPicture(scopeCanvas);
       }
       let encoder = validate(() => {
         const commands = encodeDevice.createCommandEncoder();
@@ -14489,9 +14489,10 @@
         Object.fromEntries(Object.entries(staged).map(([name, token]) => [name, compiled.get(token)])));
     }
 
-    retainDeepCleanFitPicture(canvas) {
+    retainDenoiseFitPicture(canvas) {
       // The sole tiled viewer has detached Direct scopes. A placeholder
-      // can still sample Finish, but the native remap uses its own scratch.
+      // can still sample Finish. Native Clean Grain tiles and Deep Clean
+      // remaps both use their own scratch and leave the Fit source intact.
       if (!this.grainMemorySample?.compactGrainFit || this.resourceRenderCount !== 1 || this.activeScopeCount) return;
       const graph = this.intermediates.get(canvas);
       if (!graph || graph.finishOnly) return;

@@ -1,3 +1,12 @@
+## December 23 — Compact Clean Grain zoom
+
+[Native Clean Grain](preview-and-gpu.md#december-23--clean-grain-fit-picture-during-native-zoom)
+uses the same Fit buffer retirement and accounting as Deep Clean.
+The [Neo replay](../../technical/performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+saved 66 MB of live GPU resources on the first zoom. The first pan
+still crossed the reserve before the desktop received the warning.
+Keep V1-115 open and all memory checks unchanged.
+
 ## December 23 — Compact Deep Clean zoom
 
 The [native remap](denoise.md#december-23--deep-clean-during-sony-upload-and-native-zoom)

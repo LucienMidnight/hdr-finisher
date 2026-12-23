@@ -744,7 +744,7 @@ test("ordinary mask loaders skip the private live scope dimensions", async () =>
   assert.deepEqual(heights, [256, 257], "only the live caller may opt in to the live dimensions");
 });
 
-test("compact Deep Clean zoom keeps the Fit placeholder and charges released scratch through its fence", async () => {
+test("compact native denoise zoom keeps the Fit placeholder and charges released scratch through its fence", async () => {
   const { preview, ledger } = createPreview();
   const canvas = {};
   const graph = preview.ensureIntermediate(canvas, 640, 480, true, true, true);
@@ -759,12 +759,12 @@ test("compact Deep Clean zoom keeps the Fit placeholder and charges released scr
     preview.activeRenderCount = renders;
     preview.activeScopeCount = scopes;
     preview.grainMemorySample.compactGrainFit = compact;
-    preview.retainDeepCleanFitPicture(canvas);
+    preview.retainDenoiseFitPicture(canvas);
     assert.equal(ledger.liveTextureBytes, original);
   }
   preview.grainMemorySample.compactGrainFit = true;
-  preview.retainDeepCleanFitPicture(canvas);
-  preview.retainDeepCleanFitPicture(canvas);
+  preview.retainDenoiseFitPicture(canvas);
+  preview.retainDenoiseFitPicture(canvas);
   assert.equal(preview.placeholderFor(canvas,"photo","hdr","crop"), finish);
   assert.equal(preview.placeholderFor(canvas,"photo","hdr","other"), null);
   assert.equal(ledger.liveTextureBytes,640*480*8);
@@ -779,4 +779,30 @@ test("compact Deep Clean zoom keeps the Fit placeholder and charges released scr
   assert.equal(restored.finishTexture,finish);
   assert.equal(ledger.liveTextureBytes,original);
   assert.ok(restored.baseTexture && restored.filmTexture && restored.localTexture);
+});
+
+test("a failed Fit scratch rebuild leaves the finished picture usable for the next draw", () => {
+  const { preview, ledger } = createPreview();
+  const canvas = {};
+  const graph = preview.ensureIntermediate(canvas, 640, 480, true, true, true);
+  const finish = graph.finishTexture;
+  preview.placeholderSource = { canvas, sessionId: "photo", lane: "hdr", geometrySignature: "crop",
+    intermediate: graph, texture: finish };
+  preview.grainMemorySample = { compactGrainFit: true };
+  preview.activeRenderCount = 1;
+  preview.retainDenoiseFitPicture(canvas);
+
+  const create = preview.device.createTexture;
+  let attempts = 0;
+  preview.device.createTexture = descriptor => {
+    if (++attempts === 4) throw new Error("device allocation failed");
+    return create(descriptor);
+  };
+  assert.equal(preview.ensureIntermediate(canvas, 640, 480, true, true, true), null);
+  assert.equal(ledger.liveTextureBytes, 640 * 480 * 8);
+  assert.equal(preview.placeholderFor(canvas, "photo", "hdr", "crop"), finish);
+  preview.device.createTexture = create;
+  const restored = preview.ensureIntermediate(canvas, 640, 480);
+  assert.equal(restored.finishTexture, finish);
+  assert.equal(ledger.liveTextureBytes, 4 * 640 * 480 * 8);
 });
