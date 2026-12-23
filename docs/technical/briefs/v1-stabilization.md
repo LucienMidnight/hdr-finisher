@@ -84,6 +84,38 @@ passed 2,032 with one skip.
 passed 5,709 parallel and 54 serial with 117 skips and the existing
 Starlette warning. Inventory and maintenance passed.
 
+### December 23 · V1-120 Deep Clean on the Neo
+
+The coordinator traced the [heavy Sony geometry sequence and separate SDR zoom](../performance-table.md#december-23-2026--deep-clean-memory-on-the-neo)
+from `9030f72d`. In `e724af96` Grade fits Sony rows in strips, releases
+developed inputs after the last overlapping remap and keeps the finished
+Fit picture through zoom while freeing its drawing buffers. Keep the
+shared filter, exact paired guide and all memory checks. No speed claim
+during Spotlight indexing. The initial RAW warning in the control
+preceded Deep Clean. The revised sequence still warned during first
+Fit and native zoom. The separate SDR check also crossed reserve.
+
+The extra 212 MB intermediate zoom preview was present during the
+revised first Fit warning. Geometry removes it before native zoom.
+Leave it enabled unless Steve approves testing deferral on the Neo.
+That experiment risks a slower first intermediate zoom and cannot
+explain the native warning. Keep both cases open. Check the remaining
+native peak against in-flight GPU work, host readings and outside
+processes before considering changes to what stays ready for editing.
+
+[Row tests](../../../codebase/output/neo-pass/v120/rows.log) passed 40.
+[Graphics and source tests](../../../codebase/output/neo-pass/v120/scratch.log)
+passed 103. The original row test caught both full-height blurs.
+[Image comparisons](../../../codebase/output/neo-pass/v120/scratch-compare.log)
+include the immediate Apply rectangle and its settled centre. Keep
+the captured rectangles with the comparison scripts under v120.
+[Node](../../../codebase/output/neo-pass/v120/fast/node-final.log)
+passed 2,038 with one skip. [Python](../../../codebase/output/neo-pass/v120/fast/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Updated the 466-file inventory.
+[Catalogue](../../../codebase/output/neo-pass/v120/catalogue.log)
+and maintenance passed.
+
 ### V1-118 · Hidden delivery memory
 
 The coordinator traced the two Sony cases from `2f50aae4` and retained
