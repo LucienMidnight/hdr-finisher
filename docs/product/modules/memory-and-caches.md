@@ -4,7 +4,10 @@ Admit the [smaller Clean Grain upload](preview-and-gpu.md#december-23--native-cl
 at its actual size. Charge retiring textures until their fence finishes.
 Recheck the full request if the split pass cannot use the smaller one.
 [Neo replay](../../technical/performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
-passed under normal pressure. Keep the prior warning failure and all limits.
+passed under normal pressure. On December 23 Steve [deferred the
+V1-115 warning check](../../technical/briefs/v1-stabilization.md#december-23--v1-115-warning-check-deferred)
+to v1.1. The earlier reserve failure remains on record. Keep the 2 GB
+reserve and all runtime checks. Investigate any new breach.
 
 ## December 23 — Compact Clean Grain zoom
 
@@ -13,7 +16,7 @@ uses the same Fit buffer retirement and accounting as Deep Clean.
 The [Neo replay](../../technical/performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
 saved 66 MB of live GPU resources on the first zoom. The first pan
 still crossed the reserve before the desktop received the warning.
-Keep V1-115 open and all memory checks unchanged.
+The subsequent decision above covers this warning check.
 
 ## December 23 — Compact Deep Clean zoom
 

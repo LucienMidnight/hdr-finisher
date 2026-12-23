@@ -29,6 +29,11 @@ before shipping it. Keep current parity checks, HDR ceilings and memory limits.
    Include the first zoom after enabling Denoise, a large zoom-out to an
    intermediate size, a reversal, new territory and a repeat after a pause.
    Repeat with a light grade. Separate motion from time to sharp detail.
+   Steve deferred [V1-115](v1-stabilization.md#december-23--v1-115-warning-check-deferred)
+   on December 23. If macOS warns during the heavy replay with Scopes
+   closed, capture both host readings and process charges through the next
+   zoom, pan and revisit. Check the 2 GB reserve and preserve the earlier
+   1.164 GB failure for comparison.
 2. Inventory each intermediate result. Record its inputs, size, resolution,
    current lifetime, location, reuse count, reason for rebuilding and time
    to compute, save and restore it. Trace a real miss through to the screen.

@@ -4,7 +4,8 @@ The [native Film input](preview-and-gpu.md#december-23--native-clean-grain-input
 omits unused outer rows and columns from the GPU upload. Keep the
 512 px reconstruction grid, full neighbourhood and prepared tiles.
 [Neo comparison](../../technical/performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
-matched all eight native pictures and 20 peaks. Warning coverage is pending.
+matched all eight native pictures and 20 peaks. Steve [deferred the
+warning check](memory-and-caches.md#december-23--native-film-source-admission) to v1.1.
 
 ## December 23 — Clean Grain at native zoom
 

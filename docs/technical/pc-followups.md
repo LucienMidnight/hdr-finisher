@@ -2,6 +2,43 @@
 
 The [handover rule](../../AGENTS.md#waiting-on-the-other-machine) is in AGENTS.md. These are its working lists.
 
+## December 23 · Windows handoff before the freeze
+
+Use the [live register](v1/status.md) and [release order](briefs/v1-stabilization.md#v1-work-order).
+The Mac application code is at `942ea86b`. Include the subsequent
+handoff commits on `stabilization/v1`. Confirm the actual revision on
+Windows. The app still reports 0.9.4, so the version alone is ambiguous.
+
+1. Read [AGENTS.md](../../AGENTS.md), fetch and compare the local branch,
+   upstream, main and latest release tag. Preserve local work. Obtain
+   Steve’s approval before pulling if behind. Confirm the handoff is
+   present, then run `powershell -NoProfile -ExecutionPolicy Bypass -File .\codebase\tools\setup.ps1`
+   from the Git root. Check the pinned environment and photo hashes. Use
+   the approved RTX 4070 Ti on a quiet desktop.
+2. Check the updated Windows desktop, dependencies, helper loading and
+   native tools. Run the Windows fast suites and desktop checks. Before
+   running [Stage C](test-catalogue.md#testsphoto-library-stage-cjs), check
+   its current driver entry. Run this from `codebase` in PowerShell.
+
+   ```powershell
+   $env:HDR_FINISHER_ELECTRON_WINDOW_SIZE = '2560x1440'
+   .\.venv\Scripts\python.exe tools/gpu-run-lock.py --label windows-v1-stage-c -- node tests/run-in-electron.js tests/photo-library-stage-c.js
+   ```
+
+3. Require the real DSC00264.ARW, DSC04375_DxO-optical-corr-only.dng
+   and iphone_16_pro_IMG_3324.HEIC results. Confirm that arrows and a
+   filmstrip click keep the selected photo at 100% and the same pan
+   position. Check the visible detail, not just the selected filename.
+   On refusal, check for one fresh reading after 500 ms, cancellation
+   on navigation and no stale picture. Record process and graphics
+   charges, settled memory under 5.4 GB and the 6 GB budget under the
+   [existing peak and reserve rules](v1/scorecard.md#other-platforms).
+4. Record the Windows revision, real inputs, device, results and any
+   fallback. Preserve the December evidence below. Check the CPU result
+   on any safety rejection. Leave unrelated hardware diagnosis separate.
+   Update this list and the register. Wait for the reviewed freeze
+   before qualification, and for approval before PC Phase 6 or publishing.
+
 **On the PC, after the first pull of the Mac work (November 14):**
 
 Checked November 14 on the PC; setup and the 50 test photos, lock, file commands, drawing gap, Library

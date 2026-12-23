@@ -8,13 +8,13 @@
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 20 · P2 3 · P3 0. 22 blocked across all phases.
+**Outstanding** — P0 0 · P1 19 · P2 3 · P3 0. 21 blocked across all phases.
 
 Resolve the dependencies below before advancing.
 
 ## Current work
 
-- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — Steve’s consolidated pass for the first heavy Amount move at 124.1%, release and Deep Clean SDR zoom-out on DSC00786. Memory remains under V1-115 and V1-120.
+- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — Steve’s consolidated pass for the first heavy Amount move at 124.1%, release and Deep Clean SDR zoom-out on DSC00786. Deep Clean memory remains under V1-120.
 - **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve checks the visible 4,000 px Sony wait in the consolidated pass. V1-118 still needs natural warning coverage.
 - **V1-118 · Protect the reserve during resized and native Sony GPU delivery** (P1, Neo, blocked) — Both Sony cases passed at normal pressure. Keep each open until a natural macOS memory warning on the Neo during export or Proof.
 - **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, blocked) — Natural macOS memory warning on the Neo. With selected photo priority, Single 20/20 and grid 50/50 passed at normal pressure only.
@@ -30,7 +30,6 @@ Resolve the dependencies below before advancing.
 - **V1-060 · Review exposure warnings and RAW starting exposure** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
 - **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, blocked) — A natural macOS memory warning during default RAW export or full-size Proof on the Neo. Capture both host readings, process charges and the worker stage. Keep both Sony incidents open.
 - **V1-105 · Protect coherent colour around the nose and lips in Clean Grain** (P1, Neo, blocked) — Visual approval on the [corrected portrait](../../product/modules/denoise.md#december-19--clean-grain-neutral-background-support) and earlier lettering. Neo synthetic, 50 MP, Library, portrait at 37% and 100%, and independent dark RAW Proof and export checks passed. [Packaged 445e1b35](../../../codebase/output/v1-manual-dec19/checked-portrait.log) produced the same corrected crops.
-- **V1-115 · Protect the system reserve when Scopes are collapsed** (P1, Neo, blocked) — A natural macOS warning during the 19-step Neo Grade replay with smaller Clean Grain uploads. Standard zoom and pan passed at normal pressure. The earlier 1.164 GB low remains unresolved.
 - **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Check the isolated wider reversal frame on the physical panel during the final editing pass.
 
 ## Evidence and handoff

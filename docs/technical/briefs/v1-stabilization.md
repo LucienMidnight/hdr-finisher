@@ -47,6 +47,23 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 23 · V1-115 warning check deferred
+
+Steve removed the wait for a natural macOS warning from v1. The
+coordinator checked the [three runs](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+with smaller uploads. Each passed all 19 steps with normal pressure
+throughout. The remaining observation is a P2 [v1.1 follow-up](v1-1-grade-performance.md#start-here).
+The earlier P1 incident at 1.164 GB remains on record. Recovery under
+warning is unverified. Keep every limit and investigate any new breach.
+V1-083, V1-118, V1-119 and V1-120 retain their own requirements.
+The coordinator checked the remaining IDs against `942ea86b` and
+prepared the [Windows handoff](../pc-followups.md#december-23--windows-handoff-before-the-freeze)
+and [single review](#one-physical-pass-for-steve). [Node](../../../codebase/output/v115-decision.xB39Lj/node.log)
+passed 2,042 with one skip. [Python](../../../codebase/output/v115-decision.xB39Lj/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Inventory, catalogue and maintenance passed.
+The register change has no GPU path.
+
 ## December 23 · V1-115 smaller Film uploads
 
 The coordinator used `1b5a3e75` on the Neo. [Native Grade](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
@@ -58,7 +75,7 @@ native cores. Corrected it to check their original unsnapped margins.
 
 The [trial, final capture and standard replay](../../../codebase/output/neo-pass/v115/)
 passed under normal pressure. Keep all earlier warning failures.
-Retain V1-115 pending a natural warning with this change. Check the
+Steve subsequently deferred the warning check above. Check the
 Texture response with Bloom during the consolidated hands-on pass.
 [Node](../../../codebase/output/neo-pass/v115/source-fast/node.log)
 passed 2,042 with one skip. [Python](../../../codebase/output/neo-pass/v115/source-fast/python.log)
@@ -824,7 +841,7 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
   from [native JPEG overlap](../performance-table.md#december-21-2026--native-jpeg-and-visible-proof-on-the-neo).
   Native publication, repeats and full-size Delivered passed on 3ded8c50
   code. A normal run cannot establish warning recovery.
-* V1-083, V1-115, V1-118, V1-119 and V1-120. Preserve 1.089 GB on the
+* V1-083, V1-118, V1-119 and V1-120. Preserve 1.089 GB on the
   default Sony, later queue, Grade, native JPEG, resized JPEG, Library
   and geometry incidents. The repeated 20-photo queue kept 4.209 GB available.
   Recheck at natural pressure with both host readings and process charges.
@@ -844,6 +861,21 @@ Use the updated build before freeze. Include the [outstanding visual checks](../
 in this session, recording V1-025, V1-053 through V1-060, V1-105 and
 V1-116 individually. Capture the build, photo, grade and any refusal or
 visible issue. Keep earlier approvals unless a relevant change affects them.
+
+Use disposable edits and a new export folder. Work in one session.
+For each row record **pass** or the photo, zoom, lane and what looked
+wrong. A screenshot or short clip helps with flicker. Keep the earlier
+approved Film speed separate from the visual comparison.
+
+| Check | What to look for |
+| --- | --- |
+| V1-025, V1-055 | Match HDR on a masked eye, then compare the SDR result. Check skin, bright reflections and detail with extra headroom. Save any refusal message. |
+| V1-053, V1-054 | Check Film stock, Grain and Halation at Fit and 100%. Compare standalone Bloom on a tight crop and a denoised photo with Delivered. Use the [December Grain](../../../codebase/output/film-grain-fast/review/index.html) and [Bloom](../../../codebase/output/bloom-parity/review/index.html) examples on the Neo as historical references. |
+| V1-056, V1-057, V1-058 | On a portrait and a high-contrast scene, try highlight and shadow desaturation, Blacks through Highlights in both lanes, then Black & White presets, slider strength and fade points. Look for abrupt transitions. |
+| V1-059, V1-060 | Try the HSL picker, selection preview, local hue edges and Feather. Check exposure warning wording, the shadow threshold and the RAW starting exposure sheet. |
+| V1-105 | On DSC05622.ARW check the lips and nostril at [37%](../../../codebase/output/v1-manual-dec19/guard/DSC05622-mouth37-1.png) and [100%](../../../codebase/output/v1-manual-dec19/guard/DSC05622-mouth100-1.png). Use Large Splotch Size, Protect Color Edges off, full Color Noise, Grain Evenness and Color Splotches. On DSC00786.ARW check for a colour cast or box around the red T* and blue S before enabling Deep Clean. |
+| V1-031, V1-116 | Follow steps 2 and 3 below. Watch the first Amount move, slider release and SDR zoom-out. Try Texture with Bloom on, then reverse a pan. Report any delay, wider flash, gap or older grade. |
+| V1-033 | In step 4, judge the wait from export to a usable file for the 4,000 px Sony. |
 
 1. Scroll a mixed Library, step through Sony and DJI in Single, open a
    42 MP Sony, then edit a masked eye, Match HDR, switch lanes, retouch,

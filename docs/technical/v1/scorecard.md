@@ -22,7 +22,9 @@ from `1b5a3e75` saved 44 MB on zoom and 15 MB on pan in the source
 texture. The standard replay passed all 19 steps. Minimum available
 3.178 GB, normal pressure. Warm zoom and pan took 126 and 131 ms.
 First Texture feedback with Bloom took 150 ms. Eight native pictures
-and 20 peak values matched separately. Await a natural warning.
+and 20 peak values matched separately. Steve [deferred the warning
+check](../briefs/v1-stabilization.md#december-23--v1-115-warning-check-deferred)
+to v1.1. Keep all limits and the earlier failure.
 
 **December 23 · V1-115.** [Clean Grain zoom and pan](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
 on the Neo from `25a44985`. Four complete 19-step runs, all exact,
@@ -45,7 +47,7 @@ in `dbf85268` reduced peak GPU process memory by 540 MB in the resize
 trace. Native 24 MP upload cleanup reduced the hidden renderer peak
 from 571 to 236 MB. Both final checks kept GPU output and Proof exact
 with at least 3.092 GB available at normal pressure. V1-118 awaits
-natural warning coverage for both. Keep V1-115 and V1-120 open.
+natural warning coverage for both. V1-120 remains open.
 
 [V1-119 Library RAW previews](../performance-table.md#december-22-2026--library-raw-preview-memory-on-the-neo)
 on `af39f67e`. GPU allocation peaked at
@@ -207,7 +209,7 @@ when reported separately from the time to a correct, sharp picture.
 
 | Issue | What to check on the next relevant change |
 | --- | --- |
-| V1-115 · Scopes | Correlate host pressure with the 960 px settled and 1,200 px refinement requests on first zoom and revisit. Keep both memory readings, 2 GB reserve, app and GPU limits. Separately reopen Scopes, switch lanes and check peak data, overlays and graph freshness. The replay keeps Scopes closed. |
+| V1-115 · Scopes (warning check deferred) | Correlate host pressure with the 960 px settled and 1,200 px refinement requests on first zoom and revisit. Keep both memory readings, 2 GB reserve, app and GPU limits. Separately reopen Scopes, switch lanes and check peak data, overlays and graph freshness. The replay keeps Scopes closed. |
 | V1-116 · Pan | Compare the two Texture pans. Measure old-grade coverage while moving and after release, cancelled work and sharp detail. Separate gaps in pointer delivery from gaps in movement. Check for blank pixels separately if reported. |
 | V1-117 · Drag | Compare the first Exposure change back at Fit, Halation, Film Grain and Texture. Keep the input count, first change, whole-drag rate and longest gap. Use the wide sweeps to separate input gaps from renderer cost. Record Detail reuse, analysis passes and GPU wait per live frame. |
 | V1-113 · Bloom | Keep DSC05293 with Clean Grain ready and HSL Feather unused. Compare first Amount, repeated Amount and Threshold. Check an interrupted first adjustment and watch for restarted work or a delay shifted to photo opening. |
