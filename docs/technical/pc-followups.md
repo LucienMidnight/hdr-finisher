@@ -5,9 +5,10 @@ The [handover rule](../../AGENTS.md#waiting-on-the-other-machine) is in AGENTS.m
 ## December 23 · Windows handoff before the freeze
 
 Use the [live register](v1/status.md) and [release order](briefs/v1-stabilization.md#v1-work-order).
-The Mac application code is at `942ea86b`. Include the subsequent
-handoff commits on `stabilization/v1`. Confirm the actual revision on
-Windows. The app still reports 0.9.4, so the version alone is ambiguous.
+The Mac review app was built from `e7ea491f`. Include the subsequent
+handoff commit on `stabilization/v1` and check that
+`git merge-base --is-ancestor e7ea491f HEAD` succeeds. Confirm the
+actual revision on Windows. The app still reports 0.9.4, so the version alone is ambiguous.
 
 1. Read [AGENTS.md](../../AGENTS.md), fetch and compare the local branch,
    upstream, main and latest release tag. Preserve local work. Obtain
@@ -16,8 +17,11 @@ Windows. The app still reports 0.9.4, so the version alone is ambiguous.
    from the Git root. Check the pinned environment and photo hashes. Use
    the approved RTX 4070 Ti on a quiet desktop.
 2. Check the updated Windows desktop, dependencies, helper loading and
-   native tools. Run the Windows fast suites and desktop checks. Before
-   running [Stage C](test-catalogue.md#testsphoto-library-stage-cjs), check
+   native tools. Run the Windows fast suites and desktop checks. Include
+   the 1440 × 900, 1600 × 900 and 1920 × 1080 layouts the Neo could
+   not fit. Keep [Mac warning lows and the missing AVIF](performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff)
+   separate from Windows results.
+   Before running [Stage C](test-catalogue.md#testsphoto-library-stage-cjs), check
    its current driver entry. Run this from `codebase` in PowerShell.
 
    ```powershell

@@ -1,3 +1,56 @@
+## December 23, 2026 — Neo Library and delivery before handoff
+
+MacBook Neo A18 Pro, 8 GB on AC, 1408 × 794 at 2×, `e7ea491f`,
+Electron 45.8.2 and Chromium 156.0.8078.159. Separate locked runs,
+fresh profiles, natural pressure. [Run records](../../codebase/output/v1-neo-dec23/).
+
+**V1-099 and V1-103 · Packaged Library at 100%.** Both [cold](../../codebase/output/v1-neo-dec23/library.log)
+and [observed](../../codebase/output/v1-neo-dec23/trace.log) Stage C runs
+showed the right HEIC (4284 × 5712), Sony ARW (5320 × 7968) and DxO DNG
+(5304 × 7954). Pan, arrows, click, refusal handling and cancellation
+passed. Originals unchanged. Both runs reported zero host headroom
+during a later Sony detail check. The [process trace](../../codebase/output/v1-neo-dec23/trace.jsonl)
+has 272 samples, maximum spacing 465 ms. App peak 2.955 GB. **Ten
+samples below the 2 GB reserve during natural macOS warnings.**
+Times below start at the first sample. Driver confirmations include
+test work and are unsuitable for judging visible wait.
+
+- 15.87 s, 1.773 GB available before HEIC detail admission at 16.83 s.
+  At 47.56 s, 1.266 GB available against 3.092 GB from the percentage
+  reading. App 2.400 GB including graphics helper 1.030 GB, renderer
+  943 MB and backend 118 MB. The backend only rose to 711 MB later.
+  Removing the post-draw copy alone would miss this low.
+- Sony requested at 48.34 s. Available fell to 1.413 GB at 51.53 s.
+  The selected photo was confirmed at 51.84 s.
+- DNG requested at 52.34 s. Available reached 1.906 GB at 66.92 s
+  during decoder release, then 2.502 GB at 67.18 s. DNG confirmed
+  at 69.47 s. Retain the separate December 18 passes. Correlate
+  transfers and decoder release with both host readings on any trial.
+
+**V1-119 · Quick Library in development.** Four independent 90 s runs,
+all at normal pressure without source fallback. [Visible grid](../../codebase/output/quick-library-check/dec23-hand-grid/report.json)
+showed nine photos. [Single forward](../../codebase/output/quick-library-check/dec23-hand-single/report.json)
+passed ten selections in 23.00 s. [Forward and back](../../codebase/output/quick-library-check/dec23-hand-return/report.json)
+passed 20/20 in 38.35 s, median 133 ms, maximum 5.78 s, largest
+recorded gap 103 ms, minimum available 3.178 GB.
+[Full scroll](../../codebase/output/quick-library-check/dec23-hand-survey/report.json)
+failed 49/50 with the standard first scroll at 30 s. All visited.
+[LR-classic-hdr-source-test-1.avif](../../codebase/output/quick-library-check/dec23-hand-survey/backend.log)
+missed cache and waited for the reserve with 2.493 GB estimated and
+930 MB outstanding. No completed source grant recorded for it. Largest
+gap 58 ms, minimum available 3.006 GB. Preserve the earlier 50/50.
+The zoom warning cannot qualify these separate browsing scenarios.
+
+**Bloom with crop and denoise.** [Development driver](../../codebase/output/v1-neo-dec23/bloom.log),
+synthetic fixtures. All three required rendering, Proof and peak checks
+passed. Final HDR mean / p99.9 ΔE ITP was 0.025 / 0.056 with crop and
+light, 0.035 / 0.035 without light and 0.051 / 0.152 with denoise.
+GPU exports 0.204–0.856 s, CPU reference 0.119–1.774 s. For denoise
+the decoded lossy Ultra HDR pair exceeded the diagnostic target at
+0.8686 / 3.2863. Each file stayed within its own encoding target
+(GPU 0.5380 / 2.2440, CPU 0.5543 / 2.3716). Keep the visual check
+on real images and the [existing distinction between comparisons](../../codebase/tests/helpers/delivery_comparison.py).
+
 ## December 23, 2026 — Smaller native Clean Grain uploads on the Neo
 
 V1-115 on `1b5a3e75` with the split Film source change. MacBook

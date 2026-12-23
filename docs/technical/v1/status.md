@@ -4,33 +4,18 @@
 
 [Release brief](../briefs/v1-stabilization.md) · [Performance](scorecard.md) · [Thread prompts](threads.md) · [Register](issues.jsonl)
 
-**Phase 3 · Performance** — release pending.
+**Phase 2 · Stability** — release pending.
 
 Priority describes the risk being checked. Counts include tasks and unverified reports. Only the release evidence can qualify a build.
 
-**Outstanding** — P0 0 · P1 19 · P2 3 · P3 0. 21 blocked across all phases.
+**Outstanding** — P0 0 · P1 21 · P2 3 · P3 0. 23 blocked across all phases.
 
 Resolve the dependencies below before advancing.
 
 ## Current work
 
-- **V1-031 · Confirm slider feedback and investigate zoom flicker** (P2, Neo, blocked) — Steve’s consolidated pass for the first heavy Amount move at 124.1%, release and Deep Clean SDR zoom-out on DSC00786. Deep Clean memory remains under V1-120.
-- **V1-033 · Review the wait for resized Sony exports** (P2, Neo, blocked) — Steve checks the visible 4,000 px Sony wait in the consolidated pass. V1-118 still needs natural warning coverage.
-- **V1-118 · Protect the reserve during resized and native Sony GPU delivery** (P1, Neo, blocked) — Both Sony cases passed at normal pressure. Keep each open until a natural macOS memory warning on the Neo during export or Proof.
-- **V1-119 · Keep Single and grid responsive through camera RAW transfers** (P1, Neo, blocked) — Natural macOS memory warning on the Neo. With selected photo priority, Single 20/20 and grid 50/50 passed at normal pressure only.
-- **V1-120 · Keep the reserve and live feedback through perspective and halo changes** (P1, Neo, blocked) — A natural warning on the retained path with simultaneous GPU and host measurements. Keep the earlier first Fit, native zoom and cold SDR failures open.
-- **V1-053 · Review the faster Film Look before main** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-054 · Review standalone Bloom** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-025 · Try whole-picture Match during candidate editing** (P1, Neo, blocked) — Steve to compare the actual masked eyes after Match HDR. Keep the grade and any individual Match refusal for diagnosis.
-- **V1-055 · Judge Match SDR highlights** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-056 · Judge Highlight and Shadow Desaturation** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-057 · Review Tone controls in both lanes** (P1, Neo, blocked) — Steve to judge the revised HDR and SDR controls on a portrait and a high-contrast scene. Try white fabric, deep shadows and specular highlights. Existing nonzero Tone and saved Match edits can look different. See the December 20 Grade PRD and testing notes.
-- **V1-058 · Review Black and White controls** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-059 · Review integrated HSL and the local hue mask** (P1, Neo, blocked) — Steve to try the revised picker and local hue mask. [Packaged 445e1b35](../performance-table.md#december-19-2026--grade-controls-on-the-neo) held Feather precisely at Fit and 100%, with 25.7 updates/s at Fit. Keep a drag begun before zoom finishes, zoomed cadence and heavier edits open.
-- **V1-060 · Review exposure warnings and RAW starting exposure** (P1, Neo, blocked) — Steve’s visual review of the current pictures.
-- **V1-083 · Protect system reserve during default 50 MP Sony delivery** (P1, Neo, blocked) — A natural macOS memory warning during default RAW export or full-size Proof on the Neo. Capture both host readings, process charges and the worker stage. Keep both Sony incidents open.
-- **V1-105 · Protect coherent colour around the nose and lips in Clean Grain** (P1, Neo, blocked) — Visual approval on the [corrected portrait](../../product/modules/denoise.md#december-19--clean-grain-neutral-background-support) and earlier lettering. Neo synthetic, 50 MP, Library, portrait at 37% and 100%, and independent dark RAW Proof and export checks passed. [Packaged 445e1b35](../../../codebase/output/v1-manual-dec19/checked-portrait.log) produced the same corrected crops.
-- **V1-116 · Show the latest grade while panning after an edit** (P2, Neo, blocked) — Check the isolated wider reversal frame on the physical panel during the final editing pass.
+- **V1-099 · Open cold HEIC detail within the Neo reserve** (P1, Neo, blocked) — [December 23 Neo Library](../performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff) on e7ea491f. HEIC 1.266 GB before the extra copy, Sony 1.413 GB. Steve’s decision on testing a pause before large transfers under low memory.
+- **V1-103 · Preserve host reserve while decoding selected DNG detail** (P1, Neo, blocked) — [December 23 Neo Library](../performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff) on e7ea491f. DNG 1.906 GB during decoder release. Check this handoff alongside V1-099. Retain every source and system guard.
 
 ## Evidence and handoff
 

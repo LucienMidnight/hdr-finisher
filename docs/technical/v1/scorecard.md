@@ -17,6 +17,14 @@ link to that row. Use a separate row for each machine and workload.
 A18 Pro, 8 GB unified memory, 1408 × 794 points at 2×. Measure action to the
 first correct picture and to the exact settled result separately.
 
+**December 23 · Library before Windows handoff.** [Neo results](../performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff)
+on `e7ea491f`. Correct native photos in both packaged runs. Reopen
+V1-099 and V1-103 after natural warning lows of 1.266 GB through HEIC,
+1.413 GB through Sony and 1.906 GB during DNG. App peak 2.955 GB.
+V1-119 at normal pressure passed 20/20 Single but missed one AVIF
+on the full scroll (49/50). The selected-photo priority and all
+limits remain in effect. V1-115 covers a different Grade workflow.
+
 **December 23 · V1-115 follow-up.** [Smaller Clean Grain uploads](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
 from `1b5a3e75` saved 44 MB on zoom and 15 MB on pan in the source
 texture. The standard replay passed all 19 steps. Minimum available

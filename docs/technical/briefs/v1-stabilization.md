@@ -47,6 +47,26 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 23 · Mac review build and Windows handoff
+
+The coordinator tested `e7ea491f` on the Neo. The [unpacked arm64
+app](../../../codebase/output/v1-neo-dec23/local/mac-arm64/) is for the
+[single review](#one-physical-pass-for-steve). The embedded revision,
+signature and 61 media checks passed. All [74 desktop tests](../../../codebase/output/v1-neo-dec23/desktop.log)
+and the [packaged smoke check](../../../codebase/output/v1-neo-dec23/smoke.log)
+passed. Smoke used GPU disabled and skipped three layouts above the
+851-point window limit. See the [Windows list](../pc-followups.md#december-23--windows-handoff-before-the-freeze).
+The grouped fast suites below cover the same application code.
+[Maintenance](../../../codebase/output/v1-neo-dec23/maintenance.log) passed.
+
+[Library and Bloom results](../performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff)
+reopen V1-099 and V1-103. Real pressure breached reserve at 100%.
+V1-119 also missed one AVIF on scroll. Preserve V1-083, V1-118 and
+V1-120 for their own scenarios. Before freeze resolve these six memory
+checks, the 13 hands-on checks and Windows findings. Keep the five
+freeze and release tasks separate. No memory, image or timing guard
+changed. This is a local review build and has no release approval.
+
 ## December 23 · V1-115 warning check deferred
 
 Steve removed the wait for a natural macOS warning from v1. The
@@ -856,6 +876,15 @@ or cross-machine claim. V1-030 covers measurement only. Release readiness is sep
   current grade covers the new area.
 
 ### One physical pass for Steve
+
+On the Neo use the [December 23 Mac build](../../../codebase/output/v1-neo-dec23/local/mac-arm64/HDR%20Finisher.app)
+at `e7ea491f` for this pass. Quit any other copy first. The displayed
+version is still 0.9.4. In Library include a scroll past the AVIF and a
+100% switch from iPhone HEIC through DSC00264.ARW to the DxO DNG.
+Report any blank or stale photo and any refusal. In the Bloom row,
+compare the denoised Ultra HDR JPEG with Delivered and report any
+visible colour or highlight change. The [decoded file comparison](../performance-table.md#december-23-2026--neo-library-and-delivery-before-handoff)
+flagged a difference on one synthetic image.
 
 Use the updated build before freeze. Include the [outstanding visual checks](../../product/PRD.md#7-waiting-on-steve)
 in this session, recording V1-025, V1-053 through V1-060, V1-105 and
