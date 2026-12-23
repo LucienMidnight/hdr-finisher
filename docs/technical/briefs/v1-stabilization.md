@@ -47,6 +47,23 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 23 · V1-083 default RAW export and Proof
+
+The coordinator checked `5b928387` on the 8 GB Neo. [All 20 files and
+both independent Proofs](../performance-table.md#december-23-2026--default-raw-queue-and-proof-on-the-neo) matched.
+[Pair and queue logs](../../../codebase/output/neo-pass/v083/) cover the
+approved automatic CPU strips. No application or limit changes. The
+worker at the end of lens correction on photo 15 was smaller. The
+first Sony's encoder memory remained close to the earlier failure.
+Neither run encountered a warning. Keep V1-083 blocked until a natural
+warning during default RAW export or Proof. Match the two host readings
+and process charges to the worker stage. Keep the earlier failures.
+
+[Node](../../../codebase/output/neo-pass/v083/fast/node.log) passed
+2,038 with one skip. [Python](../../../codebase/output/neo-pass/v083/fast/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Inventory unchanged. Maintenance passed.
+
 ## December 22 · Performance checks on the updated runtime
 
 Neo coordinator on `5ea9668f`. [V1-031](../performance-table.md#december-22-2026--grade-feedback-and-sdr-zoom-on-electron-45)

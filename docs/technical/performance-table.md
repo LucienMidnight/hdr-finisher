@@ -1,3 +1,46 @@
+## December 23, 2026 — Default RAW queue and Proof on the Neo
+
+V1-083, `5b928387`, MacBook Neo A18 Pro 8 GB on AC, Electron 45.8.2,
+1408 × 794, shared lock. Two fresh profiles, default RAWs, original
+dimensions, HDR JPEG XL Q100, 16-bit integer PQ, 203-nit reference
+white and guaranteed peak. Automatic Neo CPU strips throughout. Each
+file passed validation and matched the original CPU reference bytes.
+
+**[Sony and Canon](../../codebase/output/grain-native-readback/batch-queue-smoke-OxrfCq/queue-smoke/delivery.json).**
+DSC00636.ARW 30.52 s, IMG_7723.CR3 15.19 s. Independent full-size
+[Sony](../../codebase/output/grain-native-readback/batch-queue-smoke-OxrfCq/queue-smoke/proof-1.json)
+and [Canon](../../codebase/output/grain-native-readback/batch-queue-smoke-OxrfCq/queue-smoke/proof-2.json)
+Proofs matched their files byte for byte, 33.73 and 14.81 s after
+source preparation. [418 samples](../../codebase/output/grain-native-readback/batch-queue-smoke-OxrfCq/memory.json),
+app peak 1.877 GB, minimum available 3.608 GB, secondary Mach low
+1.713 GB. Maximum sample gap 300 ms.
+
+**[20 distinct RAWs](../../codebase/output/grain-native-readback/batch-queue-sgfZgd/queue/delivery.json).**
+All 20 published in order, one worker at a time. [Queue](../../codebase/output/grain-native-readback/batch-queue-sgfZgd/queue/queue.json)
+finished in 434.39 s. Eleven direct lens files, one ordinary spill and
+eight sources in memory. [1,726 samples](../../codebase/output/grain-native-readback/batch-queue-sgfZgd/memory.json),
+all workers observed, maximum gap 380 ms. App peak 1.826 GB, minimum
+available 3.522 GB, secondary Mach low 1.651 GB. Both runs stayed at
+normal pressure. Use the existing percentage reading at normal pressure
+and Mach on warning. No warning recovery demonstrated.
+
+* **50 MP Sony, first file.** Published in 33.79 s. In the
+  [original CPU control](../../codebase/output/grain-native-readback/batch-queue-cpu-smoke-Ib0oWg/memory.json)
+  the app grew from 1.078 to 1.086 GB at the first warning, when
+  the system reading switched methods. At 27.45 s, 1.089 GB available,
+  app 1.096 GB, worker 459 MB. That trace lacks simultaneous host
+  readings. At 27.37 s in the new queue, still encoding, app 1.061 GB,
+  worker 437 MB, available 3.865 GB, Mach 1.867 GB. Similar encoder
+  usage cannot explain the earlier low on its own.
+* **42 MP Sony, file 15.** DSC00786.ARW published in 29.07 s, minimum
+  available 4.381 GB while its worker ran. Align by the end of Lensfun
+  in each backend log. The [prior warning](../../codebase/output/grain-native-readback/batch-queue-6vhtcc/memory.json)
+  20 ms after that event had a 1,032 MB worker and 1.781 GB available.
+  The [direct file](../../codebase/output/grain-native-readback/batch-queue-sgfZgd/queue/15.json)
+  sample 54 ms before completion had a 658 MB worker and 4.467 GB
+  available. This confirms smaller overlap under different host loads.
+  Keep this warning separate from the earlier encoding incident.
+
 ## December 23, 2026 — Deep Clean first intermediate zoom on the Neo
 
 V1-120, `bde5c524`. Keep the optional preview. Steve approved testing
