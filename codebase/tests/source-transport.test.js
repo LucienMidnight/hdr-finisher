@@ -2060,6 +2060,77 @@ test("native Denoise fetch snaps the actual consumer before adding one source ma
   assert.equal(legacy.width, 672);
 });
 
+test("native Clean Grain clips Film uploads to the picture and keeps a full request for other reads", () => {
+  const Preview = loadPreview(() => assert.fail("planning only"), { setup: context => {
+    context.HDRTone = require("../frontend/tone-engine.js");
+    vm.runInContext(frontendSource("viewport-request.js"), context);
+  } });
+  const preview = new Preview(null);
+  const frame = { width: 7968, height: 5320 };
+  preview.configureSurface = () => ({ format: "rgba16float", hdr: true });
+  preview.adaptiveDenoiseSelected = () => true;
+  preview.denoiseSourceSelector = { controls: { method: "clean_grain", protectColorEdges: true },
+    cache: { settings: { levels: 4 }, grain: { ...frame, gpu: true, split: true } } };
+  preview.composedTileHalo = () => ({ halo: 160, detailHalo: 128, spatialHalo: 32 });
+  const viewport = { x: 2304, y: 1280, width: 2048, height: 1024 };
+  const fetchFor = opts => preview.roiRegionFor({}, {}, "photo", "hdr", { hdr: {} }, frame, 203,
+    { gradePreview: true, boundedPresentation: true, nativeGeometryViewport: true, frameSize: frame,
+      tier: "settled", viewport, minimumRoiFraction: 0, ...opts }, [], frame.width);
+  const full = fetchFor({});
+  const compact = full.filmSource;
+  assert.equal(compact.width, 3072);
+  assert.equal(compact.height, 2048);
+  assert.deepEqual({ ...compact.denoiseCoreCoverage }, { x: 2048, y: 1024, width: 2560, height: 1536 });
+  assert.ok(compact.width < full.width && compact.height < full.height);
+  for (const opts of [{ requireTilePeak: true }, { noiseView: true }, { scopeAnalysis: true }]) {
+    const other = fetchFor(opts);
+    assert.equal(other.filmSource, undefined);
+    // Show Noise and Scopes read the original without native core snapping.
+    assert.equal(other.width, opts.requireTilePeak ? full.width : 2560 + 2 * (160 + 256));
+  }
+  const edge = fetchFor({ viewport: { ...viewport, x: frame.width - viewport.width } }).filmSource;
+  assert.equal(edge.x + edge.width, frame.width);
+});
+
+test("split Film requires the entire Clean Grain margin, including the last partial core", () => {
+  const { HDRViewportRequest } = require("../frontend/viewport-request.js");
+  const covers = vm.runInNewContext(declarations("ADAPTIVE_DENOISE_TILE", "nativeDenoiseSourceRect",
+    "nativeFilmSourceCovers") + "\nnativeFilmSourceCovers", { HDRViewportRequest });
+  const proxy = { width: 1741, height: 1205, region: { x: 256, y: 256, width: 1485, height: 949 } };
+  const upstreamTiles = [{ haloRect: { x: 750, y: 625, width: 200, height: 200 } },
+    { haloRect: { x: 1535, y: 1024, width: 206, height: 181 } }];
+  assert.equal(covers(proxy, { upstreamTiles }, 256), true);
+  assert.equal(covers(proxy, null, 256), false);
+  proxy.region.width--;
+  assert.equal(covers(proxy, { upstreamTiles }, 256), false);
+  proxy.region.width++;
+  upstreamTiles[0].haloRect.x = 511;
+  assert.equal(covers(proxy, { upstreamTiles }, 256), false);
+});
+
+test("replacing a clipped Film upload releases only the unused region", () => {
+  const Preview = loadPreview(() => assert.fail("no fetch"));
+  const preview = new Preview(null);
+  const destroyed = [];
+  const entry = key => ({ texture: { destroy: () => destroyed.push(key) }, byteSize: 64 });
+  const fit = entry("fit");
+  const raw = { ...entry("raw"), region: { x: 0, y: 0, width: 4, height: 2 } };
+  preview.proxies.set("fit", fit);
+  preview.proxies.set("raw", raw);
+  preview.denoiseSourceSelector = { original: raw };
+  preview.releaseUnusedNativeRegion(raw);
+  preview.denoiseSourceSelector.original = fit;
+  raw.allocatorEntry = { pins: 1 };
+  preview.releaseUnusedNativeRegion(raw);
+  preview.releaseUnusedNativeRegion(fit);
+  assert.deepEqual(destroyed, []);
+  raw.allocatorEntry.pins = 0;
+  preview.releaseUnusedNativeRegion(raw);
+  preview.releaseUnusedNativeRegion(raw);
+  assert.deepEqual(destroyed, ["raw"]);
+  assert.deepEqual([...preview.proxies.keys()], ["fit"]);
+});
+
 test("Grade release reuses a pending warm calibration without replacing its live selector", async () => {
   const events = [];
   const Renderer = loadPreview(async url => {

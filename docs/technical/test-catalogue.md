@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0097 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0033 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0021 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.7167 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 72 | 1.8664 | 0.7614 |  |
 | tests/status-manager.test.js | one activity wins at any width and the marker counts and names the others | 2 | unknown | 0.0039 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 1.3399 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.4384 |  |

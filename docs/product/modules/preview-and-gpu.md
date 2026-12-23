@@ -1,3 +1,13 @@
+## December 23 — Native Clean Grain input for Film Look
+
+When Film runs separately, Grade can expand the actual picture by the
+effect reach before rounding to native Clean Grain tiles. Keep the
+full source margin around each tile. Check every read against the
+actual plan before drawing. For a larger read or a single pass, release
+the unused upload when safe and admit the original wider request.
+Source masks, explicit peaks and Show Noise retain their existing
+coverage. [Neo checks](../../technical/performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo).
+
 ## December 23 — Clean Grain Fit picture during native zoom
 
 The compact viewer now releases idle Fit drawing buffers when it has

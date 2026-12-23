@@ -1,5 +1,14 @@
 # Realtime Grade drag ledger
 
+## December 23 — Smaller native uploads with Film Look
+
+[Neo standard replay](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+from `1b5a3e75`. Exposure into zoom gave 25.1 changes/s, first 24 ms.
+Texture into pan gave 14.5 and 13.8/s without and with Bloom, first
+118 and 150 ms. The waits on the GPU took 75 and 83 ms. No upload
+during either first response. Check how Texture feels in the consolidated
+pass. Keep the earlier reserve failure pending a natural warning.
+
 ## December 23 — Clean Grain zoom with Scopes closed
 
 [Neo replay](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve) from `25a44985`.

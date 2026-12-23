@@ -2598,10 +2598,10 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 69,
+      "test_count": 72,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.7167
+        "mac": 0.7614
       },
       "markers": [],
       "requirements": [],

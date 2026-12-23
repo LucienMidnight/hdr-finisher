@@ -1,3 +1,11 @@
+## December 23 — Clean Grain and split Film reads
+
+The [native Film input](preview-and-gpu.md#december-23--native-clean-grain-input-for-film-look)
+omits unused outer rows and columns from the GPU upload. Keep the
+512 px reconstruction grid, full neighbourhood and prepared tiles.
+[Neo comparison](../../technical/performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+matched all eight native pictures and 20 peaks. Warning coverage is pending.
+
 ## December 23 — Clean Grain at native zoom
 
 On the compact profile release idle Fit drawing buffers once a native

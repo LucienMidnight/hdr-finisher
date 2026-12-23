@@ -17,6 +17,13 @@ link to that row. Use a separate row for each machine and workload.
 A18 Pro, 8 GB unified memory, 1408 × 794 points at 2×. Measure action to the
 first correct picture and to the exact settled result separately.
 
+**December 23 · V1-115 follow-up.** [Smaller Clean Grain uploads](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+from `1b5a3e75` saved 44 MB on zoom and 15 MB on pan in the source
+texture. The standard replay passed all 19 steps. Minimum available
+3.178 GB, normal pressure. Warm zoom and pan took 126 and 131 ms.
+First Texture feedback with Bloom took 150 ms. Eight native pictures
+and 20 peak values matched separately. Await a natural warning.
+
 **December 23 · V1-115.** [Clean Grain zoom and pan](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
 on the Neo from `25a44985`. Four complete 19-step runs, all exact,
 all below reserve at warning. Releasing idle Fit buffers saved 66 MB

@@ -1,3 +1,11 @@
+## December 23 — Native Film source admission
+
+Admit the [smaller Clean Grain upload](preview-and-gpu.md#december-23--native-clean-grain-input-for-film-look)
+at its actual size. Charge retiring textures until their fence finishes.
+Recheck the full request if the split pass cannot use the smaller one.
+[Neo replay](../../technical/performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+passed under normal pressure. Keep the prior warning failure and all limits.
+
 ## December 23 — Compact Clean Grain zoom
 
 [Native Clean Grain](preview-and-gpu.md#december-23--clean-grain-fit-picture-during-native-zoom)

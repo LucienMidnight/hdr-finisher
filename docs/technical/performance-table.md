@@ -1,3 +1,45 @@
+## December 23, 2026 — Smaller native Clean Grain uploads on the Neo
+
+V1-115 on `1b5a3e75` with the split Film source change. MacBook
+Neo A18 Pro 8 GB on AC, Electron 45.8.2, Chromium 156.0.8078.159,
+1408 × 794 at 2×. Locked fresh sessions using the [19-step Grade
+replay](v1/scorecard.md#neo-grading-replay--v1-114) on DSC05622.ARW
+with Clean Grain, Portra, Local, HSL, Detail and then Bloom. Scopes closed.
+
+**[Standard replay](../../codebase/output/neo-pass/v115/source-standard/workflow.json).**
+All 19 steps exact on GPU, continuous current coverage, 20 measured peaks,
+no hidden Scopes graph or 960 / 1200 px requests. Minimum available
+3.178 GB at normal pressure in 229 samples. The secondary Mach reading
+reached 1.546 GB. App peak 2.263 GB during Texture with Bloom, allocator
+726 MB. Keep the [previous 1.164 GB warning](#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
+open. No forced pressure or change to the 2 GB reserve.
+
+First zoom and pan sharp 909 and 816 ms after final input. Repeat zoom
+and pan 126 and 131 ms, with no source transfers during either revisit.
+The five measurement reads before repeat zoom ended before the gesture.
+Both revisits were within the earlier fast range. The previous standard
+replay hit a warning and took 258 and 263 ms. Pressure differed, so
+these timings do not establish a speed gain.
+
+**[Instrumented comparison](../../codebase/output/neo-pass/v115/clipped/check.log).**
+The [earlier draw](../../codebase/output/neo-pass/v115/reduced/workflow.json)
+uploaded 4096 × 3584 and 3616 × 3072. The [new draw](../../codebase/output/neo-pass/v115/clipped/workflow.json)
+uploaded 3584 × 2560 for each, including the source margin around every
+required core. Live WebGPU objects fell from 770 to 726 MB at first zoom
+and 913 to 897 MB at first pan. The same 185 MB of packed tiles remained
+ready. All eight native pictures and 20 peak readings matched. App peak
+2.192 GB, minimum available 3.092 GB. The [initial trial](../../codebase/output/neo-pass/v115/source/check.log)
+also matched, with a low of 3.264 GB. All three sessions stayed at normal
+pressure. Object savings do not imply a lower whole-app peak.
+
+**Texture response.** With Bloom off and on, first change took 118 and
+150 ms in the standard run, against 83 and 67 ms previously. For Bloom
+on the new trace spent 57 ms before waiting on the GPU, 83 ms waiting
+and 11 ms to present, previously 21, 42 and 3 ms. Neither first draw
+fetched a source. The instrumented run took 117 and 81 ms. All remained
+live within 200 ms. Keep these variations for the consolidated hands-on
+check. No attribution to transfer or claim of faster sliders.
+
 ## December 23, 2026 — Clean Grain native zoom and the Neo reserve
 
 V1-115 on `25a44985` before and with earlier Fit buffer release. MacBook

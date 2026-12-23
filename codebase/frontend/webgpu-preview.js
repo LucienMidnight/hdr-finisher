@@ -137,6 +137,13 @@
     return { x, y, width: end(rect.x, rect.width, frame.width) - x, height: end(rect.y, rect.height, frame.height) - y };
   }
 
+  // A single-pass retry reads whole display tiles. Only the split plan
+  // can prove that the shorter upload supplies every upstream core.
+  function nativeFilmSourceCovers(proxy, plan, margin) {
+    return Boolean(plan && proxy.region && plan.upstreamTiles.every(({ haloRect }) =>
+      globalThis.HDRViewportRequest.covers(proxy.region, nativeDenoiseSourceRect(haloRect, proxy, margin))));
+  }
+
   // Invert the source padding to get a conservative cache-only footprint.
   // The actual consumers can use fewer cores, but never need one outside it.
   function nativeDenoiseCoverage(rect, frame) {
@@ -3244,7 +3251,7 @@
         !this.sourceSpaceMask(sessionId, local.mask, longEdge, geometrySignature));
       const selector = this.denoiseSourceSelector;
       const nativeCores = this.nativeDenoiseCoreMode(sourceOptions, previousFrame, selector, longEdge);
-      const { halo, visibleSource } = this.roiSourcePlan(
+      const { halo, visibleSource, clippedFilm } = this.roiSourcePlan(
         lane, adjustments, previousFrame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
         pictureLumaLocals, nativeCores || sourceOptions?.reducedCleanGrainZoom, maskOverlay,
       );
@@ -3292,6 +3299,16 @@
         // A resident region may only stand in for this one on the same cells.
         if (alignment > 1) region.alignment = alignment;
         if (denoiseCoreCoverage) region.denoiseCoreCoverage = denoiseCoreCoverage;
+        // A split Film pass clips its outer tiles to the picture before
+        // adding the effect reach. Snapping to the display grid first can
+        // upload entire extra rows of native cores which nobody reads.
+        if (denoiseCoreCoverage && clippedFilm && alignment === 1 && !region.requireRegion) {
+          const margin = grainSourceMargin(selector.cache.grain, selector.controls);
+          const compact = nativeDenoiseSourceRect(request.haloRect, previousFrame, margin);
+          if (Contract.covers(region, compact) && !Contract.sameRect(region, compact)) {
+            region.filmSource = { ...compact, denoiseCoreCoverage: nativeDenoiseCoverage(compact, previousFrame) };
+          }
+        }
       }
       return region;
     }
@@ -3402,7 +3419,7 @@
       );
       const contract = graphScaleContract();
       if (sourceOptions?.hslPreparedMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
-      let { halo } = this.composedTileHalo(frame.width, frame.height, params, activeLocals, lane);
+      let { halo, spatialHalo } = this.composedTileHalo(frame.width, frame.height, params, activeLocals, lane);
       const selector = this.denoiseSourceSelector;
       const adaptive = !sourceOptions?.originalSource && this.adaptiveDenoiseSelected();
       const denoiseActive = adaptive || Boolean(
@@ -3447,14 +3464,18 @@
         }
       }
       let visibleSource = Boolean(sourceOptions?.visibleOnly && sourceOptions.gradePreview && sourceOptions.boundedPresentation);
-      if (visibleSource && sourceOptions.tier !== "interactive") {
+      let clippedFilm = Boolean(omitDenoiseMargin && selector?.cache?.grain?.gpu && spatialHalo > 0
+        && sourceOptions?.gradePreview && !maskOverlay);
+      if (clippedFilm || (visibleSource && sourceOptions.tier !== "interactive")) {
         // Match settled tile work: peak and selection consumers can still
         // require the padded ROI even during an otherwise stationary edit.
         const overlayIndex = maskOverlay?.localId ? activeLocals.findIndex(local => local.id === maskOverlay.localId) : -1;
         const hslOverlay = this.hslOverlayRequest?.(lane, adjustments, frame.longEdge);
-        visibleSource = usesBoundedGradeTilePath(params, { ...tileOptions, overlayIndex, hslOverlay });
+        const bounded = usesBoundedGradeTilePath(params, { ...tileOptions, overlayIndex, hslOverlay });
+        if (sourceOptions.tier !== "interactive") visibleSource &&= bounded;
+        clippedFilm &&= bounded;
       }
-      return { halo, visibleSource };
+      return { halo, visibleSource, clippedFilm };
     }
 
     /**
@@ -3952,6 +3973,16 @@
       this.nativeDenoiseCoreSource = { sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceEpoch,
         width, height, pixelFormat, workingSpace, preparation: selector.generation, regionTransport: true,
         readPrefix: prefix, reads };
+    }
+
+    releaseUnusedNativeRegion(proxy) {
+      if (!proxy.region || proxy.allocatorEntry?.pins || proxy === this.denoiseSourceSelector?.original) return;
+      for (const [key, entry] of this.proxies) {
+        if (entry === proxy) {
+          this.evictGpuCacheEntry("source-proxy", key, true);
+          return;
+        }
+      }
     }
 
     residentNativeDenoiseSource(region, options, sessionId, lane, longEdge, geometrySignature, sourceIdentity) {
@@ -5659,7 +5690,7 @@
       // fetch region is sized for exactly that; a miss means the region math
       // and the plan disagree, and refusing is safer than reading outside the
       // texture and presenting whatever is there.
-      if (proxy.region) {
+      if (proxy.region && !options.compactFilmSource) {
         const region = proxy.region;
         const uncovered = foregroundTiles.some((tile) => (
           tile.haloRect.x < region.x || tile.haloRect.y < region.y
@@ -5704,6 +5735,10 @@
             filmSpatialBytes = bytes;
           }
         }
+      }
+      if (options.compactFilmSource && foregroundTiles.length
+          && (!nativeDenoiseCoreMode || !nativeFilmSourceCovers(proxy, filmSpatialPlan, sourceMargin))) {
+        return { rendered: false, needsDenoiseSource: true, singlePhaseFilm: options.singlePhaseFilm };
       }
       const upstreamMembers = filmSpatialPlan?.upstreamTiles || foregroundTiles;
       const filmMembers = filmSpatialPlan?.filmTiles || foregroundTiles;
@@ -7888,8 +7923,10 @@
         && !backgroundUnderlayer && !liveScopeProxy && sourceLane === lane
         && sourceOptions?.gradePreview && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
         && !sourceOptions.denoiseGrainUnderlayer;
+      const compactFilmSource = gradeMemory && coreSourceEligible && !masksNeedSource && region?.filmSource;
+      let sourceRegion = compactFilmSource || region;
       const cachedCoreSource = () => coreSourceEligible
-        ? this.residentNativeDenoiseSource(region, sourceOptions, sessionId, lane, longEdge, geometrySignature, sourceIdentity) : null;
+        ? this.residentNativeDenoiseSource(sourceRegion, sourceOptions, sessionId, lane, longEdge, geometrySignature, sourceIdentity) : null;
       const coreSource = cachedCoreSource();
       if (coreSource && this.gpuAllocator) {
         for (const entry of coreSource.entries) sourceCorePins.push(this.gpuAllocator.pin(entry.allocatorEntry));
@@ -7898,7 +7935,7 @@
         () => this.gradeSourceGrowth(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity,
           requestedRegion, sourceOptions?.frameSize, sourceSize), currentRender, sourceOptions?.action);
       if (gradeMemory && !coreSource && !reductionFrame && !highIsoFrame) {
-        const fits = await gateSource(region);
+        const fits = await gateSource(sourceRegion);
         if (!currentRender()) return refuse("superseded-before-proxy");
         if (!fits) return refuse("app-memory-ceiling");
       }
@@ -7931,7 +7968,7 @@
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
       let proxy = sourceOptions?.deliverySource ?? sourceOptions?.bloomSource ?? reductionFrame ?? highIsoFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
-        : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
+        : await loadSource(sourceRegion, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
         if (!currentRender()) return refuse("superseded-before-proxy");
@@ -8383,6 +8420,7 @@
         // hands Tiled the original even when a whole-frame resolve is resident.
         const tiledSource = noiseView || cleanGrain?.token || reductionFrame ? proxy : sourceProxy;
         const tiledOptions = {
+          compactFilmSource: Boolean(compactFilmSource && tiledSource.region),
           denoiseGrainReduced,
           prepareDisplayGrain: boundedGrainReduction ? async (displayRegion, displayGrid) => {
             const prepared = await this.ensureDenoiseGrainReduced(proxy, editRevision, currentRender, false,
@@ -8464,6 +8502,17 @@
         let tiled = await this.encodeTiledGeneration(canvas, context, tiledSource, surface, pipelines, params, tiledOptions);
         if (tiled?.needsDenoiseSource && currentRender()) {
           usedCoreSource = false;
+          sourceRegion = region;
+          tiledOptions.compactFilmSource = false;
+          tiledOptions.singlePhaseFilm = tiled.singlePhaseFilm;
+          // A refused split never drew from this upload. Retire it before
+          // admitting a wider one, respecting concurrent readers and fences.
+          if (compactFilmSource && loadedRegion && this.resourceRenderCount === 1
+              && !this.activeScopeCount && !this.proxyInflight.size) {
+            if (proxyPin) this.gpuAllocator.unpin(proxyPin);
+            proxyPin = null;
+            this.releaseUnusedNativeRegion(loadedRegion);
+          }
           for (const pin of sourceCorePins.splice(0)) this.gpuAllocator?.unpin(pin);
           if (gradeMemory && !await gateSource(region)) return refuse("app-memory-ceiling");
           const original = await loadSource(region, true);
@@ -8487,13 +8536,7 @@
           // Only the current frame's raw ROI is redundant. Keep Fit and the
           // small source levels, which still provide the whole picture.
           this.destroyAfterActiveRenders(() => {
-            if (!currentRender() || !cachedCoreSource() || loadedRegion.allocatorEntry?.pins) return;
-            for (const [key, entry] of this.proxies) {
-              if (entry === loadedRegion && entry !== this.denoiseSourceSelector?.original) {
-                this.evictGpuCacheEntry("source-proxy", key, true);
-                break;
-              }
-            }
+            if (currentRender() && cachedCoreSource()) this.releaseUnusedNativeRegion(loadedRegion);
           });
         }
         this.retireInactiveGradeScratch(releaseGradeScratch, currentRender);

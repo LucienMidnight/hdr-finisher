@@ -47,6 +47,25 @@ science and native codecs wait for v1.1 or later. Keep the
 [architecture project](../code-map.md#after-v1) separate. Compare each
 change against v1 before proceeding to the next one.
 
+## December 23 · V1-115 smaller Film uploads
+
+The coordinator used `1b5a3e75` on the Neo. [Native Grade](../performance-table.md#december-23-2026--smaller-native-clean-grain-uploads-on-the-neo)
+now omits unused outer tiles from the RAW upload for a separate Film
+pass. A different plan must prove coverage or obtain the wider source.
+[147 focused checks](../../../codebase/output/neo-pass/v115/planning.log)
+passed. The first fixture expected Show Noise and Scopes to round to
+native cores. Corrected it to check their original unsnapped margins.
+
+The [trial, final capture and standard replay](../../../codebase/output/neo-pass/v115/)
+passed under normal pressure. Keep all earlier warning failures.
+Retain V1-115 pending a natural warning with this change. Check the
+Texture response with Bloom during the consolidated hands-on pass.
+[Node](../../../codebase/output/neo-pass/v115/source-fast/node.log)
+passed 2,042 with one skip. [Python](../../../codebase/output/neo-pass/v115/source-fast/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Refreshed the inventory and test catalogue.
+[Maintenance](../../../codebase/output/neo-pass/v115/source-fast/maintenance.log) passed.
+
 ## December 23 · V1-115 Clean Grain on the Neo
 
 The coordinator [replayed the 19-step edit](../performance-table.md#december-23-2026--clean-grain-native-zoom-and-the-neo-reserve)
