@@ -95,13 +95,25 @@ during Spotlight indexing. The initial RAW warning in the control
 preceded Deep Clean. The revised sequence still warned during first
 Fit and native zoom. The separate SDR check also crossed reserve.
 
-The extra 212 MB intermediate zoom preview was present during the
-revised first Fit warning. Geometry removes it before native zoom.
-Leave it enabled unless Steve approves testing deferral on the Neo.
-That experiment risks a slower first intermediate zoom and cannot
-explain the native warning. Keep both cases open. Check the remaining
-native peak against in-flight GPU work, host readings and outside
-processes before considering changes to what stays ready for editing.
+Steve approved a test only and wants to protect zoom. The coordinator
+[compared the first 50% zoom](../performance-table.md#december-23-2026--deep-clean-first-intermediate-zoom-on-the-neo)
+on `bde5c524` before geometry discards the 212 MB preview. Omitting it
+saved 114 MB of sampled app peak at Fit but delayed the picture from
+56 ms to 3.99 s and broke reserve on zoom and Luminance. Keep optional
+preparation. Removed the temporary driver change. The separate
+[geometry replay](../../../codebase/output/neo-pass/v120/overlap/native.json)
+found 203 MB of GPU denoise work alongside 244 MB of geometry data
+at the largest observed native allocation. The preview was gone.
+All 12 actions finished with at least 3.092 GB available, normal
+pressure only. [Picture checks](../../../codebase/output/neo-pass/v120/overlap/regions.log)
+matched after accounting for the earlier, wider Apply rectangle.
+At the next natural warning with normal preview admission, align GPU
+allocations, both host readings and outside process charges. Keep the
+earlier first Fit, native and SDR warnings open.
+[Node](../../../codebase/output/neo-pass/v120/middle/fast/node.log)
+passed 2,038 with one skip. [Python](../../../codebase/output/neo-pass/v120/middle/fast/python.log)
+passed 5,718 parallel and 54 serial with 117 skips and the existing
+Starlette warning. Inventory unchanged.
 
 [Row tests](../../../codebase/output/neo-pass/v120/rows.log) passed 40.
 [Graphics and source tests](../../../codebase/output/neo-pass/v120/scratch.log)

@@ -1,5 +1,18 @@
 # Realtime Grade drag ledger
 
+## December 23 — Deep Clean at 50% on the Neo
+
+[First zoom trial](../performance-table.md#december-23-2026--deep-clean-first-intermediate-zoom-on-the-neo) on `bde5c524`, heavy HDR DSC05622.
+Prepared Luminance gave 23 changes (15.5/s), first 84 ms, settle
+166 ms. Omitting the middle preview gave 13 (8.8/s), first 152 ms,
+settle 164 ms under a memory warning. Both stayed live without loading
+and finished exact. Keep the preview.
+
+The separate geometry replay on the same build gave 20.2 and 17.7
+Luminance changes/s at Fit and 124.1%. First 49 / 82 ms, settle
+61 / 100 ms. No loading. Native hash matched. Clarity gave 10 and 24
+changes with the usual loading labels. Normal pressure throughout.
+
 ## December 23 — Deep Clean geometry on Electron 45
 
 [Neo memory replay](../performance-table.md#december-23-2026--deep-clean-memory-on-the-neo)

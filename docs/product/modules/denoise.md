@@ -1238,6 +1238,12 @@ native preparation just to fill an optional zoom level. Clean Grain keeps
 its existing display lattice.
 [Locked measurements and comparisons](../../technical/performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)
 
+**December 23, V1-120.** Steve approved a test of omitting this level
+on the Neo and wants to protect zoom speed. [First zoom to 50%](../../technical/performance-table.md#december-23-2026--deep-clean-first-intermediate-zoom-on-the-neo)
+took 56 ms with the level and 3.99 s without it. The larger reduction
+on demand also crossed the memory reserve. Keep optional preparation
+and the existing path when memory cannot admit it.
+
 **December 8, Step 33 Grade slider priority.** Grade stops pending scope
 and peak measurements when an edit takes priority and resumes them when it
 settles. The regular scopes can still update during a pause. High ISO's

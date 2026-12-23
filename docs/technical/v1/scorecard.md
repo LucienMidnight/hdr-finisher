@@ -49,6 +49,12 @@ at Fit and 124.1% with 29 / 24 changes and no loading. Smaller Sony
 row workspace and earlier GPU releases. The 2 GB reserve still failed
 at first Fit (1.251 GB), native zoom and edit (1.286 GB), and separately
 on cold SDR zoom (1.290 GB). No speed comparison during indexing.
+[First 50% zoom](../performance-table.md#december-23-2026--deep-clean-first-intermediate-zoom-on-the-neo)
+on `bde5c524` took 56 ms with the preview. Omitting it took 3.99 s
+and left 1.102 GB available during Luminance. Reject omission.
+Neither first Fit reproduced the earlier warning. The separate
+12-action geometry replay kept 3.092 GB available at minimum and
+matched the native picture. Normal pressure only. Keep earlier failures.
 
 | Workflow | What to establish | Starting evidence and check |
 | --- | --- | --- |

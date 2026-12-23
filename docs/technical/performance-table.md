@@ -1,3 +1,78 @@
+## December 23, 2026 — Deep Clean first intermediate zoom on the Neo
+
+V1-120, `bde5c524`. Keep the optional preview. Steve approved testing
+its omission and wants to protect zoom. One locked run per case, fresh
+profiles, Neo A18 Pro 8 GB on AC, 1408 × 794 at 2×, Electron 45.8.2.
+DSC05622.ARW, HDR, auto lens, HSL, Texture, Clarity, Sharpen and Bloom.
+Zoom directly from cold Deep Clean Fit to 50% before any geometry
+change can discard that preview. The [temporary driver patch](../../codebase/output/neo-pass/v120/middle/trial.patch)
+declined only the optional middle level during first Fit in the second
+run. No pressure injection, app changes or changes to limits. Keep the
+paired logs, host snapshots and 250 ms samples [together](../../codebase/output/neo-pass/v120/middle/).
+
+**[Prepared](../../codebase/output/neo-pass/v120/middle/prepared.json).**
+Fit took 23.19 s including the 2817 px level (211,951,080 bytes).
+First exact 50% picture in 56 ms, ready in 775 ms. The prepared
+picture needed only a reblend and draw. [App peak](../../codebase/output/neo-pass/v120/middle/prepared.mem)
+2.020 GB during Fit and 2.210 GB overall. Minimum available 2.749 GB,
+normal pressure in all 139 samples.
+
+**[Omitted](../../codebase/output/neo-pass/v120/middle/omitted.json).**
+Fit took 23.20 s, within the 5% tolerance. Its sampled app peak fell
+114 MB to 1.906 GB. First exact 50% picture took **3.993 s**, ready
+in 4.694 s. A 543 ms proxy request and 3.373 s reducing 126 native
+cores accounted for most of the delay. The 3984 px view needed
+2696 × 1672 pixels of full precision slider data at 80 bytes each,
+about 361 MB by calculation. [App peak](../../codebase/output/neo-pass/v120/middle/omitted.mem)
+2.595 GB during zoom and 2.759 GB during Luminance. Warning began
+2.11 s into zoom. All 21 warning samples were during zoom or the drag.
+At the low, 1.102 GB available by Mach versus 2.319 GB by percentage.
+The 2 GB reserve failed. Use Mach on warning and percentage at normal
+pressure. The optional 88 MB Fit disk save succeeded with preparation.
+Without it the transfer was refused 4.30 s after zoom input, after
+the warning began. No cache upload was needed to trigger the warning.
+
+Both zooms showed coverage at the first sampled refresh (11 and 10 ms)
+and every refresh through the exact picture. Coverage measures the
+mounted view, not the pixels on the panel. Luminance stayed live without
+loading, 15.5 versus 8.8 changes/s. Return to Fit reached coverage on
+the third sampled refresh in both runs (43 and 39 ms). All six actions
+per run finished exact and covered on GPU. No pixel comparison between
+different working resolutions. Neither first Fit warned this time.
+Keep the earlier first Fit, native and SDR failures open.
+
+**Separate [geometry replay](../../codebase/output/neo-pass/v120/overlap/native.json).**
+Same build and hardware, normal app behaviour, same 12 actions as the
+[earlier warning run](#december-23-2026--deep-clean-memory-on-the-neo).
+The [driver copy](../../codebase/output/neo-pass/v120/overlap/grade-high-iso-matrix.js)
+sampled GPU allocations at existing app memory notifications, about
+twice per second. Use its time origin to align 198 samples with the
+[403 external observations](../../codebase/output/neo-pass/v120/overlap/native.mem).
+All normal, minimum 3.092 GB available, app peak 2.659 GB, GPU helper
+peak 1.812 GB. Similar app and helper peaks to the earlier warning run
+despite the different pressure state. No proof of warning recovery.
+
+First Fit 24.97 s, Apply 9.10 s, 124.1% zoom 1.47 s, return 63 ms,
+halo on and off 19.53 and 19.85 s. The 212 MB preview was present
+during first Fit. At the largest sampled GPU allocation during native
+zoom (1.240 GB, 1.32 s after input), it was gone. The two Bayer images
+held 339 MB together, Fit and guide 234 MB, geometry 244 MB and the
+GPU denoise routines 203 MB. At 1.82 s the last group had released
+its allocation. Geometry reached 292 MB and stayed through both edits.
+No pending retirements at the four zoom samples. These allocations are
+part of process memory. Do not add them to the app or helper totals.
+
+All 12 pictures finished exact and covered on GPU. Luminance stayed live
+without loading, 30 and 26 changes. Clarity retained its ordinary loading
+labels. The [first comparison](../../codebase/output/neo-pass/v120/overlap/compare.log)
+stopped at different immediate Apply rectangles. The earlier screenshot
+started at x=50 rather than 52 CSS px and included four more physical
+pixels per side. [Recorded-coordinate comparison](../../codebase/output/neo-pass/v120/overlap/regions.log)
+matched the entire shared area and both settled captures before the
+drag. All seven other captures matched in full, as did the visible
+native Luminance hash. Keep the screenshots and comparison script
+with the [run files](../../codebase/output/neo-pass/v120/overlap/).
+
 ## December 23, 2026 — Deep Clean memory on the Neo
 
 V1-120. MacBook Neo A18 Pro 8 GB on AC, 1408 × 794 at 2×, Electron
